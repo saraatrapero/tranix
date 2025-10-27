@@ -1,5 +1,6 @@
 import { createServerClient as createSupabaseServerClient } from "@supabase/ssr"
 import { cookies } from "next/headers"
+import { createClient as createSupabaseClient } from "@supabase/supabase-js"
 
 export function shouldUseSupabase(): boolean {
   return process.env.NEXT_PUBLIC_USE_SUPABASE_TABLES === "true"
@@ -73,6 +74,23 @@ export async function createClient() {
           // user sessions.
         }
       },
+    },
+  })
+}
+
+export function createAdminClient() {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL
+  const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+
+  if (!supabaseUrl || !supabaseServiceRoleKey) {
+    throw new Error("Supabase admin credentials not configured")
+  }
+
+  // Create admin client with service role key to bypass RLS
+  return createSupabaseClient(supabaseUrl, supabaseServiceRoleKey, {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
     },
   })
 }

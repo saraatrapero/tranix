@@ -1,9 +1,10 @@
 "use server"
 
-import { createServerClient, shouldUseSupabase, isTableNotFoundError } from "@/lib/supabase/server"
+import { createServerClient, createAdminClient, shouldUseSupabase, isTableNotFoundError } from "@/lib/supabase/server"
 import { mockStore } from "@/lib/mock-data-store"
 import { revalidatePath } from "next/cache"
 
+// ... (la función getArticulos no cambia) ...
 export async function getArticulos(filters?: { categoria?: string; estado?: string; search?: string }) {
   if (!shouldUseSupabase()) {
     let articulos = mockStore.getArticulos()
@@ -37,11 +38,6 @@ export async function getArticulos(filters?: { categoria?: string; estado?: stri
       query = query.eq("categoria", filters.categoria)
     }
 
-    // La tabla usa 'activo' (boolean) y 'stock_disponible' (integer) en su lugar
-    // if (filters?.estado && filters.estado !== "todos") {
-    //   query = query.eq("estado", filters.estado)
-    // }
-
     if (filters?.search) {
       query = query.or(`nombre.ilike.%${filters.search}%,descripcion.ilike.%${filters.search}%`)
     }
@@ -50,7 +46,6 @@ export async function getArticulos(filters?: { categoria?: string; estado?: stri
 
     if (error) {
       if (isTableNotFoundError(error)) {
-        // Silenciosamente usar datos mock cuando las tablas no existen
         return { success: true, data: mockStore.getArticulos() }
       }
       console.error("[v0] Error obteniendo artículos:", error)
@@ -59,7 +54,6 @@ export async function getArticulos(filters?: { categoria?: string; estado?: stri
 
     return { success: true, data: data || [] }
   } catch (error) {
-    // Usar mock como fallback
     return { success: true, data: mockStore.getArticulos() }
   }
 }
@@ -78,6 +72,7 @@ export async function createArticulo(formData: {
   fecha_compra?: string
   proveedor?: string
   entidades?: string[]
+  prefijo?: string
 }) {
   if (!shouldUseSupabase()) {
     const newArticulo = mockStore.addArticulo({
@@ -94,13 +89,14 @@ export async function createArticulo(formData: {
     return { success: true, data: newArticulo }
   }
 
-  const supabase = createServerClient()
-  if (!supabase) {
-    return { success: false, error: "Supabase no configurado" }
-  }
+  const adminClient = createAdminClient()
 
   try {
+    const prefijoArticulo = formData.prefijo?.trim().substring(0, 4) || "ART"
+    const codigoArticulo = `${prefijoArticulo.toUpperCase()}-${Date.now().toString().slice(-5)}`
+
     const articuloData = {
+      codigo: codigoArticulo,
       nombre: formData.nombre,
       descripcion: formData.descripcion,
       categoria: formData.categoria,
@@ -114,7 +110,7 @@ export async function createArticulo(formData: {
       activo: true,
     }
 
-    const { data: articulo, error: articuloError } = await supabase
+    const { data: articulo, error: articuloError } = await adminClient
       .from("articulos")
       .insert([articuloData])
       .select()
@@ -131,22 +127,23 @@ export async function createArticulo(formData: {
         notas: null,
       }))
 
-      const { error: entidadesError } = await supabase.from("entidades_articulos").insert(entidadesData)
+      const { error: entidadesError } = await adminClient.from("entidades_articulos").insert(entidadesData)
 
       if (entidadesError) {
         console.error("[v0] Error creando entidades:", entidadesError)
-        // No fallar si las entidades no se crean, el artículo ya está creado
+        throw entidadesError
       }
     }
 
     revalidatePath("/articulos")
     return { success: true, data: articulo }
-  } catch (error) {
+  } catch (error: any) {
     console.error("[v0] Error creando artículo:", error)
-    return { success: false, error: "Error al crear artículo" }
+    return { success: false, error: error.message || "Error al crear artículo" }
   }
 }
 
+// ... (resto de funciones: updateArticulo, deleteArticulo, etc. no cambian) ...
 export async function updateArticulo(
   id: string,
   formData: {
@@ -246,6 +243,7 @@ export async function getArticuloById(id: string) {
 }
 
 export async function getHistorialArticulo(articuloId: string) {
+  // Route Match: /articulos/[id]/historial
   if (!shouldUseSupabase()) {
     return { success: true, data: [] }
   }
@@ -259,14 +257,14 @@ export async function getHistorialArticulo(articuloId: string) {
     const { data, error } = await supabase
       .from("historial_articulos")
       .select(`
-        *,
-        pedidos:pedido_id (
-          numero_pedido,
-          fecha_pedido,
-          fecha_entrega,
-          fecha_devolucion
-        )
-      `)
+        *,
+        pedidos:pedido_id (
+          numero_pedido,
+          fecha_pedido,
+          fecha_entrega,
+          fecha_devolucion
+        )
+      `)
       .eq("articulo_id", articuloId)
       .order("fecha_inicio", { ascending: false })
 

@@ -1,7 +1,6 @@
 "use client"
 
 import type React from "react"
-
 import { useState, useRef } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -282,6 +281,7 @@ export function NuevoArticuloForm() {
         fecha_compra: fechaCompra || undefined,
         proveedor: proveedor || undefined,
         entidades: entidades.length > 0 ? entidades : undefined,
+        prefijo: prefijo // <--- ¡¡¡ESTA ES LA LÍNEA IMPORTANTE!!!
       })
 
       if (result.success) {
@@ -835,7 +835,7 @@ export function NuevoArticuloForm() {
                       <SelectItem value="furgoneta">Furgoneta</SelectItem>
                       <SelectItem value="camion">Camión</SelectItem>
                       <SelectItem value="trailer">Tráiler</SelectItem>
-                      <SelectItem value="cliente">Cliente recoge</SelectItem>
+                      <SelectItem value_compra="cliente">Cliente recoge</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>

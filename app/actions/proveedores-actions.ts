@@ -1,6 +1,6 @@
 "use server"
 
-import { createServerClient, shouldUseSupabase } from "@/lib/supabase/server"
+import { createServerClient, createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 
 export interface Proveedor {
@@ -89,7 +89,7 @@ export async function createProveedor(formData: {
     return { success: true, data: { id: Date.now().toString(), ...formData, activo: true } }
   }
 
-  const supabase = createServerClient()
+  const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
   }

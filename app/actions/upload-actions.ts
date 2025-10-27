@@ -1,10 +1,10 @@
 "use server"
 
-import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/server"
 
 export async function uploadImage(formData: FormData) {
   try {
-    const supabase = await createClient()
+    const supabase = createAdminClient()
 
     const file = formData.get("file") as File
     if (!file) {
@@ -47,7 +47,7 @@ export async function uploadImage(formData: FormData) {
 
 export async function deleteImage(path: string) {
   try {
-    const supabase = await createClient()
+    const supabase = createAdminClient()
 
     const { error } = await supabase.storage.from("imagenes").remove([path])
 
