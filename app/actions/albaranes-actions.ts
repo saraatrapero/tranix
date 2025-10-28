@@ -166,3 +166,79 @@ export async function createAlbaran(formData: {
     return { success: false, error: error.message || "Error al crear albarán" }
   }
 }
+
+export async function getAlbaranesByResponsable(responsable: string): Promise<any[]> {
+  const supabase = createAdminClient()
+  if (!supabase) {
+    return []
+  }
+
+  const { data: albaranesData, error: albaranesError } = await supabase
+    .from("albaranes")
+    .select("*")
+    .eq("responsable_entrega", responsable)
+    .order("fecha_emision", { ascending: false })
+
+  if (albaranesError) {
+    console.error("[v0] Error al obtener albaranes por responsable:", albaranesError)
+    return []
+  }
+
+  if (!albaranesData || albaranesData.length === 0) {
+    return []
+  }
+
+  const pedidoIds = albaranesData.map((a: any) => a.pedido_id).filter(Boolean)
+
+  if (pedidoIds.length === 0) {
+    return albaranesData.map((albaran: any) => ({
+      ...albaran,
+      cliente: {
+        id: "",
+        nombre: "Sin cliente",
+        email: "",
+      },
+    }))
+  }
+
+  const { data: pedidosData, error: pedidosError } = await supabase
+    .from("pedidos")
+    .select("id, cliente_id")
+    .in("id", pedidoIds)
+
+  if (pedidosError) {
+    console.error("[v0] Error al obtener pedidos:", pedidosError)
+  }
+
+  const clienteIds = (pedidosData || []).map((p: any) => p.cliente_id).filter(Boolean)
+
+  let clientesData: any[] = []
+  if (clienteIds.length > 0) {
+    const { data, error: clientesError } = await supabase
+      .from("usuarios")
+      .select("id, nombre, email")
+      .in("id", clienteIds)
+
+    if (clientesError) {
+      console.error("[v0] Error al obtener clientes:", clientesError)
+    } else {
+      clientesData = data || []
+    }
+  }
+
+  const albaranes = albaranesData.map((albaran: any) => {
+    const pedido = pedidosData?.find((p: any) => p.id === albaran.pedido_id)
+    const cliente = clientesData.find((c: any) => c.id === pedido?.cliente_id)
+
+    return {
+      ...albaran,
+      cliente: {
+        id: cliente?.id || "",
+        nombre: cliente?.nombre || "Cliente desconocido",
+        email: cliente?.email || "",
+      },
+    }
+  })
+
+  return albaranes
+}

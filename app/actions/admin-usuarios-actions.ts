@@ -1,0 +1,124 @@
+"use server"
+
+import { createAdminClient } from "@/lib/supabase/server"
+import { revalidatePath } from "next/cache"
+
+export async function getAdminUsuarios() {
+  const supabase = createAdminClient()
+  if (!supabase) {
+    return { success: false, data: [], error: "Supabase no configurado" }
+  }
+
+  try {
+    const { data, error } = await supabase.from("profiles").select("*").order("created_at", { ascending: false })
+
+    if (error) throw error
+
+    console.log("[v0] Admin usuarios obtenidos:", data?.length || 0)
+    return { success: true, data: data || [] }
+  } catch (error) {
+    console.error("[v0] Error obteniendo admin usuarios:", error)
+    return { success: false, data: [], error: "Error al obtener usuarios" }
+  }
+}
+
+export async function updateUsuarioRole(userId: string, role: string) {
+  const supabase = createAdminClient()
+  if (!supabase) {
+    return { success: false, error: "Supabase no configurado" }
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from("profiles")
+      .update({ role, updated_at: new Date().toISOString() })
+      .eq("id", userId)
+      .select()
+      .single()
+
+    if (error) throw error
+
+    console.log("[v0] Usuario role actualizado:", data)
+    revalidatePath("/admin/usuarios")
+    return { success: true, data }
+  } catch (error) {
+    console.error("[v0] Error actualizando role:", error)
+    return { success: false, error: "Error al actualizar role" }
+  }
+}
+
+export async function deleteAdminUsuario(userId: string) {
+  const supabase = createAdminClient()
+  if (!supabase) {
+    return { success: false, error: "Supabase no configurado" }
+  }
+
+  try {
+    // Delete from profiles table
+    const { error: profileError } = await supabase.from("profiles").delete().eq("id", userId)
+
+    if (profileError) throw profileError
+
+    // Delete from auth.users using admin API
+    const { error: authError } = await supabase.auth.admin.deleteUser(userId)
+
+    if (authError) throw authError
+
+    console.log("[v0] Usuario eliminado:", userId)
+    revalidatePath("/admin/usuarios")
+    return { success: true }
+  } catch (error) {
+    console.error("[v0] Error eliminando usuario:", error)
+    return { success: false, error: "Error al eliminar usuario" }
+  }
+}
+
+export async function createAdminUsuario(formData: {
+  full_name: string
+  email: string
+  password: string
+  role: string
+  departamento?: string
+  modulos_permitidos: string[]
+}) {
+  const supabase = createAdminClient()
+  if (!supabase) {
+    return { success: false, error: "Supabase no configurado" }
+  }
+
+  try {
+    // Create user in auth.users
+    const { data: authData, error: authError } = await supabase.auth.admin.createUser({
+      email: formData.email,
+      password: formData.password,
+      email_confirm: true,
+    })
+
+    if (authError) throw authError
+
+    // Create profile with additional data
+    const { data: profileData, error: profileError } = await supabase
+      .from("profiles")
+      .insert([
+        {
+          id: authData.user.id,
+          full_name: formData.full_name,
+          email: formData.email,
+          role: formData.role,
+          departamento: formData.departamento || null,
+          modulos_permitidos: formData.modulos_permitidos,
+        },
+      ])
+      .select()
+      .single()
+
+    if (profileError) throw profileError
+
+    console.log("[v0] Usuario creado exitosamente:", profileData)
+    revalidatePath("/admin/usuarios")
+    return { success: true, data: profileData }
+  } catch (error: any) {
+    console.error("[v0] Error creando usuario:", error)
+    return { success: false, error: error.message || "Error al crear usuario" }
+  }
+}
