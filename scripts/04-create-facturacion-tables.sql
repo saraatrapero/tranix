@@ -102,7 +102,29 @@ ALTER TABLE lineas_factura ENABLE ROW LEVEL SECURITY;
 ALTER TABLE pagos ENABLE ROW LEVEL SECURITY;
 
 -- Políticas RLS (permitir todo por ahora, ajustar según necesidades)
-CREATE POLICY "Permitir todo en albaranes" ON albaranes FOR ALL USING (true);
-CREATE POLICY "Permitir todo en facturas" ON facturas FOR ALL USING (true);
-CREATE POLICY "Permitir todo en lineas_factura" ON lineas_factura FOR ALL USING (true);
-CREATE POLICY "Permitir todo en pagos" ON pagos FOR ALL USING (true);
+DO $$ 
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_policies WHERE tablename = 'albaranes' AND policyname = 'Permitir todo en albaranes'
+    ) THEN
+        CREATE POLICY "Permitir todo en albaranes" ON albaranes FOR ALL USING (true);
+    END IF;
+    
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_policies WHERE tablename = 'facturas' AND policyname = 'Permitir todo en facturas'
+    ) THEN
+        CREATE POLICY "Permitir todo en facturas" ON facturas FOR ALL USING (true);
+    END IF;
+    
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_policies WHERE tablename = 'lineas_factura' AND policyname = 'Permitir todo en lineas_factura'
+    ) THEN
+        CREATE POLICY "Permitir todo en lineas_factura" ON lineas_factura FOR ALL USING (true);
+    END IF;
+    
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_policies WHERE tablename = 'pagos' AND policyname = 'Permitir todo en pagos'
+    ) THEN
+        CREATE POLICY "Permitir todo en pagos" ON pagos FOR ALL USING (true);
+    END IF;
+END $$;
