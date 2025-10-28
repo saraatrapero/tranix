@@ -14,6 +14,7 @@ import {
   ShoppingCart,
   FileText,
   TrendingUp,
+  Truck,
 } from "lucide-react"
 
 type NavItem = {
@@ -28,6 +29,7 @@ const navigation: NavItem[] = [
   { name: "Reservas", href: "/reservas", icon: Calendar },
   { name: "Pedidos", href: "/pedidos", icon: ShoppingCart },
   { name: "Clientes", href: "/clientes", icon: Users },
+  { name: "Proveedores", href: "/proveedores", icon: Truck },
   { name: "Disponibilidad", href: "/disponibilidad", icon: Calendar },
   { name: "Facturación", href: "/facturacion", icon: FileText },
   { name: "Informes", href: "/informes", icon: BarChart3 },

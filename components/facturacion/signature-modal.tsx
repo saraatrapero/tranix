@@ -43,9 +43,13 @@ export function SignatureModal({
     try {
       const signatureImageBase64 = sigCanvas.current.getTrimmedCanvas().toDataURL("image/png")
 
-      await updateAlbaranFirma(albaranId, signatureImageBase64)
+      await updateAlbaranFirma(albaranId, {
+        nombre,
+        dni,
+        firma: signatureImageBase64,
+      })
 
-      alert(`Albarán ${albaranId} firmado y bloqueado con éxito.`)
+      alert(`Albarán firmado con éxito por ${nombre}.`)
       onSignatureSave()
     } catch (error) {
       console.error("[v0] Error al guardar firma:", error)
@@ -60,7 +64,7 @@ export function SignatureModal({
       <DialogContent className="sm:max-w-[480px] p-0">
         <Card className="border-none shadow-none">
           <CardHeader>
-            <CardTitle className="text-2xl">Firmar Albarán: {albaranId}</CardTitle>
+            <CardTitle className="text-2xl">Firmar Albarán</CardTitle>
             <CardDescription>
               Introduce tus datos y firma. Una vez aceptado, este documento quedará bloqueado.
             </CardDescription>

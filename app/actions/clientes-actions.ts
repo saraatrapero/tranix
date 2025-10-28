@@ -1,6 +1,7 @@
 "use server"
 
 import { createServerClient, shouldUseSupabase } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/server"
 import { mockStore } from "@/lib/mock-data-store"
 import { revalidatePath } from "next/cache"
 
@@ -22,7 +23,7 @@ export async function getClientes(filters?: { search?: string; tipo?: string }) 
     return { success: true, data: clientes }
   }
 
-  const supabase = createServerClient()
+  const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, data: [], error: "Supabase no configurado" }
   }
@@ -40,6 +41,7 @@ export async function getClientes(filters?: { search?: string; tipo?: string }) 
 
     if (error) throw error
 
+    console.log("[v0] Clientes obtenidos:", data?.length || 0)
     return { success: true, data: data || [] }
   } catch (error) {
     console.error("[v0] Error obteniendo clientes:", error)
@@ -49,13 +51,15 @@ export async function getClientes(filters?: { search?: string; tipo?: string }) 
 
 export async function createCliente(formData: {
   nombre: string
+  apellidos?: string
   email: string
   telefono: string
-  direccion: string
+  calle?: string
+  codigo_postal?: string
+  ciudad?: string
+  pais?: string
   empresa?: string
-  nif_cif?: string
-  tipo_cliente: string
-  notas?: string
+  nif?: string
 }) {
   if (!shouldUseSupabase()) {
     const newCliente = mockStore.addCliente({
@@ -63,22 +67,28 @@ export async function createCliente(formData: {
       email: formData.email,
       telefono: formData.telefono,
       empresa: formData.empresa,
-      direccion: formData.direccion,
+      direccion: `${formData.calle}, ${formData.codigo_postal} ${formData.ciudad}`,
     })
     revalidatePath("/clientes")
     return { success: true, data: newCliente }
   }
 
-  const supabase = createServerClient()
+  const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
   }
 
   try {
+    console.log("[v0] Creating cliente with data:", formData)
+
     const { data, error } = await supabase.from("usuarios").insert([formData]).select().single()
 
-    if (error) throw error
+    if (error) {
+      console.error("[v0] Error from Supabase:", error)
+      throw error
+    }
 
+    console.log("[v0] Cliente created successfully:", data)
     revalidatePath("/clientes")
     return { success: true, data }
   } catch (error) {

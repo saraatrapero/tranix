@@ -1,6 +1,6 @@
 "use server"
 
-import { createServerClient, shouldUseSupabase } from "@/lib/supabase/server"
+import { createServerClient, createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
 import { mockStore } from "@/lib/mock-data-store"
 import { revalidatePath } from "next/cache"
 
@@ -41,7 +41,7 @@ export async function getPedidos(filters?: {
     return { success: true, data: pedidos }
   }
 
-  const supabase = createServerClient()
+  const supabase = createAdminClient()
   if (!supabase) {
     console.log("[v0] Supabase no disponible, usando mock")
     return { success: true, data: mockStore.getReservas() }
@@ -83,6 +83,7 @@ export async function getPedidos(filters?: {
       return { success: true, data: mockStore.getReservas() }
     }
 
+    console.log("[v0] Pedidos obtenidos:", data?.length || 0)
     return { success: true, data: data || [] }
   } catch (error) {
     console.error("[v0] Error obteniendo pedidos, usando mock:", error)
@@ -99,12 +100,12 @@ export async function createPedido(formData: {
   fecha_pedido: string
   fecha_entrega: string
   fecha_devolucion: string
-  direccion_entrega?: string
   calle?: string
   codigo_postal?: string
   ciudad?: string
   estado: string
   notas?: string
+  idFiscal?: string
   articulos?: Array<{ articulo_id: string; cantidad: number; precio_unitario: number; nombre?: string }>
   total?: number
 }) {
@@ -123,9 +124,7 @@ export async function createPedido(formData: {
       fecha_hasta: formData.fecha_devolucion,
       fechaInicio: formData.fecha_entrega,
       fechaFin: formData.fecha_devolucion,
-      ubicacion:
-        formData.direccion_entrega ||
-        `${formData.calle || ""}, ${formData.codigo_postal || ""} ${formData.ciudad || ""}`.trim(),
+      ubicacion: `${formData.calle || ""}, ${formData.codigo_postal || ""} ${formData.ciudad || ""}`.trim(),
       calle: formData.calle,
       codigo_postal: formData.codigo_postal,
       ciudad: formData.ciudad,
@@ -149,7 +148,7 @@ export async function createPedido(formData: {
     return { success: true, data: newReserva }
   }
 
-  const supabase = createServerClient()
+  const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
   }
@@ -159,16 +158,67 @@ export async function createPedido(formData: {
 
     const numeroPedido = `PED-${new Date().getFullYear()}-${String((count || 0) + 1).padStart(4, "0")}`
 
-    const { data, error } = await supabase
+    const { articulos, total, email, telefono, empresa, idFiscal, fecha_devolucion, direccion_entrega, ...pedidoData } =
+      formData
+
+    const dias = Math.ceil(
+      (new Date(formData.fecha_devolucion).getTime() - new Date(formData.fecha_entrega).getTime()) /
+        (1000 * 60 * 60 * 24),
+    )
+    const subtotal = articulos?.reduce((sum, art) => sum + art.cantidad * art.precio_unitario * dias, 0) || 0
+    const iva = subtotal * 0.21
+    const totalCalculado = subtotal + iva
+
+    const { data: pedido, error: pedidoError } = await supabase
       .from("pedidos")
-      .insert([{ ...formData, numero_pedido: numeroPedido }])
+      .insert([
+        {
+          ...pedidoData,
+          numero_pedido: numeroPedido,
+          fecha_inicio: formData.fecha_entrega,
+          fecha_fin: formData.fecha_devolucion,
+          fecha_entrega: new Date().toISOString(),
+          cliente_nombre: formData.cliente_nombre,
+          cliente_email: email,
+          cliente_telefono: telefono,
+          cliente_empresa: empresa,
+          cliente_nif: idFiscal,
+          subtotal,
+          iva,
+          total: totalCalculado,
+        },
+      ])
       .select()
       .single()
 
-    if (error) throw error
+    if (pedidoError) {
+      console.error("[v0] Error creando pedido:", pedidoError)
+      throw pedidoError
+    }
 
+    if (articulos && articulos.length > 0) {
+      const itemsPedido = articulos.map((art) => ({
+        pedido_id: pedido.id,
+        articulo_id: art.articulo_id,
+        articulo_nombre: art.nombre,
+        cantidad: art.cantidad,
+        precio_unitario: art.precio_unitario,
+        subtotal: art.cantidad * art.precio_unitario * dias,
+      }))
+
+      const { error: itemsError } = await supabase.from("items_pedido").insert(itemsPedido)
+
+      if (itemsError) {
+        console.error("[v0] Error insertando items del pedido:", itemsError)
+        await supabase.from("pedidos").delete().eq("id", pedido.id)
+        throw itemsError
+      }
+    }
+
+    console.log("[v0] Pedido creado exitosamente:", pedido)
     revalidatePath("/pedidos")
-    return { success: true, data }
+    revalidatePath("/reservas")
+    return { success: true, data: pedido }
   } catch (error) {
     console.error("[v0] Error creando pedido:", error)
     return { success: false, error: "Error al crear pedido" }
@@ -206,7 +256,7 @@ export async function deletePedido(id: string) {
     return { success: true }
   }
 
-  const supabase = createServerClient()
+  const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
   }
@@ -264,5 +314,42 @@ export async function getPedidoById(id: string) {
     console.error("[v0] Error obteniendo pedido, buscando en mock:", error)
     const reserva = mockStore.getReservas().find((r) => r.id === id)
     return { success: true, data: reserva || null }
+  }
+}
+
+export async function convertirReservaAPedido(reservaId: string) {
+  if (!shouldUseSupabase()) {
+    console.log("[v0] Usando datos mock para convertir reserva")
+    const reserva = mockStore.getReservas().find((r) => r.id === reservaId)
+    if (reserva) {
+      mockStore.updateReserva(reservaId, { estado: "confirmado" })
+      revalidatePath("/reservas")
+      revalidatePath("/pedidos")
+      return { success: true, data: reserva }
+    }
+    return { success: false, error: "Reserva no encontrada" }
+  }
+
+  const supabase = createAdminClient()
+  if (!supabase) {
+    return { success: false, error: "Supabase no configurado" }
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from("pedidos")
+      .update({ estado: "confirmado" })
+      .eq("id", reservaId)
+      .select()
+      .single()
+
+    if (error) throw error
+
+    revalidatePath("/reservas")
+    revalidatePath("/pedidos")
+    return { success: true, data }
+  } catch (error) {
+    console.error("[v0] Error convirtiendo reserva a pedido:", error)
+    return { success: false, error: "Error al convertir reserva a pedido" }
   }
 }

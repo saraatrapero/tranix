@@ -1,6 +1,6 @@
 "use server"
 
-import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/server"
 
 export interface Albaran {
   id: string
@@ -18,8 +18,11 @@ export interface Albaran {
   }
 }
 
-export async function getAlbaranes(): Promise<Albaran[]> {
-  const supabase = await createClient()
+export async function getAlbaranes(): Promise<any[]> {
+  const supabase = createAdminClient()
+  if (!supabase) {
+    return []
+  }
 
   const { data: albaranesData, error: albaranesError } = await supabase
     .from("albaranes")
@@ -28,14 +31,13 @@ export async function getAlbaranes(): Promise<Albaran[]> {
 
   if (albaranesError) {
     console.error("[v0] Error al obtener albaranes:", albaranesError)
-    throw new Error(`Error al obtener albaranes: ${albaranesError.message}`)
+    return []
   }
 
   if (!albaranesData || albaranesData.length === 0) {
     return []
   }
 
-  // Obtener los pedidos relacionados
   const pedidoIds = albaranesData.map((a: any) => a.pedido_id).filter(Boolean)
 
   if (pedidoIds.length === 0) {
@@ -58,7 +60,6 @@ export async function getAlbaranes(): Promise<Albaran[]> {
     console.error("[v0] Error al obtener pedidos:", pedidosError)
   }
 
-  // Obtener los clientes relacionados
   const clienteIds = (pedidosData || []).map((p: any) => p.cliente_id).filter(Boolean)
 
   let clientesData: any[] = []
@@ -75,20 +76,12 @@ export async function getAlbaranes(): Promise<Albaran[]> {
     }
   }
 
-  // Combinar los datos manualmente
-  const albaranes: Albaran[] = albaranesData.map((albaran: any) => {
+  const albaranes = albaranesData.map((albaran: any) => {
     const pedido = pedidosData?.find((p: any) => p.id === albaran.pedido_id)
     const cliente = clientesData.find((c: any) => c.id === pedido?.cliente_id)
 
     return {
-      id: albaran.id,
-      numero_albaran: albaran.numero_albaran,
-      pedido_id: albaran.pedido_id,
-      fecha_emision: albaran.fecha_emision,
-      fecha_entrega: albaran.fecha_entrega,
-      estado: albaran.estado,
-      observaciones: albaran.observaciones,
-      firma_cliente: albaran.firma_cliente,
+      ...albaran,
       cliente: {
         id: cliente?.id || "",
         nombre: cliente?.nombre || "Cliente desconocido",
@@ -100,20 +93,76 @@ export async function getAlbaranes(): Promise<Albaran[]> {
   return albaranes
 }
 
-export async function updateAlbaranFirma(albaranId: string, firma: string): Promise<void> {
-  const supabase = await createClient()
+export async function updateAlbaranFirma(
+  albaranId: string,
+  firmaData: {
+    nombre: string
+    dni: string
+    firma: string
+  },
+): Promise<void> {
+  const supabase = createAdminClient()
+  if (!supabase) {
+    throw new Error("Supabase no configurado")
+  }
 
   const { error } = await supabase
     .from("albaranes")
     .update({
-      firma_cliente: firma,
+      firma_cliente: JSON.stringify(firmaData),
       estado: "entregado",
-      fecha_entrega: new Date().toISOString().split("T")[0], // Solo la fecha, no timestamp
+      fecha_entrega: new Date().toISOString().split("T")[0],
     })
     .eq("id", albaranId)
 
   if (error) {
     console.error("[v0] Error al actualizar firma:", error)
     throw new Error(`Error al actualizar firma: ${error.message}`)
+  }
+}
+
+export async function createAlbaran(formData: {
+  numero_albaran: string
+  pedido_id: string
+  fecha_emision: string
+  fecha_entrega: string
+  direccion_entrega: string
+  responsable_entrega: string
+  observaciones?: string
+  estado?: string
+}) {
+  const supabase = createAdminClient()
+  if (!supabase) {
+    return { success: false, error: "Supabase no configurado" }
+  }
+
+  try {
+    console.log("[v0] Creando albarán:", formData)
+
+    if (!formData.pedido_id || formData.pedido_id.length < 36) {
+      return { success: false, error: "ID de pedido inválido" }
+    }
+
+    const { data, error } = await supabase
+      .from("albaranes")
+      .insert([
+        {
+          ...formData,
+          estado: formData.estado || "pendiente",
+        },
+      ])
+      .select()
+      .single()
+
+    if (error) {
+      console.error("[v0] Error creando albarán:", error.message)
+      throw error
+    }
+
+    console.log("[v0] Albarán creado exitosamente:", data)
+    return { success: true, data }
+  } catch (error: any) {
+    console.error("[v0] Error creando albarán:", error.message || error)
+    return { success: false, error: error.message || "Error al crear albarán" }
   }
 }

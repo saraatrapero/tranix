@@ -8,7 +8,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ArrowLeft } from "lucide-react"
 import { useRouter } from "next/navigation"
@@ -23,9 +22,9 @@ export default function NuevoClientePage() {
     email: "",
     telefono: "",
     empresa: "",
-    nif_cif: "",
+    nif: "",
     tipo_cliente: "particular",
-    direccion: "",
+    calle: "",
     codigo_postal: "",
     ciudad: "",
     provincia: "",
@@ -37,29 +36,29 @@ export default function NuevoClientePage() {
     e.preventDefault()
     setLoading(true)
 
-    // Combinar nombre y apellidos
-    const nombreCompleto = `${formData.nombre} ${formData.apellidos}`.trim()
-
-    // Combinar dirección completa
-    const direccionCompleta =
-      `${formData.direccion}, ${formData.codigo_postal} ${formData.ciudad}, ${formData.provincia}, ${formData.pais}`.trim()
+    console.log("[v0] Submitting cliente form with data:", formData)
 
     const result = await createCliente({
-      nombre: nombreCompleto,
+      nombre: formData.nombre,
+      apellidos: formData.apellidos,
       email: formData.email,
       telefono: formData.telefono,
-      empresa: formData.empresa,
-      nif_cif: formData.nif_cif,
-      tipo_cliente: formData.tipo_cliente,
-      direccion: direccionCompleta,
-      notas: formData.notas,
+      empresa: formData.empresa || undefined,
+      nif: formData.nif || undefined,
+      calle: formData.calle || undefined,
+      codigo_postal: formData.codigo_postal || undefined,
+      ciudad: formData.ciudad || undefined,
+      pais: formData.pais || undefined,
     })
 
     setLoading(false)
 
     if (result.success) {
+      console.log("[v0] Cliente created, redirecting to /clientes")
+      router.refresh()
       router.push("/clientes")
     } else {
+      console.error("[v0] Error creating cliente:", result.error)
       alert("Error al crear cliente: " + result.error)
     }
   }
@@ -104,10 +103,9 @@ export default function NuevoClientePage() {
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="apellidos">Apellidos *</Label>
+                      <Label htmlFor="apellidos">Apellidos</Label>
                       <Input
                         id="apellidos"
-                        required
                         value={formData.apellidos}
                         onChange={(e) => handleChange("apellidos", e.target.value)}
                         placeholder="García Pérez"
@@ -149,7 +147,7 @@ export default function NuevoClientePage() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="space-y-2">
-                    <Label htmlFor="tipo_cliente">Tipo de Cliente *</Label>
+                    <Label htmlFor="tipo_cliente">Tipo de Cliente</Label>
                     <Select
                       value={formData.tipo_cliente}
                       onValueChange={(value) => handleChange("tipo_cliente", value)}
@@ -178,12 +176,11 @@ export default function NuevoClientePage() {
                   )}
 
                   <div className="space-y-2">
-                    <Label htmlFor="nif_cif">NIF/CIF *</Label>
+                    <Label htmlFor="nif">NIF/CIF</Label>
                     <Input
-                      id="nif_cif"
-                      required
-                      value={formData.nif_cif}
-                      onChange={(e) => handleChange("nif_cif", e.target.value)}
+                      id="nif"
+                      value={formData.nif}
+                      onChange={(e) => handleChange("nif", e.target.value)}
                       placeholder="12345678A"
                     />
                   </div>
@@ -198,42 +195,38 @@ export default function NuevoClientePage() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="space-y-2">
-                    <Label htmlFor="direccion">Calle y Número *</Label>
+                    <Label htmlFor="calle">Calle y Número</Label>
                     <Input
-                      id="direccion"
-                      required
-                      value={formData.direccion}
-                      onChange={(e) => handleChange("direccion", e.target.value)}
+                      id="calle"
+                      value={formData.calle}
+                      onChange={(e) => handleChange("calle", e.target.value)}
                       placeholder="Calle Mayor, 123, 2º B"
                     />
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                     <div className="space-y-2">
-                      <Label htmlFor="codigo_postal">Código Postal *</Label>
+                      <Label htmlFor="codigo_postal">Código Postal</Label>
                       <Input
                         id="codigo_postal"
-                        required
                         value={formData.codigo_postal}
                         onChange={(e) => handleChange("codigo_postal", e.target.value)}
                         placeholder="28001"
                       />
                     </div>
                     <div className="space-y-2 md:col-span-2">
-                      <Label htmlFor="ciudad">Ciudad *</Label>
+                      <Label htmlFor="ciudad">Ciudad</Label>
                       <Input
                         id="ciudad"
-                        required
                         value={formData.ciudad}
                         onChange={(e) => handleChange("ciudad", e.target.value)}
                         placeholder="Madrid"
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="provincia">Provincia *</Label>
+                      <Label htmlFor="provincia">Provincia</Label>
                       <Input
                         id="provincia"
-                        required
                         value={formData.provincia}
                         onChange={(e) => handleChange("provincia", e.target.value)}
                         placeholder="Madrid"
@@ -242,24 +235,12 @@ export default function NuevoClientePage() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="pais">País *</Label>
+                    <Label htmlFor="pais">País</Label>
                     <Input
                       id="pais"
-                      required
                       value={formData.pais}
                       onChange={(e) => handleChange("pais", e.target.value)}
                       placeholder="España"
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="notas">Notas</Label>
-                    <Textarea
-                      id="notas"
-                      value={formData.notas}
-                      onChange={(e) => handleChange("notas", e.target.value)}
-                      placeholder="Información adicional sobre el cliente..."
-                      rows={3}
                     />
                   </div>
                 </CardContent>

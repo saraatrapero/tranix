@@ -11,14 +11,15 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ArrowLeft, Save, Plus, Trash2 } from "lucide-react"
 import Link from "next/link"
-import { mockStore } from "@/lib/mock-data-store"
+import { createAlbaran } from "@/app/actions/albaranes-actions"
+import { getPedidos } from "@/app/actions/pedidos-actions"
 
 export function NuevoAlbaranForm() {
   const router = useRouter()
 
   const [formData, setFormData] = useState({
     numeroAlbaran: `ALB-2025-${String(Math.floor(Math.random() * 1000)).padStart(4, "0")}`,
-    pedidoId: "",
+    pedidoId: null as string | null,
     fechaEmision: new Date().toISOString().split("T")[0],
     fechaEntrega: "",
     direccionEntrega: "",
@@ -27,13 +28,29 @@ export function NuevoAlbaranForm() {
   })
 
   const [articulos, setArticulos] = useState([{ articulo_id: "", descripcion: "", cantidad: 1 }])
+  const [pedidos, setPedidos] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
 
-  // Datos de ejemplo que vendrían de la base de datos
-  const pedidos = mockStore.getReservas()
   const empleados = [
     { id: "emp1", nombre: "Carlos Ruiz" },
     { id: "emp2", nombre: "Ana López" },
   ]
+
+  useEffect(() => {
+    const loadPedidos = async () => {
+      try {
+        const result = await getPedidos()
+        if (result.success && result.data) {
+          setPedidos(result.data)
+        }
+      } catch (error) {
+        console.error("[v0] Error cargando pedidos:", error)
+      } finally {
+        setLoading(false)
+      }
+    }
+    loadPedidos()
+  }, [])
 
   useEffect(() => {
     if (formData.pedidoId) {
@@ -41,17 +58,13 @@ export function NuevoAlbaranForm() {
       if (pedidoSeleccionado) {
         setFormData((prev) => ({
           ...prev,
-          fechaEntrega: pedidoSeleccionado.fecha_desde,
-          direccionEntrega: pedidoSeleccionado.ubicacion || "",
+          fechaEntrega: pedidoSeleccionado.fecha_inicio || "",
+          direccionEntrega:
+            `${pedidoSeleccionado.calle || ""}, ${pedidoSeleccionado.codigo_postal || ""} ${pedidoSeleccionado.ciudad || ""}`.trim(),
         }))
-        setArticulos(
-          pedidoSeleccionado.articulos.map((a) => ({ ...a, descripcion: a.nombre })) || [
-            { articulo_id: "", descripcion: "", cantidad: 1 },
-          ],
-        )
       }
     }
-  }, [formData.pedidoId])
+  }, [formData.pedidoId, pedidos])
 
   const agregarArticulo = () => {
     setArticulos([...articulos, { articulo_id: "", descripcion: "", cantidad: 1 }])
@@ -69,9 +82,37 @@ export function NuevoAlbaranForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    console.log("[v0] Creando nuevo albarán:", { formData, articulos })
-    alert("Albarán creado exitosamente")
-    router.push("/facturacion")
+
+    if (!formData.pedidoId) {
+      alert("Por favor selecciona un pedido")
+      return
+    }
+
+    try {
+      console.log("[v0] Creando nuevo albarán:", { formData, articulos })
+
+      const result = await createAlbaran({
+        numero_albaran: formData.numeroAlbaran,
+        pedido_id: formData.pedidoId,
+        fecha_emision: formData.fechaEmision,
+        fecha_entrega: formData.fechaEntrega,
+        direccion_entrega: formData.direccionEntrega,
+        responsable_entrega: formData.responsableEntrega,
+        observaciones: formData.observaciones,
+        estado: "pendiente",
+      })
+
+      if (result.success) {
+        console.log("[v0] Albarán creado exitosamente")
+        router.push("/facturacion")
+      } else {
+        console.error("[v0] Error al crear albarán:", result.error)
+        alert("Error al crear el albarán: " + result.error)
+      }
+    } catch (error) {
+      console.error("[v0] Error al crear albarán:", error)
+      alert("Error al crear el albarán")
+    }
   }
 
   return (
@@ -110,15 +151,18 @@ export function NuevoAlbaranForm() {
               <div>
                 <Label htmlFor="pedidoId">Pedido Asociado</Label>
                 <Select
-                  value={formData.pedidoId}
+                  value={formData.pedidoId || ""}
                   onValueChange={(value) => setFormData({ ...formData, pedidoId: value })}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="Seleccionar pedido" />
+                    <SelectValue placeholder={loading ? "Cargando..." : "Seleccionar pedido"} />
                   </SelectTrigger>
                   <SelectContent>
                     {pedidos.map((pedido) => (
-                      <SelectItem key={pedido.id} value={pedido.id}>{`${pedido.numeroPedido} - ${pedido.cliente}`}</SelectItem>
+                      <SelectItem
+                        key={pedido.id}
+                        value={pedido.id}
+                      >{`${pedido.numero_pedido} - ${pedido.cliente_nombre}`}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -171,7 +215,9 @@ export function NuevoAlbaranForm() {
                 </SelectTrigger>
                 <SelectContent>
                   {empleados.map((emp) => (
-                    <SelectItem key={emp.id} value={emp.nombre}>{emp.nombre}</SelectItem>
+                    <SelectItem key={emp.id} value={emp.nombre}>
+                      {emp.nombre}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -217,7 +263,7 @@ export function NuevoAlbaranForm() {
                     <Label>Descripción</Label>
                     <Input
                       value={articulo.descripcion}
-                      onChange={(e) => actualizarArticulo(index, "descripcion", e.target.value)} // `descripcion` en lugar de `nombre`
+                      onChange={(e) => actualizarArticulo(index, "descripcion", e.target.value)}
                       placeholder="Descripción del artículo"
                       required
                     />

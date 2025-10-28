@@ -306,6 +306,38 @@ function PasoPrincipal({
     }
   }
 
+  const buscarCiudadPorCP = async (codigoPostal: string) => {
+    if (codigoPostal.length === 5) {
+      // Simple Spanish postal code lookup (you can expand this)
+      const cpPrefixes: { [key: string]: { ciudad: string; pais: string } } = {
+        "28": { ciudad: "Madrid", pais: "España" },
+        "08": { ciudad: "Barcelona", pais: "España" },
+        "41": { ciudad: "Sevilla", pais: "España" },
+        "46": { ciudad: "Valencia", pais: "España" },
+        "29": { ciudad: "Málaga", pais: "España" },
+        "30": { ciudad: "Murcia", pais: "España" },
+        "50": { ciudad: "Zaragoza", pais: "España" },
+        "11": { ciudad: "Cádiz", pais: "España" },
+        "03": { ciudad: "Alicante", pais: "España" },
+        "48": { ciudad: "Bilbao", pais: "España" },
+      }
+
+      const prefix = codigoPostal.substring(0, 2)
+      if (cpPrefixes[prefix]) {
+        setFormData({
+          ...formData,
+          codigoPostal,
+          ciudad: cpPrefixes[prefix].ciudad,
+          pais: cpPrefixes[prefix].pais,
+        })
+      } else {
+        setFormData({ ...formData, codigoPostal })
+      }
+    } else {
+      setFormData({ ...formData, codigoPostal })
+    }
+  }
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
       <Card>
@@ -351,7 +383,7 @@ function PasoPrincipal({
                 id="codigo-postal"
                 placeholder="28001"
                 value={formData.codigoPostal}
-                onChange={(e) => setFormData({ ...formData, codigoPostal: e.target.value })}
+                onChange={(e) => buscarCiudadPorCP(e.target.value)}
               />
             </div>
             <div className="space-y-2">
@@ -604,6 +636,7 @@ function PasoDatosContacto({ formData, setFormData }: { formData: any; setFormDa
   const [clientesFiltrados, setClientesFiltrados] = useState<Cliente[]>([])
   const [mostrarSugerencias, setMostrarSugerencias] = useState(false)
   const [clienteSeleccionado, setClienteSeleccionado] = useState<Cliente | null>(null)
+  const [mostrarCrearCliente, setMostrarCrearCliente] = useState(false)
 
   useEffect(() => {
     cargarClientes()
@@ -612,6 +645,7 @@ function PasoDatosContacto({ formData, setFormData }: { formData: any; setFormDa
   useEffect(() => {
     if (busquedaCliente.trim() === "") {
       setClientesFiltrados([])
+      setMostrarCrearCliente(false)
     } else {
       const filtrados = clientes.filter(
         (cliente) =>
@@ -620,6 +654,7 @@ function PasoDatosContacto({ formData, setFormData }: { formData: any; setFormDa
           cliente.email?.toLowerCase().includes(busquedaCliente.toLowerCase()),
       )
       setClientesFiltrados(filtrados)
+      setMostrarCrearCliente(filtrados.length === 0 && busquedaCliente.length > 2)
     }
   }, [busquedaCliente, clientes])
 
@@ -674,7 +709,7 @@ function PasoDatosContacto({ formData, setFormData }: { formData: any; setFormDa
             />
           </div>
 
-          {mostrarSugerencias && clientesFiltrados.length > 0 && (
+          {mostrarSugerencias && (clientesFiltrados.length > 0 || mostrarCrearCliente) && (
             <div className="absolute z-10 w-full mt-1 bg-background border rounded-lg shadow-lg max-h-60 overflow-y-auto">
               {clientesFiltrados.map((cliente) => (
                 <button
@@ -690,6 +725,22 @@ function PasoDatosContacto({ formData, setFormData }: { formData: any; setFormDa
                   {cliente.empresa && <p className="text-xs text-muted-foreground">{cliente.empresa}</p>}
                 </button>
               ))}
+              {mostrarCrearCliente && (
+                <button
+                  type="button"
+                  className="w-full text-left px-4 py-3 hover:bg-muted transition-colors border-t bg-primary/5"
+                  onClick={() => {
+                    window.open("/clientes/nuevo", "_blank")
+                    setMostrarSugerencias(false)
+                  }}
+                >
+                  <p className="font-medium text-primary flex items-center gap-2">
+                    <Plus className="h-4 w-4" />
+                    Crear nuevo cliente "{busquedaCliente}"
+                  </p>
+                  <p className="text-xs text-muted-foreground">Se abrirá en una nueva pestaña</p>
+                </button>
+              )}
             </div>
           )}
         </div>

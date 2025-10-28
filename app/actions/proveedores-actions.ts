@@ -1,6 +1,6 @@
 "use server"
 
-import { createServerClient, createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
+import { createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 
 export interface Proveedor {
@@ -53,7 +53,7 @@ export async function getProveedores(search?: string) {
     return { success: true, data: mockProveedores }
   }
 
-  const supabase = createServerClient()
+  const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado", data: [] }
   }
@@ -69,6 +69,7 @@ export async function getProveedores(search?: string) {
 
     if (error) throw error
 
+    console.log("[v0] Proveedores obtenidos:", data?.length || 0)
     return { success: true, data: data || [] }
   } catch (error) {
     console.error("[v0] Error obteniendo proveedores:", error)

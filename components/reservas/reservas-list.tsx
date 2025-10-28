@@ -5,9 +5,10 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { MoreHorizontal, Edit, Trash2, Eye, Calendar, MapPin, User } from "lucide-react"
+import { MoreHorizontal, Edit, Trash2, Eye, Calendar, MapPin, User, CheckCircle } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { mockDataStore } from "@/lib/mock-data-store"
+import { convertirReservaAPedido } from "@/app/actions/pedidos-actions"
 
 const statusColors = {
   pendiente: "bg-yellow-100 text-yellow-800",
@@ -20,6 +21,7 @@ const statusColors = {
 export function ReservasList() {
   const router = useRouter()
   const [reservas, setReservas] = useState(mockDataStore.getReservas())
+  const [convirtiendo, setConvirtiendo] = useState<string | null>(null)
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -43,6 +45,22 @@ export function ReservasList() {
       if (reserva) {
         mockDataStore.updateReserva(id, { ...reserva, estado: "cancelado" })
         setReservas(mockDataStore.getReservas())
+      }
+    }
+  }
+
+  const handleConvertirAPedido = async (id: string) => {
+    if (confirm("¿Desea convertir esta reserva en un pedido confirmado?")) {
+      setConvirtiendo(id)
+      const resultado = await convertirReservaAPedido(id)
+      setConvirtiendo(null)
+
+      if (resultado.success) {
+        alert("Reserva convertida a pedido confirmado exitosamente")
+        setReservas(mockDataStore.getReservas())
+        router.refresh()
+      } else {
+        alert("Error al convertir reserva: " + resultado.error)
       }
     }
   }
@@ -87,6 +105,12 @@ export function ReservasList() {
                         <Edit className="mr-2 h-4 w-4" />
                         Editar
                       </DropdownMenuItem>
+                      {reserva.estado === "pendiente" && (
+                        <DropdownMenuItem onClick={() => handleConvertirAPedido(reserva.id)}>
+                          <CheckCircle className="mr-2 h-4 w-4" />
+                          Convertir a Pedido
+                        </DropdownMenuItem>
+                      )}
                       <DropdownMenuItem className="text-destructive" onClick={() => handleCancelar(reserva.id)}>
                         <Trash2 className="mr-2 h-4 w-4" />
                         Cancelar
@@ -141,6 +165,23 @@ export function ReservasList() {
                   >
                     Contactar Cliente
                   </Button>
+                  {reserva.estado === "pendiente" && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => handleConvertirAPedido(reserva.id)}
+                      disabled={convirtiendo === reserva.id}
+                    >
+                      {convirtiendo === reserva.id ? (
+                        "Convirtiendo..."
+                      ) : (
+                        <>
+                          <CheckCircle className="w-4 h-4 mr-2" />
+                          Convertir a Pedido
+                        </>
+                      )}
+                    </Button>
+                  )}
                   <Button size="sm" onClick={() => handleVerDetalles(reserva.id)}>
                     Ver Detalles
                   </Button>

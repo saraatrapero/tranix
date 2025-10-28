@@ -16,16 +16,27 @@ export default function ClientesPage() {
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState("")
 
-  useEffect(() => {
-    const cargarClientes = async () => {
-      setLoading(true)
-      const result = await getClientes()
-      if (result.success) {
-        setClientes(result.data)
-      }
-      setLoading(false)
+  const cargarClientes = async () => {
+    setLoading(true)
+    const result = await getClientes()
+    if (result.success) {
+      console.log("[v0] Clientes cargados:", result.data.length)
+      setClientes(result.data)
     }
+    setLoading(false)
+  }
+
+  useEffect(() => {
     cargarClientes()
+  }, [])
+
+  useEffect(() => {
+    const handleFocus = () => {
+      console.log("[v0] Page focused, refreshing clientes")
+      cargarClientes()
+    }
+    window.addEventListener("focus", handleFocus)
+    return () => window.removeEventListener("focus", handleFocus)
   }, [])
 
   const clientesFiltrados = clientes.filter((cliente) => {
@@ -167,10 +178,10 @@ export default function ClientesPage() {
                             <Phone className="h-4 w-4" />
                             {cliente.telefono}
                           </div>
-                          {cliente.direccion && (
+                          {(cliente.calle || cliente.ciudad) && (
                             <div className="flex items-center gap-2">
                               <MapPin className="h-4 w-4" />
-                              {cliente.direccion}
+                              {[cliente.calle, cliente.codigo_postal, cliente.ciudad].filter(Boolean).join(", ")}
                             </div>
                           )}
                         </div>
