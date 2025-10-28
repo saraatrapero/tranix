@@ -3,6 +3,7 @@
 import { createServerClient, createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
 import { mockStore } from "@/lib/mock-data-store"
 import { revalidatePath } from "next/cache"
+import { crearAlbaranesPedido } from "./albaranes-actions"
 
 export async function getPedidos(filters?: {
   estado?: string
@@ -216,8 +217,15 @@ export async function createPedido(formData: {
     }
 
     console.log("[v0] Pedido creado exitosamente:", pedido)
+    
+    // Crear automáticamente los albaranes de entrega y recogida
+    if (shouldUseSupabase()) {
+      await crearAlbaranesPedido(pedido.id, pedido)
+    }
+    
     revalidatePath("/pedidos")
     revalidatePath("/reservas")
+    revalidatePath("/facturacion")
     return { success: true, data: pedido }
   } catch (error) {
     console.error("[v0] Error creando pedido:", error)

@@ -6,11 +6,14 @@ export interface Albaran {
   id: string
   numero_albaran: string
   pedido_id: string
+  tipo: "entrega" | "recogida"
   fecha_emision: string
   fecha_entrega: string | null
   estado: string
   observaciones: string | null
   firma_cliente: string | null
+  direccion_entrega: string
+  responsable_entrega: string | null
   cliente: {
     id: string
     nombre: string
@@ -124,6 +127,7 @@ export async function updateAlbaranFirma(
 export async function createAlbaran(formData: {
   numero_albaran: string
   pedido_id: string
+  tipo: "entrega" | "recogida"
   fecha_emision: string
   fecha_entrega: string
   direccion_entrega: string
@@ -143,11 +147,23 @@ export async function createAlbaran(formData: {
       return { success: false, error: "ID de pedido inválido" }
     }
 
+    // Validar tipo
+    if (!["entrega", "recogida"].includes(formData.tipo)) {
+      return { success: false, error: "Tipo de albarán inválido. Debe ser 'entrega' o 'recogida'" }
+    }
+
     const { data, error } = await supabase
       .from("albaranes")
       .insert([
         {
-          ...formData,
+          numero_albaran: formData.numero_albaran,
+          pedido_id: formData.pedido_id,
+          tipo: formData.tipo,
+          fecha_emision: formData.fecha_emision,
+          fecha_entrega: formData.fecha_entrega,
+          direccion_entrega: formData.direccion_entrega,
+          responsable_entrega: formData.responsable_entrega,
+          observaciones: formData.observaciones,
           estado: formData.estado || "pendiente",
         },
       ])
@@ -164,6 +180,105 @@ export async function createAlbaran(formData: {
   } catch (error: any) {
     console.error("[v0] Error creando albarán:", error.message || error)
     return { success: false, error: error.message || "Error al crear albarán" }
+  }
+}
+
+// Obtener albaranes de un pedido específico
+export async function getAlbaranesByPedido(pedidoId: string): Promise<any[]> {
+  const supabase = createAdminClient()
+  if (!supabase) {
+    return []
+  }
+
+  const { data: albaranesData, error: albaranesError } = await supabase
+    .from("albaranes")
+    .select("*")
+    .eq("pedido_id", pedidoId)
+    .order("tipo", { ascending: true }) // entrega antes que recogida
+
+  if (albaranesError) {
+    console.error("[v0] Error al obtener albaranes del pedido:", albaranesError)
+    return []
+  }
+
+  return albaranesData || []
+}
+
+// Crear albaranes de entrega y recogida para un pedido
+export async function crearAlbaranesPedido(pedidoId: string, pedidoData: any) {
+  const supabase = createAdminClient()
+  if (!supabase) {
+    return { success: false, error: "Supabase no configurado" }
+  }
+
+  try {
+    // Obtener contador para generar números consecutivos
+    const { count } = await supabase.from("albaranes").select("*", { count: "exact", head: true })
+    const baseContador = (count || 0) + 1
+
+    const year = new Date().getFullYear()
+    const numeroEntrega = `ALB-${year}-${String(baseContador).padStart(4, "0")}`
+    const numeroRecogida = `ALB-${year}-${String(baseContador + 1).padStart(4, "0")}`
+
+    const direccion = `${pedidoData.calle || ""}, ${pedidoData.codigo_postal || ""} ${pedidoData.ciudad || ""}`.trim()
+
+    // Crear albarán de entrega
+    const { data: albaranEntrega, error: errorEntrega } = await supabase
+      .from("albaranes")
+      .insert([
+        {
+          numero_albaran: numeroEntrega,
+          pedido_id: pedidoId,
+          tipo: "entrega",
+          fecha_emision: new Date().toISOString().split("T")[0],
+          fecha_entrega: pedidoData.fecha_inicio || pedidoData.fecha_entrega,
+          direccion_entrega: direccion,
+          estado: "pendiente",
+        },
+      ])
+      .select()
+      .single()
+
+    if (errorEntrega) {
+      console.error("[v0] Error creando albarán de entrega:", errorEntrega)
+      throw errorEntrega
+    }
+
+    // Crear albarán de recogida
+    const { data: albaranRecogida, error: errorRecogida } = await supabase
+      .from("albaranes")
+      .insert([
+        {
+          numero_albaran: numeroRecogida,
+          pedido_id: pedidoId,
+          tipo: "recogida",
+          fecha_emision: new Date().toISOString().split("T")[0],
+          fecha_entrega: pedidoData.fecha_fin || pedidoData.fecha_devolucion,
+          direccion_entrega: direccion,
+          estado: "pendiente",
+        },
+      ])
+      .select()
+      .single()
+
+    if (errorRecogida) {
+      console.error("[v0] Error creando albarán de recogida:", errorRecogida)
+      // Intentar eliminar el de entrega para mantener consistencia
+      await supabase.from("albaranes").delete().eq("id", albaranEntrega.id)
+      throw errorRecogida
+    }
+
+    console.log("[v0] Albaranes creados exitosamente")
+    return {
+      success: true,
+      data: {
+        entrega: albaranEntrega,
+        recogida: albaranRecogida,
+      },
+    }
+  } catch (error: any) {
+    console.error("[v0] Error creando albaranes del pedido:", error.message || error)
+    return { success: false, error: error.message || "Error al crear albaranes" }
   }
 }
 

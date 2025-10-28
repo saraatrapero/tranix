@@ -20,6 +20,7 @@ export function NuevoAlbaranForm() {
   const [formData, setFormData] = useState({
     numeroAlbaran: `ALB-2025-${String(Math.floor(Math.random() * 1000)).padStart(4, "0")}`,
     pedidoId: null as string | null,
+    tipo: "entrega" as "entrega" | "recogida",
     fechaEmision: new Date().toISOString().split("T")[0],
     fechaEntrega: "",
     direccionEntrega: "",
@@ -94,6 +95,7 @@ export function NuevoAlbaranForm() {
       const result = await createAlbaran({
         numero_albaran: formData.numeroAlbaran,
         pedido_id: formData.pedidoId,
+        tipo: formData.tipo,
         fecha_emision: formData.fechaEmision,
         fecha_entrega: formData.fechaEntrega,
         direccion_entrega: formData.direccionEntrega,
@@ -126,8 +128,8 @@ export function NuevoAlbaranForm() {
             </Button>
           </Link>
           <div>
-            <h1 className="text-3xl font-bold">Nuevo Albarán de Entrega</h1>
-            <p className="text-muted-foreground mt-1">Crear un nuevo albarán de entrega</p>
+            <h1 className="text-3xl font-bold">Nuevo Albarán</h1>
+            <p className="text-muted-foreground mt-1">Crear un nuevo albarán de entrega o recogida</p>
           </div>
         </div>
       </div>
@@ -149,6 +151,21 @@ export function NuevoAlbaranForm() {
                 />
               </div>
               <div>
+                <Label htmlFor="tipo">Tipo de Albarán</Label>
+                <Select value={formData.tipo} onValueChange={(value: "entrega" | "recogida") => setFormData({ ...formData, tipo: value })}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Seleccionar tipo" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="entrega">Entrega</SelectItem>
+                    <SelectItem value="recogida">Recogida</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
                 <Label htmlFor="pedidoId">Pedido Asociado</Label>
                 <Select
                   value={formData.pedidoId || ""}
@@ -167,9 +184,6 @@ export function NuevoAlbaranForm() {
                   </SelectContent>
                 </Select>
               </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <Label htmlFor="fechaEmision">Fecha de Emisión</Label>
                 <Input
@@ -180,8 +194,10 @@ export function NuevoAlbaranForm() {
                   required
                 />
               </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <Label htmlFor="fechaEntrega">Fecha de Entrega Prevista</Label>
+                <Label htmlFor="fechaEntrega">Fecha de Entrega/Recogida Prevista</Label>
                 <Input
                   id="fechaEntrega"
                   type="date"

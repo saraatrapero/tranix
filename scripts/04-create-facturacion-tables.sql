@@ -3,6 +3,7 @@ CREATE TABLE IF NOT EXISTS albaranes (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   numero_albaran VARCHAR(50) UNIQUE NOT NULL,
   pedido_id UUID REFERENCES pedidos(id) ON DELETE CASCADE,
+  tipo VARCHAR(20) NOT NULL DEFAULT 'entrega', -- 'entrega' o 'recogida'
   fecha_emision DATE NOT NULL DEFAULT CURRENT_DATE,
   fecha_entrega DATE,
   estado VARCHAR(50) NOT NULL DEFAULT 'pendiente', -- pendiente, entregado, facturado
