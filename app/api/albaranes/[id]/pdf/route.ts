@@ -9,7 +9,7 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
   // 1) Cargar detalle
   const { data: albaran, error: albError } = await supabase
     .from("albaranes")
-    .select("*, pedido:pedido_id (*)")
+    .select("*, pedido:pedidos (*)")
     .eq("id", albaranId)
     .single()
 

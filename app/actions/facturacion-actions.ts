@@ -24,7 +24,7 @@ export async function crearFacturaParaCliente(clienteId: string) {
     // 1) Obtener albaranes del cliente no facturados y entregados/recogidos
     const { data: albaranes, error: albaranesError } = await supabase
       .from("albaranes")
-      .select("*, pedidos:pedido_id (cliente_id, calle, ciudad, codigo_postal)")
+      .select("*, pedido:pedidos (cliente_id, calle, ciudad, codigo_postal)")
       .in(
         "pedido_id",
         (
@@ -191,7 +191,7 @@ export async function getAlbaranDetalle(albaranId: string) {
   try {
     const { data: albaran, error: albaranError } = await supabase
       .from("albaranes")
-      .select("*, pedido:pedido_id (*)")
+      .select("*, pedido:pedidos (*)")
       .eq("id", albaranId)
       .single()
     if (albaranError) throw albaranError
