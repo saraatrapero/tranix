@@ -1,6 +1,6 @@
+"use client"
+
 import { Sidebar } from "@/components/sidebar"
-import { DashboardHeader } from "@/components/dashboard-header"
-import { ConfiguracionTabs } from "@/components/configuracion/configuracion-tabs"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { DepartamentoCombobox } from "@/components/configuracion/departamento-combobox"
 import { getDepartamentos, updateDepartamento, deleteDepartamento } from "@/app/actions/configuracion-actions"
@@ -48,7 +48,6 @@ export default function ConfiguracionPage() {
     <div className="flex min-h-screen bg-background">
       <Sidebar />
       <div className="flex-1 flex flex-col">
-        <DashboardHeader />
         <main className="flex-1 p-6 space-y-6">
           <div>
             <h1 className="text-3xl font-bold text-foreground">Configuración</h1>
