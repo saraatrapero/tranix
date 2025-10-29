@@ -270,21 +270,13 @@ export function AlbaranesList() {
 
 function AlbaranDetalleCard({ detalle }: { detalle: any }) {
   const [qrDataUrl, setQrDataUrl] = useState<string>("")
-  
-  if (!detalle) {
-    return <div className="text-sm text-muted-foreground">Cargando detalle…</div>
-  }
-  const albaran = detalle
-  const pedido = detalle.pedido
-  const cliente = detalle.cliente
-  const items = detalle.items || []
 
   useEffect(() => {
     async function genQR() {
-      if (albaran?.firma_cliente) return
+      if (!detalle || detalle.firma_cliente) return
       try {
         const QRCode = (await import("qrcode")).default
-        const signUrl = `${window.location.origin}/facturacion/albaran/firmar/${albaran.id}`
+        const signUrl = `${window.location.origin}/facturacion/albaran/firmar/${detalle.id}`
         const dataUrl = await QRCode.toDataURL(signUrl, { width: 200, margin: 1 })
         setQrDataUrl(dataUrl)
       } catch (e) {
@@ -292,7 +284,16 @@ function AlbaranDetalleCard({ detalle }: { detalle: any }) {
       }
     }
     genQR()
-  }, [albaran?.id, albaran?.firma_cliente])
+  }, [detalle?.id, detalle?.firma_cliente])
+
+  if (!detalle) {
+    return <div className="text-sm text-muted-foreground">Cargando detalle…</div>
+  }
+
+  const albaran = detalle
+  const pedido = detalle.pedido
+  const cliente = detalle.cliente
+  const items = detalle.items || []
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
