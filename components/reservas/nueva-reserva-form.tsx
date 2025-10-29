@@ -224,7 +224,7 @@ export function NuevaReservaForm() {
               <ArrowRight className="w-4 h-4 ml-2" />
             </Button>
           ) : (
-            <Button onClick={crearReserva}>Crear Reserva</Button>
+            <Button onClick={crearReserva}>Crear Pedido</Button>
           )}
         </div>
       </div>
@@ -724,12 +724,15 @@ function PasoDatosContacto({ formData, setFormData }: { formData: any; setFormDa
       setClientesFiltrados([])
       setMostrarCrearCliente(false)
     } else {
-      const filtrados = clientes.filter(
-        (cliente) =>
-          cliente.nombre?.toLowerCase().includes(busquedaCliente.toLowerCase()) ||
-          cliente.apellido?.toLowerCase().includes(busquedaCliente.toLowerCase()) ||
-          cliente.email?.toLowerCase().includes(busquedaCliente.toLowerCase()),
-      )
+      const term = busquedaCliente.toLowerCase()
+      const filtrados = clientes.filter((cliente) => {
+        const ape = (cliente.apellido || cliente.apellidos || "").toLowerCase()
+        return (
+          cliente.nombre?.toLowerCase().includes(term) ||
+          ape.includes(term) ||
+          cliente.email?.toLowerCase().includes(term)
+        )
+      })
       setClientesFiltrados(filtrados)
       setMostrarCrearCliente(filtrados.length === 0 && busquedaCliente.length > 2)
     }
@@ -744,18 +747,18 @@ function PasoDatosContacto({ formData, setFormData }: { formData: any; setFormDa
 
   const seleccionarCliente = (cliente: Cliente) => {
     setClienteSeleccionado(cliente)
-    setBusquedaCliente(`${cliente.nombre} ${cliente.apellidos || ""}`)
+    setBusquedaCliente(`${cliente.nombre} ${(cliente as any).apellidos || cliente.apellido || ""}`)
     setMostrarSugerencias(false)
 
     setFormData({
       ...formData,
       clienteId: cliente.id,
       nombre: cliente.nombre,
-      apellido: cliente.apellidos || "",
+      apellido: (cliente as any).apellidos || cliente.apellido || "",
       email: cliente.email,
       telefono: cliente.telefono || "",
       empresa: cliente.empresa || "",
-      idFiscal: cliente.id_fiscal || "",
+      idFiscal: (cliente as any).id_fiscal || (cliente as any).nif || "",
       calle: cliente.calle || "",
       ciudad: cliente.ciudad || "",
       codigoPostal: cliente.codigo_postal || "",
@@ -845,12 +848,33 @@ function PasoDatosContacto({ formData, setFormData }: { formData: any; setFormDa
                   onClick={() => seleccionarCliente(cliente)}
                 >
                   <p className="font-medium">
-                    {cliente.nombre} {cliente.apellidos || ""}
+                    {cliente.nombre} {(cliente as any).apellidos || cliente.apellido || ""}
                   </p>
                   <p className="text-sm text-muted-foreground">{cliente.email}</p>
                   {cliente.empresa && <p className="text-xs text-muted-foreground">{cliente.empresa}</p>}
                 </button>
               ))}
+              {!mostrarCrearCliente && (
+                <div className="p-3 border-t bg-background/70">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="w-full justify-start"
+                    onClick={() => {
+                      // Prefill nombre/apellidos simples a partir de la búsqueda
+                      const partes = busquedaCliente.trim().split(" ")
+                      setNuevoCliente((prev: any) => ({
+                        ...prev,
+                        nombre: partes[0] || prev.nombre,
+                        apellidos: partes.slice(1).join(" ") || prev.apellidos,
+                      }))
+                      setMostrarCrearCliente(true)
+                    }}
+                  >
+                    <Plus className="h-4 w-4 mr-2" /> Crear nuevo cliente
+                  </Button>
+                </div>
+              )}
               {mostrarCrearCliente && (
                 <div className="p-4 space-y-3 border-t bg-primary/5">
                   <p className="font-medium text-primary flex items-center gap-2">

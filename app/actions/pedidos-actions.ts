@@ -201,7 +201,6 @@ export async function createPedido(formData: {
       const itemsPedido = articulos.map((art) => ({
         pedido_id: pedido.id,
         articulo_id: art.articulo_id,
-        articulo_nombre: art.nombre,
         cantidad: art.cantidad,
         precio_unitario: art.precio_unitario,
         subtotal: art.cantidad * art.precio_unitario * dias,
