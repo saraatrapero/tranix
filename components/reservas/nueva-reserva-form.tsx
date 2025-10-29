@@ -11,7 +11,7 @@ import { Separator } from "@/components/ui/separator"
 import { Badge } from "@/components/ui/badge"
 import { MapPin, User, Package, CreditCard, ArrowRight, ArrowLeft, Check, Search, X, Plus, Minus } from "lucide-react"
 import { getArticulos } from "@/app/actions/articulos-actions"
-import { getClientes } from "@/app/actions/clientes-actions"
+import { getClientes, createCliente } from "@/app/actions/clientes-actions"
 import { createPedido } from "@/app/actions/pedidos-actions"
 import { useRouter } from "next/navigation"
 
@@ -637,9 +637,32 @@ function PasoDatosContacto({ formData, setFormData }: { formData: any; setFormDa
   const [mostrarSugerencias, setMostrarSugerencias] = useState(false)
   const [clienteSeleccionado, setClienteSeleccionado] = useState<Cliente | null>(null)
   const [mostrarCrearCliente, setMostrarCrearCliente] = useState(false)
+  const [creando, setCreando] = useState(false)
+  const [nuevoCliente, setNuevoCliente] = useState({
+    nombre: "",
+    apellidos: "",
+    email: "",
+    telefono: "",
+    empresa: "",
+    nif: "",
+    calle: "",
+    codigo_postal: "",
+    ciudad: "",
+    pais: "España",
+  })
 
   useEffect(() => {
     cargarClientes()
+    // Si el usuario crea el cliente en otra pestaña, refrescamos al volver el foco
+    const onFocus = () => cargarClientes()
+    if (typeof window !== "undefined") {
+      window.addEventListener("focus", onFocus)
+    }
+    return () => {
+      if (typeof window !== "undefined") {
+        window.removeEventListener("focus", onFocus)
+      }
+    }
   }, [])
 
   useEffect(() => {
@@ -686,6 +709,55 @@ function PasoDatosContacto({ formData, setFormData }: { formData: any; setFormDa
     })
   }
 
+  const crearClienteInline = async () => {
+    if (!nuevoCliente.nombre || !nuevoCliente.email || !nuevoCliente.telefono) {
+      alert("Nombre, email y teléfono son obligatorios")
+      return
+    }
+    setCreando(true)
+    try {
+      const res = await createCliente({
+        nombre: nuevoCliente.nombre,
+        apellidos: nuevoCliente.apellidos,
+        email: nuevoCliente.email,
+        telefono: nuevoCliente.telefono,
+        empresa: nuevoCliente.empresa,
+        nif: nuevoCliente.nif,
+        calle: nuevoCliente.calle,
+        codigo_postal: nuevoCliente.codigo_postal,
+        ciudad: nuevoCliente.ciudad,
+        pais: nuevoCliente.pais,
+      })
+      if (res.success && res.data) {
+        // Normalizar para nuestro tipo Cliente (apellidos -> apellido)
+        const creado: Cliente = {
+          id: res.data.id,
+          nombre: res.data.nombre,
+          apellido: res.data.apellidos || "",
+          email: res.data.email,
+          telefono: res.data.telefono || "",
+          empresa: res.data.empresa || "",
+          id_fiscal: res.data.nif || "",
+          calle: res.data.calle || "",
+          ciudad: res.data.ciudad || "",
+          codigo_postal: res.data.codigo_postal || "",
+          pais: res.data.pais || "España",
+        }
+        await cargarClientes()
+        seleccionarCliente(creado)
+        setMostrarCrearCliente(false)
+        setBusquedaCliente("")
+      } else {
+        alert(res.error || "No se pudo crear el cliente")
+      }
+    } catch (e) {
+      console.error(e)
+      alert("Error al crear el cliente")
+    } finally {
+      setCreando(false)
+    }
+  }
+
   return (
     <Card>
       <CardHeader>
@@ -726,20 +798,27 @@ function PasoDatosContacto({ formData, setFormData }: { formData: any; setFormDa
                 </button>
               ))}
               {mostrarCrearCliente && (
-                <button
-                  type="button"
-                  className="w-full text-left px-4 py-3 hover:bg-muted transition-colors border-t bg-primary/5"
-                  onClick={() => {
-                    window.open("/clientes/nuevo", "_blank")
-                    setMostrarSugerencias(false)
-                  }}
-                >
+                <div className="p-4 space-y-3 border-t bg-primary/5">
                   <p className="font-medium text-primary flex items-center gap-2">
-                    <Plus className="h-4 w-4" />
-                    Crear nuevo cliente "{busquedaCliente}"
+                    <Plus className="h-4 w-4" /> Crear nuevo cliente
                   </p>
-                  <p className="text-xs text-muted-foreground">Se abrirá en una nueva pestaña</p>
-                </button>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <Input placeholder="Nombre*" value={nuevoCliente.nombre} onChange={(e) => setNuevoCliente({ ...nuevoCliente, nombre: e.target.value })} />
+                    <Input placeholder="Apellidos" value={nuevoCliente.apellidos} onChange={(e) => setNuevoCliente({ ...nuevoCliente, apellidos: e.target.value })} />
+                    <Input placeholder="Email*" type="email" value={nuevoCliente.email} onChange={(e) => setNuevoCliente({ ...nuevoCliente, email: e.target.value })} />
+                    <Input placeholder="Teléfono*" value={nuevoCliente.telefono} onChange={(e) => setNuevoCliente({ ...nuevoCliente, telefono: e.target.value })} />
+                    <Input placeholder="Empresa" value={nuevoCliente.empresa} onChange={(e) => setNuevoCliente({ ...nuevoCliente, empresa: e.target.value })} />
+                    <Input placeholder="NIF/CIF" value={nuevoCliente.nif} onChange={(e) => setNuevoCliente({ ...nuevoCliente, nif: e.target.value })} />
+                    <Input placeholder="Calle" value={nuevoCliente.calle} onChange={(e) => setNuevoCliente({ ...nuevoCliente, calle: e.target.value })} />
+                    <Input placeholder="Código Postal" value={nuevoCliente.codigo_postal} onChange={(e) => setNuevoCliente({ ...nuevoCliente, codigo_postal: e.target.value })} />
+                    <Input placeholder="Ciudad" value={nuevoCliente.ciudad} onChange={(e) => setNuevoCliente({ ...nuevoCliente, ciudad: e.target.value })} />
+                    <Input placeholder="País" value={nuevoCliente.pais} onChange={(e) => setNuevoCliente({ ...nuevoCliente, pais: e.target.value })} />
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <Button type="button" variant="outline" onClick={() => setMostrarCrearCliente(false)}>Cancelar</Button>
+                    <Button type="button" onClick={crearClienteInline} disabled={creando}>{creando ? "Creando..." : "Crear y seleccionar"}</Button>
+                  </div>
+                </div>
               )}
             </div>
           )}
