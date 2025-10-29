@@ -142,6 +142,37 @@ export default function NuevoProveedorPage() {
                     />
                   </div>
 
+                  {/* Campos autocompletados visibles */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="direccion-field">Dirección</Label>
+                      <Input
+                        id="direccion-field"
+                        placeholder="Calle"
+                        value={formData.direccion || ""}
+                        onChange={(e) => handleChange("direccion", e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="codigo-postal">Código Postal</Label>
+                      <Input
+                        id="codigo-postal"
+                        placeholder="CP"
+                        value={formData.codigo_postal || ""}
+                        onChange={(e) => handleChange("codigo_postal", e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="ciudad">Ciudad</Label>
+                      <Input
+                        id="ciudad"
+                        placeholder="Ciudad"
+                        value={formData.ciudad || ""}
+                        onChange={(e) => handleChange("ciudad", e.target.value)}
+                      />
+                    </div>
+                  </div>
+
                   <div className="space-y-2">
                     <Label htmlFor="notas">Notas</Label>
                     <Textarea

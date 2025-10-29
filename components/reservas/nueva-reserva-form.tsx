@@ -383,6 +383,37 @@ function PasoPrincipal({
               placeholder="Buscar dirección..."
             />
           </div>
+
+          {/* Campos autocompletados visibles */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="calle-evento">Calle</Label>
+              <Input
+                id="calle-evento"
+                placeholder="Calle"
+                value={formData.calle || ""}
+                onChange={(e) => setFormData({ ...formData, calle: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="cp-evento">Código Postal</Label>
+              <Input
+                id="cp-evento"
+                placeholder="CP"
+                value={formData.codigoPostal || ""}
+                onChange={(e) => setFormData({ ...formData, codigoPostal: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="ciudad-evento">Ciudad</Label>
+              <Input
+                id="ciudad-evento"
+                placeholder="Ciudad"
+                value={formData.ciudad || ""}
+                onChange={(e) => setFormData({ ...formData, ciudad: e.target.value })}
+              />
+            </div>
+          </div>
         </CardContent>
       </Card>
 

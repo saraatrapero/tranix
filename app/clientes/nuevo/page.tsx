@@ -211,6 +211,37 @@ export default function NuevoClientePage() {
                       placeholder="Buscar dirección..."
                     />
                   </div>
+
+                  {/* Campos autocompletados visibles */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="calle">Calle</Label>
+                      <Input
+                        id="calle"
+                        placeholder="Calle"
+                        value={formData.calle || ""}
+                        onChange={(e) => setFormData({ ...formData, calle: e.target.value })}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="codigo_postal">Código Postal</Label>
+                      <Input
+                        id="codigo_postal"
+                        placeholder="CP"
+                        value={formData.codigo_postal || ""}
+                        onChange={(e) => setFormData({ ...formData, codigo_postal: e.target.value })}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="ciudad">Ciudad</Label>
+                      <Input
+                        id="ciudad"
+                        placeholder="Ciudad"
+                        value={formData.ciudad || ""}
+                        onChange={(e) => setFormData({ ...formData, ciudad: e.target.value })}
+                      />
+                    </div>
+                  </div>
                 </CardContent>
               </Card>
             </div>
