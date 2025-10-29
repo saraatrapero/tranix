@@ -1,9 +1,10 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Loader2 } from "lucide-react"
+import { Loader2, MapPin } from "lucide-react"
+import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command"
 
 interface DireccionData {
   calle: string
@@ -18,122 +19,226 @@ interface DireccionAutocompleteProps {
   disabled?: boolean
 }
 
+interface NominatimResult {
+  display_name: string
+  address: {
+    road?: string
+    house_number?: string
+    postcode?: string
+    city?: string
+    town?: string
+    village?: string
+    municipality?: string
+    state?: string
+    province?: string
+  }
+}
+
 export function DireccionAutocomplete({ value, onChange, disabled }: DireccionAutocompleteProps) {
   const [loading, setLoading] = useState(false)
-  const [cpError, setCpError] = useState<string | null>(null)
+  const [searchResults, setSearchResults] = useState<NominatimResult[]>([])
+  const [showSuggestions, setShowSuggestions] = useState(false)
+  const [cpLoading, setCpLoading] = useState(false)
+  const wrapperRef = useRef<HTMLDivElement>(null)
 
-  // Cuando cambia el código postal, buscar municipio y provincia
+  // Cerrar sugerencias al hacer clic fuera
   useEffect(() => {
-    const cp = value.codigoPostal?.trim()
+    function handleClickOutside(event: MouseEvent) {
+      if (wrapperRef.current && !wrapperRef.current.contains(event.target as Node)) {
+        setShowSuggestions(false)
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside)
+    return () => document.removeEventListener("mousedown", handleClickOutside)
+  }, [])
+
+  // Buscar direcciones mientras escribes la calle
+  useEffect(() => {
+    const searchQuery = value.calle?.trim()
     
-    if (!cp || cp.length !== 5) {
-      setCpError(null)
+    if (!searchQuery || searchQuery.length < 3) {
+      setSearchResults([])
       return
     }
 
-    const buscarDireccion = async () => {
+    const buscarDirecciones = async () => {
       setLoading(true)
-      setCpError(null)
-
       try {
-        // API de códigos postales de España (gratuita)
-        const response = await fetch(`https://api.zippopotam.us/es/${cp}`)
+        // Nominatim API de OpenStreetMap (gratuita)
+        const query = encodeURIComponent(`${searchQuery}, España`)
+        const response = await fetch(
+          `https://nominatim.openstreetmap.org/search?q=${query}&format=json&addressdetails=1&countrycodes=es&limit=5`,
+          {
+            headers: {
+              'User-Agent': 'TranixApp/1.0' // Requerido por Nominatim
+            }
+          }
+        )
         
-        if (!response.ok) {
-          throw new Error("Código postal no encontrado")
-        }
-
-        const data = await response.json()
-        
-        if (data.places && data.places.length > 0) {
-          const place = data.places[0]
-          
-          onChange({
-            ...value,
-            municipio: place["place name"] || "",
-            provincia: place.state || "",
-          })
-        } else {
-          setCpError("No se encontró información para este CP")
+        if (response.ok) {
+          const data: NominatimResult[] = await response.json()
+          setSearchResults(data)
+          setShowSuggestions(data.length > 0)
         }
       } catch (error) {
-        console.error("Error buscando CP:", error)
-        setCpError("Error al buscar código postal")
+        console.error("Error buscando direcciones:", error)
       } finally {
         setLoading(false)
       }
     }
 
+    // Debounce de 800ms
+    const timeoutId = setTimeout(buscarDirecciones, 800)
+    
+    return () => clearTimeout(timeoutId)
+  }, [value.calle])
+
+  // Buscar por código postal
+  useEffect(() => {
+    const cp = value.codigoPostal?.trim()
+    
+    if (!cp || cp.length !== 5) {
+      return
+    }
+
+    const buscarPorCP = async () => {
+      setCpLoading(true)
+      try {
+        // API de códigos postales de España
+        const response = await fetch(`https://api.zippopotam.us/es/${cp}`)
+        
+        if (response.ok) {
+          const data = await response.json()
+          
+          if (data.places && data.places.length > 0) {
+            const place = data.places[0]
+            onChange({
+              ...value,
+              municipio: place["place name"] || value.municipio,
+              provincia: place.state || value.provincia,
+            })
+          }
+        }
+      } catch (error) {
+        console.error("Error buscando CP:", error)
+      } finally {
+        setCpLoading(false)
+      }
+    }
+
     // Debounce de 500ms
-    const timeoutId = setTimeout(buscarDireccion, 500)
+    const timeoutId = setTimeout(buscarPorCP, 500)
     
     return () => clearTimeout(timeoutId)
   }, [value.codigoPostal])
 
-  return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-4">
-        <div className="col-span-2">
-          <Label htmlFor="calle">Calle / Dirección</Label>
-          <Input
-            id="calle"
-            value={value.calle}
-            onChange={(e) => onChange({ ...value, calle: e.target.value })}
-            placeholder="Calle Principal, 123"
-            disabled={disabled}
-          />
-        </div>
+  const seleccionarDireccion = (result: NominatimResult) => {
+    const addr = result.address
+    
+    onChange({
+      calle: [addr.road, addr.house_number].filter(Boolean).join(" ") || result.display_name.split(",")[0],
+      codigoPostal: addr.postcode || value.codigoPostal,
+      municipio: addr.city || addr.town || addr.village || addr.municipality || value.municipio,
+      provincia: addr.state || addr.province || value.provincia,
+    })
+    
+    setShowSuggestions(false)
+    setSearchResults([])
+  }
 
+  return (
+    <div className="space-y-4" ref={wrapperRef}>
+      <div className="grid grid-cols-1 gap-4">
         <div>
-          <Label htmlFor="codigoPostal">Código Postal</Label>
+          <Label htmlFor="calle">Dirección</Label>
           <div className="relative">
             <Input
-              id="codigoPostal"
-              value={value.codigoPostal}
+              id="calle"
+              value={value.calle}
               onChange={(e) => {
-                const cp = e.target.value.replace(/\D/g, "").slice(0, 5)
-                onChange({ ...value, codigoPostal: cp })
+                onChange({ ...value, calle: e.target.value })
+                setShowSuggestions(true)
               }}
-              placeholder="28001"
-              maxLength={5}
+              placeholder="Escribe una dirección..."
               disabled={disabled}
+              autoComplete="off"
             />
             {loading && (
               <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-muted-foreground" />
             )}
           </div>
-          {cpError && (
-            <p className="text-xs text-destructive mt-1">{cpError}</p>
+          
+          {/* Sugerencias de direcciones */}
+          {showSuggestions && searchResults.length > 0 && (
+            <div className="relative">
+              <Command className="absolute top-1 left-0 right-0 z-50 border rounded-md shadow-lg bg-popover">
+                <CommandList>
+                  <CommandEmpty>No se encontraron resultados</CommandEmpty>
+                  <CommandGroup>
+                    {searchResults.map((result, idx) => (
+                      <CommandItem
+                        key={idx}
+                        onSelect={() => seleccionarDireccion(result)}
+                        className="cursor-pointer"
+                      >
+                        <MapPin className="mr-2 h-4 w-4" />
+                        <span className="text-sm">{result.display_name}</span>
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                </CommandList>
+              </Command>
+            </div>
           )}
         </div>
 
-        <div>
-          <Label htmlFor="municipio">Municipio</Label>
-          <Input
-            id="municipio"
-            value={value.municipio}
-            onChange={(e) => onChange({ ...value, municipio: e.target.value })}
-            placeholder="Madrid"
-            disabled={disabled}
-            className="bg-muted/50"
-          />
-        </div>
+        <div className="grid grid-cols-3 gap-4">
+          <div>
+            <Label htmlFor="codigoPostal">Código Postal</Label>
+            <div className="relative">
+              <Input
+                id="codigoPostal"
+                value={value.codigoPostal}
+                onChange={(e) => {
+                  const cp = e.target.value.replace(/\D/g, "").slice(0, 5)
+                  onChange({ ...value, codigoPostal: cp })
+                }}
+                placeholder="28001"
+                maxLength={5}
+                disabled={disabled}
+              />
+              {cpLoading && (
+                <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-muted-foreground" />
+              )}
+            </div>
+          </div>
 
-        <div className="col-span-2">
-          <Label htmlFor="provincia">Provincia</Label>
-          <Input
-            id="provincia"
-            value={value.provincia}
-            onChange={(e) => onChange({ ...value, provincia: e.target.value })}
-            placeholder="Madrid"
-            disabled={disabled}
-            className="bg-muted/50"
-          />
+          <div>
+            <Label htmlFor="municipio">Municipio</Label>
+            <Input
+              id="municipio"
+              value={value.municipio}
+              onChange={(e) => onChange({ ...value, municipio: e.target.value })}
+              placeholder="Madrid"
+              disabled={disabled}
+            />
+          </div>
+
+          <div>
+            <Label htmlFor="provincia">Provincia</Label>
+            <Input
+              id="provincia"
+              value={value.provincia}
+              onChange={(e) => onChange({ ...value, provincia: e.target.value })}
+              placeholder="Madrid"
+              disabled={disabled}
+            />
+          </div>
         </div>
       </div>
 
       <p className="text-xs text-muted-foreground">
-        💡 Introduce el código postal y se autocompletarán el municipio y provincia
+        💡 Escribe la dirección para ver sugerencias, o introduce el CP para autocompletar municipio/provincia
       </p>
     </div>
   )

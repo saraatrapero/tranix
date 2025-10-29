@@ -280,8 +280,12 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
         precio_alquiler: precioDia,
         cantidad_total: cantidad,
         estado: "disponible",
-        imagen_url: urlsImagenes.length > 0 ? urlsImagenes[0] : (articulo?.imagen_url || articulo?.imagenes?.[0]),
-        imagenes: urlsImagenes.length > 0 ? urlsImagenes : (articulo?.imagenes || []),
+        // Solo enviar imagen_url si hay nuevas imágenes subidas
+        // Si no, el backend preservará la existente
+        ...(urlsImagenes.length > 0 && { 
+          imagen_url: urlsImagenes[0],
+          imagenes: urlsImagenes 
+        }),
         coste_compra: costeCompra > 0 ? costeCompra : undefined,
         fecha_compra: fechaCompra || undefined,
         proveedor: proveedor || undefined,
