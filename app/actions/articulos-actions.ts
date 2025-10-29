@@ -297,16 +297,16 @@ export async function getHistorialArticulo(articuloId: string) {
     const { data, error } = await supabase
       .from("historial_articulos")
       .select(`
-        *,
-        pedidos:pedido_id (
-          numero_pedido,
-          fecha_pedido,
-          fecha_entrega,
-          fecha_devolucion
-        )
-      `)
+        *,
+        pedidos (
+          numero_pedido,
+          fecha_pedido,
+          fecha_entrega,
+          fecha_devolucion
+        )
+      `)
       .eq("articulo_id", articuloId)
-      .order("fecha_inicio", { ascending: false })
+      .order("fecha_evento", { ascending: false })
 
     if (error) throw error
 
