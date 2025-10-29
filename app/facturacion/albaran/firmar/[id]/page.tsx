@@ -6,6 +6,7 @@ import SignatureCanvas from "react-signature-canvas"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
 import { Check, Eraser } from "lucide-react"
 import { updateAlbaranFirma } from "@/app/actions/albaranes-actions"
 
@@ -16,7 +17,9 @@ export default function FirmarAlbaranPage() {
   const sigCanvas = useRef<any>(null)
   const [nombre, setNombre] = useState("")
   const [dni, setDni] = useState("")
+  const [observaciones, setObservaciones] = useState("")
   const [isSaving, setIsSaving] = useState(false)
+  const [firmado, setFirmado] = useState(false)
 
   const clearSignature = () => sigCanvas.current?.clear()
 
@@ -32,15 +35,37 @@ export default function FirmarAlbaranPage() {
     setIsSaving(true)
     try {
       const firma = sigCanvas.current.getTrimmedCanvas().toDataURL("image/png")
-      await updateAlbaranFirma(albaranId, { nombre, dni, firma })
-      alert("Albarán firmado correctamente")
-      router.push("/facturacion")
+      await updateAlbaranFirma(albaranId, { nombre, dni, firma, observaciones })
+      setFirmado(true)
     } catch (e) {
       console.error(e)
-      alert("Error al firmar")
+      alert("Error al firmar. Por favor, inténtalo de nuevo.")
     } finally {
       setIsSaving(false)
     }
+  }
+
+  if (firmado) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6">
+        <Card className="w-full max-w-xl">
+          <CardContent className="pt-6 text-center space-y-4">
+            <div className="flex justify-center">
+              <div className="rounded-full bg-green-100 p-3">
+                <Check className="w-8 h-8 text-green-600" />
+              </div>
+            </div>
+            <h2 className="text-2xl font-bold">¡Albarán firmado correctamente!</h2>
+            <p className="text-muted-foreground">
+              El documento ha sido firmado por <strong>{nombre}</strong>.
+            </p>
+            <p className="text-sm text-muted-foreground">
+              Puedes cerrar esta ventana.
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+    )
   }
 
   return (
@@ -53,6 +78,12 @@ export default function FirmarAlbaranPage() {
         <CardContent className="space-y-4">
           <Input placeholder="Nombre completo" value={nombre} onChange={(e) => setNombre(e.target.value)} />
           <Input placeholder="DNI / NIF" value={dni} onChange={(e) => setDni(e.target.value)} />
+          <Textarea
+            placeholder="Observaciones (opcional)"
+            value={observaciones}
+            onChange={(e) => setObservaciones(e.target.value)}
+            rows={3}
+          />
           <div className="border rounded-md overflow-hidden">
             <div className="p-2 flex justify-between items-center bg-muted/50">
               <span className="text-sm">Área de firma</span>

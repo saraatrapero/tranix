@@ -2,9 +2,9 @@ import { NextRequest } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib"
 
-export async function GET(_req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const supabase = createAdminClient()
-  const albaranId = params.id
+  const { id: albaranId } = await params
 
   // 1) Cargar detalle
   const { data: albaran, error: albError } = await supabase

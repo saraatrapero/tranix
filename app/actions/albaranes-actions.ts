@@ -102,6 +102,7 @@ export async function updateAlbaranFirma(
     nombre: string
     dni: string
     firma: string
+    observaciones?: string
   },
 ): Promise<void> {
   const supabase = createAdminClient()
@@ -109,13 +110,20 @@ export async function updateAlbaranFirma(
     throw new Error("Supabase no configurado")
   }
 
+  const updateData: any = {
+    firma_cliente: JSON.stringify(firmaData),
+    estado: "entregado",
+    fecha_entrega: new Date().toISOString().split("T")[0],
+  }
+
+  // Si hay observaciones, actualizarlas
+  if (firmaData.observaciones !== undefined) {
+    updateData.observaciones = firmaData.observaciones
+  }
+
   const { error } = await supabase
     .from("albaranes")
-    .update({
-      firma_cliente: JSON.stringify(firmaData),
-      estado: "entregado",
-      fecha_entrega: new Date().toISOString().split("T")[0],
-    })
+    .update(updateData)
     .eq("id", albaranId)
 
   if (error) {

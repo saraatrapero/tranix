@@ -5,6 +5,7 @@ import SignatureCanvas from "react-signature-canvas"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
 import { Dialog, DialogContent } from "@/components/ui/dialog"
 import { Eraser, Check } from "lucide-react"
 import { updateAlbaranFirma } from "@/app/actions/albaranes-actions"
@@ -22,6 +23,7 @@ export function SignatureModal({
 }) {
   const [nombre, setNombre] = useState("")
   const [dni, setDni] = useState("")
+  const [observaciones, setObservaciones] = useState("")
   const [isSaving, setIsSaving] = useState(false)
   const sigCanvas = useRef<any>(null)
 
@@ -47,6 +49,7 @@ export function SignatureModal({
         nombre,
         dni,
         firma: signatureImageBase64,
+        observaciones,
       })
 
       alert(`Albarán firmado con éxito por ${nombre}.`)
@@ -77,6 +80,13 @@ export function SignatureModal({
               required
             />
             <Input placeholder="DNI / NIF" value={dni} onChange={(e) => setDni(e.target.value)} required />
+
+            <Textarea
+              placeholder="Observaciones (opcional)"
+              value={observaciones}
+              onChange={(e) => setObservaciones(e.target.value)}
+              rows={3}
+            />
 
             <div className="border border-input rounded-lg overflow-hidden">
               <div className="p-2 bg-gray-50 flex justify-between items-center">
