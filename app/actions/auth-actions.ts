@@ -1,9 +1,9 @@
 "use server"
 
-import { createServerClient } from "@/lib/supabase/server"
+import { createAuthClient } from "@/lib/supabase/server"
 
 export async function getCurrentUser() {
-  const supabase = createServerClient()
+  const supabase = createAuthClient()
   if (!supabase) {
     return { success: false, data: null, error: "Supabase no configurado" }
   }
@@ -23,10 +23,25 @@ export async function getCurrentUser() {
       .from("profiles")
       .select("id, email, nombre, apellidos, role, departamento_id")
       .eq("id", user.id)
-      .single()
+      .maybeSingle()
 
-    if (profileError || !profile) {
-      return { success: false, data: null, error: "Perfil no encontrado" }
+    if (profileError) {
+      console.error("[Auth] Error obteniendo perfil:", profileError)
+    }
+
+    // Si no hay perfil, usar datos básicos del usuario auth
+    if (!profile) {
+      return {
+        success: true,
+        data: {
+          id: user.id,
+          email: user.email || "",
+          nombre: user.email?.split("@")[0] || "Usuario",
+          apellidos: "",
+          role: "user",
+          departamento_id: null,
+        },
+      }
     }
 
     return {
@@ -60,7 +75,7 @@ export async function checkUserRole(allowedRoles: string[]) {
 }
 
 export async function signOut() {
-  const supabase = createServerClient()
+  const supabase = createAuthClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
   }
