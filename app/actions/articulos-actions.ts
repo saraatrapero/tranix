@@ -63,7 +63,6 @@ export async function createArticulo(formData: {
   descripcion: string
   categoria: string
   precio_alquiler: number
-  cantidad_disponible: number
   cantidad_total: number
   estado: string
   imagen_url?: string
@@ -82,7 +81,7 @@ export async function createArticulo(formData: {
       descripcion: formData.descripcion,
       precio_dia: formData.precio_alquiler,
       stock_total: formData.cantidad_total,
-      stock_disponible: formData.cantidad_disponible,
+      stock_disponible: formData.cantidad_total,
       imagenes: formData.imagenes || (formData.imagen_url ? [formData.imagen_url] : []),
     })
     revalidatePath("/articulos")
@@ -100,9 +99,9 @@ export async function createArticulo(formData: {
       nombre: formData.nombre,
       descripcion: formData.descripcion,
       categoria: formData.categoria,
-      precio_dia: formData.precio_alquiler,
-      stock_total: formData.cantidad_total,
-      stock_disponible: formData.cantidad_disponible,
+      precio_por_dia: formData.precio_alquiler,
+      cantidad_total: formData.cantidad_total,
+      imagen_url: formData.imagen_url || (formData.imagenes && formData.imagenes.length > 0 ? formData.imagenes[0] : null),
       imagenes: formData.imagenes || [],
       coste_compra: formData.coste_compra,
       fecha_compra: formData.fecha_compra,
@@ -151,7 +150,6 @@ export async function updateArticulo(
     descripcion?: string
     categoria?: string
     precio_alquiler?: number
-    cantidad_disponible?: number
     cantidad_total?: number
     estado?: string
     imagen_url?: string
@@ -169,28 +167,64 @@ export async function updateArticulo(
       descripcion: formData.descripcion,
       precio_dia: formData.precio_alquiler,
       stock_total: formData.cantidad_total,
-      stock_disponible: formData.cantidad_disponible,
+      stock_disponible: formData.cantidad_total,
       imagenes: formData.imagenes || (formData.imagen_url ? [formData.imagen_url] : undefined),
     })
     revalidatePath("/articulos")
     return { success: true, data: updated }
   }
 
-  const supabase = createServerClient()
-  if (!supabase) {
+  const adminClient = createAdminClient()
+  if (!adminClient) {
     return { success: false, error: "Supabase no configurado" }
   }
 
   try {
-    const { data, error } = await supabase.from("articulos").update(formData).eq("id", id).select().single()
+    // Primero obtener el artículo actual para preservar las imágenes si no se proporcionan nuevas
+    const { data: articuloActual } = await adminClient
+      .from("articulos")
+      .select("*")
+      .eq("id", id)
+      .single()
+
+    const updateData: any = {}
+    
+    if (formData.nombre !== undefined) updateData.nombre = formData.nombre
+    if (formData.descripcion !== undefined) updateData.descripcion = formData.descripcion
+    if (formData.categoria !== undefined) updateData.categoria = formData.categoria
+    if (formData.precio_alquiler !== undefined) updateData.precio_por_dia = formData.precio_alquiler
+    if (formData.cantidad_total !== undefined) updateData.cantidad_total = formData.cantidad_total
+    if (formData.coste_compra !== undefined) updateData.coste_compra = formData.coste_compra
+    if (formData.fecha_compra !== undefined) updateData.fecha_compra = formData.fecha_compra
+    if (formData.proveedor !== undefined) updateData.proveedor = formData.proveedor
+    
+    // Manejar imágenes: usar las nuevas si existen, si no, preservar las antiguas
+    if (formData.imagenes !== undefined && formData.imagenes.length > 0) {
+      updateData.imagenes = formData.imagenes
+      updateData.imagen_url = formData.imagenes[0]
+    } else if (formData.imagen_url !== undefined) {
+      updateData.imagen_url = formData.imagen_url
+      // Si solo hay imagen_url pero no array de imagenes, preservar el array anterior si existe
+      if (!formData.imagenes && articuloActual?.imagenes) {
+        updateData.imagenes = articuloActual.imagenes
+      }
+    }
+    // Si no se proporcionan ni imagenes ni imagen_url, no tocar estos campos (se preservan los existentes)
+
+    const { data, error } = await adminClient
+      .from("articulos")
+      .update(updateData)
+      .eq("id", id)
+      .select()
+      .single()
 
     if (error) throw error
 
     revalidatePath("/articulos")
     return { success: true, data }
-  } catch (error) {
+  } catch (error: any) {
     console.error("[v0] Error actualizando artículo:", error)
-    return { success: false, error: "Error al actualizar artículo" }
+    return { success: false, error: error.message || "Error al actualizar artículo" }
   }
 }
 
