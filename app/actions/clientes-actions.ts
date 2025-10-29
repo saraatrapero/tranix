@@ -81,14 +81,14 @@ export async function createCliente(formData: {
   try {
     console.log("[v0] Creating cliente with data:", formData)
 
-    // Mapear al esquema real de "usuarios"
+    // Mapear al esquema real de "usuarios" (usa "apellidos" plural y "nif")
     const insertData = {
       nombre: formData.nombre,
-      apellido: formData.apellidos || "",
+      apellidos: formData.apellidos || "",
       email: formData.email,
       telefono: formData.telefono,
       empresa: formData.empresa || null,
-      id_fiscal: formData.nif || null,
+      nif: formData.nif || null,
       calle: formData.calle || null,
       ciudad: formData.ciudad || null,
       codigo_postal: formData.codigo_postal || null,
