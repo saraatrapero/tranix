@@ -2,7 +2,7 @@
 
 import type React from "react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { cn } from "@/lib/utils"
 import {
   LayoutDashboard,
@@ -15,12 +15,26 @@ import {
   FileText,
   TrendingUp,
   Truck,
+  LogOut,
+  User,
 } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { useState, useEffect } from "react"
+import { getCurrentUser, signOut } from "@/app/actions/auth-actions"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 
 type NavItem = {
   name: string
   href: string
   icon: React.ElementType
+  adminOnly?: boolean
 }
 
 const navigation: NavItem[] = [
@@ -34,26 +48,61 @@ const navigation: NavItem[] = [
   { name: "Facturación", href: "/facturacion", icon: FileText },
   { name: "Informes", href: "/informes", icon: BarChart3 },
   { name: "Ventas", href: "/ventas", icon: TrendingUp },
-  { name: "Gestión de Usuarios", href: "/admin/usuarios", icon: Users },
+  { name: "Gestión de Usuarios", href: "/admin/usuarios", icon: Users, adminOnly: true },
   { name: "Configuración", href: "/configuracion", icon: Settings },
 ]
 
 export function Sidebar() {
   const pathname = usePathname()
+  const router = useRouter()
+  const [user, setUser] = useState<any>(null)
+  const [isLoggingOut, setIsLoggingOut] = useState(false)
+
+  useEffect(() => {
+    loadUser()
+  }, [])
+
+  const loadUser = async () => {
+    const result = await getCurrentUser()
+    if (result.success && result.data) {
+      setUser(result.data)
+    }
+  }
+
+  const handleSignOut = async () => {
+    setIsLoggingOut(true)
+    const result = await signOut()
+    if (result.success) {
+      router.push("/login")
+      router.refresh()
+    }
+    setIsLoggingOut(false)
+  }
+
+  // Filtrar navegación según rol
+  const filteredNavigation = navigation.filter((item) => {
+    if (item.adminOnly) {
+      return user?.role === "admin"
+    }
+    return true
+  })
 
   return (
     <aside className="w-64 flex-shrink-0 border-r bg-background flex flex-col">
-      <div className="p-4">
-        <h2 className="text-xl font-bold">Mi Empresa</h2>
+      <div className="p-4 border-b">
+        <h2 className="text-xl font-bold">Tranix</h2>
+        <p className="text-xs text-muted-foreground">Gestión de Alquileres</p>
       </div>
-      <nav className="flex-1 px-2 space-y-1">
-        {navigation.map((item) => (
+      <nav className="flex-1 px-2 py-4 space-y-1 overflow-y-auto">
+        {filteredNavigation.map((item) => (
           <Link
             key={item.name}
             href={item.href}
             className={cn(
               "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
-              pathname === item.href ? "bg-primary text-primary-foreground" : "hover:bg-muted",
+              pathname === item.href 
+                ? "bg-primary text-primary-foreground" 
+                : "hover:bg-muted text-muted-foreground hover:text-foreground",
             )}
           >
             <item.icon className="h-4 w-4" />
@@ -61,13 +110,49 @@ export function Sidebar() {
           </Link>
         ))}
       </nav>
-      <div className="p-4 mt-auto border-t">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-sm font-medium">Modo Sin Autenticación</p>
-            <p className="text-xs text-muted-foreground">Admin</p>
+      <div className="p-3 mt-auto border-t">
+        {user ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" className="w-full justify-start gap-2 h-auto py-2 px-3">
+                <div className="flex items-center gap-3 w-full">
+                  <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center">
+                    <User className="h-4 w-4 text-primary" />
+                  </div>
+                  <div className="flex-1 text-left overflow-hidden">
+                    <p className="text-sm font-medium truncate">
+                      {user.nombre || user.email}
+                    </p>
+                    <p className="text-xs text-muted-foreground capitalize">
+                      {user.role || "Usuario"}
+                    </p>
+                  </div>
+                </div>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuLabel>
+                <div>
+                  <p className="font-medium">{user.nombre || "Usuario"}</p>
+                  <p className="text-xs text-muted-foreground font-normal">{user.email}</p>
+                </div>
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={handleSignOut} disabled={isLoggingOut}>
+                <LogOut className="mr-2 h-4 w-4" />
+                {isLoggingOut ? "Cerrando sesión..." : "Cerrar sesión"}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : (
+          <div className="flex items-center gap-3 px-3 py-2">
+            <div className="h-8 w-8 rounded-full bg-muted animate-pulse" />
+            <div className="flex-1">
+              <div className="h-4 bg-muted rounded animate-pulse mb-1" />
+              <div className="h-3 bg-muted rounded animate-pulse w-2/3" />
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </aside>
   )
