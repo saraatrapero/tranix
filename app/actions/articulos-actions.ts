@@ -95,6 +95,7 @@ export async function createArticulo(formData: {
     const articuloData: any = {
       nombre: formData.nombre,
       descripcion: formData.descripcion,
+      categoria: formData.categoria, // Guardar como string directamente
       cantidad_total: formData.cantidad_total || 1,
       precio_por_dia: formData.precio_alquiler || 0,
       tipo_precio: 'dia',
@@ -106,30 +107,6 @@ export async function createArticulo(formData: {
       articuloData.imagen_url = formData.imagen_url
     } else if (formData.imagenes && formData.imagenes.length > 0) {
       articuloData.imagen_url = formData.imagenes[0]
-    }
-
-    // Categoría: buscar o crear por nombre
-    if (formData.categoria) {
-      const { data: categorias } = await adminClient
-        .from("categorias")
-        .select("id")
-        .eq("nombre", formData.categoria)
-        .single()
-      
-      if (categorias) {
-        articuloData.categoria_id = categorias.id
-      } else {
-        // Crear nueva categoría
-        const { data: nuevaCategoria } = await adminClient
-          .from("categorias")
-          .insert({ nombre: formData.categoria })
-          .select("id")
-          .single()
-        
-        if (nuevaCategoria) {
-          articuloData.categoria_id = nuevaCategoria.id
-        }
-      }
     }
 
     console.log("[v0] Creando artículo con datos:", articuloData)
@@ -222,6 +199,7 @@ export async function updateArticulo(
     // Campos básicos
     if (formData.nombre !== undefined) updateData.nombre = formData.nombre
     if (formData.descripcion !== undefined) updateData.descripcion = formData.descripcion
+    if (formData.categoria !== undefined) updateData.categoria = formData.categoria // Guardar como string
     if (formData.precio_alquiler !== undefined) updateData.precio_por_dia = formData.precio_alquiler
     if (formData.cantidad_total !== undefined) updateData.cantidad_total = formData.cantidad_total
     
@@ -232,30 +210,6 @@ export async function updateArticulo(
       updateData.imagen_url = formData.imagenes[0]
     }
     // Si no se proporciona imagen, NO incluir imagen_url en updateData (se preserva la existente)
-    
-    // Categoría: convertir nombre a categoria_id
-    if (formData.categoria !== undefined) {
-      const { data: categorias } = await adminClient
-        .from("categorias")
-        .select("id")
-        .eq("nombre", formData.categoria)
-        .single()
-      
-      if (categorias) {
-        updateData.categoria_id = categorias.id
-      } else {
-        // Crear nueva categoría
-        const { data: nuevaCategoria } = await adminClient
-          .from("categorias")
-          .insert({ nombre: formData.categoria })
-          .select("id")
-          .single()
-        
-        if (nuevaCategoria) {
-          updateData.categoria_id = nuevaCategoria.id
-        }
-      }
-    }
 
     console.log("[v0] Actualizando artículo con datos:", updateData)
     console.log("[v0] Artículo actual:", articuloActual)

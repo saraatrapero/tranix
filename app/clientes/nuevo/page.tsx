@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ArrowLeft } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { createCliente } from "@/app/actions/clientes-actions"
-import { DireccionAutocomplete } from "@/components/ui/direccion-autocomplete"
+import { DireccionAutocomplete } from "@/components/direccion-autocomplete"
 
 export default function NuevoClientePage() {
   const router = useRouter()
@@ -192,56 +192,27 @@ export default function NuevoClientePage() {
               <Card className="lg:col-span-3">
                 <CardHeader>
                   <CardTitle>Dirección de Facturación</CardTitle>
-                  <CardDescription>Dirección completa para facturas</CardDescription>
+                  <CardDescription>Introduce el código postal y se autocompletará</CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-4">
-                  {/* Dirección autocompletada */}
-                  <div className="space-y-2">
-                    <Label>Dirección completa</Label>
-                    <DireccionAutocomplete
-                      value={formData.calle}
-                      onChange={(val) => setFormData({ ...formData, calle: val })}
-                      onSelect={(data) => setFormData({
+                <CardContent>
+                  <DireccionAutocomplete
+                    value={{
+                      calle: formData.calle,
+                      codigoPostal: formData.codigo_postal,
+                      municipio: formData.ciudad,
+                      provincia: formData.provincia,
+                    }}
+                    onChange={(data) =>
+                      setFormData({
                         ...formData,
                         calle: data.calle,
-                        ciudad: data.ciudad,
-                        codigo_postal: data.codigo_postal,
-                        pais: data.pais,
-                      })}
-                      placeholder="Buscar dirección..."
-                    />
-                  </div>
-
-                  {/* Campos autocompletados visibles */}
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="calle">Calle</Label>
-                      <Input
-                        id="calle"
-                        placeholder="Calle"
-                        value={formData.calle || ""}
-                        onChange={(e) => setFormData({ ...formData, calle: e.target.value })}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="codigo_postal">Código Postal</Label>
-                      <Input
-                        id="codigo_postal"
-                        placeholder="CP"
-                        value={formData.codigo_postal || ""}
-                        onChange={(e) => setFormData({ ...formData, codigo_postal: e.target.value })}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="ciudad">Ciudad</Label>
-                      <Input
-                        id="ciudad"
-                        placeholder="Ciudad"
-                        value={formData.ciudad || ""}
-                        onChange={(e) => setFormData({ ...formData, ciudad: e.target.value })}
-                      />
-                    </div>
-                  </div>
+                        codigo_postal: data.codigoPostal,
+                        ciudad: data.municipio,
+                        provincia: data.provincia,
+                      })
+                    }
+                    disabled={loading}
+                  />
                 </CardContent>
               </Card>
             </div>
