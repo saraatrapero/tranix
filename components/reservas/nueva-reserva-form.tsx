@@ -37,7 +37,7 @@ type Articulo = {
 type Cliente = {
   id: string
   nombre: string
-  apellido: string
+  apellidos: string
   email: string
   telefono?: string
   empresa?: string
@@ -690,14 +690,14 @@ function PasoDatosContacto({ formData, setFormData }: { formData: any; setFormDa
 
   const seleccionarCliente = (cliente: Cliente) => {
     setClienteSeleccionado(cliente)
-    setBusquedaCliente(`${cliente.nombre} ${cliente.apellido || ""}`)
+    setBusquedaCliente(`${cliente.nombre} ${cliente.apellidos || ""}`)
     setMostrarSugerencias(false)
 
     setFormData({
       ...formData,
       clienteId: cliente.id,
       nombre: cliente.nombre,
-      apellido: cliente.apellido || "",
+      apellido: cliente.apellidos || "",
       email: cliente.email,
       telefono: cliente.telefono || "",
       empresa: cliente.empresa || "",
@@ -791,7 +791,7 @@ function PasoDatosContacto({ formData, setFormData }: { formData: any; setFormDa
                   onClick={() => seleccionarCliente(cliente)}
                 >
                   <p className="font-medium">
-                    {cliente.nombre} {cliente.apellido || ""}
+                    {cliente.nombre} {cliente.apellidos || ""}
                   </p>
                   <p className="text-sm text-muted-foreground">{cliente.email}</p>
                   {cliente.empresa && <p className="text-xs text-muted-foreground">{cliente.empresa}</p>}

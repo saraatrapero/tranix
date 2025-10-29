@@ -21,7 +21,7 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
   if (albaran?.pedido?.cliente_id) {
     const { data: c } = await supabase
       .from("usuarios")
-      .select("id, nombre, apellido, email, telefono, empresa, nif, calle, ciudad, codigo_postal")
+      .select("id, nombre, apellidos, email, telefono, empresa, nif, calle, ciudad, codigo_postal")
       .eq("id", albaran.pedido.cliente_id)
       .single()
     cliente = c
@@ -67,7 +67,7 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
   y -= 28
   drawText("Cliente", margin, y, { bold: true })
   y -= 16
-  drawText(`${cliente?.nombre || ""}${cliente?.apellido ? " " + cliente.apellido : ""}`, margin, y)
+  drawText(`${cliente?.nombre || ""}${cliente?.apellidos ? " " + cliente.apellidos : ""}`, margin, y)
   y -= 14
   drawText(`${cliente?.empresa || ""}`, margin, y)
   y -= 14
