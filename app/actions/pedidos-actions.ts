@@ -170,11 +170,15 @@ export async function createPedido(formData: {
     const iva = subtotal * 0.21
     const totalCalculado = subtotal + iva
 
+    // Convertir cliente_id vacío a null para evitar error de UUID
+    const clienteId = formData.cliente_id && formData.cliente_id.trim() !== "" ? formData.cliente_id : null
+
     const { data: pedido, error: pedidoError } = await supabase
       .from("pedidos")
       .insert([
         {
           ...pedidoData,
+          cliente_id: clienteId,
           numero_pedido: numeroPedido,
           fecha_inicio: formData.fecha_entrega,
           fecha_fin: formData.fecha_devolucion,
