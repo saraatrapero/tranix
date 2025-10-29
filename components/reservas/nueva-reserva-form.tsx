@@ -143,8 +143,8 @@ export function NuevaReservaForm() {
       })
 
       if (resultado.success) {
-        console.log("[v0] Reserva creada exitosamente:", resultado.data)
-        router.push("/reservas")
+  console.log("[v0] Reserva creada exitosamente:", resultado.data)
+  router.push("/pedidos")
       } else {
         console.error("[v0] Error al crear reserva:", resultado.error)
         alert("Error al crear la reserva: " + resultado.error)
@@ -632,25 +632,6 @@ function PasoEnvioEntrega() {
                 <SelectItem value="camion">Camión</SelectItem>
                 <SelectItem value="trailer">Tráiler</SelectItem>
                 <SelectItem value="cliente">Cliente recoge</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="responsable-entrega">Responsable de Entrega</Label>
-            <Select>
-              <SelectTrigger>
-                <SelectValue placeholder={cargandoUsuarios ? "Cargando..." : "Seleccionar responsable"} />
-              </SelectTrigger>
-              <SelectContent>
-                {usuarios.length === 0 && !cargandoUsuarios ? (
-                  <SelectItem value="ninguno" disabled>No hay usuarios disponibles</SelectItem>
-                ) : (
-                  usuarios.map((usuario) => (
-                    <SelectItem key={usuario.id} value={usuario.id}>
-                      {usuario.full_name || usuario.email}
-                    </SelectItem>
-                  ))
-                )}
               </SelectContent>
             </Select>
           </div>
