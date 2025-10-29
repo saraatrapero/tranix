@@ -13,6 +13,7 @@ import { MapPin, User, Package, CreditCard, ArrowRight, ArrowLeft, Check, Search
 import { getArticulos } from "@/app/actions/articulos-actions"
 import { getClientes, createCliente } from "@/app/actions/clientes-actions"
 import { createPedido } from "@/app/actions/pedidos-actions"
+import { getAdminUsuarios } from "@/app/actions/admin-usuarios-actions"
 import { useRouter } from "next/navigation"
 import { DireccionAutocomplete } from "@/components/ui/direccion-autocomplete"
 
@@ -95,6 +96,9 @@ export function NuevaReservaForm() {
 
   const crearReserva = async () => {
     try {
+      console.log("[DEBUG] Iniciando creación de reserva...")
+      console.log("[DEBUG] Cantidad de artículos seleccionados:", articulosSeleccionados.length)
+      console.log("[DEBUG] Artículos seleccionados completos:", JSON.stringify(articulosSeleccionados, null, 2))
       console.log("[v0] Creando reserva con artículos:", articulosSeleccionados)
 
       const direccionCompleta = `${formData.calle}, ${formData.codigoPostal} ${formData.ciudad}`
@@ -104,6 +108,15 @@ export function NuevaReservaForm() {
         (new Date(formData.fechaFin).getTime() - new Date(formData.fechaInicio).getTime()) / (1000 * 60 * 60 * 24),
       )
       const total = articulosSeleccionados.reduce((sum, art) => sum + art.cantidad * art.precio_unitario * dias, 0)
+
+      const articulosMapeados = articulosSeleccionados.map((art) => ({
+        articulo_id: art.id,
+        nombre: art.nombre,
+        cantidad: art.cantidad,
+        precio_unitario: art.precio_unitario,
+      }))
+      
+      console.log("[DEBUG] Artículos mapeados para enviar:", JSON.stringify(articulosMapeados, null, 2))
 
       const resultado = await createPedido({
         cliente_id: formData.clienteId,
@@ -581,6 +594,26 @@ function PasoExtras() {
 }
 
 function PasoEnvioEntrega() {
+  const [usuarios, setUsuarios] = useState<any[]>([])
+  const [cargandoUsuarios, setCargandoUsuarios] = useState(true)
+
+  useEffect(() => {
+    cargarUsuarios()
+  }, [])
+
+  const cargarUsuarios = async () => {
+    setCargandoUsuarios(true)
+    try {
+      const resultado = await getAdminUsuarios()
+      if (resultado.success && resultado.data) {
+        setUsuarios(resultado.data)
+      }
+    } catch (error) {
+      console.error('[v0] Error cargando usuarios:', error)
+    }
+    setCargandoUsuarios(false)
+  }
+
   return (
     <Card>
       <CardHeader>
@@ -602,6 +635,28 @@ function PasoEnvioEntrega() {
               </SelectContent>
             </Select>
           </div>
+          <div className="space-y-2">
+            <Label htmlFor="responsable-entrega">Responsable de Entrega</Label>
+            <Select>
+              <SelectTrigger>
+                <SelectValue placeholder={cargandoUsuarios ? "Cargando..." : "Seleccionar responsable"} />
+              </SelectTrigger>
+              <SelectContent>
+                {usuarios.length === 0 && !cargandoUsuarios ? (
+                  <SelectItem value="ninguno" disabled>No hay usuarios disponibles</SelectItem>
+                ) : (
+                  usuarios.map((usuario) => (
+                    <SelectItem key={usuario.id} value={usuario.id}>
+                      {usuario.full_name || usuario.email}
+                    </SelectItem>
+                  ))
+                )}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-2">
             <Label htmlFor="distancia">Distancia (km)</Label>
             <Input id="distancia" type="number" placeholder="Ej: 25" />

@@ -48,9 +48,16 @@ export default async function PedidoDetailPage({ params }: { params: { id: strin
             <p className="text-muted-foreground">Detalles completos del pedido</p>
           </div>
         </div>
-        <Badge className={estadoColors[pedido.estado as keyof typeof estadoColors]}>
-          {estadoLabels[pedido.estado as keyof typeof estadoLabels]}
-        </Badge>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" asChild>
+            <Link href={`/pedidos/${params.id}/editar`}>
+              Editar Pedido
+            </Link>
+          </Button>
+          <Badge className={estadoColors[pedido.estado as keyof typeof estadoColors]}>
+            {estadoLabels[pedido.estado as keyof typeof estadoLabels]}
+          </Badge>
+        </div>
       </div>
 
       <div className="grid gap-6 md:grid-cols-2">
