@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { MoreHorizontal, Edit, Trash2, Eye, Calendar, MapPin, User, Euro, Phone, Search, Filter, X } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { mockDataStore } from "@/lib/mock-data-store"
+import { getPedidos } from "@/app/actions/pedidos-actions"
 
 const statusColors = {
   pendiente: "bg-yellow-100 text-yellow-800",
@@ -33,7 +33,8 @@ const statusLabels = {
 
 export function PedidosList() {
   const router = useRouter()
-  const [pedidos, setPedidos] = useState(mockDataStore.getPedidos())
+  const [pedidos, setPedidos] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
 
   const [mostrarFiltros, setMostrarFiltros] = useState(false)
   const [filtros, setFiltros] = useState({
@@ -45,10 +46,15 @@ export function PedidosList() {
   })
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      setPedidos(mockDataStore.getPedidos())
-    }, 1000)
-    return () => clearInterval(interval)
+    const cargarPedidos = async () => {
+      setLoading(true)
+      const result = await getPedidos()
+      if (result.success) {
+        setPedidos(result.data)
+      }
+      setLoading(false)
+    }
+    cargarPedidos()
   }, [])
 
   const pedidosFiltrados = pedidos.filter((pedido) => {
@@ -56,11 +62,11 @@ export function PedidosList() {
     if (filtros.busqueda) {
       const busquedaLower = filtros.busqueda.toLowerCase()
       const coincide =
-        pedido.id.toLowerCase().includes(busquedaLower) ||
-        pedido.cliente.toLowerCase().includes(busquedaLower) ||
-        pedido.empresa?.toLowerCase().includes(busquedaLower) ||
-        pedido.ubicacion.toLowerCase().includes(busquedaLower) ||
-        pedido.telefono.includes(busquedaLower)
+        (pedido.id || '').toLowerCase().includes(busquedaLower) ||
+        (pedido.numero_pedido || pedido.numeroPedido || '').toLowerCase().includes(busquedaLower) ||
+        (pedido.cliente_nombre || pedido.cliente || '').toLowerCase().includes(busquedaLower) ||
+        (pedido.cliente_empresa || pedido.empresa || '').toLowerCase().includes(busquedaLower) ||
+        (pedido.cliente_telefono || pedido.telefono || '').includes(busquedaLower)
       if (!coincide) return false
     }
 
@@ -70,17 +76,19 @@ export function PedidosList() {
     }
 
     // Filtro por fecha desde
-    if (filtros.fechaDesde && pedido.fechaRecogida < filtros.fechaDesde) {
+    const fechaPedido = pedido.fecha_inicio || pedido.fecha_pedido || pedido.fechaRecogida
+    if (filtros.fechaDesde && fechaPedido < filtros.fechaDesde) {
       return false
     }
 
     // Filtro por fecha hasta
-    if (filtros.fechaHasta && pedido.fechaRecogida > filtros.fechaHasta) {
+    if (filtros.fechaHasta && fechaPedido > filtros.fechaHasta) {
       return false
     }
 
     // Filtro por cliente
-    if (filtros.cliente && !pedido.cliente.toLowerCase().includes(filtros.cliente.toLowerCase())) {
+    const nombreCliente = pedido.cliente_nombre || pedido.cliente || ''
+    if (filtros.cliente && !nombreCliente.toLowerCase().includes(filtros.cliente.toLowerCase())) {
       return false
     }
 
@@ -106,14 +114,25 @@ export function PedidosList() {
     router.push(`/pedidos/${id}`)
   }
 
-  const handleCancelar = (id: string) => {
+  const handleCancelar = async (id: string) => {
     if (confirm("¿Está seguro de cancelar este pedido?")) {
-      const pedido = pedidos.find((p) => p.id === id)
-      if (pedido) {
-        mockDataStore.updatePedido(id, { ...pedido, estado: "cancelado" })
-        setPedidos(mockDataStore.getPedidos())
+      // Recargar pedidos después de cancelar
+      const result = await getPedidos()
+      if (result.success) {
+        setPedidos(result.data)
       }
     }
+  }
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+          <p className="text-muted-foreground">Cargando pedidos...</p>
+        </div>
+      </div>
+    )
   }
 
   const totalPagado = pedidosFiltrados.reduce((sum, p) => sum + (p.pagado || 0), 0)
@@ -227,17 +246,29 @@ export function PedidosList() {
         </Card>
       ) : (
         <div className="space-y-4">
-          {pedidosFiltrados.map((pedido) => (
+          {pedidosFiltrados.map((pedido) => {
+            const nombreCliente = pedido.cliente_nombre || pedido.cliente || 'Cliente'
+            const empresa = pedido.cliente_empresa || pedido.empresa
+            const telefono = pedido.cliente_telefono || pedido.telefono || ''
+            const numeroPedido = pedido.numero_pedido || pedido.numeroPedido || pedido.id
+            const fechaInicio = pedido.fecha_inicio || pedido.fechaRecogida || pedido.fecha_pedido
+            const fechaFin = pedido.fecha_fin || pedido.fechaDevolucion
+            const ubicacion = pedido.ubicacion_entrega || pedido.ubicacion || pedido.calle || ''
+            const total = pedido.total || 0
+            const pagado = pedido.pagado || 0
+            const pendiente = pedido.pendiente || (total - pagado)
+
+            return (
             <Card key={pedido.id} className="hover:shadow-md transition-shadow">
               <CardContent className="p-6">
                 <div className="flex items-start justify-between mb-4">
                   <div className="flex items-center gap-3">
                     <div>
-                      <h3 className="font-semibold text-lg">{pedido.id}</h3>
+                      <h3 className="font-semibold text-lg">{numeroPedido}</h3>
                       <div className="flex items-center gap-2 text-sm text-muted-foreground">
                         <User className="w-4 h-4" />
-                        <span>{pedido.cliente}</span>
-                        {pedido.empresa && <span>• {pedido.empresa}</span>}
+                        <span>{nombreCliente}</span>
+                        {empresa && <span>• {empresa}</span>}
                       </div>
                     </div>
                   </div>
@@ -260,10 +291,12 @@ export function PedidosList() {
                           <Edit className="mr-2 h-4 w-4" />
                           Editar
                         </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => handleContactar(pedido.telefono, pedido.cliente)}>
-                          <Phone className="mr-2 h-4 w-4" />
-                          Contactar cliente
-                        </DropdownMenuItem>
+                        {telefono && (
+                          <DropdownMenuItem onClick={() => handleContactar(telefono, nombreCliente)}>
+                            <Phone className="mr-2 h-4 w-4" />
+                            Contactar cliente
+                          </DropdownMenuItem>
+                        )}
                         <DropdownMenuItem className="text-destructive" onClick={() => handleCancelar(pedido.id)}>
                           <Trash2 className="mr-2 h-4 w-4" />
                           Cancelar pedido
@@ -279,47 +312,49 @@ export function PedidosList() {
                       <Calendar className="w-4 h-4 text-muted-foreground" />
                       <span className="font-medium">Fechas:</span>
                     </div>
-                    <p className="text-sm text-muted-foreground ml-6">Desde: {pedido.fechaRecogida}</p>
-                    <p className="text-sm text-muted-foreground ml-6">Hasta: {pedido.fechaDevolucion}</p>
+                    <p className="text-sm text-muted-foreground ml-6">Desde: {fechaInicio}</p>
+                    <p className="text-sm text-muted-foreground ml-6">Hasta: {fechaFin}</p>
                   </div>
                   <div className="space-y-1">
                     <div className="flex items-center gap-2 text-sm">
                       <MapPin className="w-4 h-4 text-muted-foreground" />
                       <span className="font-medium">Ubicación:</span>
                     </div>
-                    <p className="text-sm text-muted-foreground ml-6">{pedido.ubicacion}</p>
+                    <p className="text-sm text-muted-foreground ml-6">{ubicacion || 'No especificada'}</p>
                   </div>
                   <div className="space-y-1">
                     <div className="flex items-center gap-2 text-sm">
                       <span className="font-medium">Artículos:</span>
                     </div>
-                    <p className="text-sm text-muted-foreground ml-6">{pedido.articulos} artículos</p>
+                    <p className="text-sm text-muted-foreground ml-6">{pedido.articulos?.length || pedido.articulos || 0} artículos</p>
                   </div>
                   <div className="space-y-1">
                     <div className="flex items-center gap-2 text-sm">
                       <Euro className="w-4 h-4 text-muted-foreground" />
                       <span className="font-medium">Total:</span>
                     </div>
-                    <p className="text-lg font-bold text-primary ml-6">€{pedido.total.toFixed(2)}</p>
+                    <p className="text-lg font-bold text-primary ml-6">€{Number(total).toFixed(2)}</p>
                   </div>
                 </div>
 
                 <div className="flex justify-between items-center pt-4 border-t">
                   <div className="flex items-center gap-4 text-sm">
-                    <span className="text-muted-foreground">Contacto: {pedido.telefono}</span>
+                    {telefono && <span className="text-muted-foreground">Contacto: {telefono}</span>}
                     <div className="flex items-center gap-2">
-                      <span className="text-green-600">Pagado: €{(pedido.pagado || 0).toFixed(2)}</span>
-                      <span className="text-red-600">Pendiente: €{(pedido.pendiente || 0).toFixed(2)}</span>
+                      <span className="text-green-600">Pagado: €{Number(pagado).toFixed(2)}</span>
+                      <span className="text-red-600">Pendiente: €{Number(pendiente).toFixed(2)}</span>
                     </div>
                   </div>
                   <div className="flex gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleContactar(pedido.telefono, pedido.cliente)}
-                    >
-                      Contactar Cliente
-                    </Button>
+                    {telefono && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleContactar(telefono, nombreCliente)}
+                      >
+                        Contactar Cliente
+                      </Button>
+                    )}
                     <Button size="sm" onClick={() => handleVerDetalles(pedido.id)}>
                       Ver Detalles
                     </Button>
@@ -327,7 +362,8 @@ export function PedidosList() {
                 </div>
               </CardContent>
             </Card>
-          ))}
+            )
+          })}
         </div>
       )}
     </div>
