@@ -124,19 +124,25 @@ export async function createAdminUsuario(formData: {
       throw authError
     }
 
-    // Create profile with additional data
+    // Crear/actualizar perfil con onConflict para evitar duplicados si existe trigger
+    // Esperar brevemente por si el trigger ya creó el perfil
+    await new Promise((r) => setTimeout(r, 300))
     const { data: profileData, error: profileError } = await supabase
       .from("profiles")
-      .insert([
-        {
-          id: authData.user.id,
-          full_name: formData.full_name,
-          email: formData.email,
-          role: formData.role,
-          departamento: formData.departamento || null,
-          modulos_permitidos: formData.modulos_permitidos,
-        },
-      ])
+      .upsert(
+        [
+          {
+            id: authData.user.id,
+            full_name: formData.full_name,
+            email: formData.email,
+            role: formData.role,
+            departamento: formData.departamento || null,
+            modulos_permitidos: formData.modulos_permitidos,
+            updated_at: new Date().toISOString(),
+          },
+        ],
+        { onConflict: "id" }
+      )
       .select()
       .single()
 
