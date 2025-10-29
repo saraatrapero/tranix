@@ -309,7 +309,7 @@ export async function getPedidoById(id: string) {
         )
       `)
       .eq("id", id)
-      .single()
+  .maybeSingle()
 
     if (error) {
       console.error("[v0] Error obteniendo pedido de Supabase, buscando en mock:", error)
