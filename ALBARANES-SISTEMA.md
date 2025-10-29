@@ -31,15 +31,15 @@ El formulario ahora permite seleccionar el tipo de albarán:
 
 ### Para Bases de Datos Nuevas
 Usa el script actualizado:
-```sql
+\`\`\`sql
 scripts/04-create-facturacion-tables.sql
-```
+\`\`\`
 
 ### Para Bases de Datos Existentes
 Ejecuta el script de migración:
-```sql
+\`\`\`sql
 scripts/07-update-albaranes-tipo.sql
-```
+\`\`\`
 
 Este script:
 - Añade la columna `tipo` si no existe
@@ -50,17 +50,17 @@ Este script:
 ## Flujo de Trabajo
 
 ### Creación de Pedido
-```typescript
+\`\`\`typescript
 // Al crear un pedido:
 const resultado = await createPedido({ ...datos })
 
 // Automáticamente se crean:
 // - Albarán de Entrega (tipo: "entrega")
 // - Albarán de Recogida (tipo: "recogida")
-```
+\`\`\`
 
 ### Creación Manual de Albarán
-```typescript
+\`\`\`typescript
 await createAlbaran({
   numero_albaran: "ALB-2025-0001",
   pedido_id: "uuid-del-pedido",
@@ -72,17 +72,17 @@ await createAlbaran({
   observaciones: "Material frágil",
   estado: "pendiente"
 })
-```
+\`\`\`
 
 ### Consultar Albaranes de un Pedido
-```typescript
+\`\`\`typescript
 const albaranes = await getAlbaranesByPedido(pedidoId)
 // Retorna array con ambos albaranes ordenados (entrega primero)
-```
+\`\`\`
 
 ## Esquema de Base de Datos
 
-```sql
+\`\`\`sql
 CREATE TABLE albaranes (
   id UUID PRIMARY KEY,
   numero_albaran VARCHAR(50) UNIQUE NOT NULL,
@@ -98,7 +98,7 @@ CREATE TABLE albaranes (
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
-```
+\`\`\`
 
 ## API de Acciones
 

@@ -11,9 +11,9 @@ PostgREST (la API REST de Supabase) no encuentra la relación de clave foránea 
 
 ### 1. Ejecutar el script de diagnóstico
 En el **SQL Editor** de Supabase Dashboard, ejecuta:
-```sql
+\`\`\`sql
 -- Contenido de scripts/11-fix-albaranes-pedidos-fk.sql
-```
+\`\`\`
 
 Este script:
 - Verifica que ambas tablas (`albaranes` y `pedidos`) existen
@@ -27,19 +27,19 @@ Este script:
 3. Pulsa y espera ~10 segundos
 
 **Opción B: Desde SQL (si tienes permisos)**
-```sql
+\`\`\`sql
 NOTIFY pgrst, 'reload schema';
-```
+\`\`\`
 
 **Opción C: Espera 5-10 minutos**
 PostgREST recarga el caché automáticamente cada cierto tiempo.
 
 ## Verificación
 Después de recargar el schema, prueba la consulta:
-```bash
+\`\`\`bash
 curl "https://[tu-proyecto].supabase.co/rest/v1/albaranes?select=*,pedido:pedidos(*)&id=eq.[id-de-prueba]" \
   -H "apikey: [tu-anon-key]"
-```
+\`\`\`
 
 Si devuelve datos (no error 400), la FK está reconocida.
 
@@ -51,13 +51,13 @@ Si recreaste la base de datos desde cero, asegúrate de ejecutar en orden:
 
 ## Alternativa: embedding por columna explícita
 Si el problema persiste, usa el nombre de la columna FK en vez del alias de tabla:
-```typescript
+\`\`\`typescript
 // En vez de:
 .select("*, pedido:pedidos(*)")
 
 // Usa:
 .select("*, pedido:pedido_id(*)")
 // PERO esto solo funciona si PostgREST encuentra la FK
-```
+\`\`\`
 
 Nota: La sintaxis correcta para PostgREST es `pedido:pedidos(*)` cuando la FK apunta a `pedidos(id)`.
