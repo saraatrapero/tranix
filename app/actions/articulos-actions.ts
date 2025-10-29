@@ -91,23 +91,48 @@ export async function createArticulo(formData: {
   const adminClient = createAdminClient()
 
   try {
-    const prefijoArticulo = formData.prefijo?.trim().substring(0, 4) || "ART"
-    const codigoArticulo = `${prefijoArticulo.toUpperCase()}-${Date.now().toString().slice(-5)}`
-
-    const articuloData = {
-      codigo: codigoArticulo,
+    // Estructura que coincide con la tabla articulos real
+    const articuloData: any = {
       nombre: formData.nombre,
       descripcion: formData.descripcion,
-      categoria: formData.categoria,
-      precio_por_dia: formData.precio_alquiler,
-      cantidad_total: formData.cantidad_total,
-      imagen_url: formData.imagen_url || (formData.imagenes && formData.imagenes.length > 0 ? formData.imagenes[0] : null),
-      imagenes: formData.imagenes || [],
-      coste_compra: formData.coste_compra,
-      fecha_compra: formData.fecha_compra,
-      proveedor: formData.proveedor,
+      cantidad_total: formData.cantidad_total || 1,
+      precio_por_dia: formData.precio_alquiler || 0,
+      tipo_precio: 'dia',
       activo: true,
     }
+
+    // Agregar imagen principal
+    if (formData.imagen_url) {
+      articuloData.imagen_url = formData.imagen_url
+    } else if (formData.imagenes && formData.imagenes.length > 0) {
+      articuloData.imagen_url = formData.imagenes[0]
+    }
+
+    // Categoría: buscar o crear por nombre
+    if (formData.categoria) {
+      const { data: categorias } = await adminClient
+        .from("categorias")
+        .select("id")
+        .eq("nombre", formData.categoria)
+        .single()
+      
+      if (categorias) {
+        articuloData.categoria_id = categorias.id
+      } else {
+        // Crear nueva categoría
+        const { data: nuevaCategoria } = await adminClient
+          .from("categorias")
+          .insert({ nombre: formData.categoria })
+          .select("id")
+          .single()
+        
+        if (nuevaCategoria) {
+          articuloData.categoria_id = nuevaCategoria.id
+        }
+      }
+    }
+
+    console.log("[v0] Creando artículo con datos:", articuloData)
 
     const { data: articulo, error: articuloError } = await adminClient
       .from("articulos")
@@ -180,36 +205,60 @@ export async function updateArticulo(
   }
 
   try {
-    // Primero obtener el artículo actual para preservar las imágenes si no se proporcionan nuevas
-    const { data: articuloActual } = await adminClient
+    // Primero obtener el artículo actual para preservar la imagen
+    const { data: articuloActual, error: fetchError } = await adminClient
       .from("articulos")
       .select("*")
       .eq("id", id)
       .single()
 
+    if (fetchError) {
+      console.error("[v0] Error obteniendo artículo:", fetchError)
+      throw fetchError
+    }
+
     const updateData: any = {}
     
+    // Campos básicos
     if (formData.nombre !== undefined) updateData.nombre = formData.nombre
     if (formData.descripcion !== undefined) updateData.descripcion = formData.descripcion
-    if (formData.categoria !== undefined) updateData.categoria = formData.categoria
     if (formData.precio_alquiler !== undefined) updateData.precio_por_dia = formData.precio_alquiler
     if (formData.cantidad_total !== undefined) updateData.cantidad_total = formData.cantidad_total
-    if (formData.coste_compra !== undefined) updateData.coste_compra = formData.coste_compra
-    if (formData.fecha_compra !== undefined) updateData.fecha_compra = formData.fecha_compra
-    if (formData.proveedor !== undefined) updateData.proveedor = formData.proveedor
     
-    // Manejar imágenes: usar las nuevas si existen, si no, preservar las antiguas
-    if (formData.imagenes !== undefined && formData.imagenes.length > 0) {
-      updateData.imagenes = formData.imagenes
-      updateData.imagen_url = formData.imagenes[0]
-    } else if (formData.imagen_url !== undefined) {
+    // Imagen: solo actualizar si hay una nueva, si no, preservar la existente
+    if (formData.imagen_url !== undefined && formData.imagen_url !== null && formData.imagen_url !== '') {
       updateData.imagen_url = formData.imagen_url
-      // Si solo hay imagen_url pero no array de imagenes, preservar el array anterior si existe
-      if (!formData.imagenes && articuloActual?.imagenes) {
-        updateData.imagenes = articuloActual.imagenes
+    } else if (formData.imagenes !== undefined && formData.imagenes.length > 0) {
+      updateData.imagen_url = formData.imagenes[0]
+    }
+    // Si no se proporciona imagen, NO incluir imagen_url en updateData (se preserva la existente)
+    
+    // Categoría: convertir nombre a categoria_id
+    if (formData.categoria !== undefined) {
+      const { data: categorias } = await adminClient
+        .from("categorias")
+        .select("id")
+        .eq("nombre", formData.categoria)
+        .single()
+      
+      if (categorias) {
+        updateData.categoria_id = categorias.id
+      } else {
+        // Crear nueva categoría
+        const { data: nuevaCategoria } = await adminClient
+          .from("categorias")
+          .insert({ nombre: formData.categoria })
+          .select("id")
+          .single()
+        
+        if (nuevaCategoria) {
+          updateData.categoria_id = nuevaCategoria.id
+        }
       }
     }
-    // Si no se proporcionan ni imagenes ni imagen_url, no tocar estos campos (se preservan los existentes)
+
+    console.log("[v0] Actualizando artículo con datos:", updateData)
+    console.log("[v0] Artículo actual:", articuloActual)
 
     const { data, error } = await adminClient
       .from("articulos")
@@ -218,7 +267,10 @@ export async function updateArticulo(
       .select()
       .single()
 
-    if (error) throw error
+    if (error) {
+      console.error("[v0] Error en update:", error)
+      throw error
+    }
 
     revalidatePath("/articulos")
     return { success: true, data }
