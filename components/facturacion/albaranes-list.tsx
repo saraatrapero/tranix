@@ -269,6 +269,8 @@ export function AlbaranesList() {
 }
 
 function AlbaranDetalleCard({ detalle }: { detalle: any }) {
+  const [qrDataUrl, setQrDataUrl] = useState<string>("")
+  
   if (!detalle) {
     return <div className="text-sm text-muted-foreground">Cargando detalle…</div>
   }
@@ -276,9 +278,8 @@ function AlbaranDetalleCard({ detalle }: { detalle: any }) {
   const pedido = detalle.pedido
   const cliente = detalle.cliente
   const items = detalle.items || []
-  const [qrDataUrl, setQrDataUrl] = (require("react")).useState<string>("")
-  const React = require("react")
-  React.useEffect(() => {
+
+  useEffect(() => {
     async function genQR() {
       if (albaran?.firma_cliente) return
       try {
