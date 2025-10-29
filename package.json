@@ -59,6 +59,8 @@
     "react-hook-form": "^7.60.0",
     "react-resizable-panels": "^2.1.7",
     "react-signature-canvas": "latest",
+  "pdf-lib": "^1.17.1",
+  "qrcode": "^1.5.4",
     "recharts": "latest",
     "sonner": "latest",
     "tailwind-merge": "^2.5.5",

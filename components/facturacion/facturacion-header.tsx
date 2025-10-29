@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button"
 import { FileText, Package, Download } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { FacturarCliente } from "./facturar-cliente"
 
 export function FacturacionHeader() {
   const router = useRouter()
@@ -22,6 +23,7 @@ export function FacturacionHeader() {
           <FileText className="w-4 h-4 mr-2" />
           Nueva Factura
         </Button>
+        <FacturarCliente />
         <Button variant="outline">
           <Download className="w-4 h-4 mr-2" />
           Exportar

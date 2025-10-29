@@ -6,9 +6,11 @@ import { Input } from "@/components/ui/input"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { MoreHorizontal, Eye, Download, Edit, Trash2, Search, Ligature as Signature } from "lucide-react"
 import { getAlbaranes, type Albaran } from "@/app/actions/albaranes-actions"
+import { getAlbaranDetalle } from "@/app/actions/facturacion-actions"
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { SignatureModal } from "./signature-modal"
+import { Separator } from "@/components/ui/separator"
 
 // *** TIPADO Y DATOS DE EJEMPLO para reserva (fallback) ***
 // interface Albaran {
@@ -72,6 +74,8 @@ export function AlbaranesList() {
   const [isLoading, setIsLoading] = useState(true)
   const [showSignatureModal, setShowSignatureModal] = useState(false)
   const [selectedAlbaran, setSelectedAlbaran] = useState<Albaran | null>(null)
+  const [expandedId, setExpandedId] = useState<string | null>(null)
+  const [detalles, setDetalles] = useState<Record<string, any>>({})
 
   // Función para manejar la firma
   const handleSign = (albaran: Albaran) => {
@@ -156,6 +160,7 @@ export function AlbaranesList() {
               <tbody className="bg-card divide-y divide-border">
                 {filteredAlbaranes.length > 0 ? (
                   filteredAlbaranes.map((albaran) => (
+                    <>
                     <tr key={albaran.id}>
                       <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-card-foreground">
                         {albaran.numero_albaran}
@@ -190,9 +195,20 @@ export function AlbaranesList() {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => router.push(`/facturacion/albaran/detalle/${albaran.id}`)}>
+                            <DropdownMenuItem
+                              onClick={async () => {
+                                const next = expandedId === albaran.id ? null : albaran.id
+                                setExpandedId(next)
+                                if (next && !detalles[albaran.id]) {
+                                  const res = await getAlbaranDetalle(albaran.id)
+                                  if (res.success) {
+                                    setDetalles((d) => ({ ...d, [albaran.id]: res.data }))
+                                  }
+                                }
+                              }}
+                            >
                               <Eye className="mr-2 h-4 w-4" />
-                              Ver Detalles
+                              {expandedId === albaran.id ? "Ocultar Detalles" : "Ver Detalles"}
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => handleEdit(albaran.id)} disabled={!!albaran.firma_cliente}>
                               <Edit className="mr-2 h-4 w-4" />
@@ -214,6 +230,14 @@ export function AlbaranesList() {
                         </DropdownMenu>
                       </td>
                     </tr>
+                    {expandedId === albaran.id && (
+                      <tr>
+                        <td colSpan={6} className="px-6 py-4 bg-muted/20">
+                          <AlbaranDetalleCard detalle={detalles[albaran.id]} />
+                        </td>
+                      </tr>
+                    )}
+                    </>
                   ))
                 ) : (
                   <tr>
@@ -243,3 +267,123 @@ export function AlbaranesList() {
     </div>
   )
 }
+
+function AlbaranDetalleCard({ detalle }: { detalle: any }) {
+  if (!detalle) {
+    return <div className="text-sm text-muted-foreground">Cargando detalle…</div>
+  }
+  const albaran = detalle
+  const pedido = detalle.pedido
+  const cliente = detalle.cliente
+  const items = detalle.items || []
+  const [qrDataUrl, setQrDataUrl] = (require("react")).useState<string>("")
+  const React = require("react")
+  React.useEffect(() => {
+    async function genQR() {
+      if (albaran?.firma_cliente) return
+      try {
+        const QRCode = (await import("qrcode")).default
+        const signUrl = `${window.location.origin}/facturacion/albaran/firmar/${albaran.id}`
+        const dataUrl = await QRCode.toDataURL(signUrl, { width: 200, margin: 1 })
+        setQrDataUrl(dataUrl)
+      } catch (e) {
+        console.error("QR error", e)
+      }
+    }
+    genQR()
+  }, [albaran?.id, albaran?.firma_cliente])
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="lg:col-span-2 space-y-4">
+        <div>
+          <div className="text-xs uppercase text-muted-foreground">Pedido</div>
+          <div className="text-sm">
+            {pedido?.numero_pedido ? `#${pedido.numero_pedido}` : "Sin número"} ·
+            {" "}{pedido?.fecha_inicio ? new Date(pedido.fecha_inicio).toLocaleDateString() : ""}
+            {pedido?.fecha_fin ? ` → ${new Date(pedido.fecha_fin).toLocaleDateString()}` : ""}
+          </div>
+          <div className="text-xs text-muted-foreground">
+            {pedido?.calle || ""} {pedido?.codigo_postal || ""} {pedido?.ciudad || ""}
+          </div>
+        </div>
+        <Separator />
+        <div>
+          <div className="text-xs uppercase text-muted-foreground mb-2">Artículos</div>
+          {items.length === 0 ? (
+            <div className="text-sm text-muted-foreground">Sin líneas</div>
+          ) : (
+            <div className="space-y-2">
+              {items.map((it: any, idx: number) => (
+                <div key={idx} className="flex items-center justify-between text-sm">
+                  <div className="truncate pr-2">{it.articulo_nombre}</div>
+                  <div className="text-muted-foreground">x{it.cantidad}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="space-y-4">
+        <div>
+          <div className="text-xs uppercase text-muted-foreground">Cliente</div>
+          <div className="text-sm font-medium">{cliente?.nombre || ""}</div>
+          {cliente?.empresa && <div className="text-sm">{cliente.empresa}</div>}
+          <div className="text-xs text-muted-foreground">{cliente?.email || ""}</div>
+          <div className="text-xs text-muted-foreground">{cliente?.telefono || ""}</div>
+          {cliente?.nif && <div className="text-xs text-muted-foreground">NIF: {cliente.nif}</div>}
+        </div>
+        <Separator />
+        <div>
+          <div className="text-xs uppercase text-muted-foreground">Firma</div>
+          {albaran.firma_cliente ? (
+            <img
+              src={albaran.firma_cliente}
+              alt="Firma"
+              className="mt-2 border rounded-md max-h-32 object-contain bg-white"
+            />
+          ) : (
+            <div className="text-sm text-muted-foreground">Pendiente de firma</div>
+          )}
+        </div>
+        <div>
+          <div className="text-xs uppercase text-muted-foreground">Responsable</div>
+          <div className="text-sm">{albaran.responsable_entrega || "-"}</div>
+        </div>
+        <div>
+          <div className="text-xs uppercase text-muted-foreground">Observaciones</div>
+          <div className="text-sm whitespace-pre-wrap">
+            {albaran.observaciones?.trim() || "Sin observaciones"}
+          </div>
+        </div>
+      </div>
+      <div className="flex items-center justify-between">
+        <a
+          href={`/api/albaranes/${albaran.id}/pdf`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center text-sm text-primary hover:underline"
+        >
+          Descargar PDF del albarán
+        </a>
+        {!albaran.firma_cliente && (
+          <div className="flex items-center gap-3">
+            {qrDataUrl ? (
+              <img src={qrDataUrl} alt="QR para firmar" className="h-24 w-24 bg-white p-1 rounded" />
+            ) : null}
+            <div className="text-xs">
+              <div className="uppercase text-muted-foreground">Firmar desde móvil</div>
+              <a
+                href={`/facturacion/albaran/firmar/${albaran.id}`}
+                className="text-primary hover:underline break-all"
+              >
+                {typeof window !== "undefined"
+                  ? `${window.location.origin}/facturacion/albaran/firmar/${albaran.id}`
+                  : `/facturacion/albaran/firmar/${albaran.id}`}
+              </a>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )}

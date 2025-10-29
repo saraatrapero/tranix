@@ -1,0 +1,158 @@
+import { NextRequest } from "next/server"
+import { createAdminClient } from "@/lib/supabase/server"
+import { PDFDocument, StandardFonts, rgb } from "pdf-lib"
+
+export async function GET(_req: NextRequest, { params }: { params: { id: string } }) {
+  const supabase = createAdminClient()
+  const albaranId = params.id
+
+  // 1) Cargar detalle
+  const { data: albaran, error: albError } = await supabase
+    .from("albaranes")
+    .select("*, pedido:pedido_id (*)")
+    .eq("id", albaranId)
+    .single()
+
+  if (albError || !albaran) {
+    return new Response("Albarán no encontrado", { status: 404 })
+  }
+
+  let cliente: any = null
+  if (albaran?.pedido?.cliente_id) {
+    const { data: c } = await supabase
+      .from("usuarios")
+      .select("id, nombre, apellido, email, telefono, empresa, nif, calle, ciudad, codigo_postal")
+      .eq("id", albaran.pedido.cliente_id)
+      .single()
+    cliente = c
+  }
+
+  const { data: items } = await supabase
+    .from("items_pedido")
+    .select("articulo_nombre, cantidad, precio_unitario")
+    .eq("pedido_id", albaran.pedido_id)
+
+  // 2) Crear PDF
+  const pdfDoc = await PDFDocument.create()
+  const page = pdfDoc.addPage([595.28, 841.89]) // A4 portrait
+  const { width } = page.getSize()
+  const margin = 40
+
+  const font = await pdfDoc.embedFont(StandardFonts.Helvetica)
+  const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold)
+
+  let y = 800
+  const drawText = (text: string, x: number, yPos: number, options: { size?: number; bold?: boolean } = {}) => {
+    page.drawText(text, {
+      x,
+      y: yPos,
+      size: options.size || 11,
+      font: options.bold ? fontBold : font,
+      color: rgb(0, 0, 0),
+    })
+  }
+
+  // Header
+  drawText("ALBARÁN", margin, y, { size: 18, bold: true })
+  y -= 22
+  drawText(`Número: ${albaran.numero_albaran}`, margin, y)
+  y -= 16
+  drawText(`Tipo: ${albaran.tipo}`, margin, y)
+  y -= 16
+  drawText(`Fecha emisión: ${albaran.fecha_emision || ""}`, margin, y)
+  y -= 16
+  drawText(`Fecha entrega/recogida: ${albaran.fecha_entrega || ""}`, margin, y)
+
+  // Cliente
+  y -= 28
+  drawText("Cliente", margin, y, { bold: true })
+  y -= 16
+  drawText(`${cliente?.nombre || ""}${cliente?.apellido ? " " + cliente.apellido : ""}`, margin, y)
+  y -= 14
+  drawText(`${cliente?.empresa || ""}`, margin, y)
+  y -= 14
+  drawText(`${cliente?.nif ? "NIF: " + cliente.nif : ""}`, margin, y)
+  y -= 14
+  drawText(`${cliente?.email || ""}  ${cliente?.telefono || ""}`, margin, y)
+  y -= 14
+  drawText(`${cliente?.calle || ""} ${cliente?.codigo_postal || ""} ${cliente?.ciudad || ""}`, margin, y)
+
+  // Dirección entrega
+  y -= 24
+  drawText("Dirección de entrega", margin, y, { bold: true })
+  y -= 16
+  drawText(`${albaran.direccion_entrega || ""}`, margin, y)
+
+  // Items
+  y -= 28
+  drawText("Artículos", margin, y, { bold: true })
+  y -= 16
+  const itemsList = items || []
+  for (const it of itemsList) {
+    drawText(`- ${it.articulo_nombre}  x${it.cantidad}  (${Number(it.precio_unitario || 0).toFixed(2)} € u.)`, margin, y)
+    y -= 14
+    if (y < 120) {
+      // nueva página si falta espacio para firma
+      y = 800
+      pdfDoc.addPage(page)
+    }
+  }
+
+  // Observaciones
+  y -= 18
+  drawText("Observaciones", margin, y, { bold: true })
+  y -= 14
+  const obs = (albaran.observaciones || "").toString()
+  const wrap = (text: string, maxWidth: number) => {
+    const words = text.split(/\s+/)
+    let line = ""
+    const lines: string[] = []
+    for (const w of words) {
+      const test = line ? line + " " + w : w
+      if (font.widthOfTextAtSize(test, 11) > maxWidth) {
+        if (line) lines.push(line)
+        line = w
+      } else {
+        line = test
+      }
+    }
+    if (line) lines.push(line)
+    return lines
+  }
+  const obsLines = wrap(obs, width - margin * 2)
+  for (const l of obsLines) {
+    drawText(l, margin, y)
+    y -= 14
+  }
+
+  // Firma
+  y -= 10
+  drawText("Firma del cliente", margin, y, { bold: true })
+  y -= 120
+  try {
+    if (albaran.firma_cliente) {
+      const parsed = JSON.parse(albaran.firma_cliente)
+      const dataUrl: string | undefined = parsed?.firma
+      if (dataUrl && dataUrl.startsWith("data:image/")) {
+        const bin = Buffer.from(dataUrl.split(",")[1], "base64")
+        let img
+        if (dataUrl.includes("image/png")) img = await pdfDoc.embedPng(bin)
+        else img = await pdfDoc.embedJpg(bin)
+        const dims = img.scale(0.5)
+        page.drawImage(img, { x: margin, y, width: dims.width, height: dims.height })
+      }
+      drawText(`${parsed?.nombre || ""}  ${parsed?.dni || ""}`, margin, y - 16)
+    } else {
+      drawText("Pendiente de firma", margin, y)
+    }
+  } catch {
+    drawText("(Firma no disponible)", margin, y)
+  }
+
+  const pdfBytes = await pdfDoc.save()
+  const headers = new Headers({
+    "Content-Type": "application/pdf",
+    "Content-Disposition": `inline; filename=albaran-${albaran.numero_albaran || albaran.id}.pdf`,
+  })
+  return new Response(pdfBytes, { status: 200, headers })
+}

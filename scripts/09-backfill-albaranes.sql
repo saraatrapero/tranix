@@ -50,7 +50,7 @@ missing AS (
   SELECT 
     p.id AS pedido_id,
     COALESCE(NULLIF(TRIM(CONCAT_WS(', ', p.calle, p.codigo_postal, p.ciudad)), ''), 'N/D') AS direccion,
-    COALESCE(p.fecha_fin, p.fecha_devolucion) AS fecha_albaran,
+    p.fecha_fin AS fecha_albaran,
     ROW_NUMBER() OVER (ORDER BY p.id) AS rn
   FROM pedidos p
   LEFT JOIN albaranes a ON a.pedido_id = p.id AND a.tipo = 'recogida'

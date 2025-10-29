@@ -253,7 +253,7 @@ export async function crearAlbaranesPedido(pedidoId: string, pedidoData: any) {
           pedido_id: pedidoId,
           tipo: "recogida",
           fecha_emision: new Date().toISOString().split("T")[0],
-          fecha_entrega: pedidoData.fecha_fin || pedidoData.fecha_devolucion,
+          fecha_entrega: pedidoData.fecha_fin,
           direccion_entrega: direccion,
           estado: "pendiente",
         },

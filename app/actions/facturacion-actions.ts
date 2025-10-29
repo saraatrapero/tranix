@@ -1,0 +1,218 @@
+"use server"
+
+import { createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
+import { revalidatePath } from "next/cache"
+import { mockStore } from "@/lib/mock-data-store"
+
+export async function crearFacturaParaCliente(clienteId: string) {
+  if (!shouldUseSupabase()) {
+    // Modo mock: facturar albaranes confirmados del cliente
+    const reservas = mockStore.getReservas().filter((r) => r.cliente_id === clienteId && r.estado === "confirmado")
+    if (reservas.length === 0) return { success: false, error: "No hay reservas/albaranes para facturar" }
+
+    // En mock, una factura por primera reserva confirmada
+    const factura = mockStore.crearFacturaDesdeReserva(reservas[0].id)
+    if (!factura) return { success: false, error: "No se pudo crear la factura en mock" }
+    revalidatePath("/facturacion")
+    return { success: true, data: factura }
+  }
+
+  const supabase = createAdminClient()
+  if (!supabase) return { success: false, error: "Supabase no configurado" }
+
+  try {
+    // 1) Obtener albaranes del cliente no facturados y entregados/recogidos
+    const { data: albaranes, error: albaranesError } = await supabase
+      .from("albaranes")
+      .select("*, pedidos:pedido_id (cliente_id, calle, ciudad, codigo_postal)")
+      .in(
+        "pedido_id",
+        (
+          await supabase.from("pedidos").select("id").eq("cliente_id", clienteId)
+        ).data?.map((p: any) => p.id) || []
+      )
+
+    if (albaranesError) throw albaranesError
+
+    // Filtrar no facturados y con estado entregado
+    const idsFacturados = (
+      await supabase.from("facturas_albaranes").select("albaran_id")
+    ).data?.map((x: any) => x.albaran_id)
+
+    const idsFacturadosLegacy = (
+      await supabase.from("facturas").select("albaran_id").not("albaran_id", "is", null)
+    ).data?.map((x: any) => x.albaran_id)
+
+    const candidatos = (albaranes || []).filter(
+      (a: any) =>
+        a.estado === "entregado" &&
+        !(idsFacturados || []).includes(a.id) &&
+        !(idsFacturadosLegacy || []).includes(a.id)
+    )
+
+    if (candidatos.length === 0) {
+      return { success: false, error: "No hay albaranes entregados sin facturar para este cliente" }
+    }
+
+    // 2) Generar número de factura estable
+    let numeroFactura = `FAC-${new Date().getFullYear()}-0001`
+    try {
+      const rpc = await supabase.rpc("generar_numero_factura")
+      if (!rpc.error && rpc.data) numeroFactura = rpc.data as string
+    } catch {}
+
+    // 3) Insertar factura base
+    const fechaEmision = new Date().toISOString().split("T")[0]
+    const fechaVenc = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split("T")[0]
+
+    const { data: factura, error: facturaError } = await supabase
+      .from("facturas")
+      .insert([
+        {
+          numero_factura: numeroFactura,
+          cliente_id: clienteId,
+          fecha_emision: fechaEmision,
+          fecha_vencimiento: fechaVenc,
+          estado: "pendiente",
+          subtotal: 0,
+          iva: 0,
+          total: 0,
+        },
+      ])
+      .select()
+      .single()
+
+    if (facturaError) throw facturaError
+
+    // 4) Vincular albaranes a la factura
+    const vinculos = candidatos.map((a: any) => ({ factura_id: factura.id, albaran_id: a.id }))
+    const { error: linkError } = await supabase.from("facturas_albaranes").insert(vinculos)
+    if (linkError) throw linkError
+
+    // 5) Construir líneas desde items_pedido de los pedidos únicos
+    const pedidoIds = Array.from(new Set(candidatos.map((a: any) => a.pedido_id)))
+
+    const { data: items, error: itemsError } = await supabase
+      .from("items_pedido")
+      .select("articulo_nombre, cantidad, precio_unitario, subtotal, pedido_id")
+      .in("pedido_id", pedidoIds)
+
+    if (itemsError) throw itemsError
+
+    // Agrupar por articulo_nombre
+    const map = new Map<string, { cantidad: number; precio_unitario: number; subtotal: number }>()
+    ;(items || []).forEach((it: any) => {
+      const key = it.articulo_nombre || "Concepto"
+      const prev = map.get(key) || { cantidad: 0, precio_unitario: it.precio_unitario, subtotal: 0 }
+      prev.cantidad += it.cantidad
+      prev.subtotal += it.subtotal
+      prev.precio_unitario = it.precio_unitario
+      map.set(key, prev)
+    })
+
+    // Insertar líneas
+    const lineas = Array.from(map.entries()).map(([descripcion, v]) => ({
+      factura_id: factura.id,
+      articulo_id: null,
+      descripcion,
+      cantidad: v.cantidad,
+      precio_unitario: v.precio_unitario,
+      descuento: 0,
+      subtotal: v.subtotal,
+    }))
+
+    if (lineas.length > 0) {
+      const { error: lineasError } = await supabase.from("lineas_factura").insert(lineas)
+      if (lineasError) throw lineasError
+    }
+
+    // 6) Calcular totales
+    const subtotal = lineas.reduce((s, l) => s + Number(l.subtotal || 0), 0)
+    const iva = subtotal * 0.21
+    const total = subtotal + iva
+
+    const { error: updateFacturaError } = await supabase
+      .from("facturas")
+      .update({ subtotal, iva, total })
+      .eq("id", factura.id)
+
+    if (updateFacturaError) throw updateFacturaError
+
+    // 7) Marcar albaranes como facturados
+    const { error: updAlbError } = await supabase
+      .from("albaranes")
+      .update({ estado: "facturado" })
+      .in("id", candidatos.map((a: any) => a.id))
+
+    if (updAlbError) throw updAlbError
+
+    revalidatePath("/facturacion")
+    return { success: true, data: { ...factura, subtotal, iva, total } }
+  } catch (error: any) {
+    console.error("[v0] Error creando factura:", error)
+    return { success: false, error: error.message || "Error al crear factura" }
+  }
+}
+
+export async function getFacturaDetalle(facturaId: string) {
+  if (!shouldUseSupabase()) {
+    const f = mockStore.getFacturas().find((x) => x.id === facturaId)
+    return { success: true, data: f || null }
+  }
+  const supabase = createAdminClient()
+  if (!supabase) return { success: false, error: "Supabase no configurado" }
+  try {
+    const { data: factura, error } = await supabase.from("facturas").select("*").eq("id", facturaId).single()
+    if (error) throw error
+
+    const { data: links } = await supabase
+      .from("facturas_albaranes")
+      .select("albaran_id")
+      .eq("factura_id", facturaId)
+
+    const albaranIds = (links || []).map((l: any) => l.albaran_id)
+
+    const { data: albaranes } = await supabase
+      .from("albaranes")
+      .select("*, pedidos:pedido_id (numero_pedido, cliente_id, fecha_emision, fecha_entrega, fecha_fin)")
+      .in("id", albaranIds)
+
+    const { data: lineas } = await supabase.from("lineas_factura").select("*").eq("factura_id", facturaId)
+
+    return { success: true, data: { factura, albaranes, lineas } }
+  } catch (error: any) {
+    return { success: false, error: error.message }
+  }
+}
+
+export async function getAlbaranDetalle(albaranId: string) {
+  const supabase = createAdminClient()
+  if (!supabase) return { success: false, error: "Supabase no configurado" }
+  try {
+    const { data: albaran, error: albaranError } = await supabase
+      .from("albaranes")
+      .select("*, pedido:pedido_id (*)")
+      .eq("id", albaranId)
+      .single()
+    if (albaranError) throw albaranError
+
+    const { data: items } = await supabase
+      .from("items_pedido")
+      .select("articulo_nombre, cantidad, precio_unitario, subtotal")
+      .eq("pedido_id", albaran.pedido_id)
+
+    let cliente: any = null
+    if (albaran?.pedido?.cliente_id) {
+      const { data: c } = await supabase
+        .from("usuarios")
+        .select("id, nombre, apellido, email, telefono, empresa, nif, calle, ciudad, codigo_postal")
+        .eq("id", albaran.pedido.cliente_id)
+        .single()
+      cliente = c
+    }
+
+    return { success: true, data: { ...albaran, items, cliente } }
+  } catch (error: any) {
+    return { success: false, error: error.message }
+  }
+}
