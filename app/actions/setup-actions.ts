@@ -35,6 +35,15 @@ export async function createAdminUser(email: string, password: string, fullName:
 
     if (signUpError) {
       console.error("[v0] Sign up error:", signUpError)
+      
+      // Manejar error de email duplicado específicamente
+      if (signUpError.message?.includes("email_exists") || signUpError.message?.includes("already been registered")) {
+        return {
+          success: false,
+          error: `El email ${email} ya está registrado. Intenta iniciar sesión o usa otro email.`,
+        }
+      }
+      
       return {
         success: false,
         error: signUpError.message,

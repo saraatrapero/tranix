@@ -94,7 +94,16 @@ export async function createAdminUsuario(formData: {
       email_confirm: true,
     })
 
-    if (authError) throw authError
+    if (authError) {
+      // Manejar error de email duplicado
+      if (authError.message?.includes("email_exists") || authError.message?.includes("already been registered")) {
+        return { 
+          success: false, 
+          error: `El email ${formData.email} ya está registrado. Usa otro email.` 
+        }
+      }
+      throw authError
+    }
 
     // Create profile with additional data
     const { data: profileData, error: profileError } = await supabase
@@ -112,7 +121,12 @@ export async function createAdminUsuario(formData: {
       .select()
       .single()
 
-    if (profileError) throw profileError
+    if (profileError) {
+      // Si falla crear el perfil, intentar eliminar el usuario auth creado
+      console.error("[v0] Error creando perfil, limpiando usuario auth:", profileError)
+      await supabase.auth.admin.deleteUser(authData.user.id)
+      throw profileError
+    }
 
     console.log("[v0] Usuario creado exitosamente:", profileData)
     revalidatePath("/admin/usuarios")

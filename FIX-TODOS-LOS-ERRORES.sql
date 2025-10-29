@@ -112,8 +112,9 @@ on_auth_user_created | INSERT | EXECUTE FUNCTION handle_new_user()
 
 ## 🎉 Problemas resueltos
 
-- ✅ **PGRST204** (cantidad_total no existe) → ARREGLADO
-- ✅ **Error 409** (duplicate key profiles) → ARREGLADO
+- ✅ **PGRST204** (cantidad_total no existe) → ARREGLADO (SQL)
+- ✅ **Error 409** (duplicate key profiles) → ARREGLADO (SQL + trigger mejorado)
+- ✅ **Error 422** (email_exists al crear usuarios) → ARREGLADO (código mejorado)
 - ✅ **Imagen se pierde** al editar → ARREGLADO (código ya actualizado)
 - ✅ **Dirección no busca** mientras escribes → ARREGLADO (componente actualizado)
 
@@ -123,3 +124,4 @@ on_auth_user_created | INSERT | EXECUTE FUNCTION handle_new_user()
 2. **Edita un artículo** sin subir imagen → debe conservar la existente
 3. **Crea un cliente** → verás autocompletado al escribir dirección
 4. **Crea/edita artículos** → funcionará sin errores PGRST204
+5. **Crea usuarios** → si el email existe, verás mensaje claro (no error genérico)
