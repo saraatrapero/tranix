@@ -28,8 +28,40 @@ const estadoLabels = {
 export default async function PedidoDetailPage({ params }: { params: { id: string } }) {
   const result = await getPedidoById(params.id)
 
-  if (!result.success || !result.data) {
-    notFound()
+  if (!result.success) {
+    return (
+      <div className="container mx-auto py-12">
+        <Card>
+          <CardHeader>
+            <CardTitle>Error cargando el pedido</CardTitle>
+            <CardDescription>No se pudo obtener la información del pedido.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button asChild>
+              <Link href="/pedidos">Volver al listado</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  if (!result.data) {
+    return (
+      <div className="container mx-auto py-12">
+        <Card>
+          <CardHeader>
+            <CardTitle>Pedido no encontrado</CardTitle>
+            <CardDescription>El pedido solicitado no existe o fue eliminado.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button asChild>
+              <Link href="/pedidos">Volver al listado</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    )
   }
 
   const pedido = result.data

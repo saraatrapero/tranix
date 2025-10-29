@@ -81,7 +81,21 @@ export async function createCliente(formData: {
   try {
     console.log("[v0] Creating cliente with data:", formData)
 
-    const { data, error } = await supabase.from("usuarios").insert([formData]).select().single()
+    // Mapear al esquema real de "usuarios"
+    const insertData = {
+      nombre: formData.nombre,
+      apellido: formData.apellidos || "",
+      email: formData.email,
+      telefono: formData.telefono,
+      empresa: formData.empresa || null,
+      id_fiscal: formData.nif || null,
+      calle: formData.calle || null,
+      ciudad: formData.ciudad || null,
+      codigo_postal: formData.codigo_postal || null,
+      pais: formData.pais || "España",
+    }
+
+    const { data, error } = await supabase.from("usuarios").insert([insertData]).select().single()
 
     if (error) {
       console.error("[v0] Error from Supabase:", error)
