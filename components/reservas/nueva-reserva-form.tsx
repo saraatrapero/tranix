@@ -118,6 +118,11 @@ export function NuevaReservaForm() {
       
       console.log("[DEBUG] Artículos mapeados para enviar:", JSON.stringify(articulosMapeados, null, 2))
 
+      if (articulosMapeados.length === 0) {
+        alert("⚠️ No hay artículos seleccionados. Por favor, selecciona al menos un artículo antes de crear el pedido.")
+        return
+      }
+
       const resultado = await createPedido({
         cliente_id: formData.clienteId,
         cliente_nombre: nombreCompleto,

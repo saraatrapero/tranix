@@ -198,6 +198,8 @@ export async function createPedido(formData: {
     }
 
     if (articulos && articulos.length > 0) {
+      console.log("[v0] Insertando artículos en items_pedido, cantidad:", articulos.length)
+      
       const itemsPedido = articulos.map((art) => ({
         pedido_id: pedido.id,
         articulo_id: art.articulo_id,
@@ -206,13 +208,19 @@ export async function createPedido(formData: {
         subtotal: art.cantidad * art.precio_unitario * dias,
       }))
 
-      const { error: itemsError } = await supabase.from("items_pedido").insert(itemsPedido)
+      console.log("[v0] Items a insertar:", JSON.stringify(itemsPedido, null, 2))
+
+      const { data: insertedItems, error: itemsError } = await supabase.from("items_pedido").insert(itemsPedido).select()
 
       if (itemsError) {
         console.error("[v0] Error insertando items del pedido:", itemsError)
         await supabase.from("pedidos").delete().eq("id", pedido.id)
         throw itemsError
       }
+
+      console.log("[v0] Items insertados exitosamente:", insertedItems?.length || 0)
+    } else {
+      console.warn("[v0] NO HAY ARTÍCULOS PARA INSERTAR!")
     }
 
     console.log("[v0] Pedido creado exitosamente:", pedido)
@@ -294,7 +302,7 @@ export async function getPedidoById(id: string) {
   }
 
   try {
-    const { data, error } = await supabase
+    const { data: pedido, error } = await supabase
       .from("pedidos")
       .select(`
         *,
@@ -308,7 +316,7 @@ export async function getPedidoById(id: string) {
         )
       `)
       .eq("id", id)
-  .maybeSingle()
+      .maybeSingle()
 
     if (error) {
       console.error("[v0] Error obteniendo pedido de Supabase, buscando en mock:", error)
@@ -316,7 +324,38 @@ export async function getPedidoById(id: string) {
       return { success: true, data: reserva || null }
     }
 
-    return { success: true, data }
+    if (!pedido) {
+      return { success: true, data: null }
+    }
+
+    // Obtener los artículos del pedido desde items_pedido
+    const { data: items, error: itemsError } = await supabase
+      .from("items_pedido")
+      .select(`
+        *,
+        articulos:articulo_id (
+          nombre
+        )
+      `)
+      .eq("pedido_id", id)
+
+    if (itemsError) {
+      console.error("[v0] Error obteniendo items del pedido:", itemsError)
+    }
+
+    // Mapear los items para que coincidan con el formato esperado
+    const articulos = (items || []).map((item: any) => ({
+      id: item.id,
+      articulo_id: item.articulo_id,
+      nombre: item.articulos?.nombre || "Artículo",
+      cantidad: item.cantidad,
+      precio_unitario: item.precio_unitario,
+      subtotal: item.subtotal,
+    }))
+
+    console.log("[v0] Pedido con artículos:", { pedidoId: id, articulosCount: articulos.length })
+
+    return { success: true, data: { ...pedido, articulos } }
   } catch (error) {
     console.error("[v0] Error obteniendo pedido, buscando en mock:", error)
     const reserva = mockStore.getReservas().find((r) => r.id === id)
