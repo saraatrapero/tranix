@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ArrowLeft } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { createCliente } from "@/app/actions/clientes-actions"
+import { DireccionAutocomplete } from "@/components/ui/direccion-autocomplete"
 
 export default function NuevoClientePage() {
   const router = useRouter()
@@ -194,53 +195,20 @@ export default function NuevoClientePage() {
                   <CardDescription>Dirección completa para facturas</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
+                  {/* Dirección autocompletada */}
                   <div className="space-y-2">
-                    <Label htmlFor="calle">Calle y Número</Label>
-                    <Input
-                      id="calle"
+                    <Label>Dirección completa</Label>
+                    <DireccionAutocomplete
                       value={formData.calle}
-                      onChange={(e) => handleChange("calle", e.target.value)}
-                      placeholder="Calle Mayor, 123, 2º B"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="codigo_postal">Código Postal</Label>
-                      <Input
-                        id="codigo_postal"
-                        value={formData.codigo_postal}
-                        onChange={(e) => handleChange("codigo_postal", e.target.value)}
-                        placeholder="28001"
-                      />
-                    </div>
-                    <div className="space-y-2 md:col-span-2">
-                      <Label htmlFor="ciudad">Ciudad</Label>
-                      <Input
-                        id="ciudad"
-                        value={formData.ciudad}
-                        onChange={(e) => handleChange("ciudad", e.target.value)}
-                        placeholder="Madrid"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="provincia">Provincia</Label>
-                      <Input
-                        id="provincia"
-                        value={formData.provincia}
-                        onChange={(e) => handleChange("provincia", e.target.value)}
-                        placeholder="Madrid"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="pais">País</Label>
-                    <Input
-                      id="pais"
-                      value={formData.pais}
-                      onChange={(e) => handleChange("pais", e.target.value)}
-                      placeholder="España"
+                      onChange={(val) => setFormData({ ...formData, calle: val })}
+                      onSelect={(data) => setFormData({
+                        ...formData,
+                        calle: data.calle,
+                        ciudad: data.ciudad,
+                        codigo_postal: data.codigo_postal,
+                        pais: data.pais,
+                      })}
+                      placeholder="Buscar dirección..."
                     />
                   </div>
                 </CardContent>

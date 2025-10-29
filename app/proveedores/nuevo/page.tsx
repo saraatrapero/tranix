@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { ArrowLeft } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { createProveedor } from "@/app/actions/proveedores-actions"
+import { DireccionAutocomplete } from "@/components/ui/direccion-autocomplete"
 
 export default function NuevoProveedorPage() {
   const router = useRouter()
@@ -124,14 +125,20 @@ export default function NuevoProveedorPage() {
                   <CardDescription>Dirección y notas</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
+                  {/* Dirección autocompletada */}
                   <div className="space-y-2">
-                    <Label htmlFor="direccion">Dirección</Label>
-                    <Textarea
-                      id="direccion"
+                    <Label>Dirección completa</Label>
+                    <DireccionAutocomplete
                       value={formData.direccion}
-                      onChange={(e) => handleChange("direccion", e.target.value)}
-                      placeholder="Dirección completa del proveedor..."
-                      rows={3}
+                      onChange={(val) => setFormData((prev) => ({ ...prev, direccion: val }))}
+                      onSelect={(data) => setFormData((prev) => ({
+                        ...prev,
+                        direccion: data.display_name,
+                        ciudad: data.ciudad,
+                        codigo_postal: data.codigo_postal,
+                        pais: data.pais,
+                      }))}
+                      placeholder="Buscar dirección..."
                     />
                   </div>
 

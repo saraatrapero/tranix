@@ -21,6 +21,7 @@ import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { ProveedorCombobox } from "@/components/proveedor-combobox"
 import { PostalCodeInput } from "@/components/postal-code-input"
+import { DireccionAutocomplete } from "@/components/ui/direccion-autocomplete"
 import { articuloSchema } from "@/lib/validations/articulo-schema"
 import { z } from "zod"
 
@@ -861,6 +862,24 @@ export function NuevoArticuloForm() {
                   />
                 </div>
               </div>
+
+              {/* Dirección autocompletada */}
+              {/*
+              <div className="space-y-2">
+                <Label>Dirección completa</Label>
+                <DireccionAutocomplete
+                  value={direccion}
+                  onChange={setDireccion}
+                  onSelect={(data) => {
+                    setDireccion(data.display_name)
+                    setCiudad(data.ciudad)
+                    setCodigoPostal(data.codigo_postal)
+                    setPais(data.pais)
+                  }}
+                  placeholder="Buscar dirección..."
+                />
+              </div>
+              */}
             </CardContent>
           </Card>
         </TabsContent>

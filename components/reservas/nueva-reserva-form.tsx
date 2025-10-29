@@ -14,6 +14,7 @@ import { getArticulos } from "@/app/actions/articulos-actions"
 import { getClientes, createCliente } from "@/app/actions/clientes-actions"
 import { createPedido } from "@/app/actions/pedidos-actions"
 import { useRouter } from "next/navigation"
+import { DireccionAutocomplete } from "@/components/ui/direccion-autocomplete"
 
 const pasos = [
   { id: 1, nombre: "Paso principal", descripcion: "Selección de artículos y fechas", icono: Package },
@@ -367,34 +368,20 @@ function PasoPrincipal({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="calle">Calle y Número</Label>
-            <Input
-              id="calle"
-              placeholder="Ej: Calle Mayor 123, 2º A"
-              value={formData.calle}
-              onChange={(e) => setFormData({ ...formData, calle: e.target.value })}
+            <Label>Dirección completa</Label>
+            <DireccionAutocomplete
+              value={formData.direccionEvento}
+              onChange={(val) => setFormData({ ...formData, direccionEvento: val })}
+              onSelect={(data) => setFormData({
+                ...formData,
+                direccionEvento: data.display_name,
+                calle: data.calle,
+                ciudad: data.ciudad,
+                codigoPostal: data.codigo_postal,
+                pais: data.pais,
+              })}
+              placeholder="Buscar dirección..."
             />
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="codigo-postal">Código Postal</Label>
-              <Input
-                id="codigo-postal"
-                placeholder="28001"
-                value={formData.codigoPostal}
-                onChange={(e) => buscarCiudadPorCP(e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="ciudad">Ciudad</Label>
-              <Input
-                id="ciudad"
-                placeholder="Madrid"
-                value={formData.ciudad}
-                onChange={(e) => setFormData({ ...formData, ciudad: e.target.value })}
-              />
-            </div>
           </div>
         </CardContent>
       </Card>
