@@ -2,9 +2,9 @@
 
 ## Problema
 La aplicación falla con errores como:
-```
+\`\`\`
 PGRST204: Could not find the 'cantidad_total' column of 'articulos'
-```
+\`\`\`
 
 ## Causa
 La tabla `articulos` en Supabase NO tiene las columnas que el código necesita.
@@ -17,7 +17,7 @@ La tabla `articulos` en Supabase NO tiene las columnas que el código necesita.
 2. Haz clic en **SQL Editor** (menú izquierdo)
 3. **Copia y pega** el siguiente SQL completo:
 
-```sql
+\`\`\`sql
 -- Agregar campos faltantes a la tabla articulos
 
 -- Campo categoria como string (sin necesidad de tabla categorias)
@@ -40,27 +40,27 @@ ADD COLUMN IF NOT EXISTS tipo_precio VARCHAR(50) DEFAULT 'dia';
 -- UPDATE articulos a
 -- SET categoria = (SELECT nombre FROM categorias c WHERE c.id = a.categoria_id)
 -- WHERE categoria_id IS NOT NULL AND categoria IS NULL;
-```
+\`\`\`
 
 4. Haz clic en **RUN** (abajo derecha)
 5. Deberías ver: `Success. No rows returned`
 
 ### Opción 2: Ejecutar desde terminal (si tienes psql)
 
-```bash
+\`\`\`bash
 psql "postgresql://postgres.xutpyngsbxsauhyprxtn:tu-password@aws-0-eu-central-1.pooler.supabase.com:6543/postgres" -f scripts/13-add-categoria-string-to-articulos.sql
-```
+\`\`\`
 
 ## ✅ Verificar que funcionó
 
 Ejecuta este SQL en Supabase para ver las columnas:
 
-```sql
+\`\`\`sql
 SELECT column_name, data_type 
 FROM information_schema.columns 
 WHERE table_name = 'articulos' 
 ORDER BY ordinal_position;
-```
+\`\`\`
 
 Deberías ver:
 - `categoria` (character varying)

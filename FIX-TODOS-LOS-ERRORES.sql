@@ -6,7 +6,7 @@ Ve a: **https://supabase.com/dashboard/project/xutpyngsbxsauhyprxtn/editor**
 
 Copia y pega TODOS estos comandos en orden:
 
-```sql
+\`\`\`sql
 -- ============================================
 -- 1. ARREGLAR TABLA ARTICULOS
 -- ============================================
@@ -90,25 +90,25 @@ SELECT
   action_statement 
 FROM information_schema.triggers 
 WHERE trigger_name = 'on_auth_user_created';
-```
+\`\`\`
 
 ## ✅ Resultado esperado
 
 Después de ejecutar el SQL, deberías ver:
 
 ### Verificación 1 (articulos):
-```
+\`\`\`
 categoria       | character varying | YES
 cantidad_total  | integer           | NO
 precio_por_dia  | numeric           | YES
 tipo_precio     | character varying | YES
 imagen_url      | text              | YES
-```
+\`\`\`
 
 ### Verificación 2 (trigger):
-```
+\`\`\`
 on_auth_user_created | INSERT | EXECUTE FUNCTION handle_new_user()
-```
+\`\`\`
 
 ## 🎉 Problemas resueltos
 
