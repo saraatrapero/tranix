@@ -294,21 +294,41 @@ export async function getHistorialArticulo(articuloId: string) {
   }
 
   try {
-    const { data, error } = await supabase
+    // Primero intentamos obtener el historial con la relación de pedidos
+    let { data, error } = await supabase
       .from("historial_articulos")
-      .select(`
-        *,
-        pedidos (
-          numero_pedido,
-          fecha_pedido,
-          fecha_entrega,
-          fecha_devolucion
-        )
-      `)
+      .select("*")
       .eq("articulo_id", articuloId)
       .order("fecha_evento", { ascending: false })
 
     if (error) throw error
+
+    // Si hay datos y tienen pedido_id, intentamos obtener los datos del pedido por separado
+    if (data && data.length > 0) {
+      const pedidosIds = data
+        .filter((h: any) => h.pedido_id)
+        .map((h: any) => h.pedido_id)
+      
+      if (pedidosIds.length > 0) {
+        const { data: pedidosData } = await supabase
+          .from("pedidos")
+          .select("id, numero_pedido, fecha_pedido, fecha_entrega, fecha_devolucion")
+          .in("id", pedidosIds)
+        
+        // Mapear los datos de pedidos al historial
+        if (pedidosData) {
+          data = data.map((h: any) => {
+            if (h.pedido_id) {
+              const pedido = pedidosData.find((p: any) => p.id === h.pedido_id)
+              if (pedido) {
+                return { ...h, pedidos: pedido }
+              }
+            }
+            return h
+          })
+        }
+      }
+    }
 
     return { success: true, data: data || [] }
   } catch (error) {
