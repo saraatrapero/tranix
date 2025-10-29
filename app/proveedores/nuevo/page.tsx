@@ -32,7 +32,10 @@ export default function NuevoProveedorPage() {
 
     console.log("[v0] Enviando datos del proveedor:", formData)
 
-    const result = await createProveedor(formData)
+    // Filtrar solo los campos que existen en la tabla proveedores
+    const { ciudad, codigo_postal, pais, ...proveedorData } = formData as any
+    
+    const result = await createProveedor(proveedorData)
 
     console.log("[v0] Resultado de createProveedor:", result)
 
