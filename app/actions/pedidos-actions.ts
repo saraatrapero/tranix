@@ -295,7 +295,7 @@ export async function getPedidoById(id: string) {
     return { success: true, data: reserva || null }
   }
 
-  const supabase = createServerClient()
+  const supabase = createAdminClient()
   if (!supabase) {
     const reserva = mockStore.getReservas().find((r) => r.id === id)
     return { success: true, data: reserva || null }
