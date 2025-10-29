@@ -15,7 +15,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { cn } from "@/lib/utils"
-import { createArticulo } from "@/app/actions/articulos-actions"
+import { createArticulo, updateArticulo } from "@/app/actions/articulos-actions"
 import { uploadImage } from "@/app/actions/upload-actions"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
@@ -42,39 +42,44 @@ interface ValidationErrors {
   general?: string
 }
 
-export function NuevoArticuloForm() {
+interface NuevoArticuloFormProps {
+  articulo?: any
+  isEditing?: boolean
+}
+
+export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticuloFormProps) {
   const router = useRouter()
   const [isLoading, setIsLoading] = useState(false)
   const [uploadingImages, setUploadingImages] = useState(false)
   const [errors, setErrors] = useState<ValidationErrors>({})
 
-  const [nombre, setNombre] = useState("")
-  const [categoria, setCategoria] = useState("")
-  const [subtitulo, setSubtitulo] = useState("")
-  const [descripcion, setDescripcion] = useState("")
+  const [nombre, setNombre] = useState(articulo?.nombre || "")
+  const [categoria, setCategoria] = useState(articulo?.categoria || "")
+  const [subtitulo, setSubtitulo] = useState(articulo?.subtitulo || "")
+  const [descripcion, setDescripcion] = useState(articulo?.descripcion || "")
 
   const [imagenes, setImagenes] = useState<ImageFile[]>([])
   const [imagenPrincipal, setImagenPrincipal] = useState<number>(0)
-  const [cantidad, setCantidad] = useState(1)
-  const [entidades, setEntidades] = useState<string[]>([])
+  const [cantidad, setCantidad] = useState(articulo?.stock_total || articulo?.cantidad || 1)
+  const [entidades, setEntidades] = useState<string[]>(articulo?.entidades || [])
   const [isDragging, setIsDragging] = useState(false)
-  const [prefijo, setPrefijo] = useState("ART")
-  const [costeCompra, setCosteCompra] = useState(0)
-  const [fechaCompra, setFechaCompra] = useState("")
-  const [proveedor, setProveedor] = useState("")
+  const [prefijo, setPrefijo] = useState(articulo?.prefijo || "ART")
+  const [costeCompra, setCosteCompra] = useState(articulo?.coste_compra || articulo?.costeCompra || 0)
+  const [fechaCompra, setFechaCompra] = useState(articulo?.fecha_compra || articulo?.fechaCompra || "")
+  const [proveedor, setProveedor] = useState(articulo?.proveedor_id || articulo?.proveedor || "")
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  const [direccion, setDireccion] = useState("")
-  const [poblacion, setPoblacion] = useState("")
-  const [codigoPostal, setCodigoPostal] = useState("")
-  const [transporte, setTransporte] = useState("")
-  const [horarioDesde, setHorarioDesde] = useState("")
-  const [horarioHasta, setHorarioHasta] = useState("")
+  const [direccion, setDireccion] = useState(articulo?.direccion || articulo?.calle || "")
+  const [poblacion, setPoblacion] = useState(articulo?.poblacion || articulo?.ciudad || "")
+  const [codigoPostal, setCodigoPostal] = useState(articulo?.codigo_postal || articulo?.codigoPostal || "")
+  const [transporte, setTransporte] = useState(articulo?.transporte || "")
+  const [horarioDesde, setHorarioDesde] = useState(articulo?.horario_desde || articulo?.horarioDesde || "")
+  const [horarioHasta, setHorarioHasta] = useState(articulo?.horario_hasta || articulo?.horarioHasta || "")
 
-  const [precios, setPrecios] = useState({
+  const [precios, setPrecios] = useState(articulo?.precios || {
     metro: { activo: false, valor: 0 },
     hora: { activo: false, valor: 0 },
-    dia: { activo: true, valor: 0 },
+    dia: { activo: true, valor: articulo?.precio_dia || 0 },
     diaCalendario: { activo: false, valor: 0 },
     noche: { activo: false, valor: 0 },
   })
@@ -268,7 +273,7 @@ export function NuevoArticuloForm() {
       const precioActivo = Object.entries(precios).find(([_, config]) => config.activo && config.valor > 0)
       const precioDia = precioActivo ? precioActivo[1].valor : 0
 
-      const result = await createArticulo({
+      const articuloData = {
         nombre: nombre.trim(),
         descripcion: descripcion.trim() || subtitulo.trim(),
         categoria,
@@ -276,32 +281,36 @@ export function NuevoArticuloForm() {
         cantidad_disponible: cantidad,
         cantidad_total: cantidad,
         estado: "disponible",
-        imagen_url: urlsImagenes.length > 0 ? urlsImagenes[0] : undefined,
-        imagenes: urlsImagenes,
+        imagen_url: urlsImagenes.length > 0 ? urlsImagenes[0] : (articulo?.imagen_url || articulo?.imagenes?.[0]),
+        imagenes: urlsImagenes.length > 0 ? urlsImagenes : (articulo?.imagenes || []),
         coste_compra: costeCompra > 0 ? costeCompra : undefined,
         fecha_compra: fechaCompra || undefined,
         proveedor: proveedor || undefined,
         entidades: entidades.length > 0 ? entidades : undefined,
-        prefijo: prefijo // <--- ¡¡¡ESTA ES LA LÍNEA IMPORTANTE!!!
-      })
+        prefijo: prefijo
+      }
+
+      const result = isEditing && articulo?.id
+        ? await updateArticulo(articulo.id, articuloData)
+        : await createArticulo(articuloData)
 
       if (result.success) {
-        console.log("[v0] Artículo creado exitosamente:", result.data)
+        console.log(`[v0] Artículo ${isEditing ? 'actualizado' : 'creado'} exitosamente:`, result.data)
 
-        if (entidades.length > 0) {
+        if (entidades.length > 0 && !isEditing) {
           toast.success(`${nombre} creado con ${entidades.length} unidades individuales`)
         } else {
-          toast.success(`${nombre} ha sido creado exitosamente`)
+          toast.success(`${nombre} ha sido ${isEditing ? 'actualizado' : 'creado'} exitosamente`)
         }
 
         router.push("/articulos")
         router.refresh()
       } else {
-        throw new Error(result.error || "Error al crear artículo")
+        throw new Error(result.error || `Error al ${isEditing ? 'actualizar' : 'crear'} artículo`)
       }
     } catch (error) {
-      console.error("[v0] Error al crear artículo:", error)
-      toast.error("No se pudo crear el artículo. Por favor, intenta de nuevo.")
+      console.error(`[v0] Error al ${isEditing ? 'actualizar' : 'crear'} artículo:`, error)
+      toast.error(`No se pudo ${isEditing ? 'actualizar' : 'crear'} el artículo. Por favor, intenta de nuevo.`)
     } finally {
       setIsLoading(false)
     }

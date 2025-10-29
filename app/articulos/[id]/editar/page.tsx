@@ -6,30 +6,50 @@ import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
-import { mockDataStore } from "@/lib/mock-data-store"
+import { getArticuloById } from "@/app/actions/articulos-actions"
 import { NuevoArticuloForm } from "@/components/articulos/nuevo-articulo-form"
 
 export default function EditarArticuloPage() {
   const params = useParams()
   const router = useRouter()
   const [articulo, setArticulo] = useState<any>(null)
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    const id = params.id as string
-    const articuloData = mockDataStore.getArticulo(id)
-    if (articuloData) {
-      setArticulo(articuloData)
-    } else {
-      router.push("/articulos")
+    const cargarArticulo = async () => {
+      setLoading(true)
+      const id = params.id as string
+      const result = await getArticuloById(id)
+      if (result.success && result.data) {
+        setArticulo(result.data)
+      } else {
+        router.push("/articulos")
+      }
+      setLoading(false)
     }
+    cargarArticulo()
   }, [params.id, router])
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen bg-background">
+        <Sidebar />
+        <div className="flex-1 flex items-center justify-center">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+            <p className="text-muted-foreground">Cargando artículo...</p>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   if (!articulo) {
     return (
       <div className="flex min-h-screen bg-background">
         <Sidebar />
         <div className="flex-1 flex items-center justify-center">
-          <p>Cargando...</p>
+          <p className="text-muted-foreground">Artículo no encontrado</p>
         </div>
       </div>
     )
@@ -48,12 +68,11 @@ export default function EditarArticuloPage() {
               </Button>
             </Link>
             <div>
-              <h1 className="text-3xl font-bold text-foreground">Editar Artículo</h1>
-              <p className="text-muted-foreground mt-1">Modifica los datos del artículo</p>
+              <h1 className="text-3xl font-bold">Editar Artículo</h1>
+              <p className="text-muted-foreground">{articulo.nombre}</p>
             </div>
           </div>
-
-          <NuevoArticuloForm articuloInicial={articulo} />
+          <NuevoArticuloForm articulo={articulo} isEditing={true} />
         </main>
       </div>
     </div>
