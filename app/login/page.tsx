@@ -53,23 +53,14 @@ export default function LoginPage() {
       
       if (error) throw error
 
-      // Verificar que el usuario tenga un perfil y rol
+      // Si el login es exitoso, redirigir al dashboard
       if (data.user) {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("role")
-          .eq("id", data.user.id)
-          .single()
-
-        if (!profile) {
-          await supabase.auth.signOut()
-          throw new Error("Usuario sin perfil asignado. Contacta al administrador.")
-        }
-
+        console.log("[Login] Usuario autenticado:", data.user.email)
         router.push("/")
         router.refresh()
       }
     } catch (error: unknown) {
+      console.error("[Login] Error:", error)
       if (error instanceof Error) {
         if (error.message.includes("Invalid login credentials")) {
           setError("Email o contraseña incorrectos")
