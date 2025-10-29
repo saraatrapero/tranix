@@ -214,9 +214,11 @@ export function AlbaranesList() {
                               <Edit className="mr-2 h-4 w-4" />
                               Editar {!albaran.firma_cliente ? "" : "(Bloqueado)"}
                             </DropdownMenuItem>
-                            <DropdownMenuItem>
-                              <Download className="mr-2 h-4 w-4" />
-                              Descargar PDF
+                            <DropdownMenuItem asChild>
+                              <a href={`/api/albaranes/${albaran.id}/pdf`} download target="_blank" rel="noopener noreferrer" className="flex items-center">
+                                <Download className="mr-2 h-4 w-4" />
+                                Descargar PDF
+                              </a>
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => handleSign(albaran)} disabled={!!albaran.firma_cliente}>
                               <Signature className="mr-2 h-4 w-4" />
@@ -295,6 +297,18 @@ function AlbaranDetalleCard({ detalle }: { detalle: any }) {
   const cliente = detalle.cliente
   const items = detalle.items || []
 
+  // Parsear firma_cliente si existe (viene como JSON string)
+  let firmaData: { nombre?: string; dni?: string; firma?: string } | null = null
+  if (albaran.firma_cliente) {
+    try {
+      firmaData = typeof albaran.firma_cliente === 'string' 
+        ? JSON.parse(albaran.firma_cliente) 
+        : albaran.firma_cliente
+    } catch (e) {
+      console.error("Error parseando firma_cliente:", e)
+    }
+  }
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <div className="lg:col-span-2 space-y-4">
@@ -337,21 +351,31 @@ function AlbaranDetalleCard({ detalle }: { detalle: any }) {
         </div>
         <Separator />
         <div>
-          <div className="text-xs uppercase text-muted-foreground">Firma</div>
-          {albaran.firma_cliente ? (
-            <img
-              src={albaran.firma_cliente}
-              alt="Firma"
-              className="mt-2 border rounded-md max-h-32 object-contain bg-white"
-            />
+          <div className="text-xs uppercase text-muted-foreground mb-2">Firma</div>
+          {firmaData ? (
+            <div className="space-y-2">
+              <div className="text-sm">
+                <div><strong>Firmante:</strong> {firmaData.nombre || "-"}</div>
+                <div><strong>DNI:</strong> {firmaData.dni || "-"}</div>
+              </div>
+              {firmaData.firma && (
+                <img
+                  src={firmaData.firma}
+                  alt="Firma"
+                  className="mt-2 border rounded-md max-h-32 object-contain bg-white w-full"
+                />
+              )}
+            </div>
           ) : (
             <div className="text-sm text-muted-foreground">Pendiente de firma</div>
           )}
         </div>
+        <Separator />
         <div>
-          <div className="text-xs uppercase text-muted-foreground">Responsable</div>
+          <div className="text-xs uppercase text-muted-foreground">Responsable Entrega</div>
           <div className="text-sm">{albaran.responsable_entrega || "-"}</div>
         </div>
+        <Separator />
         <div>
           <div className="text-xs uppercase text-muted-foreground">Observaciones</div>
           <div className="text-sm whitespace-pre-wrap">
@@ -359,25 +383,29 @@ function AlbaranDetalleCard({ detalle }: { detalle: any }) {
           </div>
         </div>
       </div>
-      <div className="flex items-center justify-between">
+      <div className="lg:col-span-3 flex items-center justify-between border-t pt-4">
         <a
           href={`/api/albaranes/${albaran.id}/pdf`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center text-sm text-primary hover:underline"
+          download
+          className="inline-flex items-center gap-2 text-sm text-primary hover:underline"
         >
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
           Descargar PDF del albarán
         </a>
-        {!albaran.firma_cliente && (
+        {!firmaData && (
           <div className="flex items-center gap-3">
-            {qrDataUrl ? (
-              <img src={qrDataUrl} alt="QR para firmar" className="h-24 w-24 bg-white p-1 rounded" />
-            ) : null}
+            {qrDataUrl && (
+              <img src={qrDataUrl} alt="QR para firmar" className="h-24 w-24 bg-white p-1 rounded border" />
+            )}
             <div className="text-xs">
-              <div className="uppercase text-muted-foreground">Firmar desde móvil</div>
+              <div className="uppercase text-muted-foreground mb-1">Firmar desde móvil</div>
               <a
                 href={`/facturacion/albaran/firmar/${albaran.id}`}
-                className="text-primary hover:underline break-all"
+                className="text-primary hover:underline"
+                target="_blank"
+                rel="noopener noreferrer"
               >
                 {typeof window !== "undefined"
                   ? `${window.location.origin}/facturacion/albaran/firmar/${albaran.id}`
