@@ -14,6 +14,7 @@ import { ArrowLeft, UserPlus } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { toast } from "@/hooks/use-toast"
 import { createAdminUsuario } from "@/app/actions/admin-usuarios-actions"
+import { DepartamentoCombobox } from "@/components/configuracion/departamento-combobox"
 
 const MODULOS_DISPONIBLES = [
   { id: "dashboard", label: "Dashboard" },
@@ -174,15 +175,12 @@ export default function NuevoUsuarioPage() {
                   />
                 </div>
 
-                <div className="space-y-2">
+                <div>
                   <Label htmlFor="departamento">Departamento</Label>
-                  <Input
-                    id="departamento"
-                    placeholder="Ej: Logística, Ventas, Conductores..."
+                  <DepartamentoCombobox
                     value={formData.departamento}
-                    onChange={(e) => setFormData({ ...formData, departamento: e.target.value })}
+                    onChange={(id) => setFormData({ ...formData, departamento: id })}
                   />
-                  <p className="text-xs text-muted-foreground">Para conductores, escribe "Conductores" o "Logística"</p>
                 </div>
               </CardContent>
             </Card>

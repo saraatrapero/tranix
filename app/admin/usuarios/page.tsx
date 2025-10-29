@@ -21,6 +21,7 @@ import { Search, Users, UserPlus, Shield, Trash2 } from "lucide-react"
 import { getAdminUsuarios, updateUsuarioRole, deleteAdminUsuario } from "@/app/actions/admin-usuarios-actions"
 import { useRouter } from "next/navigation"
 import { toast } from "@/hooks/use-toast"
+import { DepartamentoCombobox } from "@/components/configuracion/departamento-combobox"
 
 export default function AdminUsuariosPage() {
   const router = useRouter()
@@ -230,6 +231,15 @@ export default function AdminUsuariosPage() {
                         <div className="text-sm text-muted-foreground">
                           <p>ID: {usuario.id}</p>
                           <p>Creado: {new Date(usuario.created_at).toLocaleDateString("es-ES")}</p>
+                          <div className="mt-2">
+                            <DepartamentoCombobox
+                              value={usuario.departamento}
+                              onChange={async (id) => {
+                                await updateUsuarioRole(usuario.id, usuario.role, id)
+                                cargarUsuarios()
+                              }}
+                            />
+                          </div>
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
