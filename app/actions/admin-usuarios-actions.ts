@@ -10,14 +10,33 @@ export async function getAdminUsuarios() {
   }
 
   try {
-    const { data, error } = await supabase.from("profiles").select("*").order("created_at", { ascending: false })
+    // Intento 1
+    let { data, error } = await supabase.from("profiles").select("*").order("created_at", { ascending: false })
+
+    // Si hay un conflicto de clave (23505) proveniente de un trigger concurrente,
+    // esperar un poco y reintentar una vez para evitar flaqueos
+    if (error && (error as any).code === "23505") {
+      await new Promise((r) => setTimeout(r, 600))
+      const retry = await supabase.from("profiles").select("*").order("created_at", { ascending: false })
+      data = retry.data
+      error = retry.error
+    }
 
     if (error) throw error
 
     console.log("[v0] Admin usuarios obtenidos:", data?.length || 0)
     return { success: true, data: data || [] }
-  } catch (error) {
+  } catch (error: any) {
     console.error("[v0] Error obteniendo admin usuarios:", error)
+    // Si el error es por duplicado (trigger viejo), mostrar mensaje accionable
+    if (error?.code === "23505") {
+      return {
+        success: false,
+        data: [],
+        error:
+          "Conflicto temporal en 'profiles'. Ejecuta URGENTE-FIX-TRIGGER.sql en Supabase y recarga la página.",
+      }
+    }
     return { success: false, data: [], error: "Error al obtener usuarios" }
   }
 }
