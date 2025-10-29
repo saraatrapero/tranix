@@ -53,7 +53,11 @@ export default async function ArticuloDetallePage({ params }: { params: { id: st
                 <CardContent className="space-y-4">
                   <div className="flex items-start gap-4">
                     <img
-                      src={articulo.imagen_url || "/placeholder.svg"}
+                      src={
+                        articulo.imagenes && articulo.imagenes.length > 0 
+                          ? articulo.imagenes[0] 
+                          : articulo.imagen_url || "/placeholder.svg"
+                      }
                       alt={articulo.nombre}
                       className="w-32 h-32 object-cover rounded-lg border"
                     />
