@@ -325,8 +325,11 @@ export async function getPedidoById(id: string) {
     }
 
     if (!pedido) {
+      console.log("[v0] No se encontró el pedido con id:", id)
       return { success: true, data: null }
     }
+
+    console.log("[v0] Pedido encontrado, obteniendo items...")
 
     // Obtener los artículos del pedido desde items_pedido
     const { data: items, error: itemsError } = await supabase
@@ -338,6 +341,8 @@ export async function getPedidoById(id: string) {
         )
       `)
       .eq("pedido_id", id)
+
+    console.log("[v0] Items obtenidos:", { count: items?.length || 0, error: itemsError })
 
     if (itemsError) {
       console.error("[v0] Error obteniendo items del pedido:", itemsError)
