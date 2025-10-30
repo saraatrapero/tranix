@@ -214,12 +214,34 @@ export async function getAlbaranesByPedido(pedidoId: string): Promise<any[]> {
 
 // Crear albaranes de entrega y recogida para un pedido
 export async function crearAlbaranesPedido(pedidoId: string, pedidoData: any) {
+  console.log("[Albaranes] ===== crearAlbaranesPedido() LLAMADO =====", {
+    pedidoId,
+    fecha_inicio: pedidoData.fecha_inicio,
+    fecha_fin: pedidoData.fecha_fin,
+  })
+  
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
   }
 
   try {
+    // Verificar que el pedido tenga items
+    const { data: itemsPedido, error: itemsError } = await supabase
+      .from("items_pedido")
+      .select("*")
+      .eq("pedido_id", pedidoId)
+    
+    console.log("[Albaranes] Items del pedido encontrados:", {
+      pedido_id: pedidoId,
+      num_items: itemsPedido?.length || 0,
+      error: itemsError
+    })
+    
+    if (!itemsPedido || itemsPedido.length === 0) {
+      console.warn("[Albaranes] ⚠️ ADVERTENCIA: El pedido no tiene items en items_pedido")
+    }
+
     // Obtener contador para generar números consecutivos
     const { count } = await supabase.from("albaranes").select("*", { count: "exact", head: true })
     const baseContador = (count || 0) + 1
@@ -229,6 +251,12 @@ export async function crearAlbaranesPedido(pedidoId: string, pedidoData: any) {
     const numeroRecogida = `ALB-${year}-${String(baseContador + 1).padStart(4, "0")}`
 
     const direccion = `${pedidoData.calle || ""}, ${pedidoData.codigo_postal || ""} ${pedidoData.ciudad || ""}`.trim()
+
+    console.log("[Albaranes] Creando albarán de entrega:", {
+      numero: numeroEntrega,
+      pedido_id: pedidoId,
+      fecha_entrega: pedidoData.fecha_inicio || pedidoData.fecha_entrega
+    })
 
     // Crear albarán de entrega
     const { data: albaranEntrega, error: errorEntrega } = await supabase
@@ -248,9 +276,17 @@ export async function crearAlbaranesPedido(pedidoId: string, pedidoData: any) {
       .single()
 
     if (errorEntrega) {
-      console.error("[v0] Error creando albarán de entrega:", errorEntrega)
+      console.error("[Albaranes] ❌ Error creando albarán de entrega:", errorEntrega)
       throw errorEntrega
     }
+    
+    console.log("[Albaranes] ✅ Albarán de entrega creado:", albaranEntrega.id)
+
+    console.log("[Albaranes] Creando albarán de recogida:", {
+      numero: numeroRecogida,
+      pedido_id: pedidoId,
+      fecha_entrega: pedidoData.fecha_fin
+    })
 
     // Crear albarán de recogida
     const { data: albaranRecogida, error: errorRecogida } = await supabase
@@ -270,13 +306,20 @@ export async function crearAlbaranesPedido(pedidoId: string, pedidoData: any) {
       .single()
 
     if (errorRecogida) {
-      console.error("[v0] Error creando albarán de recogida:", errorRecogida)
+      console.error("[Albaranes] ❌ Error creando albarán de recogida:", errorRecogida)
       // Intentar eliminar el de entrega para mantener consistencia
       await supabase.from("albaranes").delete().eq("id", albaranEntrega.id)
       throw errorRecogida
     }
+    
+    console.log("[Albaranes] ✅ Albarán de recogida creado:", albaranRecogida.id)
 
-    console.log("[v0] Albaranes creados exitosamente")
+    console.log("[Albaranes] ✅ AMBOS ALBARANES CREADOS EXITOSAMENTE", {
+      entrega_id: albaranEntrega.id,
+      recogida_id: albaranRecogida.id,
+      pedido_id: pedidoId
+    })
+    
     return {
       success: true,
       data: {
@@ -285,7 +328,7 @@ export async function crearAlbaranesPedido(pedidoId: string, pedidoData: any) {
       },
     }
   } catch (error: any) {
-    console.error("[v0] Error creando albaranes del pedido:", error.message || error)
+    console.error("[Albaranes] ❌ Error creando albaranes del pedido:", error.message || error)
     return { success: false, error: error.message || "Error al crear albaranes" }
   }
 }

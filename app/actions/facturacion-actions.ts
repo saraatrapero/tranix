@@ -186,6 +186,7 @@ export async function getFacturaDetalle(facturaId: string) {
 }
 
 export async function getAlbaranDetalle(albaranId: string) {
+  console.log("[Albaranes] ===== getAlbaranDetalle() LLAMADO =====", { albaranId })
   const supabase = createAdminClient()
   if (!supabase) return { success: false, error: "Supabase no configurado" }
   try {
@@ -195,11 +196,25 @@ export async function getAlbaranDetalle(albaranId: string) {
       .eq("id", albaranId)
       .single()
     if (albaranError) throw albaranError
+    
+    console.log("[Albaranes] Albarán obtenido:", {
+      id: albaran.id,
+      numero_albaran: albaran.numero_albaran,
+      pedido_id: albaran.pedido_id,
+      tiene_pedido: !!albaran.pedido
+    })
 
-    const { data: items } = await supabase
+    const { data: items, error: itemsError } = await supabase
       .from("items_pedido")
       .select("articulo_nombre, cantidad, precio_unitario, subtotal")
       .eq("pedido_id", albaran.pedido_id)
+    
+    console.log("[Albaranes] Items consultados:", {
+      pedido_id: albaran.pedido_id,
+      items_count: items?.length || 0,
+      items: items,
+      error: itemsError
+    })
 
     let cliente: any = null
     if (albaran?.pedido?.cliente_id) {
@@ -209,10 +224,18 @@ export async function getAlbaranDetalle(albaranId: string) {
         .eq("id", albaran.pedido.cliente_id)
         .single()
       cliente = c
+      console.log("[Albaranes] Cliente obtenido:", cliente?.nombre || "No encontrado")
     }
 
-    return { success: true, data: { ...albaran, items, cliente } }
+    const resultado = { ...albaran, items, cliente }
+    console.log("[Albaranes] Devolviendo detalle completo:", {
+      tiene_items: !!items && items.length > 0,
+      num_items: items?.length || 0
+    })
+
+    return { success: true, data: resultado }
   } catch (error: any) {
+    console.error("[Albaranes] Error en getAlbaranDetalle:", error)
     return { success: false, error: error.message }
   }
 }
