@@ -11,6 +11,8 @@ export async function getPedidos(filters?: {
   fechaDesde?: string
   fechaHasta?: string
 }) {
+  console.log("[Pedidos] ===== getPedidos() LLAMADO =====", { filters })
+  
   if (!shouldUseSupabase()) {
     console.log("[v0] Usando datos mock para pedidos")
     let pedidos = mockStore.getReservas()
@@ -49,6 +51,8 @@ export async function getPedidos(filters?: {
   }
 
   try {
+    console.log("[Pedidos] Obteniendo pedidos con filtros:", filters)
+    
     let query = supabase
       .from("pedidos")
       .select(`
@@ -59,45 +63,53 @@ export async function getPedidos(filters?: {
           telefono
         )
       `)
-      .order("fecha_pedido", { ascending: false })
+      .order("created_at", { ascending: false })
 
     if (filters?.estado && filters.estado !== "todos") {
       query = query.eq("estado", filters.estado)
     }
 
     if (filters?.search) {
-      query = query.or(`numero_pedido.ilike.%${filters.search}%`)
+      query = query.or(`numero_pedido.ilike.%${filters.search}%,cliente_nombre.ilike.%${filters.search}%`)
     }
 
     if (filters?.fechaDesde) {
-      query = query.gte("fecha_pedido", filters.fechaDesde)
+      query = query.gte("fecha_inicio", filters.fechaDesde)
     }
 
     if (filters?.fechaHasta) {
-      query = query.lte("fecha_pedido", filters.fechaHasta)
+      query = query.lte("fecha_inicio", filters.fechaHasta)
     }
 
     const { data: pedidos, error } = await query
 
     if (error) {
-      console.error("[v0] Error obteniendo pedidos de Supabase, usando mock:", error)
-      return { success: true, data: mockStore.getReservas() }
+      console.error("[Pedidos] Error obteniendo pedidos de Supabase:", error)
+      return { success: false, error: error.message, data: [] }
     }
 
     if (!pedidos || pedidos.length === 0) {
-      console.log("[v0] Pedidos obtenidos: 0")
+      console.log("[Pedidos] No se encontraron pedidos")
       return { success: true, data: [] }
     }
 
+    console.log("[Pedidos] Pedidos obtenidos:", pedidos.length)
+
+    console.log("[Pedidos] Pedidos obtenidos:", pedidos.length)
+
     // Obtener los items de todos los pedidos
     const pedidoIds = pedidos.map((p: any) => p.id)
+    console.log("[Pedidos] Obteniendo items para", pedidoIds.length, "pedidos...")
+    
     const { data: items, error: itemsError } = await supabase
       .from("items_pedido")
       .select("pedido_id, cantidad")
       .in("pedido_id", pedidoIds)
 
     if (itemsError) {
-      console.error("[v0] Error obteniendo items de pedidos:", itemsError)
+      console.error("[Pedidos] Error obteniendo items de pedidos:", itemsError)
+    } else {
+      console.log("[Pedidos] Items obtenidos:", items?.length || 0)
     }
 
     // Agrupar items por pedido_id y contar cantidad de artículos
@@ -117,7 +129,7 @@ export async function getPedidos(filters?: {
       articulos: itemsCount[pedido.id] || 0,
     }))
 
-    console.log("[v0] Pedidos obtenidos:", pedidosConArticulos.length)
+    console.log("[Pedidos] Devolviendo", pedidosConArticulos.length, "pedidos con artículos")
     return { success: true, data: pedidosConArticulos }
   } catch (error) {
     console.error("[v0] Error obteniendo pedidos, usando mock:", error)
