@@ -112,48 +112,27 @@ export async function createArticulo(formData: {
       activo: true,
     }
 
-    // Agregar imagen principal solo si la columna existe
-    // TODO: Ejecutar scripts/15-add-imagen-url-to-articulos.sql para agregar la columna
-    if (formData.imagen_url) {
-      articuloData.imagen_url = formData.imagen_url
-    } else if (formData.imagenes && formData.imagenes.length > 0) {
-      articuloData.imagen_url = formData.imagenes[0]
+    // La tabla real usa 'imagenes' (array) en lugar de 'imagen_url' (string)
+    if (formData.imagenes && formData.imagenes.length > 0) {
+      articuloData.imagenes = formData.imagenes // Array de URLs
+    } else if (formData.imagen_url) {
+      articuloData.imagenes = [formData.imagen_url] // Convertir a array
     }
 
     console.log("[v0] Creando artículo con datos:", articuloData)
 
-    let articulo
-    let articuloError
-    
-    // Intentar con imagen_url
-    const result = await adminClient
+    const { data: articulo, error: articuloError } = await adminClient
       .from("articulos")
       .insert([articuloData])
-      .select("id, codigo, nombre, descripcion, categoria, stock_total, stock_disponible, precio_dia, activo, created_at, updated_at")
+      .select("id, codigo, nombre, descripcion, categoria, stock_total, stock_disponible, precio_dia, activo, imagenes, created_at, updated_at")
       .single()
-    
-    articulo = result.data
-    articuloError = result.error
-
-    // Si falla por columna imagen_url faltante, reintentar sin ella
-    if (articuloError && articuloError.code === 'PGRST204' && articuloError.message?.includes('imagen_url')) {
-      console.warn("[v0] Columna imagen_url no existe, reintentando sin ella...")
-      const { imagen_url, ...dataWithoutImage } = articuloData
-      
-      const retry = await adminClient
-        .from("articulos")
-        .insert([dataWithoutImage])
-        .select("id, codigo, nombre, descripcion, categoria, stock_total, stock_disponible, precio_dia, activo, created_at, updated_at")
-        .single()
-      
-      articulo = retry.data
-      articuloError = retry.error
-    }
 
     if (articuloError) {
-      console.error("[v0] Error detallado:", articuloError)
+      console.error("[v0] Error detallado al crear artículo:", articuloError)
       throw articuloError
     }
+
+    console.log("[v0] Artículo creado exitosamente:", articulo)
 
     if (formData.entidades && formData.entidades.length > 0) {
       const entidadesData = formData.entidades.map((codigo) => ({
@@ -170,9 +149,12 @@ export async function createArticulo(formData: {
         console.error("[v0] Error creando entidades:", entidadesError)
         throw entidadesError
       }
+      console.log("[v0] Entidades creadas exitosamente")
     }
 
+    console.log("[v0] Revalidando path /articulos")
     revalidatePath("/articulos")
+    console.log("[v0] Retornando resultado exitoso")
     return { success: true, data: articulo }
   } catch (error: any) {
     console.error("[v0] Error creando artículo:", error)
