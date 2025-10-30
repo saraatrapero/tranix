@@ -121,7 +121,7 @@ export function Sidebar() {
                   </div>
                   <div className="flex-1 text-left overflow-hidden">
                     <p className="text-sm font-medium truncate">
-                      {user.nombre || user.email}
+                      {user.full_name || user.email}
                     </p>
                     <p className="text-xs text-muted-foreground capitalize">
                       {user.role || "Usuario"}
@@ -133,7 +133,7 @@ export function Sidebar() {
             <DropdownMenuContent align="end" className="w-56">
               <DropdownMenuLabel>
                 <div>
-                  <p className="font-medium">{user.nombre || "Usuario"}</p>
+                  <p className="font-medium">{user.full_name || "Usuario"}</p>
                   <p className="text-xs text-muted-foreground font-normal">{user.email}</p>
                 </div>
               </DropdownMenuLabel>

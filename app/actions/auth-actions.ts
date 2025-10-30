@@ -21,7 +21,7 @@ export async function getCurrentUser() {
     // Obtener el perfil del usuario con su rol
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
-      .select("id, email, nombre, apellidos, role, departamento_id")
+      .select("id, full_name, role")
       .eq("id", user.id)
       .maybeSingle()
 
@@ -36,10 +36,8 @@ export async function getCurrentUser() {
         data: {
           id: user.id,
           email: user.email || "",
-          nombre: user.email?.split("@")[0] || "Usuario",
-          apellidos: "",
+          full_name: user.email?.split("@")[0] || "Usuario",
           role: "user",
-          departamento_id: null,
         },
       }
     }
@@ -47,8 +45,10 @@ export async function getCurrentUser() {
     return {
       success: true,
       data: {
-        ...profile,
-        email: user.email || profile.email,
+        id: profile.id,
+        email: user.email || "",
+        full_name: profile.full_name || user.email?.split("@")[0] || "Usuario",
+        role: profile.role,
       },
     }
   } catch (error) {
