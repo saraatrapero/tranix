@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge"
 import { MapPin, User, Package, CreditCard, ArrowRight, ArrowLeft, Check, Search, X, Plus, Minus } from "lucide-react"
 import { getArticulos } from "@/app/actions/articulos-actions"
 import { getClientes, createCliente } from "@/app/actions/clientes-actions"
-import { createPedido } from "@/app/actions/pedidos-actions"
+import { createReserva } from "@/app/actions/reservas-actions"
 import { getAdminUsuarios } from "@/app/actions/admin-usuarios-actions"
 import { useRouter } from "next/navigation"
 import { DireccionAutocomplete } from "@/components/ui/direccion-autocomplete"
@@ -57,6 +57,7 @@ export function NuevaReservaForm() {
     Array<{
       id: string
       nombre: string
+      codigo: string
       cantidad: number
       precio_unitario: number
     }>
@@ -119,37 +120,37 @@ export function NuevaReservaForm() {
       console.log("[DEBUG] Artículos mapeados para enviar:", JSON.stringify(articulosMapeados, null, 2))
 
       if (articulosMapeados.length === 0) {
-        alert("⚠️ No hay artículos seleccionados. Por favor, selecciona al menos un artículo antes de crear el pedido.")
+        alert("⚠️ No hay artículos seleccionados. Por favor, selecciona al menos un artículo antes de crear la reserva.")
         return
       }
 
-      const resultado = await createPedido({
+      const resultado = await createReserva({
         cliente_id: formData.clienteId,
         cliente_nombre: nombreCompleto,
-        empresa: formData.empresa,
-        telefono: formData.telefono,
-        email: formData.email,
-        fecha_pedido: new Date().toISOString(),
-        fecha_entrega: formData.fechaInicio,
-        fecha_devolucion: formData.fechaFin,
-        direccion_entrega: direccionCompleta,
+        cliente_email: formData.email,
+        cliente_telefono: formData.telefono,
+        cliente_empresa: formData.empresa,
+        cliente_nif: formData.idFiscal,
+        fecha_inicio: formData.fechaInicio,
+        fecha_fin: formData.fechaFin,
         calle: formData.calle,
         codigo_postal: formData.codigoPostal,
         ciudad: formData.ciudad,
-        estado: "pendiente",
-        notas: formData.notas,
-        articulos: articulosSeleccionados.map((art) => ({
+        items: articulosSeleccionados.map((art) => ({
           articulo_id: art.id,
-          nombre: art.nombre,
+          articulo_codigo: art.codigo,
+          articulo_nombre: art.nombre,
           cantidad: art.cantidad,
           precio_unitario: art.precio_unitario,
         })),
-        total: total,
+        notas: formData.notas,
+        dias_expiracion: 7, // 7 días para confirmar
       })
 
       if (resultado.success) {
-  console.log("[v0] Reserva creada exitosamente:", resultado.data)
-  router.push("/pedidos")
+        console.log("[v0] Reserva creada exitosamente:", resultado.data)
+        alert("✅ Reserva creada exitosamente. El cliente tiene 7 días para confirmarla.")
+        router.push("/reservas")
       } else {
         console.error("[v0] Error al crear reserva:", resultado.error)
         alert("Error al crear la reserva: " + resultado.error)
@@ -229,7 +230,7 @@ export function NuevaReservaForm() {
               <ArrowRight className="w-4 h-4 ml-2" />
             </Button>
           ) : (
-            <Button onClick={crearReserva}>Crear Pedido</Button>
+            <Button onClick={crearReserva}>Crear Reserva</Button>
           )}
         </div>
       </div>
@@ -247,7 +248,7 @@ function PasoPrincipal({
 }: {
   formData: any
   setFormData: any
-  articulosSeleccionados: Array<{ id: string; nombre: string; cantidad: number; precio_unitario: number }>
+  articulosSeleccionados: Array<{ id: string; nombre: string; codigo: string; cantidad: number; precio_unitario: number }>
   setArticulosSeleccionados: any
   cantidadTemp: any
   setCantidadTemp: any
@@ -304,6 +305,7 @@ function PasoPrincipal({
         {
           id: articulo.id,
           nombre: articulo.nombre,
+          codigo: articulo.codigo || 'N/A',
           cantidad: cantidad,
           precio_unitario: articulo.precio_dia || articulo.precio_por_dia || 0,
         },
