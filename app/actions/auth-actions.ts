@@ -5,6 +5,7 @@ import { createAuthClient } from "@/lib/supabase/server"
 export async function getCurrentUser() {
   const supabase = createAuthClient()
   if (!supabase) {
+    console.log("[Auth] Supabase no configurado")
     return { success: false, data: null, error: "Supabase no configurado" }
   }
 
@@ -14,9 +15,16 @@ export async function getCurrentUser() {
       error: authError,
     } = await supabase.auth.getUser()
 
+    console.log("[Auth] getUser result:", { user: user?.email, error: authError?.message })
+
     if (authError || !user) {
+      console.log("[Auth] No autenticado, retornando null")
       return { success: false, data: null, error: "No autenticado" }
     }
+
+    console.log("[Auth] Usuario autenticado:", user.email, "ID:", user.id)
+
+    console.log("[Auth] Usuario autenticado:", user.email, "ID:", user.id)
 
     // Obtener el perfil del usuario con su rol
     const { data: profile, error: profileError } = await supabase
@@ -25,12 +33,15 @@ export async function getCurrentUser() {
       .eq("id", user.id)
       .maybeSingle()
 
+    console.log("[Auth] Profile query result:", { profile, error: profileError?.message })
+
     if (profileError) {
       console.error("[Auth] Error obteniendo perfil:", profileError)
     }
 
     // Si no hay perfil, usar datos básicos del usuario auth
     if (!profile) {
+      console.log("[Auth] No profile found, usando datos básicos")
       return {
         success: true,
         data: {
@@ -42,14 +53,18 @@ export async function getCurrentUser() {
       }
     }
 
+    const userData = {
+      id: profile.id,
+      email: user.email || "",
+      full_name: profile.full_name || user.email?.split("@")[0] || "Usuario",
+      role: profile.role,
+    }
+    
+    console.log("[Auth] Retornando usuario completo:", userData)
+
     return {
       success: true,
-      data: {
-        id: profile.id,
-        email: user.email || "",
-        full_name: profile.full_name || user.email?.split("@")[0] || "Usuario",
-        role: profile.role,
-      },
+      data: userData,
     }
   } catch (error) {
     console.error("[Auth] Error obteniendo usuario:", error)
