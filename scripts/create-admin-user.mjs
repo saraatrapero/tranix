@@ -60,8 +60,8 @@ async function createAdminUser() {
       password: password,
       email_confirm: true, // Confirmar email automáticamente
       user_metadata: {
-        nombre: 'Administrador',
-        rol: 'admin'
+        full_name: 'Administrador',
+        role: 'admin'
       }
     })
     
@@ -78,9 +78,8 @@ async function createAdminUser() {
       .from('profiles')
       .insert({
         id: data.user.id,
-        email: email,
-        nombre: 'Administrador',
-        rol: 'admin'
+        full_name: 'Administrador',
+        role: 'admin'
       })
     
     if (profileError) {
