@@ -3,8 +3,11 @@ import { createAdminClient } from "@/lib/supabase/server"
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib"
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  console.log("[PDF] ===== Generando PDF de albarán =====")
   const supabase = createAdminClient()
   const { id: albaranId } = await params
+  
+  console.log("[PDF] Albarán ID:", albaranId)
 
   // 1) Cargar detalle
   const { data: albaran, error: albError } = await supabase
@@ -14,8 +17,15 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     .single()
 
   if (albError || !albaran) {
+    console.error("[PDF] Error al obtener albarán:", albError)
     return new Response("Albarán no encontrado", { status: 404 })
   }
+  
+  console.log("[PDF] Albarán encontrado:", {
+    numero: albaran.numero_albaran,
+    pedido_id: albaran.pedido_id,
+    tipo: albaran.tipo
+  })
 
   let cliente: any = null
   if (albaran?.pedido?.cliente_id) {
@@ -31,8 +41,11 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     .from("items_pedido")
     .select("articulo_nombre, cantidad, precio_unitario")
     .eq("pedido_id", albaran.pedido_id)
+  
+  console.log("[PDF] Items encontrados:", items?.length || 0)
 
   // 2) Crear PDF
+  console.log("[PDF] Generando documento PDF...")
   const pdfDoc = await PDFDocument.create()
   const page = pdfDoc.addPage([595.28, 841.89]) // A4 portrait
   const { width } = page.getSize()
@@ -150,9 +163,11 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   }
 
   const pdfBytes = await pdfDoc.save()
+  console.log("[PDF] PDF generado exitosamente, tamaño:", pdfBytes.length, "bytes")
+  
   const headers = new Headers({
     "Content-Type": "application/pdf",
-    "Content-Disposition": `inline; filename=albaran-${albaran.numero_albaran || albaran.id}.pdf`,
+    "Content-Disposition": `attachment; filename="albaran-${albaran.numero_albaran || albaran.id}.pdf"`,
   })
   return new Response(pdfBytes, { status: 200, headers })
 }
