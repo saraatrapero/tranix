@@ -108,7 +108,9 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
       const dias = Math.ceil(
         (new Date(formData.fechaFin).getTime() - new Date(formData.fechaInicio).getTime()) / (1000 * 60 * 60 * 24),
       )
-      const total = articulosSeleccionados.reduce((sum, art) => sum + art.cantidad * art.precio_unitario * dias, 0)
+      // Para pedidos no se multiplica por días, solo para reservas
+      const multiplicador = tipo === 'pedido' ? 1 : dias
+      const total = articulosSeleccionados.reduce((sum, art) => sum + art.cantidad * art.precio_unitario * multiplicador, 0)
 
       const articulosMapeados = articulosSeleccionados.map((art) => ({
         articulo_id: art.id,
@@ -231,7 +233,12 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
       {pasoActual === 3 && <PasoEnvioEntrega />}
       {pasoActual === 4 && <PasoDatosContacto formData={formData} setFormData={setFormData} />}
       {pasoActual === 5 && (
-        <PasoPagos formData={formData} setFormData={setFormData} articulosSeleccionados={articulosSeleccionados} />
+        <PasoPagos 
+          formData={formData} 
+          setFormData={setFormData} 
+          articulosSeleccionados={articulosSeleccionados}
+          tipo={tipo}
+        />
       )}
 
       <div className="flex justify-between">
@@ -1039,10 +1046,12 @@ function PasoPagos({
   formData,
   setFormData,
   articulosSeleccionados,
+  tipo = "reserva",
 }: {
   formData: any
   setFormData: any
   articulosSeleccionados: Array<{ id: string; nombre: string; cantidad: number; precio_unitario: number }>
+  tipo?: "reserva" | "pedido"
 }) {
   const dias =
     formData.fechaInicio && formData.fechaFin
@@ -1054,7 +1063,9 @@ function PasoPagos({
         )
       : 1
 
-  const subtotal = articulosSeleccionados.reduce((sum, art) => sum + art.cantidad * art.precio_unitario * dias, 0)
+  // Para pedidos no se multiplica por días, solo para reservas
+  const multiplicador = tipo === 'pedido' ? 1 : dias
+  const subtotal = articulosSeleccionados.reduce((sum, art) => sum + art.cantidad * art.precio_unitario * multiplicador, 0)
   const iva = subtotal * 0.21
   const total = subtotal + iva
 
@@ -1074,9 +1085,9 @@ function PasoPagos({
                   {articulosSeleccionados.map((articulo) => (
                     <div key={articulo.id} className="flex justify-between text-sm">
                       <span>
-                        {articulo.nombre} ({articulo.cantidad}x × {dias} días)
+                        {articulo.nombre} ({articulo.cantidad}x{tipo === 'reserva' ? ` × ${dias} días` : ''})
                       </span>
-                      <span>€{(articulo.cantidad * articulo.precio_unitario * dias).toFixed(2)}</span>
+                      <span>€{(articulo.cantidad * articulo.precio_unitario * multiplicador).toFixed(2)}</span>
                     </div>
                   ))}
                   <Separator />
