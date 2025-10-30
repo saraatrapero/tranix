@@ -1,4 +1,5 @@
 "use client"
+import React, { useState, useEffect } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -7,7 +8,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { MoreHorizontal, Eye, Download, Edit, Trash2, Search, Ligature as Signature } from "lucide-react"
 import { getAlbaranes, type Albaran } from "@/app/actions/albaranes-actions"
 import { getAlbaranDetalle } from "@/app/actions/facturacion-actions"
-import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { SignatureModal } from "./signature-modal"
 import { Separator } from "@/components/ui/separator"
@@ -160,8 +160,8 @@ export function AlbaranesList() {
               <tbody className="bg-card divide-y divide-border">
                 {filteredAlbaranes.length > 0 ? (
                   filteredAlbaranes.map((albaran) => (
-                    <>
-                    <tr key={albaran.id}>
+                    <React.Fragment key={albaran.id}>
+                    <tr>
                       <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-card-foreground">
                         {albaran.numero_albaran}
                       </td>
@@ -239,7 +239,7 @@ export function AlbaranesList() {
                         </td>
                       </tr>
                     )}
-                    </>
+                    </React.Fragment>
                   ))
                 ) : (
                   <tr>
