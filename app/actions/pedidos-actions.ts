@@ -126,21 +126,28 @@ export async function getPedidos(filters?: {
 }
 
 export async function createPedido(formData: {
-  cliente_id: string
+  cliente_id?: string
   cliente_nombre?: string
-  empresa?: string
-  telefono?: string
-  email?: string
-  fecha_pedido: string
-  fecha_entrega: string
-  fecha_devolucion: string
+  cliente_email?: string
+  cliente_telefono?: string
+  cliente_empresa?: string
+  cliente_nif?: string
+  fecha_inicio?: string
+  fecha_fin?: string
+  fecha_pedido?: string
+  fecha_entrega?: string
+  fecha_devolucion?: string
   calle?: string
   codigo_postal?: string
   ciudad?: string
-  estado: string
+  estado?: string
   notas?: string
   idFiscal?: string
-  articulos?: Array<{ articulo_id: string; cantidad: number; precio_unitario: number; nombre?: string }>
+  empresa?: string
+  telefono?: string
+  email?: string
+  articulos?: Array<{ articulo_id: string; cantidad: number; precio_unitario: number; nombre?: string; articulo_codigo?: string; articulo_nombre?: string }>
+  items?: Array<{ articulo_id: string; cantidad: number; precio_unitario: number; nombre?: string; articulo_codigo?: string; articulo_nombre?: string }>
   total?: number
 }) {
   if (!shouldUseSupabase()) {
@@ -192,14 +199,26 @@ export async function createPedido(formData: {
 
     const numeroPedido = `PED-${new Date().getFullYear()}-${String((count || 0) + 1).padStart(4, "0")}`
 
-    const { articulos, total, email, telefono, empresa, idFiscal, fecha_devolucion, direccion_entrega, ...pedidoData } =
+    const { articulos, total, email, telefono, empresa, idFiscal, fecha_devolucion, direccion_entrega, items, ...pedidoData } =
       formData
 
+    // Manejar fechas flexiblemente (puede venir como fecha_inicio/fin o fecha_entrega/devolucion)
+    const fechaInicio = formData.fecha_inicio || formData.fecha_entrega || formData.fecha_pedido
+    const fechaFin = formData.fecha_fin || formData.fecha_devolucion
+    
+    if (!fechaInicio || !fechaFin) {
+      return { success: false, error: "Fechas de inicio y fin son requeridas" }
+    }
+
     const dias = Math.ceil(
-      (new Date(formData.fecha_devolucion).getTime() - new Date(formData.fecha_entrega).getTime()) /
+      (new Date(fechaFin).getTime() - new Date(fechaInicio).getTime()) /
         (1000 * 60 * 60 * 24),
     )
-    const subtotal = articulos?.reduce((sum, art) => sum + art.cantidad * art.precio_unitario * dias, 0) || 0
+    
+    // Usar items si articulos no está presente (nuevo formato)
+    const articulosData = articulos || items || []
+    
+    const subtotal = articulosData.reduce((sum, art) => sum + art.cantidad * art.precio_unitario * dias, 0)
     const iva = subtotal * 0.21
     const totalCalculado = subtotal + iva
 
@@ -210,23 +229,48 @@ export async function createPedido(formData: {
       .from("pedidos")
       .insert([
         {
-          ...pedidoData,
           cliente_id: clienteId,
           numero_pedido: numeroPedido,
-          fecha_inicio: formData.fecha_entrega,
-          fecha_fin: formData.fecha_devolucion,
+          fecha_inicio: fechaInicio,
+          fecha_fin: fechaFin,
           fecha_entrega: new Date().toISOString(),
           cliente_nombre: formData.cliente_nombre,
-          cliente_email: email,
-          cliente_telefono: telefono,
-          cliente_empresa: empresa,
-          cliente_nif: idFiscal,
+          cliente_email: formData.cliente_email || email,
+          cliente_telefono: formData.cliente_telefono || telefono,
+          cliente_empresa: formData.cliente_empresa || empresa,
+          cliente_nif: formData.cliente_nif || idFiscal,
+          calle: formData.calle,
+          codigo_postal: formData.codigo_postal,
+          ciudad: formData.ciudad,
+          estado: formData.estado || 'confirmado',
+          notas: formData.notas,
           subtotal,
           iva,
           total: totalCalculado,
         },
       ])
-      .select()
+      .select(`
+        id,
+        numero_pedido,
+        cliente_id,
+        cliente_nombre,
+        cliente_email,
+        cliente_telefono,
+        cliente_empresa,
+        cliente_nif,
+        fecha_inicio,
+        fecha_fin,
+        fecha_entrega,
+        calle,
+        codigo_postal,
+        ciudad,
+        estado,
+        notas,
+        subtotal,
+        iva,
+        total,
+        created_at
+      `)
       .single()
 
     if (pedidoError) {
@@ -234,10 +278,10 @@ export async function createPedido(formData: {
       throw pedidoError
     }
 
-    if (articulos && articulos.length > 0) {
-      console.log("[v0] Insertando artículos en items_pedido, cantidad:", articulos.length)
+    if (articulosData && articulosData.length > 0) {
+      console.log("[v0] Insertando artículos en items_pedido, cantidad:", articulosData.length)
       
-      const itemsPedido = articulos.map((art) => ({
+      const itemsPedido = articulosData.map((art) => ({
         pedido_id: pedido.id,
         articulo_id: art.articulo_id,
         cantidad: art.cantidad,
