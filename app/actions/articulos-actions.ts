@@ -104,7 +104,10 @@ export async function createArticulo(formData: {
       descripcion: formData.descripcion,
       categoria: formData.categoria, // Guardar como string directamente
       cantidad_total: formData.cantidad_total || 1,
-      precio_por_dia: formData.precio_alquiler || 0,
+      stock_total: formData.cantidad_total || 1, // Alias para compatibilidad
+      stock_disponible: formData.cantidad_total || 1, // Inicialmente todo disponible
+      precio_dia: formData.precio_alquiler || 0, // Columna real en BD
+      precio_por_dia: formData.precio_alquiler || 0, // Por si acaso también existe
       tipo_precio: 'dia',
       activo: true,
     }
@@ -126,7 +129,7 @@ export async function createArticulo(formData: {
     const result = await adminClient
       .from("articulos")
       .insert([articuloData])
-      .select("id, codigo, nombre, descripcion, categoria, cantidad_total, precio_por_dia, tipo_precio, activo, created_at, updated_at")
+      .select("id, codigo, nombre, descripcion, categoria, stock_total, stock_disponible, precio_dia, activo, created_at, updated_at")
       .single()
     
     articulo = result.data
@@ -140,7 +143,7 @@ export async function createArticulo(formData: {
       const retry = await adminClient
         .from("articulos")
         .insert([dataWithoutImage])
-        .select("id, codigo, nombre, descripcion, categoria, cantidad_total, precio_por_dia, tipo_precio, activo, created_at, updated_at")
+        .select("id, codigo, nombre, descripcion, categoria, stock_total, stock_disponible, precio_dia, activo, created_at, updated_at")
         .single()
       
       articulo = retry.data
