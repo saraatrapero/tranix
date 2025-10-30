@@ -91,8 +91,15 @@ export async function createArticulo(formData: {
   const adminClient = createAdminClient()
 
   try {
+    // Generar código único para el artículo
+    const prefijo = formData.prefijo || 'ART'
+    const timestamp = Date.now().toString().slice(-6) // Últimos 6 dígitos del timestamp
+    const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0')
+    const codigo = `${prefijo}-${timestamp}${random}`
+
     // Estructura que coincide con la tabla articulos real
     const articuloData: any = {
+      codigo: codigo, // REQUERIDO: código único generado
       nombre: formData.nombre,
       descripcion: formData.descripcion,
       categoria: formData.categoria, // Guardar como string directamente
@@ -119,7 +126,7 @@ export async function createArticulo(formData: {
     const result = await adminClient
       .from("articulos")
       .insert([articuloData])
-      .select("id, nombre, descripcion, categoria, cantidad_total, precio_por_dia, tipo_precio, activo, created_at, updated_at")
+      .select("id, codigo, nombre, descripcion, categoria, cantidad_total, precio_por_dia, tipo_precio, activo, created_at, updated_at")
       .single()
     
     articulo = result.data
@@ -133,7 +140,7 @@ export async function createArticulo(formData: {
       const retry = await adminClient
         .from("articulos")
         .insert([dataWithoutImage])
-        .select("id, nombre, descripcion, categoria, cantidad_total, precio_por_dia, tipo_precio, activo, created_at, updated_at")
+        .select("id, codigo, nombre, descripcion, categoria, cantidad_total, precio_por_dia, tipo_precio, activo, created_at, updated_at")
         .single()
       
       articulo = retry.data
