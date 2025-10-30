@@ -195,13 +195,36 @@ export async function createPedido(formData: {
   }
 
   try {
+    console.log("[Pedidos] Iniciando creación de pedido...")
+    console.log("[Pedidos] FormData recibido:", JSON.stringify(formData, null, 2))
+    
     const { count } = await supabase.from("pedidos").select("*", { count: "exact", head: true })
 
     const numeroPedido = `PED-${new Date().getFullYear()}-${String((count || 0) + 1).padStart(4, "0")}`
 
+<<<<<<< HEAD
+    // Excluir campos que no van en la tabla pedidos
+    const { articulos, items, total, email, telefono, empresa, idFiscal, fecha_devolucion, direccion_entrega, ...pedidoData } =
+=======
     const { articulos, total, email, telefono, empresa, idFiscal, fecha_devolucion, direccion_entrega, items, ...pedidoData } =
+>>>>>>> 7b385b1c0cee87b3b3dc16655a6cb0fba51ff20e
       formData
 
+<<<<<<< HEAD
+    // Usar items si articulos no está presente (compatibilidad con nuevo formato)
+    const articulosData = items || articulos || []
+    console.log("[Pedidos] Artículos a procesar:", articulosData.length)
+
+    // Manejar fechas flexiblemente
+    const fechaInicio = formData.fecha_inicio || formData.fecha_entrega
+    const fechaFin = formData.fecha_fin || formData.fecha_devolucion
+    
+    if (!fechaInicio || !fechaFin) {
+      console.error("[Pedidos] Faltan fechas:", { fechaInicio, fechaFin })
+      return { success: false, error: "Fechas de inicio y fin son requeridas" }
+    }
+
+=======
     // Manejar fechas flexiblemente (puede venir como fecha_inicio/fin o fecha_entrega/devolucion)
     const fechaInicio = formData.fecha_inicio || formData.fecha_entrega || formData.fecha_pedido
     const fechaFin = formData.fecha_fin || formData.fecha_devolucion
@@ -210,21 +233,33 @@ export async function createPedido(formData: {
       return { success: false, error: "Fechas de inicio y fin son requeridas" }
     }
 
+>>>>>>> 7b385b1c0cee87b3b3dc16655a6cb0fba51ff20e
     const dias = Math.ceil(
       (new Date(fechaFin).getTime() - new Date(fechaInicio).getTime()) /
         (1000 * 60 * 60 * 24),
     )
+<<<<<<< HEAD
+    console.log("[Pedidos] Días calculados:", dias)
+    
+    const subtotal = articulosData.reduce((sum, art) => sum + art.cantidad * art.precio_unitario * dias, 0)
+=======
     
     // Usar items si articulos no está presente (nuevo formato)
     const articulosData = articulos || items || []
     
     const subtotal = articulosData.reduce((sum, art) => sum + art.cantidad * art.precio_unitario * dias, 0)
+>>>>>>> 7b385b1c0cee87b3b3dc16655a6cb0fba51ff20e
     const iva = subtotal * 0.21
     const totalCalculado = subtotal + iva
+    
+    console.log("[Pedidos] Totales:", { subtotal, iva, total: totalCalculado })
+
+    console.log("[Pedidos] Totales:", { subtotal, iva, total: totalCalculado })
 
     // Convertir cliente_id vacío a null para evitar error de UUID
     const clienteId = formData.cliente_id && formData.cliente_id.trim() !== "" ? formData.cliente_id : null
 
+    console.log("[Pedidos] Insertando pedido en BD...")
     const { data: pedido, error: pedidoError } = await supabase
       .from("pedidos")
       .insert([
@@ -274,12 +309,19 @@ export async function createPedido(formData: {
       .single()
 
     if (pedidoError) {
-      console.error("[v0] Error creando pedido:", pedidoError)
+      console.error("[Pedidos] Error insertando pedido:", pedidoError)
       throw pedidoError
     }
 
+<<<<<<< HEAD
+    console.log("[Pedidos] Pedido insertado con ID:", pedido.id)
+
+    if (articulosData && articulosData.length > 0) {
+      console.log("[Pedidos] Insertando", articulosData.length, "artículos en items_pedido...")
+=======
     if (articulosData && articulosData.length > 0) {
       console.log("[v0] Insertando artículos en items_pedido, cantidad:", articulosData.length)
+>>>>>>> 7b385b1c0cee87b3b3dc16655a6cb0fba51ff20e
       
       const itemsPedido = articulosData.map((art) => ({
         pedido_id: pedido.id,
@@ -289,22 +331,22 @@ export async function createPedido(formData: {
         subtotal: art.cantidad * art.precio_unitario * dias,
       }))
 
-      console.log("[v0] Items a insertar:", JSON.stringify(itemsPedido, null, 2))
+      console.log("[Pedidos] Items a insertar:", JSON.stringify(itemsPedido, null, 2))
 
       const { data: insertedItems, error: itemsError } = await supabase.from("items_pedido").insert(itemsPedido).select()
 
       if (itemsError) {
-        console.error("[v0] Error insertando items del pedido:", itemsError)
+        console.error("[Pedidos] Error insertando items:", itemsError)
         await supabase.from("pedidos").delete().eq("id", pedido.id)
         throw itemsError
       }
 
-      console.log("[v0] Items insertados exitosamente:", insertedItems?.length || 0)
+      console.log("[Pedidos] Items insertados exitosamente:", insertedItems?.length || 0)
     } else {
-      console.warn("[v0] NO HAY ARTÍCULOS PARA INSERTAR!")
+      console.warn("[Pedidos] NO HAY ARTÍCULOS PARA INSERTAR!")
     }
 
-    console.log("[v0] Pedido creado exitosamente:", pedido)
+    console.log("[Pedidos] Pedido creado exitosamente:", numeroPedido)
     
     // Crear automáticamente los albaranes de entrega y recogida
     if (shouldUseSupabase()) {
