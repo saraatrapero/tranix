@@ -13,6 +13,7 @@ import { MapPin, User, Package, CreditCard, ArrowRight, ArrowLeft, Check, Search
 import { getArticulos } from "@/app/actions/articulos-actions"
 import { getClientes, createCliente } from "@/app/actions/clientes-actions"
 import { createReserva } from "@/app/actions/reservas-actions"
+import { createPedido } from "@/app/actions/pedidos-actions"
 import { getAdminUsuarios } from "@/app/actions/admin-usuarios-actions"
 import { useRouter } from "next/navigation"
 import { DireccionAutocomplete } from "@/components/ui/direccion-autocomplete"
@@ -50,7 +51,7 @@ type Cliente = {
   pais?: string
 }
 
-export function NuevaReservaForm() {
+export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "pedido" }) {
   const router = useRouter()
   const [pasoActual, setPasoActual] = useState(1)
   const [articulosSeleccionados, setArticulosSeleccionados] = useState<
@@ -97,10 +98,9 @@ export function NuevaReservaForm() {
 
   const crearReserva = async () => {
     try {
-      console.log("[DEBUG] Iniciando creación de reserva...")
+      console.log(`[DEBUG] Iniciando creación de ${tipo}...`)
       console.log("[DEBUG] Cantidad de artículos seleccionados:", articulosSeleccionados.length)
       console.log("[DEBUG] Artículos seleccionados completos:", JSON.stringify(articulosSeleccionados, null, 2))
-      console.log("[v0] Creando reserva con artículos:", articulosSeleccionados)
 
       const direccionCompleta = `${formData.calle}, ${formData.codigoPostal} ${formData.ciudad}`
       const nombreCompleto = `${formData.nombre} ${formData.apellido}`.trim()
@@ -120,11 +120,11 @@ export function NuevaReservaForm() {
       console.log("[DEBUG] Artículos mapeados para enviar:", JSON.stringify(articulosMapeados, null, 2))
 
       if (articulosMapeados.length === 0) {
-        alert("⚠️ No hay artículos seleccionados. Por favor, selecciona al menos un artículo antes de crear la reserva.")
+        alert(`⚠️ No hay artículos seleccionados. Por favor, selecciona al menos un artículo antes de crear ${tipo === 'reserva' ? 'la reserva' : 'el pedido'}.`)
         return
       }
 
-      const resultado = await createReserva({
+      const datosComunes = {
         cliente_id: formData.clienteId,
         cliente_nombre: nombreCompleto,
         cliente_email: formData.email,
@@ -144,20 +144,37 @@ export function NuevaReservaForm() {
           precio_unitario: art.precio_unitario,
         })),
         notas: formData.notas,
-        dias_expiracion: 7, // 7 días para confirmar
-      })
+      }
+
+      let resultado
+      if (tipo === 'reserva') {
+        resultado = await createReserva({
+          ...datosComunes,
+          dias_expiracion: 7, // 7 días para confirmar solo en reservas
+        })
+      } else {
+        resultado = await createPedido({
+          ...datosComunes,
+          estado: 'confirmado', // Pedidos directos están confirmados
+        })
+      }
 
       if (resultado.success) {
-        console.log("[v0] Reserva creada exitosamente:", resultado.data)
-        alert("✅ Reserva creada exitosamente. El cliente tiene 7 días para confirmarla.")
-        router.push("/reservas")
+        console.log(`[v0] ${tipo} creado exitosamente:`, resultado.data)
+        if (tipo === 'reserva') {
+          alert("✅ Reserva creada exitosamente. El cliente tiene 7 días para confirmarla.")
+          router.push("/reservas")
+        } else {
+          alert("✅ Pedido creado exitosamente.")
+          router.push("/pedidos")
+        }
       } else {
-        console.error("[v0] Error al crear reserva:", resultado.error)
-        alert("Error al crear la reserva: " + resultado.error)
+        console.error(`[v0] Error al crear ${tipo}:`, resultado.error)
+        alert(`Error al crear ${tipo === 'reserva' ? 'la reserva' : 'el pedido'}: ` + resultado.error)
       }
     } catch (error) {
-      console.error("[v0] Error al crear reserva:", error)
-      alert("Error al crear la reserva")
+      console.error(`[v0] Error al crear ${tipo}:`, error)
+      alert(`Error al crear ${tipo === 'reserva' ? 'la reserva' : 'el pedido'}`)
     }
   }
 
@@ -230,7 +247,9 @@ export function NuevaReservaForm() {
               <ArrowRight className="w-4 h-4 ml-2" />
             </Button>
           ) : (
-            <Button onClick={crearReserva}>Crear Reserva</Button>
+            <Button onClick={crearReserva}>
+              {tipo === 'reserva' ? 'Crear Reserva' : 'Crear Pedido'}
+            </Button>
           )}
         </div>
       </div>

@@ -1,5 +1,5 @@
 import { Sidebar } from "@/components/sidebar"
-import { NuevaReservaForm } from "@/components/reservas/nueva-reserva-form"
+import { NuevoPedidoForm } from "@/components/pedidos/nuevo-pedido-form"
 import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
@@ -19,7 +19,7 @@ export default function NuevoPedidoPage() {
             </Link>
             <h1 className="text-3xl font-bold">Nuevo Pedido</h1>
           </div>
-          <NuevaReservaForm />
+          <NuevoPedidoForm />
         </main>
       </div>
     </div>
