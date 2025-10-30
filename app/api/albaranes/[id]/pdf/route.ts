@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server"
-import { createAdminClient } from "@/lib/supabase/server"
+import { createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib"
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -7,10 +7,23 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   console.log("[PDF] Request URL:", _req.url)
   console.log("[PDF] Request method:", _req.method)
   
-  const supabase = createAdminClient()
   const { id: albaranId } = await params
-  
   console.log("[PDF] Albarán ID recibido:", albaranId)
+
+  // Verificar si Supabase está configurado
+  if (!shouldUseSupabase()) {
+    console.log("[PDF] Modo demo - generando PDF de prueba")
+    return generateDemoPDF(albaranId)
+  }
+
+  let supabase
+  try {
+    supabase = createAdminClient()
+  } catch (error) {
+    console.error("[PDF] Error al crear cliente Supabase:", error)
+    console.log("[PDF] Fallback a modo demo")
+    return generateDemoPDF(albaranId)
+  }
 
   // 1) Cargar detalle
   const { data: albaran, error: albError } = await supabase
@@ -172,5 +185,96 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     "Content-Type": "application/pdf",
     "Content-Disposition": `attachment; filename="albaran-${albaran.numero_albaran || albaran.id}.pdf"`,
   })
+  return new Response(pdfBytes, { status: 200, headers })
+}
+
+// Función para generar PDF de prueba en modo demo
+async function generateDemoPDF(albaranId: string) {
+  console.log("[PDF] Generando PDF de demostración para albarán:", albaranId)
+  
+  const pdfDoc = await PDFDocument.create()
+  const page = pdfDoc.addPage([595.28, 841.89]) // A4
+  const { width } = page.getSize()
+  const margin = 40
+
+  const font = await pdfDoc.embedFont(StandardFonts.Helvetica)
+  const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold)
+
+  let y = 800
+  const drawText = (text: string, x: number, yPos: number, options: { size?: number; bold?: boolean } = {}) => {
+    page.drawText(text, {
+      x,
+      y: yPos,
+      size: options.size || 11,
+      font: options.bold ? fontBold : font,
+      color: rgb(0, 0, 0),
+    })
+  }
+
+  // Header
+  drawText("ALBARÁN DE DEMOSTRACIÓN", margin, y, { size: 18, bold: true })
+  y -= 22
+  drawText(`Número: ALB-DEMO-${albaranId}`, margin, y)
+  y -= 16
+  drawText(`Tipo: Entrega`, margin, y)
+  y -= 16
+  drawText(`Fecha emisión: ${new Date().toLocaleDateString('es-ES')}`, margin, y)
+  y -= 16
+  drawText(`ID: ${albaranId}`, margin, y)
+
+  // Cliente
+  y -= 28
+  drawText("Cliente", margin, y, { bold: true })
+  y -= 16
+  drawText("Cliente de Demostración S.L.", margin, y)
+  y -= 14
+  drawText("NIF: B12345678", margin, y)
+  y -= 14
+  drawText("demo@ejemplo.com  +34 600 000 000", margin, y)
+  y -= 14
+  drawText("Calle Ejemplo 123, 28001 Madrid", margin, y)
+
+  // Dirección entrega
+  y -= 24
+  drawText("Dirección de entrega", margin, y, { bold: true })
+  y -= 16
+  drawText("Calle Ejemplo 123, 28001 Madrid, España", margin, y)
+
+  // Items de demostración
+  y -= 28
+  drawText("Artículos", margin, y, { bold: true })
+  y -= 16
+  drawText("- Mesa plegable x2 (50.00 € u.)", margin, y)
+  y -= 14
+  drawText("- Silla apilable x8 (15.00 € u.)", margin, y)
+  y -= 14
+  drawText("- Carpa 3x3m x1 (120.00 € u.)", margin, y)
+
+  // Observaciones
+  y -= 24
+  drawText("Observaciones", margin, y, { bold: true })
+  y -= 14
+  drawText("Este es un PDF de demostración generado en modo sin conexión a base de datos.", margin, y, { size: 10 })
+  y -= 12
+  drawText("Para ver datos reales, configura las credenciales de Supabase en el archivo .env.local", margin, y, { size: 10 })
+
+  // Firma
+  y -= 40
+  drawText("Firma del cliente", margin, y, { bold: true })
+  y -= 16
+  drawText("Pendiente de firma", margin, y)
+
+  // Footer
+  y -= 60
+  drawText("MODO DEMOSTRACIÓN", width / 2 - 50, y, { size: 10, bold: true })
+
+  const pdfBytes = await pdfDoc.save()
+  console.log("[PDF] PDF de demostración generado, tamaño:", pdfBytes.length, "bytes")
+  
+  const headers = new Headers({
+    "Content-Type": "application/pdf",
+    "Content-Disposition": `attachment; filename="albaran-demo-${albaranId}.pdf"`,
+  })
+  
   return new Response(pdfBytes, { status: 200, headers })
 }
