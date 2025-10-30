@@ -3,11 +3,14 @@ import { createAdminClient } from "@/lib/supabase/server"
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib"
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  console.log("[PDF] ===== Generando PDF de albarán =====")
+  console.log("[PDF] ===== INICIO: Generando PDF de albarán =====")
+  console.log("[PDF] Request URL:", _req.url)
+  console.log("[PDF] Request method:", _req.method)
+  
   const supabase = createAdminClient()
   const { id: albaranId } = await params
   
-  console.log("[PDF] Albarán ID:", albaranId)
+  console.log("[PDF] Albarán ID recibido:", albaranId)
 
   // 1) Cargar detalle
   const { data: albaran, error: albError } = await supabase
