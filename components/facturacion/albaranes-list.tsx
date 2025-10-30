@@ -214,19 +214,12 @@ export function AlbaranesList() {
                               <Edit className="mr-2 h-4 w-4" />
                               Editar {!albaran.firma_cliente ? "" : "(Bloqueado)"}
                             </DropdownMenuItem>
-                            <DropdownMenuItem asChild>
-                              <a 
-                                href={`/api/albaranes/${albaran.id}/pdf`} 
-                                target="_blank" 
-                                rel="noopener noreferrer" 
-                                className="flex items-center"
-                                onClick={(e) => {
-                                  console.log("[v0] Descargando PDF del albarán:", albaran.id)
-                                }}
-                              >
-                                <Download className="mr-2 h-4 w-4" />
-                                Descargar PDF
-                              </a>
+                            <DropdownMenuItem onClick={() => {
+                              console.log("[v0] Descargando PDF del albarán:", albaran.id)
+                              window.open(`/api/albaranes/${albaran.id}/pdf`, '_blank')
+                            }}>
+                              <Download className="mr-2 h-4 w-4" />
+                              Descargar PDF
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => handleSign(albaran)} disabled={!!albaran.firma_cliente}>
                               <Signature className="mr-2 h-4 w-4" />
@@ -392,20 +385,18 @@ function AlbaranDetalleCard({ detalle }: { detalle: any }) {
         </div>
       </div>
       <div className="lg:col-span-3 flex items-center justify-between border-t pt-4">
-        <a
-          href={`/api/albaranes/${albaran.id}/pdf`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 text-sm text-primary hover:underline"
+        <button
           onClick={() => {
             console.log("[v0] Abriendo PDF del albarán:", albaran.id)
+            window.open(`/api/albaranes/${albaran.id}/pdf`, '_blank')
           }}
+          className="inline-flex items-center gap-2 text-sm text-primary hover:underline cursor-pointer"
         >
           <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
           </svg>
           Descargar PDF del albarán
-        </a>
+        </button>
         {!firmaData && (
           <div className="flex items-center gap-3">
             {qrDataUrl && (
