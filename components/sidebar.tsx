@@ -64,8 +64,16 @@ export function Sidebar() {
 
   const loadUser = async () => {
     const result = await getCurrentUser()
+    console.log("[Sidebar] getCurrentUser result:", result)
     if (result.success && result.data) {
+      console.log("[Sidebar] Usuario cargado:", { 
+        email: result.data.email, 
+        role: result.data.role,
+        full_name: result.data.full_name 
+      })
       setUser(result.data)
+    } else {
+      console.log("[Sidebar] No se pudo cargar usuario:", result.error)
     }
   }
 
@@ -82,7 +90,13 @@ export function Sidebar() {
   // Filtrar navegación según rol
   const filteredNavigation = navigation.filter((item) => {
     if (item.adminOnly) {
-      return user?.role === "admin"
+      const hasAccess = user?.role === "admin"
+      console.log(`[Sidebar] Checking admin access for "${item.name}":`, { 
+        userRole: user?.role, 
+        hasAccess,
+        itemAdminOnly: item.adminOnly 
+      })
+      return hasAccess
     }
     return true
   })
