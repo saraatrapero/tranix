@@ -2,12 +2,17 @@
 import { useState } from "react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
+import { 
+  GEOCODING_CONFIG, 
+  buildNominatimSearchUrl, 
+  getNominatimHeaders 
+} from "@/lib/geocoding-config"
 
 export function DireccionAutocomplete({
   value,
   onChange,
   onSelect,
-  placeholder = "Buscar dirección...",
+  placeholder = "Buscar dirección en España...",
   disabled,
 }: {
   value: string
@@ -31,13 +36,16 @@ export function DireccionAutocomplete({
     setError(undefined)
     setResults([])
     try {
-      const res = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&q=${encodeURIComponent(query)}`
-      )
+      // Búsqueda centralizada en España usando módulo de configuración
+      const url = buildNominatimSearchUrl(query)
+      const res = await fetch(url, {
+        headers: getNominatimHeaders()
+      })
       const data = await res.json()
       setResults(data)
     } catch (e) {
       setError("Error buscando dirección")
+      console.error("Error en búsqueda de dirección:", e)
     } finally {
       setLoading(false)
     }
@@ -49,7 +57,9 @@ export function DireccionAutocomplete({
         value={value}
         onChange={(e) => {
           onChange(e.target.value)
-          if (e.target.value.length > 4) handleSearch(e.target.value)
+          if (e.target.value.length > GEOCODING_CONFIG.MIN_SEARCH_LENGTH) {
+            handleSearch(e.target.value)
+          }
         }}
         placeholder={placeholder}
         disabled={disabled}

@@ -5,6 +5,13 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Loader2, MapPin } from "lucide-react"
 import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command"
+import { 
+  GEOCODING_CONFIG, 
+  buildNominatimSearchUrl, 
+  buildPostalCodeUrl, 
+  getNominatimHeaders,
+  isValidSpanishPostalCode 
+} from "@/lib/geocoding-config"
 
 interface DireccionData {
   calle: string
@@ -56,7 +63,7 @@ export function DireccionAutocomplete({ value, onChange, disabled }: DireccionAu
   useEffect(() => {
     const searchQuery = value.calle?.trim()
     
-    if (!searchQuery || searchQuery.length < 3) {
+    if (!searchQuery || searchQuery.length < GEOCODING_CONFIG.MIN_SEARCH_LENGTH) {
       setSearchResults([])
       return
     }
@@ -64,16 +71,11 @@ export function DireccionAutocomplete({ value, onChange, disabled }: DireccionAu
     const buscarDirecciones = async () => {
       setLoading(true)
       try {
-        // Nominatim API de OpenStreetMap (gratuita)
-        const query = encodeURIComponent(`${searchQuery}, España`)
-        const response = await fetch(
-          `https://nominatim.openstreetmap.org/search?q=${query}&format=json&addressdetails=1&countrycodes=es&limit=5`,
-          {
-            headers: {
-              'User-Agent': 'TranixApp/1.0' // Requerido por Nominatim
-            }
-          }
-        )
+        // Búsqueda centralizada en España usando módulo de configuración
+        const url = buildNominatimSearchUrl(searchQuery)
+        const response = await fetch(url, {
+          headers: getNominatimHeaders()
+        })
         
         if (response.ok) {
           const data: NominatimResult[] = await response.json()
@@ -87,25 +89,26 @@ export function DireccionAutocomplete({ value, onChange, disabled }: DireccionAu
       }
     }
 
-    // Debounce de 800ms
-    const timeoutId = setTimeout(buscarDirecciones, 800)
+    // Debounce
+    const timeoutId = setTimeout(buscarDirecciones, GEOCODING_CONFIG.DEBOUNCE_SEARCH)
     
     return () => clearTimeout(timeoutId)
   }, [value.calle])
 
-  // Buscar por código postal
+  // Buscar por código postal (solo España)
   useEffect(() => {
     const cp = value.codigoPostal?.trim()
     
-    if (!cp || cp.length !== 5) {
+    if (!cp || !isValidSpanishPostalCode(cp)) {
       return
     }
 
     const buscarPorCP = async () => {
       setCpLoading(true)
       try {
-        // API de códigos postales de España
-        const response = await fetch(`https://api.zippopotam.us/es/${cp}`)
+        // Búsqueda centralizada de códigos postales españoles
+        const url = buildPostalCodeUrl(cp)
+        const response = await fetch(url)
         
         if (response.ok) {
           const data = await response.json()
@@ -126,8 +129,8 @@ export function DireccionAutocomplete({ value, onChange, disabled }: DireccionAu
       }
     }
 
-    // Debounce de 500ms
-    const timeoutId = setTimeout(buscarPorCP, 500)
+    // Debounce
+    const timeoutId = setTimeout(buscarPorCP, GEOCODING_CONFIG.DEBOUNCE_CP)
     
     return () => clearTimeout(timeoutId)
   }, [value.codigoPostal])
