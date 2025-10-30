@@ -84,7 +84,12 @@ export function NuevoAlbaranForm() {
       return
     }
 
-    if (!pedidoSeleccionado || !pedidoSeleccionado.articulos || pedidoSeleccionado.articulos.length === 0) {
+    if (!pedidoSeleccionado) {
+      alert("No se ha cargado el pedido seleccionado")
+      return
+    }
+
+    if (!Array.isArray(pedidoSeleccionado.articulos) || pedidoSeleccionado.articulos.length === 0) {
       alert("El pedido seleccionado no tiene artículos. No se puede crear el albarán.")
       return
     }
@@ -92,7 +97,7 @@ export function NuevoAlbaranForm() {
     try {
       console.log("[v0] Creando nuevo albarán:", {
         formData,
-        pedido_items: pedidoSeleccionado.articulos?.length || 0
+        pedido_items: pedidoSeleccionado.articulos.length
       })
 
       const result = await createAlbaran({
@@ -262,8 +267,11 @@ export function NuevoAlbaranForm() {
           <CardContent>
             {!pedidoSeleccionado ? (
               <p className="text-sm text-muted-foreground">Selecciona un pedido para ver los artículos</p>
-            ) : !pedidoSeleccionado.articulos || pedidoSeleccionado.articulos.length === 0 ? (
-              <p className="text-sm text-destructive">⚠️ El pedido seleccionado no tiene artículos</p>
+            ) : !Array.isArray(pedidoSeleccionado.articulos) || pedidoSeleccionado.articulos.length === 0 ? (
+              <p className="text-sm text-destructive">
+                ⚠️ El pedido seleccionado no tiene artículos
+                {typeof pedidoSeleccionado.articulos === 'number' && ` (${pedidoSeleccionado.articulos} artículos sin detalles)`}
+              </p>
             ) : (
               <div className="space-y-3">
                 {pedidoSeleccionado.articulos.map((item: any, index: number) => (

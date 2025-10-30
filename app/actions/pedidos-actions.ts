@@ -103,7 +103,7 @@ export async function getPedidos(filters?: {
     
     const { data: items, error: itemsError } = await supabase
       .from("items_pedido")
-      .select("pedido_id, cantidad")
+      .select("pedido_id, articulo_id, articulo_codigo, articulo_nombre, cantidad, precio_unitario, subtotal")
       .in("pedido_id", pedidoIds)
 
     if (itemsError) {
@@ -112,21 +112,21 @@ export async function getPedidos(filters?: {
       console.log("[Pedidos] Items obtenidos:", items?.length || 0)
     }
 
-    // Agrupar items por pedido_id y contar cantidad de artículos
-    const itemsCount: Record<string, number> = {}
+    // Agrupar items por pedido_id
+    const itemsByPedido: Record<string, any[]> = {}
     if (items) {
       items.forEach((item: any) => {
-        if (!itemsCount[item.pedido_id]) {
-          itemsCount[item.pedido_id] = 0
+        if (!itemsByPedido[item.pedido_id]) {
+          itemsByPedido[item.pedido_id] = []
         }
-        itemsCount[item.pedido_id]++
+        itemsByPedido[item.pedido_id].push(item)
       })
     }
 
-    // Añadir el conteo de artículos a cada pedido
+    // Añadir los items a cada pedido
     const pedidosConArticulos = pedidos.map((pedido: any) => ({
       ...pedido,
-      articulos: itemsCount[pedido.id] || 0,
+      articulos: itemsByPedido[pedido.id] || [],
     }))
 
     console.log("[Pedidos] Devolviendo", pedidosConArticulos.length, "pedidos con artículos")
