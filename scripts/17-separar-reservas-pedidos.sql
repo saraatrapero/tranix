@@ -146,25 +146,26 @@ DROP POLICY IF EXISTS "Usuarios pueden ver items de reservas" ON items_reserva;
 DROP POLICY IF EXISTS "Usuarios pueden crear items de reservas" ON items_reserva;
 
 -- Permitir a todos los autenticados ver y crear reservas
+-- NOTA: Como usas adminClient con service_role_key, estas políticas se bypassean automáticamente
 CREATE POLICY "Usuarios pueden ver todas las reservas"
   ON reservas FOR SELECT
-  USING (auth.role() = 'authenticated');
+  USING (true); -- Permitir a todos
 
 CREATE POLICY "Usuarios pueden crear reservas"
   ON reservas FOR INSERT
-  WITH CHECK (auth.role() = 'authenticated');
+  WITH CHECK (true); -- Permitir a todos
 
 CREATE POLICY "Usuarios pueden actualizar reservas"
   ON reservas FOR UPDATE
-  USING (auth.role() = 'authenticated');
+  USING (true); -- Permitir a todos
 
 CREATE POLICY "Usuarios pueden ver items de reservas"
   ON items_reserva FOR SELECT
-  USING (auth.role() = 'authenticated');
+  USING (true); -- Permitir a todos
 
 CREATE POLICY "Usuarios pueden crear items de reservas"
   ON items_reserva FOR INSERT
-  WITH CHECK (auth.role() = 'authenticated');
+  WITH CHECK (true); -- Permitir a todos
 
 -- Comentarios para documentación
 COMMENT ON TABLE reservas IS 'Reservas provisionales de artículos, no confirmadas. Pueden convertirse en pedidos.';

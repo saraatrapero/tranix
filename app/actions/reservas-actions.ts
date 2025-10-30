@@ -86,15 +86,19 @@ export async function createReserva(formData: {
   dias_expiracion?: number // Días hasta que expire la reserva
 }) {
   if (!shouldUseSupabase()) {
+    console.error("[Reservas] Supabase no está habilitado. NEXT_PUBLIC_USE_SUPABASE_TABLES =", process.env.NEXT_PUBLIC_USE_SUPABASE_TABLES)
     return { success: false, error: "Supabase no configurado" }
   }
 
   const adminClient = createAdminClient()
   if (!adminClient) {
+    console.error("[Reservas] No se pudo crear adminClient")
     return { success: false, error: "No se pudo crear cliente admin" }
   }
 
   try {
+    console.log("[Reservas] Iniciando creación de reserva...")
+    
     // Generar número de reserva
     const { data: numeroData, error: numeroError } = await adminClient
       .rpc('generar_numero_reserva')
@@ -105,8 +109,10 @@ export async function createReserva(formData: {
       const timestamp = Date.now()
       const random = Math.floor(Math.random() * 10000).toString().padStart(4, '0')
       var numero_reserva = `RES-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${random}`
+      console.log("[Reservas] Número generado manualmente:", numero_reserva)
     } else {
       var numero_reserva = numeroData
+      console.log("[Reservas] Número generado por función:", numero_reserva)
     }
 
     // Calcular totales
@@ -123,6 +129,14 @@ export async function createReserva(formData: {
     fechaExpiracion.setDate(fechaExpiracion.getDate() + diasExpiracion)
 
     // Crear reserva
+    console.log("[Reservas] Insertando reserva en BD...", {
+      numero_reserva,
+      cliente_nombre: formData.cliente_nombre,
+      fecha_inicio: formData.fecha_inicio,
+      fecha_fin: formData.fecha_fin,
+      total
+    })
+    
     const { data: reserva, error: reservaError } = await adminClient
       .from("reservas")
       .insert({
@@ -148,7 +162,12 @@ export async function createReserva(formData: {
       .select()
       .single()
 
-    if (reservaError) throw reservaError
+    if (reservaError) {
+      console.error("[Reservas] Error insertando reserva:", reservaError)
+      throw reservaError
+    }
+
+    console.log("[Reservas] Reserva insertada con ID:", reserva.id)
 
     // Crear items de la reserva
     const itemsData = formData.items.map(item => ({
@@ -161,13 +180,18 @@ export async function createReserva(formData: {
       subtotal: item.precio_unitario * item.cantidad,
     }))
 
+    console.log("[Reservas] Insertando", itemsData.length, "items...")
+
     const { error: itemsError } = await adminClient
       .from("items_reserva")
       .insert(itemsData)
 
-    if (itemsError) throw itemsError
+    if (itemsError) {
+      console.error("[Reservas] Error insertando items:", itemsError)
+      throw itemsError
+    }
 
-    console.log("[Reservas] Reserva creada:", numero_reserva)
+    console.log("[Reservas] Reserva creada exitosamente:", numero_reserva)
     revalidatePath("/reservas")
     
     return { success: true, data: reserva }
