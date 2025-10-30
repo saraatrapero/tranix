@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { ArrowLeft, Save, Plus, Trash2 } from "lucide-react"
+import { ArrowLeft, Save } from "lucide-react"
 import Link from "next/link"
 import { createAlbaran } from "@/app/actions/albaranes-actions"
 import { getPedidos } from "@/app/actions/pedidos-actions"
@@ -28,9 +28,9 @@ export function NuevoAlbaranForm() {
     observaciones: "",
   })
 
-  const [articulos, setArticulos] = useState([{ articulo_id: "", descripcion: "", cantidad: 1 }])
   const [pedidos, setPedidos] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [pedidoSeleccionado, setPedidoSeleccionado] = useState<any>(null)
 
   const empleados = [
     { id: "emp1", nombre: "Carlos Ruiz" },
@@ -43,6 +43,7 @@ export function NuevoAlbaranForm() {
         const result = await getPedidos()
         if (result.success && result.data) {
           setPedidos(result.data)
+          console.log("[v0] Pedidos cargados:", result.data.length)
         }
       } catch (error) {
         console.error("[v0] Error cargando pedidos:", error)
@@ -55,31 +56,25 @@ export function NuevoAlbaranForm() {
 
   useEffect(() => {
     if (formData.pedidoId) {
-      const pedidoSeleccionado = pedidos.find((p) => p.id === formData.pedidoId)
-      if (pedidoSeleccionado) {
+      const pedido = pedidos.find((p) => p.id === formData.pedidoId)
+      if (pedido) {
+        console.log("[v0] Pedido seleccionado:", {
+          id: pedido.id,
+          numero: pedido.numero_pedido,
+          items: pedido.articulos?.length || 0
+        })
+        setPedidoSeleccionado(pedido)
         setFormData((prev) => ({
           ...prev,
-          fechaEntrega: pedidoSeleccionado.fecha_inicio || "",
+          fechaEntrega: pedido.fecha_inicio || "",
           direccionEntrega:
-            `${pedidoSeleccionado.calle || ""}, ${pedidoSeleccionado.codigo_postal || ""} ${pedidoSeleccionado.ciudad || ""}`.trim(),
+            `${pedido.calle || ""}, ${pedido.codigo_postal || ""} ${pedido.ciudad || ""}`.trim(),
         }))
       }
+    } else {
+      setPedidoSeleccionado(null)
     }
   }, [formData.pedidoId, pedidos])
-
-  const agregarArticulo = () => {
-    setArticulos([...articulos, { articulo_id: "", descripcion: "", cantidad: 1 }])
-  }
-
-  const eliminarArticulo = (index: number) => {
-    setArticulos(articulos.filter((_, i) => i !== index))
-  }
-
-  const actualizarArticulo = (index: number, campo: string, valor: any) => {
-    const nuevosArticulos = [...articulos]
-    nuevosArticulos[index] = { ...nuevosArticulos[index], [campo]: valor }
-    setArticulos(nuevosArticulos)
-  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -89,8 +84,16 @@ export function NuevoAlbaranForm() {
       return
     }
 
+    if (!pedidoSeleccionado || !pedidoSeleccionado.articulos || pedidoSeleccionado.articulos.length === 0) {
+      alert("El pedido seleccionado no tiene artículos. No se puede crear el albarán.")
+      return
+    }
+
     try {
-      console.log("[v0] Creando nuevo albarán:", { formData, articulos })
+      console.log("[v0] Creando nuevo albarán:", {
+        formData,
+        pedido_items: pedidoSeleccionado.articulos?.length || 0
+      })
 
       const result = await createAlbaran({
         numero_albaran: formData.numeroAlbaran,
@@ -254,49 +257,39 @@ export function NuevoAlbaranForm() {
 
         <Card>
           <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle>Artículos a Entregar</CardTitle>
-              <Button type="button" variant="outline" size="sm" onClick={agregarArticulo}>
-                <Plus className="w-4 h-4 mr-2" />
-                Agregar Artículo
-              </Button>
-            </div>
+            <CardTitle>Artículos del Pedido</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4">
-            {articulos.map((articulo, index) => (
-              <div key={index} className="p-4 border rounded-lg space-y-4">
-                <div className="flex items-center justify-between">
-                  <h4 className="font-medium">Artículo {index + 1}</h4>
-                  {articulos.length > 1 && (
-                    <Button type="button" variant="ghost" size="sm" onClick={() => eliminarArticulo(index)}>
-                      <Trash2 className="w-4 h-4 text-destructive" />
-                    </Button>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="md:col-span-2">
-                    <Label>Descripción</Label>
-                    <Input
-                      value={articulo.descripcion}
-                      onChange={(e) => actualizarArticulo(index, "descripcion", e.target.value)}
-                      placeholder="Descripción del artículo"
-                      required
-                    />
+          <CardContent>
+            {!pedidoSeleccionado ? (
+              <p className="text-sm text-muted-foreground">Selecciona un pedido para ver los artículos</p>
+            ) : !pedidoSeleccionado.articulos || pedidoSeleccionado.articulos.length === 0 ? (
+              <p className="text-sm text-destructive">⚠️ El pedido seleccionado no tiene artículos</p>
+            ) : (
+              <div className="space-y-3">
+                {pedidoSeleccionado.articulos.map((item: any, index: number) => (
+                  <div key={index} className="flex items-center justify-between p-3 border rounded-lg bg-muted/50">
+                    <div className="flex-1">
+                      <p className="font-medium">{item.articulo_nombre}</p>
+                      <p className="text-sm text-muted-foreground">
+                        Código: {item.articulo_codigo || 'N/A'} · Precio: €{item.precio_unitario}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="font-medium">x{item.cantidad}</p>
+                      <p className="text-sm text-muted-foreground">
+                        €{(item.precio_unitario * item.cantidad).toFixed(2)}
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <Label>Cantidad</Label>
-                    <Input
-                      type="number"
-                      min="1"
-                      value={articulo.cantidad}
-                      onChange={(e) => actualizarArticulo(index, "cantidad", Number.parseInt(e.target.value) || 1)}
-                      required
-                    />
+                ))}
+                <div className="pt-3 border-t">
+                  <div className="flex justify-between items-center">
+                    <span className="font-medium">Total artículos:</span>
+                    <span className="font-bold">{pedidoSeleccionado.articulos.length}</span>
                   </div>
                 </div>
               </div>
-            ))}
+            )}
           </CardContent>
         </Card>
 
