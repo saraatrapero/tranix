@@ -138,6 +138,13 @@ FROM pedidos p;
 ALTER TABLE reservas ENABLE ROW LEVEL SECURITY;
 ALTER TABLE items_reserva ENABLE ROW LEVEL SECURITY;
 
+-- Eliminar políticas existentes si existen
+DROP POLICY IF EXISTS "Usuarios pueden ver todas las reservas" ON reservas;
+DROP POLICY IF EXISTS "Usuarios pueden crear reservas" ON reservas;
+DROP POLICY IF EXISTS "Usuarios pueden actualizar reservas" ON reservas;
+DROP POLICY IF EXISTS "Usuarios pueden ver items de reservas" ON items_reserva;
+DROP POLICY IF EXISTS "Usuarios pueden crear items de reservas" ON items_reserva;
+
 -- Permitir a todos los autenticados ver y crear reservas
 CREATE POLICY "Usuarios pueden ver todas las reservas"
   ON reservas FOR SELECT
