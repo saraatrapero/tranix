@@ -24,9 +24,7 @@ export async function GET() {
       const createTableSQL = `
         CREATE TABLE IF NOT EXISTS profiles (
           id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-          email TEXT UNIQUE NOT NULL,
           full_name TEXT,
-          username TEXT,
           role TEXT DEFAULT 'user',
           created_at TIMESTAMPTZ DEFAULT NOW(),
           updated_at TIMESTAMPTZ DEFAULT NOW()
@@ -87,9 +85,7 @@ export async function GET() {
     const { error: profileError } = await supabase.from("profiles").upsert(
       {
         id: userId,
-        email: email,
         full_name: "Administrador",
-        username: "admin",
         role: "admin",
         updated_at: new Date().toISOString(),
       },
