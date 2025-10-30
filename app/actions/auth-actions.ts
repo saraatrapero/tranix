@@ -18,8 +18,21 @@ export async function getCurrentUser() {
     console.log("[Auth] getUser result:", { user: user?.email, error: authError?.message })
 
     if (authError || !user) {
-      console.log("[Auth] No autenticado, retornando null")
-      return { success: false, data: null, error: "No autenticado" }
+      console.log("[Auth] No autenticado")
+      
+      // TEMPORAL: Para desarrollo sin login, devolver usuario admin mock
+      // TODO: Eliminar esto cuando reactives la autenticación
+      const mockAdminUser = {
+        id: "00000000-0000-0000-0000-000000000000",
+        email: "dev@local.test",
+        full_name: "Admin (Dev Mode)",
+        role: "admin",
+      }
+      console.log("[Auth] Usando usuario mock para desarrollo:", mockAdminUser)
+      return { success: true, data: mockAdminUser }
+      
+      // Código original (comentado temporalmente):
+      // return { success: false, data: null, error: "No autenticado" }
     }
 
     console.log("[Auth] Usuario autenticado:", user.email, "ID:", user.id)
