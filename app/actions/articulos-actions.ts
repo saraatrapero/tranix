@@ -102,7 +102,8 @@ export async function createArticulo(formData: {
       activo: true,
     }
 
-    // Agregar imagen principal
+    // Agregar imagen principal solo si la columna existe
+    // TODO: Ejecutar scripts/15-add-imagen-url-to-articulos.sql para agregar la columna
     if (formData.imagen_url) {
       articuloData.imagen_url = formData.imagen_url
     } else if (formData.imagenes && formData.imagenes.length > 0) {
@@ -111,13 +112,38 @@ export async function createArticulo(formData: {
 
     console.log("[v0] Creando artículo con datos:", articuloData)
 
-    const { data: articulo, error: articuloError } = await adminClient
+    let articulo
+    let articuloError
+    
+    // Intentar con imagen_url
+    const result = await adminClient
       .from("articulos")
       .insert([articuloData])
-      .select()
+      .select("id, nombre, descripcion, categoria, cantidad_total, precio_por_dia, tipo_precio, activo, created_at, updated_at")
       .single()
+    
+    articulo = result.data
+    articuloError = result.error
 
-    if (articuloError) throw articuloError
+    // Si falla por columna imagen_url faltante, reintentar sin ella
+    if (articuloError && articuloError.code === 'PGRST204' && articuloError.message?.includes('imagen_url')) {
+      console.warn("[v0] Columna imagen_url no existe, reintentando sin ella...")
+      const { imagen_url, ...dataWithoutImage } = articuloData
+      
+      const retry = await adminClient
+        .from("articulos")
+        .insert([dataWithoutImage])
+        .select("id, nombre, descripcion, categoria, cantidad_total, precio_por_dia, tipo_precio, activo, created_at, updated_at")
+        .single()
+      
+      articulo = retry.data
+      articuloError = retry.error
+    }
+
+    if (articuloError) {
+      console.error("[v0] Error detallado:", articuloError)
+      throw articuloError
+    }
 
     if (formData.entidades && formData.entidades.length > 0) {
       const entidadesData = formData.entidades.map((codigo) => ({
