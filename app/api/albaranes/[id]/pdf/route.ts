@@ -183,7 +183,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   
   const headers = new Headers({
     "Content-Type": "application/pdf",
-    "Content-Disposition": `attachment; filename="albaran-${albaran.numero_albaran || albaran.id}.pdf"`,
+    "Content-Disposition": `inline; filename="albaran-${albaran.numero_albaran || albaran.id}.pdf"`,
   })
   return new Response(pdfBytes, { status: 200, headers })
 }
@@ -273,7 +273,7 @@ async function generateDemoPDF(albaranId: string) {
   
   const headers = new Headers({
     "Content-Type": "application/pdf",
-    "Content-Disposition": `attachment; filename="albaran-demo-${albaranId}.pdf"`,
+    "Content-Disposition": `inline; filename="albaran-demo-${albaranId}.pdf"`,
   })
   
   return new Response(pdfBytes, { status: 200, headers })

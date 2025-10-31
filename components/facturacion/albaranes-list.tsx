@@ -214,32 +214,13 @@ export function AlbaranesList() {
                               <Edit className="mr-2 h-4 w-4" />
                               Editar {!albaran.firma_cliente ? "" : "(Bloqueado)"}
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={async () => {
-                              console.log("[v0] Descargando PDF del albarán:", albaran.id)
-                              try {
-                                const response = await fetch(`/api/albaranes/${albaran.id}/pdf`)
-                                if (!response.ok) {
-                                  console.error("[v0] Error al descargar PDF:", response.status, response.statusText)
-                                  alert('Error al generar el PDF. Revisa la consola.')
-                                  return
-                                }
-                                const blob = await response.blob()
-                                const url = window.URL.createObjectURL(blob)
-                                const a = document.createElement('a')
-                                a.href = url
-                                a.download = `albaran-${albaran.numero_albaran || albaran.id}.pdf`
-                                document.body.appendChild(a)
-                                a.click()
-                                window.URL.revokeObjectURL(url)
-                                document.body.removeChild(a)
-                                console.log("[v0] PDF descargado correctamente")
-                              } catch (error) {
-                                console.error("[v0] Error al descargar PDF:", error)
-                                alert('Error al descargar el PDF')
-                              }
+                            <DropdownMenuItem onClick={() => {
+                              console.log("[v0] Abriendo PDF del albarán:", albaran.id)
+                              // Abrir PDF en nueva pestaña para ver/imprimir/descargar
+                              window.open(`/api/albaranes/${albaran.id}/pdf`, '_blank')
                             }}>
                               <Download className="mr-2 h-4 w-4" />
-                              Descargar PDF
+                              Ver PDF
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => handleSign(albaran)} disabled={!!albaran.firma_cliente}>
                               <Signature className="mr-2 h-4 w-4" />
@@ -406,36 +387,17 @@ function AlbaranDetalleCard({ detalle }: { detalle: any }) {
       </div>
       <div className="lg:col-span-3 flex items-center justify-between border-t pt-4">
         <button
-          onClick={async () => {
-            console.log("[v0] Descargando PDF del albarán:", albaran.id)
-            try {
-              const response = await fetch(`/api/albaranes/${albaran.id}/pdf`)
-              if (!response.ok) {
-                console.error("[v0] Error al descargar PDF:", response.status, response.statusText)
-                alert('Error al generar el PDF. Revisa la consola.')
-                return
-              }
-              const blob = await response.blob()
-              const url = window.URL.createObjectURL(blob)
-              const a = document.createElement('a')
-              a.href = url
-              a.download = `albaran-${albaran.numero_albaran || albaran.id}.pdf`
-              document.body.appendChild(a)
-              a.click()
-              window.URL.revokeObjectURL(url)
-              document.body.removeChild(a)
-              console.log("[v0] PDF descargado correctamente")
-            } catch (error) {
-              console.error("[v0] Error al descargar PDF:", error)
-              alert('Error al descargar el PDF')
-            }
+          onClick={() => {
+            console.log("[v0] Abriendo PDF del albarán:", albaran.id)
+            // Abrir PDF en nueva pestaña para ver/imprimir/descargar
+            window.open(`/api/albaranes/${albaran.id}/pdf`, '_blank')
           }}
           className="inline-flex items-center gap-2 text-sm text-primary hover:underline cursor-pointer"
         >
           <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
           </svg>
-          Descargar PDF del albarán
+          Ver PDF del albarán
         </button>
         {!firmaData && (
           <div className="flex items-center gap-3">
