@@ -112,8 +112,17 @@ export async function updateAlbaranFirma(
     observaciones?: string
   },
 ): Promise<void> {
+  console.log('[updateAlbaranFirma] Iniciando actualización:', {
+    albaranId,
+    nombre: firmaData.nombre,
+    dni: firmaData.dni,
+    tieneObservaciones: !!firmaData.observaciones,
+    firmaLength: firmaData.firma?.length || 0
+  })
+
   const supabase = createAdminClient()
   if (!supabase) {
+    console.error('[updateAlbaranFirma] Supabase no configurado')
     throw new Error("Supabase no configurado")
   }
 
@@ -128,15 +137,23 @@ export async function updateAlbaranFirma(
     updateData.observaciones = firmaData.observaciones
   }
 
-  const { error } = await supabase
+  console.log('[updateAlbaranFirma] Datos a actualizar:', {
+    ...updateData,
+    firma_cliente: `${updateData.firma_cliente.substring(0, 100)}...` // Solo mostrar inicio
+  })
+
+  const { data, error } = await supabase
     .from("albaranes")
     .update(updateData)
     .eq("id", albaranId)
+    .select()
 
   if (error) {
-    console.error("[v0] Error al actualizar firma:", error)
+    console.error("[updateAlbaranFirma] Error de Supabase:", error)
     throw new Error(`Error al actualizar firma: ${error.message}`)
   }
+
+  console.log('[updateAlbaranFirma] Actualización exitosa:', data)
 }
 
 export async function createAlbaran(formData: {
