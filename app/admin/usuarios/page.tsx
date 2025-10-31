@@ -17,7 +17,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { Search, Users, UserPlus, Shield, Trash2 } from "lucide-react"
+import { Search, Users, UserPlus, Shield, Trash2, Edit } from "lucide-react"
 import { getAdminUsuarios, updateUsuarioRole, deleteAdminUsuario } from "@/app/actions/admin-usuarios-actions"
 import { useRouter } from "next/navigation"
 import { toast } from "@/hooks/use-toast"
@@ -243,6 +243,14 @@ export default function AdminUsuariosPage() {
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
+                        <Button 
+                          variant="outline" 
+                          size="icon" 
+                          onClick={() => router.push(`/admin/usuarios/${usuario.id}/editar`)}
+                          title="Editar usuario"
+                        >
+                          <Edit className="h-4 w-4" />
+                        </Button>
                         <Select value={usuario.role} onValueChange={(value) => handleRoleChange(usuario.id, value)}>
                           <SelectTrigger className="w-[140px]">
                             <SelectValue />

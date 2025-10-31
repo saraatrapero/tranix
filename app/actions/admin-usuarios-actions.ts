@@ -206,3 +206,109 @@ export async function getUsuariosByPerfil(perfil: string) {
     return { success: false, data: [], error: "Error al obtener usuarios" }
   }
 }
+
+/**
+ * Obtener un usuario por ID para edición
+ */
+export async function getUsuarioById(userId: string) {
+  const supabase = createAdminClient()
+  if (!supabase) {
+    return { success: false, data: null, error: "Supabase no configurado" }
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("*")
+      .eq("id", userId)
+      .single()
+
+    if (error) throw error
+
+    console.log("[Admin] Usuario obtenido:", data?.email)
+    return { success: true, data }
+  } catch (error: any) {
+    console.error("[Admin] Error obteniendo usuario:", error)
+    return { success: false, data: null, error: "Error al obtener usuario" }
+  }
+}
+
+/**
+ * Actualizar datos completos de un usuario (admin)
+ */
+export async function updateUsuarioCompleto(userId: string, formData: {
+  nombre: string
+  apellidos: string
+  email: string
+  telefono?: string
+  role: string
+  perfil: string
+  departamento?: string
+  modulos_permitidos?: string[]
+}) {
+  const supabase = createAdminClient()
+  if (!supabase) {
+    return { success: false, error: "Supabase no configurado" }
+  }
+
+  try {
+    // Construir full_name desde nombre y apellidos
+    const full_name = `${formData.nombre} ${formData.apellidos}`.trim()
+
+    const { data, error } = await supabase
+      .from("profiles")
+      .update({
+        nombre: formData.nombre,
+        apellidos: formData.apellidos,
+        full_name,
+        email: formData.email,
+        telefono: formData.telefono,
+        role: formData.role,
+        perfil: formData.perfil,
+        departamento: formData.departamento,
+        modulos_permitidos: formData.modulos_permitidos,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", userId)
+      .select()
+      .single()
+
+    if (error) throw error
+
+    console.log("[Admin] Usuario actualizado:", data?.email)
+    revalidatePath("/admin/usuarios")
+    return { success: true, data }
+  } catch (error: any) {
+    console.error("[Admin] Error actualizando usuario:", error)
+    return { success: false, error: error.message || "Error al actualizar usuario" }
+  }
+}
+
+/**
+ * Actualizar solo la contraseña de un usuario (admin)
+ */
+export async function updateUsuarioPassword(userId: string, newPassword: string) {
+  const supabase = createAdminClient()
+  if (!supabase) {
+    return { success: false, error: "Supabase no configurado" }
+  }
+
+  try {
+    // Importar bcrypt
+    const bcrypt = require("bcryptjs")
+    const passwordHash = await bcrypt.hash(newPassword, 10)
+
+    const { error } = await supabase
+      .from("profiles")
+      .update({ password_hash: passwordHash })
+      .eq("id", userId)
+
+    if (error) throw error
+
+    console.log("[Admin] Contraseña actualizada para usuario:", userId)
+    return { success: true }
+  } catch (error: any) {
+    console.error("[Admin] Error actualizando contraseña:", error)
+    return { success: false, error: "Error al actualizar contraseña" }
+  }
+}
