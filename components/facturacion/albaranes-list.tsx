@@ -8,6 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { MoreHorizontal, Eye, Download, Edit, Trash2, Search, Ligature as Signature } from "lucide-react"
 import { getAlbaranes, type Albaran } from "@/app/actions/albaranes-actions"
 import { getAlbaranDetalle } from "@/app/actions/facturacion-actions"
+import { getCurrentUser } from "@/app/actions/auth-actions"
 import { useRouter } from "next/navigation"
 import { SignatureModal } from "./signature-modal"
 import { Separator } from "@/components/ui/separator"
@@ -76,6 +77,7 @@ export function AlbaranesList() {
   const [selectedAlbaran, setSelectedAlbaran] = useState<Albaran | null>(null)
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [detalles, setDetalles] = useState<Record<string, any>>({})
+  const [currentUser, setCurrentUser] = useState<any>(null)
 
   // Función para manejar la firma
   const handleSign = (albaran: Albaran) => {
@@ -90,19 +92,36 @@ export function AlbaranesList() {
   }
 
   useEffect(() => {
-    const fetchAlbaranes = async () => {
+    const fetchData = async () => {
       try {
-        const data = await getAlbaranes()
+        // Obtener usuario actual
+        const userResult = await getCurrentUser()
+        let user = null
+        if (userResult.success && userResult.data) {
+          user = userResult.data
+          setCurrentUser(user)
+        }
+
+        // Filtrar albaranes según perfil
+        const filtros = user?.perfil === 'conductor' 
+          ? { conductorId: user.id } 
+          : undefined
+
+        console.log("[v0] Usuario actual:", { id: user?.id, perfil: user?.perfil, filtros })
+
+        const data = await getAlbaranes(filtros)
         setAlbaranes(data)
+        
+        console.log("[v0] Albaranes cargados:", data.length, user?.perfil === 'conductor' ? '(solo del conductor)' : '(todos)')
       } catch (error) {
-        console.error("[v0] Error cargando albaranes:", error)
+        console.error("[v0] Error cargando datos:", error)
         setAlbaranes([])
       } finally {
         setIsLoading(false)
       }
     }
 
-    fetchAlbaranes()
+    fetchData()
   }, [])
 
   const filteredAlbaranes = albaranes.filter(

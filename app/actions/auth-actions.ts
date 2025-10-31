@@ -27,6 +27,7 @@ export async function getCurrentUser() {
         email: "dev@local.test",
         full_name: "Admin (Dev Mode)",
         role: "admin",
+        perfil: "admin",
       }
       console.log("[Auth] Usando usuario mock para desarrollo:", mockAdminUser)
       return { success: true, data: mockAdminUser }
@@ -39,10 +40,10 @@ export async function getCurrentUser() {
 
     console.log("[Auth] Usuario autenticado:", user.email, "ID:", user.id)
 
-    // Obtener el perfil del usuario con su rol
+    // Obtener el perfil del usuario con su rol y perfil
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
-      .select("id, full_name, role")
+      .select("id, full_name, role, perfil")
       .eq("id", user.id)
       .maybeSingle()
 
@@ -62,6 +63,7 @@ export async function getCurrentUser() {
           email: user.email || "",
           full_name: user.email?.split("@")[0] || "Usuario",
           role: "user",
+          perfil: "admin",
         },
       }
     }
@@ -71,6 +73,7 @@ export async function getCurrentUser() {
       email: user.email || "",
       full_name: profile.full_name || user.email?.split("@")[0] || "Usuario",
       role: profile.role,
+      perfil: profile.perfil || "admin",
     }
     
     console.log("[Auth] Retornando usuario completo:", userData)

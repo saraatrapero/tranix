@@ -161,3 +161,49 @@ export async function createAdminUsuario(formData: {
     return { success: false, error: error.message || "Error al crear usuario" }
   }
 }
+
+export async function getUsuariosByPerfil(perfil: string) {
+  const supabase = createAdminClient()
+  if (!supabase) {
+    // Fallback con datos mock para conductores
+    if (perfil === "conductor") {
+      return {
+        success: true,
+        data: [
+          { id: "conductor1", nombre: "Carlos", apellidos: "Ruiz", email: "carlos.ruiz@empresa.com" },
+          { id: "conductor2", nombre: "Ana", apellidos: "López", email: "ana.lopez@empresa.com" },
+        ],
+      }
+    }
+    return { success: false, data: [], error: "Supabase no configurado" }
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("id, nombre, apellidos, email")
+      .eq("perfil", perfil)
+      .order("nombre", { ascending: true })
+
+    if (error) throw error
+
+    console.log(`[v0] Usuarios con perfil '${perfil}' obtenidos:`, data?.length || 0)
+    return { success: true, data: data || [] }
+  } catch (error: any) {
+    console.error(`[v0] Error obteniendo usuarios con perfil '${perfil}':`, error)
+    
+    // Fallback con datos mock para conductores
+    if (perfil === "conductor") {
+      return {
+        success: true,
+        data: [
+          { id: "conductor1", nombre: "Carlos", apellidos: "Ruiz", email: "carlos.ruiz@empresa.com" },
+          { id: "conductor2", nombre: "Ana", apellidos: "López", email: "ana.lopez@empresa.com" },
+        ],
+      }
+    }
+    
+    return { success: false, data: [], error: "Error al obtener usuarios" }
+  }
+}
+

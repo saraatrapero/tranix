@@ -21,16 +21,23 @@ export interface Albaran {
   }
 }
 
-export async function getAlbaranes(): Promise<any[]> {
+export async function getAlbaranes(filtros?: { conductorId?: string }): Promise<any[]> {
   const supabase = createAdminClient()
   if (!supabase) {
     return []
   }
 
-  const { data: albaranesData, error: albaranesError } = await supabase
+  let query = supabase
     .from("albaranes")
     .select("*")
     .order("fecha_emision", { ascending: false })
+
+  // Filtrar por conductor si se proporciona
+  if (filtros?.conductorId) {
+    query = query.eq("responsable_entrega", filtros.conductorId)
+  }
+
+  const { data: albaranesData, error: albaranesError } = await query
 
   if (albaranesError) {
     console.error("[v0] Error al obtener albaranes:", albaranesError)

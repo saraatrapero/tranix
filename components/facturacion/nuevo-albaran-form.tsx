@@ -13,6 +13,7 @@ import { ArrowLeft, Save } from "lucide-react"
 import Link from "next/link"
 import { createAlbaran } from "@/app/actions/albaranes-actions"
 import { getPedidos } from "@/app/actions/pedidos-actions"
+import { getUsuariosByPerfil } from "@/app/actions/admin-usuarios-actions"
 
 export function NuevoAlbaranForm() {
   const router = useRouter()
@@ -29,29 +30,34 @@ export function NuevoAlbaranForm() {
   })
 
   const [pedidos, setPedidos] = useState<any[]>([])
+  const [conductores, setConductores] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [pedidoSeleccionado, setPedidoSeleccionado] = useState<any>(null)
 
-  const empleados = [
-    { id: "emp1", nombre: "Carlos Ruiz" },
-    { id: "emp2", nombre: "Ana López" },
-  ]
-
   useEffect(() => {
-    const loadPedidos = async () => {
+    const loadData = async () => {
       try {
-        const result = await getPedidos()
-        if (result.success && result.data) {
-          setPedidos(result.data)
-          console.log("[v0] Pedidos cargados:", result.data.length)
+        const [resultPedidos, resultConductores] = await Promise.all([
+          getPedidos(),
+          getUsuariosByPerfil("conductor")
+        ])
+        
+        if (resultPedidos.success && resultPedidos.data) {
+          setPedidos(resultPedidos.data)
+          console.log("[v0] Pedidos cargados:", resultPedidos.data.length)
+        }
+        
+        if (resultConductores.success && resultConductores.data) {
+          setConductores(resultConductores.data)
+          console.log("[v0] Conductores cargados:", resultConductores.data.length)
         }
       } catch (error) {
-        console.error("[v0] Error cargando pedidos:", error)
+        console.error("[v0] Error cargando datos:", error)
       } finally {
         setLoading(false)
       }
     }
-    loadPedidos()
+    loadData()
   }, [])
 
   useEffect(() => {
@@ -229,18 +235,18 @@ export function NuevoAlbaranForm() {
             </div>
 
             <div>
-              <Label htmlFor="responsableEntrega">Responsable de Entrega</Label>
+              <Label htmlFor="responsableEntrega">Responsable de Entrega (Conductor)</Label>
               <Select
                 value={formData.responsableEntrega}
                 onValueChange={(value) => setFormData({ ...formData, responsableEntrega: value })}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Seleccionar responsable" />
+                  <SelectValue placeholder={loading ? "Cargando conductores..." : "Seleccionar conductor"} />
                 </SelectTrigger>
                 <SelectContent>
-                  {empleados.map((emp) => (
-                    <SelectItem key={emp.id} value={emp.nombre}>
-                      {emp.nombre}
+                  {conductores.map((conductor) => (
+                    <SelectItem key={conductor.id} value={conductor.id}>
+                      {conductor.nombre} {conductor.apellidos}
                     </SelectItem>
                   ))}
                 </SelectContent>
