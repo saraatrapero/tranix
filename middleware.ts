@@ -1,81 +1,35 @@
-import { createServerClient } from "@supabase/ssr"
 import type { NextRequest } from "next/server"
 import { NextResponse } from "next/server"
 
-// TEMPORARY FLAG: set to `false` to re-enable authentication checks
-// This is a quick, reversible change to allow progressing in development
-const SKIP_AUTH = true
-
 export async function middleware(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({
-    request,
-  })
-
-  // If we're skipping auth for development, short-circuit here
-  if (SKIP_AUTH) {
-    console.log("[Middleware] SKIP_AUTH activo, permitiendo ruta:", request.nextUrl.pathname)
-    return supabaseResponse
-  }
-
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL
-
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY
-
-  if (!supabaseUrl || !supabaseAnonKey) {
-    return supabaseResponse
-  }
-
-  const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
-    cookies: {
-      getAll() {
-        return request.cookies.getAll()
-      },
-      setAll(cookiesToSet) {
-        cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
-        supabaseResponse = NextResponse.next({
-          request,
-        })
-        cookiesToSet.forEach(({ name, value, options }) => supabaseResponse.cookies.set(name, value, options))
-      },
-    },
-  })
-
-  // Refresh session if expired - required for Server Components
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
+  const { pathname } = request.nextUrl
+  
   // Rutas públicas que no requieren autenticación
-  const publicPaths = ['/login', '/setup', '/api/setup-admin', '/api/albaranes']
-  const isPublicPath = publicPaths.some(path => request.nextUrl.pathname.startsWith(path))
-
-  // Si no hay usuario y la ruta no es pública, redirigir a login
-  if (!user && !isPublicPath) {
-    const loginUrl = new URL('/login', request.url)
-    return NextResponse.redirect(loginUrl)
+  const publicPaths = ['/login', '/api/login', '/api/setup-admin', '/api/albaranes']
+  const isPublicPath = publicPaths.some(path => pathname.startsWith(path))
+  
+  // Si es ruta pública, permitir acceso
+  if (isPublicPath) {
+    return NextResponse.next()
   }
 
-  // Si hay usuario y está en login, redirigir al dashboard
-  if (user && request.nextUrl.pathname === '/login') {
-    const homeUrl = new URL('/', request.url)
-    return NextResponse.redirect(homeUrl)
+  // Verificar si hay sesión en cookie
+  const sessionCookie = request.cookies.get("user_session")
+  
+  // Si no hay sesión y SKIP_AUTH no está activo, redirigir a login
+  const skipAuth = process.env.SKIP_AUTH === "true"
+  
+  if (!sessionCookie && !skipAuth) {
+    console.log("[Middleware] No hay sesión, redirigiendo a login:", pathname)
+    return NextResponse.redirect(new URL('/login', request.url))
   }
 
-  // Verificar roles para rutas de admin
-  if (user && request.nextUrl.pathname.startsWith('/admin')) {
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('role')
-      .eq('id', user.id)
-      .single()
-
-    if (!profile || profile.role !== 'admin') {
-      const homeUrl = new URL('/', request.url)
-      return NextResponse.redirect(homeUrl)
-    }
+  // Si hay sesión o SKIP_AUTH está activo, permitir acceso
+  if (skipAuth) {
+    console.log("[Middleware] SKIP_AUTH activo, permitiendo:", pathname)
   }
-
-  return supabaseResponse
+  
+  return NextResponse.next()
 }
 
 export const config = {
