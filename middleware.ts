@@ -5,7 +5,7 @@ export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
   
   // Rutas públicas que no requieren autenticación
-  const publicPaths = ['/login', '/api/login', '/api/setup-admin', '/api/albaranes']
+  const publicPaths = ['/login', '/login-simple', '/api/login', '/api/setup-admin', '/api/albaranes']
   const isPublicPath = publicPaths.some(path => pathname.startsWith(path))
   
   // Si es ruta pública, permitir acceso
@@ -21,7 +21,7 @@ export async function middleware(request: NextRequest) {
   
   if (!sessionCookie && !skipAuth) {
     console.log("[Middleware] No hay sesión, redirigiendo a login:", pathname)
-    return NextResponse.redirect(new URL('/login', request.url))
+    return NextResponse.redirect(new URL('/login-simple', request.url))
   }
 
   // Si hay sesión o SKIP_AUTH está activo, permitir acceso
