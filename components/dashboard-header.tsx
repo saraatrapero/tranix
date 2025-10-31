@@ -5,14 +5,32 @@ import type React from "react"
 import { Bell, Search, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Badge } from "@/components/ui/badge"
+import { getConfiguracionEmpresa } from "@/app/actions/configuracion-empresa-actions"
+import Image from "next/image"
 
 export function DashboardHeader() {
   const [searchQuery, setSearchQuery] = useState("")
+  const [companyInfo, setCompanyInfo] = useState<{ nombre_empresa?: string; logo_url?: string } | null>(null)
   const router = useRouter()
+
+  useEffect(() => {
+    loadCompanyInfo()
+  }, [])
+
+  async function loadCompanyInfo() {
+    try {
+      const result = await getConfiguracionEmpresa()
+      if (result.success && result.data) {
+        setCompanyInfo(result.data)
+      }
+    } catch (error) {
+      console.error("Error al cargar info de empresa:", error)
+    }
+  }
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault()
@@ -31,6 +49,23 @@ export function DashboardHeader() {
     <header className="bg-background border-b border-border px-6 py-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4 flex-1">
+          {/* Logo y nombre de empresa */}
+          <div className="flex items-center gap-3 min-w-[200px]">
+            {companyInfo?.logo_url && (
+              <div className="relative w-10 h-10 rounded overflow-hidden bg-white border border-gray-200">
+                <Image
+                  src={companyInfo.logo_url}
+                  alt="Logo"
+                  fill
+                  className="object-contain p-1"
+                />
+              </div>
+            )}
+            <span className="font-semibold text-lg">
+              {companyInfo?.nombre_empresa || "RentPro"}
+            </span>
+          </div>
+
           <form onSubmit={handleSearch} className="relative max-w-md flex-1">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
             <Input

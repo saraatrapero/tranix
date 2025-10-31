@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server"
 import { createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib"
+import { PDFDocument, StandardFonts, rgb, PDFPage } from "pdf-lib"
+import { getConfiguracionEmpresa } from "@/app/actions/configuracion-empresa-actions"
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   console.log("[PDF] ===== INICIO: Generando PDF de albarán =====")
@@ -55,137 +56,516 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
   const { data: items } = await supabase
     .from("items_pedido")
-    .select("articulo_nombre, cantidad, precio_unitario")
+    .select("articulo_codigo, articulo_nombre, cantidad, precio_unitario, subtotal")
     .eq("pedido_id", albaran.pedido_id)
   
   console.log("[PDF] Items encontrados:", items?.length || 0)
+  console.log("[PDF] Items data:", items)
 
-  // 2) Crear PDF
-  console.log("[PDF] Generando documento PDF...")
+  // Obtener configuración de empresa
+  const { data: configEmpresa } = await getConfiguracionEmpresa()
+
+  // 2) Crear PDF con diseño profesional
+  console.log("[PDF] Generando documento PDF profesional...")
+  return await generateProfessionalPDF(albaran, cliente, items || [], configEmpresa)
+}
+
+// Función para generar PDF profesional
+async function generateProfessionalPDF(albaran: any, cliente: any, items: any[], configEmpresa: any) {
   const pdfDoc = await PDFDocument.create()
-  const page = pdfDoc.addPage([595.28, 841.89]) // A4 portrait
-  const { width } = page.getSize()
-  const margin = 40
+  const page = pdfDoc.addPage([595.28, 841.89]) // A4
+  const { width, height } = page.getSize()
+  const margin = 50
 
   const font = await pdfDoc.embedFont(StandardFonts.Helvetica)
   const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold)
 
-  let y = 800
-  const drawText = (text: string, x: number, yPos: number, options: { size?: number; bold?: boolean } = {}) => {
-    page.drawText(text, {
-      x,
-      y: yPos,
-      size: options.size || 11,
-      font: options.bold ? fontBold : font,
-      color: rgb(0, 0, 0),
+  // Colores
+  const primaryColor = rgb(0.2, 0.4, 0.6) // Azul corporativo
+  const grayColor = rgb(0.5, 0.5, 0.5)
+  const lightGray = rgb(0.9, 0.9, 0.9)
+
+  let y = height - margin
+
+  // HEADER - Empresa
+  page.drawRectangle({
+    x: 0,
+    y: height - 120,
+    width: width,
+    height: 120,
+    color: primaryColor,
+  })
+
+  // Logo de empresa (si existe)
+  let logoX = margin
+  if (configEmpresa?.logo_url) {
+    try {
+      let logoImage
+      if (configEmpresa.logo_url.startsWith('data:image/')) {
+        // Es base64
+        const base64Data = configEmpresa.logo_url.split(',')[1]
+        const imageBytes = Buffer.from(base64Data, 'base64')
+        
+        if (configEmpresa.logo_url.includes('image/png')) {
+          logoImage = await pdfDoc.embedPng(imageBytes)
+        } else if (configEmpresa.logo_url.includes('image/jpeg') || configEmpresa.logo_url.includes('image/jpg')) {
+          logoImage = await pdfDoc.embedJpg(imageBytes)
+        }
+      }
+
+      if (logoImage) {
+        const logoScale = 50 / Math.max(logoImage.width, logoImage.height)
+        const logoDims = logoImage.scale(logoScale)
+        
+        page.drawImage(logoImage, {
+          x: margin,
+          y: height - 45 - logoDims.height / 2,
+          width: logoDims.width,
+          height: logoDims.height,
+        })
+        
+        logoX = margin + logoDims.width + 15
+      }
+    } catch (error) {
+      console.error("[PDF] Error al cargar logo:", error)
+    }
+  }
+
+  page.drawText(configEmpresa?.nombre_empresa || "MI EMPRESA", {
+    x: logoX,
+    y: height - 50,
+    size: 24,
+    font: fontBold,
+    color: rgb(1, 1, 1),
+  })
+
+  if (configEmpresa?.nif || configEmpresa?.telefono || configEmpresa?.email) {
+    page.drawText([
+      configEmpresa?.nif ? `NIF: ${configEmpresa.nif}` : '',
+      configEmpresa?.telefono || '',
+      configEmpresa?.email || ''
+    ].filter(Boolean).join(' • '), {
+      x: logoX,
+      y: height - 75,
+      size: 9,
+      font: font,
+      color: rgb(1, 1, 1),
     })
   }
 
-  // Header
-  drawText("ALBARÁN", margin, y, { size: 18, bold: true })
-  y -= 22
-  drawText(`Número: ${albaran.numero_albaran}`, margin, y)
-  y -= 16
-  drawText(`Tipo: ${albaran.tipo}`, margin, y)
-  y -= 16
-  drawText(`Fecha emisión: ${albaran.fecha_emision || ""}`, margin, y)
-  y -= 16
-  drawText(`Fecha entrega/recogida: ${albaran.fecha_entrega || ""}`, margin, y)
+  if (configEmpresa?.direccion) {
+    page.drawText(configEmpresa.direccion, {
+      x: logoX,
+      y: height - 92,
+      size: 9,
+      font: font,
+      color: rgb(1, 1, 1),
+    })
+  }
 
-  // Cliente
-  y -= 28
-  drawText("Cliente", margin, y, { bold: true })
-  y -= 16
-  drawText(`${cliente?.nombre || ""}${cliente?.apellidos ? " " + cliente.apellidos : ""}`, margin, y)
-  y -= 14
-  drawText(`${cliente?.empresa || ""}`, margin, y)
-  y -= 14
-  drawText(`${cliente?.nif ? "NIF: " + cliente.nif : ""}`, margin, y)
-  y -= 14
-  drawText(`${cliente?.email || ""}  ${cliente?.telefono || ""}`, margin, y)
-  y -= 14
-  drawText(`${cliente?.calle || ""} ${cliente?.codigo_postal || ""} ${cliente?.ciudad || ""}`, margin, y)
+  // DOCUMENTO INFO (derecha)
+  const docX = width - margin - 150
+  page.drawText("ALBARÁN", {
+    x: docX,
+    y: height - 50,
+    size: 20,
+    font: fontBold,
+    color: rgb(1, 1, 1),
+  })
 
-  // Dirección entrega
-  y -= 24
-  drawText("Dirección de entrega", margin, y, { bold: true })
-  y -= 16
-  drawText(`${albaran.direccion_entrega || ""}`, margin, y)
+  page.drawText(`Nº ${albaran.numero_albaran || '-'}`, {
+    x: docX,
+    y: height - 72,
+    size: 11,
+    font: fontBold,
+    color: rgb(1, 1, 1),
+  })
+
+  page.drawText(`Tipo: ${albaran.tipo === 'entrega' ? 'Entrega' : 'Recogida'}`, {
+    x: docX,
+    y: height - 90,
+    size: 9,
+    font: font,
+    color: rgb(1, 1, 1),
+  })
+
+  y = height - 150
+
+  // FECHA
+  const fecha = albaran.fecha_emision ? new Date(albaran.fecha_emision).toLocaleDateString('es-ES') : new Date().toLocaleDateString('es-ES')
+  page.drawText(`Fecha: ${fecha}`, {
+    x: margin,
+    y,
+    size: 10,
+    font: font,
+    color: grayColor,
+  })
+
+  y -= 35
+
+  // CLIENTE
+  page.drawRectangle({
+    x: margin,
+    y: y - 75,
+    width: (width - margin * 2) / 2 - 10,
+    height: 90,
+    borderColor: lightGray,
+    borderWidth: 1,
+  })
+
+  page.drawText("CLIENTE", {
+    x: margin + 10,
+    y: y,
+    size: 11,
+    font: fontBold,
+    color: primaryColor,
+  })
+
+  y -= 18
+  if (cliente?.nombre || cliente?.apellidos) {
+    page.drawText(`${cliente.nombre || ''} ${cliente.apellidos || ''}`.trim(), {
+      x: margin + 10,
+      y,
+      size: 10,
+      font: fontBold,
+    })
+    y -= 14
+  }
+
+  if (cliente?.empresa) {
+    page.drawText(cliente.empresa, {
+      x: margin + 10,
+      y,
+      size: 9,
+      font: font,
+    })
+    y -= 12
+  }
+
+  if (cliente?.nif) {
+    page.drawText(`NIF: ${cliente.nif}`, {
+      x: margin + 10,
+      y,
+      size: 9,
+      font: font,
+      color: grayColor,
+    })
+    y -= 12
+  }
+
+  if (cliente?.telefono || cliente?.email) {
+    page.drawText([cliente.telefono, cliente.email].filter(Boolean).join(' • '), {
+      x: margin + 10,
+      y,
+      size: 8,
+      font: font,
+      color: grayColor,
+    })
+  }
+
+  // DIRECCIÓN ENTREGA
+  const midX = width / 2 + 5
+  let yDir = height - 185
+
+  page.drawRectangle({
+    x: midX,
+    y: yDir - 75,
+    width: (width - margin * 2) / 2 - 10,
+    height: 90,
+    borderColor: lightGray,
+    borderWidth: 1,
+  })
+
+  page.drawText("DIRECCIÓN DE ENTREGA", {
+    x: midX + 10,
+    y: yDir,
+    size: 11,
+    font: fontBold,
+    color: primaryColor,
+  })
+
+  yDir -= 18
+  const direccion = albaran.direccion_entrega || `${cliente?.calle || ''} ${cliente?.codigo_postal || ''} ${cliente?.ciudad || ''}`.trim()
+  
+  if (direccion) {
+    const dirLines = wrapText(direccion, 45)
+    for (const line of dirLines.slice(0, 3)) {
+      page.drawText(line, {
+        x: midX + 10,
+        y: yDir,
+        size: 9,
+        font: font,
+      })
+      yDir -= 12
+    }
+  }
+
+  y = height - 300
+
+  // TABLA DE ARTÍCULOS
+  page.drawRectangle({
+    x: margin,
+    y: y - 25,
+    width: width - margin * 2,
+    height: 25,
+    color: lightGray,
+  })
+
+  // Headers tabla
+  page.drawText("CÓD.", {
+    x: margin + 5,
+    y: y - 17,
+    size: 9,
+    font: fontBold,
+  })
+
+  page.drawText("DESCRIPCIÓN", {
+    x: margin + 80,
+    y: y - 17,
+    size: 9,
+    font: fontBold,
+  })
+
+  page.drawText("CANT.", {
+    x: width - margin - 170,
+    y: y - 17,
+    size: 9,
+    font: fontBold,
+  })
+
+  page.drawText("PRECIO", {
+    x: width - margin - 120,
+    y: y - 17,
+    size: 9,
+    font: fontBold,
+  })
+
+  page.drawText("TOTAL", {
+    x: width - margin - 60,
+    y: y - 17,
+    size: 9,
+    font: fontBold,
+  })
+
+  y -= 35
 
   // Items
-  y -= 28
-  drawText("Artículos", margin, y, { bold: true })
-  y -= 16
-  const itemsList = items || []
-  for (const it of itemsList) {
-    drawText(`- ${it.articulo_nombre}  x${it.cantidad}  (${Number(it.precio_unitario || 0).toFixed(2)} € u.)`, margin, y)
-    y -= 14
-    if (y < 120) {
-      // nueva página si falta espacio para firma
-      y = 800
-      pdfDoc.addPage(page)
+  let subtotal = 0
+  for (const item of items) {
+    const itemTotal = (item.cantidad || 0) * (item.precio_unitario || 0)
+    subtotal += itemTotal
+
+    // Código
+    page.drawText((item.articulo_codigo || '-').substring(0, 12), {
+      x: margin + 5,
+      y,
+      size: 8,
+      font: font,
+    })
+
+    // Nombre
+    const nombreLines = wrapText(item.articulo_nombre || 'Sin nombre', 35)
+    page.drawText(nombreLines[0], {
+      x: margin + 80,
+      y,
+      size: 8,
+      font: font,
+    })
+
+    // Cantidad
+    page.drawText(String(item.cantidad || 0), {
+      x: width - margin - 165,
+      y,
+      size: 8,
+      font: font,
+    })
+
+    // Precio unitario
+    page.drawText(`${(item.precio_unitario || 0).toFixed(2)} €`, {
+      x: width - margin - 130,
+      y,
+      size: 8,
+      font: font,
+    })
+
+    // Total
+    page.drawText(`${itemTotal.toFixed(2)} €`, {
+      x: width - margin - 70,
+      y,
+      size: 8,
+      font: fontBold,
+    })
+
+    y -= 18
+
+    if (y < 200) break // Prevenir overflow
+  }
+
+  // Línea separadora
+  page.drawLine({
+    start: { x: margin, y: y + 5 },
+    end: { x: width - margin, y: y + 5 },
+    thickness: 1,
+    color: lightGray,
+  })
+
+  y -= 20
+
+  // TOTALES
+  const iva = subtotal * 0.21
+  const total = subtotal + iva
+
+  page.drawText("Subtotal:", {
+    x: width - margin - 170,
+    y,
+    size: 10,
+    font: font,
+  })
+
+  page.drawText(`${subtotal.toFixed(2)} €`, {
+    x: width - margin - 70,
+    y,
+    size: 10,
+    font: fontBold,
+  })
+
+  y -= 15
+
+  page.drawText("IVA (21%):", {
+    x: width - margin - 170,
+    y,
+    size: 10,
+    font: font,
+  })
+
+  page.drawText(`${iva.toFixed(2)} €`, {
+    x: width - margin - 70,
+    y,
+    size: 10,
+    font: fontBold,
+  })
+
+  y -= 20
+
+  page.drawRectangle({
+    x: width - margin - 180,
+    y: y - 5,
+    width: 180,
+    height: 25,
+    color: primaryColor,
+  })
+
+  page.drawText("TOTAL:", {
+    x: width - margin - 165,
+    y: y + 5,
+    size: 12,
+    font: fontBold,
+    color: rgb(1, 1, 1),
+  })
+
+  page.drawText(`${total.toFixed(2)} €`, {
+    x: width - margin - 70,
+    y: y + 5,
+    size: 12,
+    font: fontBold,
+    color: rgb(1, 1, 1),
+  })
+
+  // OBSERVACIONES
+  if (albaran.observaciones) {
+    y -= 40
+    page.drawText("Observaciones:", {
+      x: margin,
+      y,
+      size: 9,
+      font: fontBold,
+      color: grayColor,
+    })
+    y -= 12
+    const obsLines = wrapText(albaran.observaciones, 90)
+    for (const line of obsLines.slice(0, 3)) {
+      page.drawText(line, {
+        x: margin,
+        y,
+        size: 8,
+        font: font,
+      })
+      y -= 10
     }
   }
 
-  // Observaciones
-  y -= 18
-  drawText("Observaciones", margin, y, { bold: true })
-  y -= 14
-  const obs = (albaran.observaciones || "").toString()
-  const wrap = (text: string, maxWidth: number) => {
-    const words = text.split(/\s+/)
-    let line = ""
-    const lines: string[] = []
-    for (const w of words) {
-      const test = line ? line + " " + w : w
-      if (font.widthOfTextAtSize(test, 11) > maxWidth) {
-        if (line) lines.push(line)
-        line = w
-      } else {
-        line = test
+  // FIRMA
+  y -= 30
+  if (y > 100) {
+    page.drawText("Firma del cliente:", {
+      x: margin,
+      y,
+      size: 9,
+      font: fontBold,
+    })
+
+    page.drawRectangle({
+      x: margin,
+      y: y - 70,
+      width: 200,
+      height: 60,
+      borderColor: lightGray,
+      borderWidth: 1,
+    })
+
+    try {
+      if (albaran.firma_cliente) {
+        const parsed = JSON.parse(albaran.firma_cliente)
+        if (parsed?.firma?.startsWith("data:image/")) {
+          const bin = Buffer.from(parsed.firma.split(",")[1], "base64")
+          let img
+          if (parsed.firma.includes("image/png")) img = await pdfDoc.embedPng(bin)
+          else img = await pdfDoc.embedJpg(bin)
+          const dims = img.scale(0.3)
+          page.drawImage(img, { x: margin + 10, y: y - 65, width: dims.width, height: dims.height })
+        }
       }
+    } catch (e) {
+      console.error("[PDF] Error al cargar firma:", e)
     }
-    if (line) lines.push(line)
-    return lines
-  }
-  const obsLines = wrap(obs, width - margin * 2)
-  for (const l of obsLines) {
-    drawText(l, margin, y)
-    y -= 14
   }
 
-  // Firma
-  y -= 10
-  drawText("Firma del cliente", margin, y, { bold: true })
-  y -= 120
-  try {
-    if (albaran.firma_cliente) {
-      const parsed = JSON.parse(albaran.firma_cliente)
-      const dataUrl: string | undefined = parsed?.firma
-      if (dataUrl && dataUrl.startsWith("data:image/")) {
-        const bin = Buffer.from(dataUrl.split(",")[1], "base64")
-        let img
-        if (dataUrl.includes("image/png")) img = await pdfDoc.embedPng(bin)
-        else img = await pdfDoc.embedJpg(bin)
-        const dims = img.scale(0.5)
-        page.drawImage(img, { x: margin, y, width: dims.width, height: dims.height })
-      }
-      drawText(`${parsed?.nombre || ""}  ${parsed?.dni || ""}`, margin, y - 16)
-    } else {
-      drawText("Pendiente de firma", margin, y)
-    }
-  } catch {
-    drawText("(Firma no disponible)", margin, y)
-  }
+  // Footer
+  page.drawText(`Generado el ${new Date().toLocaleString('es-ES')}`, {
+    x: margin,
+    y: 30,
+    size: 7,
+    font: font,
+    color: grayColor,
+  })
 
   const pdfBytes = await pdfDoc.save()
-  console.log("[PDF] PDF generado exitosamente, tamaño:", pdfBytes.length, "bytes")
-  
+  console.log("[PDF] PDF profesional generado, tamaño:", pdfBytes.length, "bytes")
+
   const headers = new Headers({
     "Content-Type": "application/pdf",
     "Content-Disposition": `inline; filename="albaran-${albaran.numero_albaran || albaran.id}.pdf"`,
   })
+  
   return new Response(pdfBytes, { status: 200, headers })
+}
+
+// Función helper para wrap de texto
+function wrapText(text: string, maxChars: number): string[] {
+  const words = text.split(' ')
+  const lines: string[] = []
+  let currentLine = ''
+
+  for (const word of words) {
+    if ((currentLine + ' ' + word).length <= maxChars) {
+      currentLine = currentLine ? currentLine + ' ' + word : word
+    } else {
+      if (currentLine) lines.push(currentLine)
+      currentLine = word
+    }
+  }
+  if (currentLine) lines.push(currentLine)
+  return lines
 }
 
 // Función para generar PDF de prueba en modo demo
