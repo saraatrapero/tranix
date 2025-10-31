@@ -332,7 +332,7 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
 
   y = height - 300
 
-  // TABLA DE ARTÍCULOS
+  // TABLA DE ARTÍCULOS (sin precios - solo para control de entrega)
   page.drawRectangle({
     x: margin,
     y: y - 25,
@@ -341,7 +341,7 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
     color: lightGray,
   })
 
-  // Headers tabla
+  // Headers tabla (sin precios)
   page.drawText("CÓD.", {
     x: margin + 5,
     y: y - 17,
@@ -350,27 +350,13 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
   })
 
   page.drawText("DESCRIPCIÓN", {
-    x: margin + 80,
+    x: margin + 100,
     y: y - 17,
     size: 9,
     font: fontBold,
   })
 
   page.drawText("CANT.", {
-    x: width - margin - 170,
-    y: y - 17,
-    size: 9,
-    font: fontBold,
-  })
-
-  page.drawText("PRECIO", {
-    x: width - margin - 120,
-    y: y - 17,
-    size: 9,
-    font: fontBold,
-  })
-
-  page.drawText("TOTAL", {
     x: width - margin - 60,
     y: y - 17,
     size: 9,
@@ -379,51 +365,31 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
 
   y -= 35
 
-  // Items
-  let subtotal = 0
+  // Items (sin precios)
   for (const item of items) {
-    const itemTotal = (item.cantidad || 0) * (item.precio_unitario || 0)
-    subtotal += itemTotal
-
     // Código
-    page.drawText((item.articulo_codigo || '-').substring(0, 12), {
+    page.drawText((item.articulo_codigo || '-').substring(0, 15), {
       x: margin + 5,
       y,
       size: 8,
       font: font,
     })
 
-    // Nombre
-    const nombreLines = wrapText(item.articulo_nombre || 'Sin nombre', 35)
+    // Nombre (más espacio al no tener columnas de precio)
+    const nombreLines = wrapText(item.articulo_nombre || 'Sin nombre', 50)
     page.drawText(nombreLines[0], {
-      x: margin + 80,
+      x: margin + 100,
       y,
       size: 8,
       font: font,
     })
 
-    // Cantidad
+    // Cantidad (centrada en su columna)
     page.drawText(String(item.cantidad || 0), {
-      x: width - margin - 165,
+      x: width - margin - 50,
       y,
       size: 8,
       font: font,
-    })
-
-    // Precio unitario
-    page.drawText(`${(item.precio_unitario || 0).toFixed(2)} €`, {
-      x: width - margin - 130,
-      y,
-      size: 8,
-      font: font,
-    })
-
-    // Total
-    page.drawText(`${itemTotal.toFixed(2)} €`, {
-      x: width - margin - 70,
-      y,
-      size: 8,
-      font: fontBold,
     })
 
     y -= 18
@@ -431,7 +397,7 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
     if (y < 200) break // Prevenir overflow
   }
 
-  // Línea separadora
+  // Línea separadora final
   page.drawLine({
     start: { x: margin, y: y + 5 },
     end: { x: width - margin, y: y + 5 },
@@ -441,69 +407,16 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
 
   y -= 20
 
-  // TOTALES
-  const iva = subtotal * 0.21
-  const total = subtotal + iva
-
-  page.drawText("Subtotal:", {
-    x: width - margin - 170,
+  // Nota: Los precios aparecerán en la factura
+  page.drawText("Los precios y totales se detallan en la factura correspondiente.", {
+    x: margin,
     y,
-    size: 10,
+    size: 8,
     font: font,
+    color: rgb(0.5, 0.5, 0.5),
   })
 
-  page.drawText(`${subtotal.toFixed(2)} €`, {
-    x: width - margin - 70,
-    y,
-    size: 10,
-    font: fontBold,
-  })
-
-  y -= 15
-
-  page.drawText("IVA (21%):", {
-    x: width - margin - 170,
-    y,
-    size: 10,
-    font: font,
-  })
-
-  page.drawText(`${iva.toFixed(2)} €`, {
-    x: width - margin - 70,
-    y,
-    size: 10,
-    font: fontBold,
-  })
-
-  y -= 20
-
-  // Subir el total 1.5 veces más (eliminamos el desplazamiento extra)
-
-  page.drawRectangle({
-    x: width - margin - 180,
-    y: y - 5,
-    width: 180,
-    height: 25,
-    color: darkGray, // Cambiado de primaryColor (azul) a darkGray
-  })
-
-  page.drawText("TOTAL:", {
-    x: width - margin - 165,
-    y: y + 5,
-    size: 12,
-    font: fontBold,
-    color: rgb(1, 1, 1), // Texto blanco sobre fondo gris oscuro
-  })
-
-  page.drawText(`${total.toFixed(2)} €`, {
-    x: width - margin - 70,
-    y: y + 5,
-    size: 12,
-    font: fontBold,
-    color: rgb(1, 1, 1), // Texto blanco sobre fondo gris oscuro
-  })
-
-  y -= 35 // Más espacio después del total
+  y -= 40
 
   // OBSERVACIONES
   if (albaran.observaciones) {
@@ -687,11 +600,13 @@ async function generateDemoPDF(albaranId: string) {
   y -= 28
   drawText("Artículos", margin, y, { bold: true })
   y -= 16
-  drawText("- Mesa plegable x2 (50.00 € u.)", margin, y)
+  drawText("- Mesa plegable x2", margin, y)
   y -= 14
-  drawText("- Silla apilable x8 (15.00 € u.)", margin, y)
+  drawText("- Silla apilable x8", margin, y)
   y -= 14
-  drawText("- Carpa 3x3m x1 (120.00 € u.)", margin, y)
+  drawText("- Carpa 3x3m x1", margin, y)
+  y -= 20
+  drawText("Los precios se detallan en la factura.", margin, y, { size: 9 })
 
   // Observaciones
   y -= 24
