@@ -4,6 +4,7 @@ import { Sidebar } from "@/components/sidebar"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DepartamentoCombobox } from "@/components/configuracion/departamento-combobox"
+import { ConfiguracionGeneral } from "@/components/configuracion/configuracion-general"
 import { getDepartamentos, updateDepartamento, deleteDepartamento } from "@/app/actions/configuracion-actions"
 import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
@@ -317,14 +318,19 @@ export default function ConfiguracionPage() {
             <p className="text-muted-foreground mt-1">Gestiona los campos desplegables y opciones del sistema</p>
           </div>
 
-          <Tabs defaultValue="categorias" className="w-full">
-            <TabsList className="grid w-full grid-cols-5">
+          <Tabs defaultValue="general" className="w-full">
+            <TabsList className="grid w-full grid-cols-6">
+              <TabsTrigger value="general">General</TabsTrigger>
               <TabsTrigger value="categorias">Categorías</TabsTrigger>
               <TabsTrigger value="transportes">Transportes</TabsTrigger>
               <TabsTrigger value="estados">Estados Pedido</TabsTrigger>
               <TabsTrigger value="albaranes">Tipos Albarán</TabsTrigger>
               <TabsTrigger value="departamentos">Departamentos</TabsTrigger>
             </TabsList>
+
+            <TabsContent value="general" className="mt-6">
+              <ConfiguracionGeneral />
+            </TabsContent>
 
             <TabsContent value="categorias" className="mt-6">
               <Card>
