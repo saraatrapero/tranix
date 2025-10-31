@@ -33,29 +33,43 @@ export default function FirmarAlbaranPage() {
       return
     }
     setIsSaving(true)
+
+    const getCanvasFromSig = (sig: any): HTMLCanvasElement | null => {
+      if (!sig) return null
+      try {
+        if (typeof sig.getTrimmedCanvas === 'function') {
+          const c = sig.getTrimmedCanvas()
+          if (c) return c
+        }
+        if (typeof sig.getCanvas === 'function') {
+          const c2 = sig.getCanvas()
+          if (c2) return c2
+        }
+        if (sig.canvas) return sig.canvas
+        if (sig._canvas) return sig._canvas
+        const container = typeof sig.getContainer === 'function' ? sig.getContainer() : sig
+        if (container && container.querySelector) {
+          const found = container.querySelector('canvas')
+          if (found) return found as HTMLCanvasElement
+        }
+      } catch (err) {
+        console.error('[FirmarAlbaran] getCanvasFromSig error:', err)
+      }
+      return null
+    }
+
     try {
-      // Verificar que el canvas está montado y disponible
-      if (!sigCanvas.current) {
-        throw new Error("El componente de firma no está montado")
+      const canvasEl = getCanvasFromSig(sigCanvas.current)
+      if (!canvasEl) {
+        console.error('[FirmarAlbaran] No se pudo resolver canvas. sigCanvas.current =', sigCanvas.current)
+        throw new Error('El canvas de firma no está correctamente inicializado. Intenta borrar y firmar de nuevo.')
       }
 
-      // Verificar que getTrimmedCanvas existe y es una función
-      const canvasInstance = sigCanvas.current as any
-      if (!canvasInstance.getTrimmedCanvas || typeof canvasInstance.getTrimmedCanvas !== 'function') {
-        console.error("[FirmarAlbaran] getTrimmedCanvas no disponible:", canvasInstance)
-        throw new Error("El canvas de firma no está correctamente inicializado. Intenta borrar y firmar de nuevo.")
-      }
-
-      const canvas = canvasInstance.getTrimmedCanvas()
-      if (!canvas) {
-        throw new Error("No se pudo obtener el canvas de firma")
-      }
-
-      const firma = canvas.toDataURL("image/png")
+      const firma = canvasEl.toDataURL('image/png')
       await updateAlbaranFirma(albaranId, { nombre, dni, firma, observaciones })
       setFirmado(true)
     } catch (e: any) {
-      console.error("[Firma] Error:", e)
+      console.error('[Firma] Error (detallado):', e)
       alert(`Error al firmar: ${e.message || 'Por favor, inténtalo de nuevo.'}`)
     } finally {
       setIsSaving(false)

@@ -42,25 +42,49 @@ export function SignatureModal({
 
     setIsSaving(true)
 
+    // Helper: intenta obtener un canvas desde la instancia de SignatureCanvas con varios fallbacks
+    const getCanvasFromSig = (sig: any): HTMLCanvasElement | null => {
+      if (!sig) return null
+      try {
+        // 1) getTrimmedCanvas()
+        if (typeof sig.getTrimmedCanvas === "function") {
+          const c = sig.getTrimmedCanvas()
+          if (c) return c
+        }
+
+        // 2) getCanvas()
+        if (typeof sig.getCanvas === "function") {
+          const c2 = sig.getCanvas()
+          if (c2) return c2
+        }
+
+        // 3) propiedad directa .canvas o ._canvas
+        if (sig.canvas) return sig.canvas
+        if (sig._canvas) return sig._canvas
+
+        // 4) intentar buscar <canvas> dentro del contenedor
+        // sig puede ser el nodo contenedor o tener método getContainer
+        const container = typeof sig.getContainer === 'function' ? sig.getContainer() : sig
+        if (container && container.querySelector) {
+          const found = container.querySelector('canvas')
+          if (found) return found as HTMLCanvasElement
+        }
+      } catch (e) {
+        console.error('[SignatureModal] getCanvasFromSig error:', e)
+      }
+      return null
+    }
+
     try {
-      // Verificar que el canvas está montado y disponible
-      if (!sigCanvas.current) {
-        throw new Error("El componente de firma no está montado")
+      const canvasEl = getCanvasFromSig(sigCanvas.current)
+
+      if (!canvasEl) {
+        console.error('[SignatureModal] No se pudo resolver canvas. sigCanvas.current =', sigCanvas.current)
+        throw new Error('El canvas de firma no está correctamente inicializado. Intenta borrar y firmar de nuevo.')
       }
 
-      // Verificar que getTrimmedCanvas existe y es una función
-      const canvasInstance = sigCanvas.current as any
-      if (!canvasInstance.getTrimmedCanvas || typeof canvasInstance.getTrimmedCanvas !== 'function') {
-        console.error("[SignatureModal] getTrimmedCanvas no disponible:", canvasInstance)
-        throw new Error("El canvas de firma no está correctamente inicializado. Intenta borrar y firmar de nuevo.")
-      }
-
-      const canvas = canvasInstance.getTrimmedCanvas()
-      if (!canvas) {
-        throw new Error("No se pudo obtener el canvas de firma")
-      }
-
-      const signatureImageBase64 = canvas.toDataURL("image/png")
+      // Convertir a imagen
+      const signatureImageBase64 = canvasEl.toDataURL('image/png')
 
       await updateAlbaranFirma(albaranId, {
         nombre,
@@ -72,8 +96,8 @@ export function SignatureModal({
       alert(`Albarán firmado con éxito por ${nombre}.`)
       onSignatureSave()
     } catch (error: any) {
-      console.error("[v0] Error al guardar firma:", error)
-      alert(error.message || "Error al guardar la firma. Por favor, inténtalo de nuevo.")
+      console.error('[v0] Error al guardar firma (detallado):', error)
+      alert(error.message || 'Error al guardar la firma. Por favor, inténtalo de nuevo.')
     } finally {
       setIsSaving(false)
     }
