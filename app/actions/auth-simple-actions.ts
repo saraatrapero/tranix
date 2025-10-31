@@ -115,9 +115,13 @@ export async function getCurrentUserSimple() {
     const cookieStore = cookies()
     const sessionCookie = cookieStore.get("user_session")
 
+    console.log("[Auth] SKIP_AUTH value:", process.env.SKIP_AUTH)
+    console.log("[Auth] Has session cookie:", !!sessionCookie?.value)
+
     if (!sessionCookie?.value) {
       // Modo desarrollo: retornar admin mock si SKIP_AUTH está activo
       if (process.env.SKIP_AUTH === "true") {
+        console.log("[Auth] Retornando usuario mock (SKIP_AUTH activo)")
         const mockUser = {
           id: "00000000-0000-0000-0000-000000000000",
           email: "admin@empresa.com",
@@ -131,6 +135,7 @@ export async function getCurrentUserSimple() {
         return { success: true, data: mockUser }
       }
       
+      console.log("[Auth] No hay sesión y SKIP_AUTH no está activo")
       return { success: false, data: null, error: "No autenticado" }
     }
 
