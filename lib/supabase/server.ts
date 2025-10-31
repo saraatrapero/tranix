@@ -113,8 +113,14 @@ export function createAdminClient() {
   const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
 
   if (!supabaseUrl || !supabaseServiceRoleKey) {
+    console.error("[createAdminClient] Missing credentials:", {
+      hasUrl: !!supabaseUrl,
+      hasServiceKey: !!supabaseServiceRoleKey
+    })
     throw new Error("Supabase admin credentials not configured")
   }
+
+  console.log("[createAdminClient] Creating admin client with URL:", supabaseUrl.substring(0, 30) + "...")
 
   // Create admin client with service role key to bypass RLS
   return createSupabaseClient(supabaseUrl, supabaseServiceRoleKey, {

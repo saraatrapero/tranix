@@ -49,12 +49,29 @@ export async function getCategorias() {
 }
 
 export async function createCategoria(nombre: string, valor: string) {
-  const supabase = createAdminClient()
-  if (!supabase) return { success: false, error: "Supabase no configurado" }
-  const { data, error } = await supabase.from("categorias_articulos").insert({ nombre, valor }).select("*").single()
-  if (error) return { success: false, error: error.message }
-  revalidatePath("/configuracion")
-  return { success: true, data }
+  try {
+    const supabase = createAdminClient()
+    if (!supabase) return { success: false, error: "Supabase no configurado" }
+    
+    console.log("[createCategoria] Creando categoría:", { nombre, valor })
+    const { data, error } = await supabase
+      .from("categorias_articulos")
+      .insert({ nombre, valor, activo: true })
+      .select("*")
+      .single()
+    
+    if (error) {
+      console.error("[createCategoria] Error:", error)
+      return { success: false, error: error.message }
+    }
+    
+    console.log("[createCategoria] Categoría creada exitosamente:", data)
+    revalidatePath("/configuracion")
+    return { success: true, data }
+  } catch (error: any) {
+    console.error("[createCategoria] Exception:", error)
+    return { success: false, error: error.message || "Error desconocido" }
+  }
 }
 
 export async function updateCategoria(id: string, nombre: string, valor: string, activo: boolean) {
