@@ -34,12 +34,22 @@ export default function FirmarAlbaranPage() {
     }
     setIsSaving(true)
     try {
-      const firma = sigCanvas.current.getTrimmedCanvas().toDataURL("image/png")
+      // Verificar que getTrimmedCanvas está disponible
+      if (typeof sigCanvas.current.getTrimmedCanvas !== 'function') {
+        throw new Error("El canvas de firma no está correctamente inicializado")
+      }
+
+      const canvas = sigCanvas.current.getTrimmedCanvas()
+      if (!canvas) {
+        throw new Error("No se pudo obtener el canvas de firma")
+      }
+
+      const firma = canvas.toDataURL("image/png")
       await updateAlbaranFirma(albaranId, { nombre, dni, firma, observaciones })
       setFirmado(true)
-    } catch (e) {
-      console.error(e)
-      alert("Error al firmar. Por favor, inténtalo de nuevo.")
+    } catch (e: any) {
+      console.error("[Firma] Error:", e)
+      alert(`Error al firmar: ${e.message || 'Por favor, inténtalo de nuevo.'}`)
     } finally {
       setIsSaving(false)
     }

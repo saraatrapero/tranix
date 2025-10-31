@@ -43,7 +43,17 @@ export function SignatureModal({
     setIsSaving(true)
 
     try {
-      const signatureImageBase64 = sigCanvas.current.getTrimmedCanvas().toDataURL("image/png")
+      // Verificar que getTrimmedCanvas está disponible
+      if (typeof sigCanvas.current.getTrimmedCanvas !== 'function') {
+        throw new Error("El canvas de firma no está correctamente inicializado")
+      }
+
+      const canvas = sigCanvas.current.getTrimmedCanvas()
+      if (!canvas) {
+        throw new Error("No se pudo obtener el canvas de firma")
+      }
+
+      const signatureImageBase64 = canvas.toDataURL("image/png")
 
       await updateAlbaranFirma(albaranId, {
         nombre,
