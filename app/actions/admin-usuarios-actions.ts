@@ -206,4 +206,3 @@ export async function getUsuariosByPerfil(perfil: string) {
     return { success: false, data: [], error: "Error al obtener usuarios" }
   }
 }
-
