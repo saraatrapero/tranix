@@ -26,4 +26,3 @@ SELECT email,
        END as estado
 FROM profiles
 WHERE email IN ('jtrapero@hotmail.com', 'jtrapero@hotmail.es');
-
