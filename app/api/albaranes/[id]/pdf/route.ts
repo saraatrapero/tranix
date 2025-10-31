@@ -119,8 +119,7 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
     color: primaryColor,
   })
 
-  // Logo de empresa (si existe) - MÁS GRANDE Y ESQUINADO
-  let logoX = margin
+  // Logo de empresa (si existe) - MUCHO MÁS GRANDE (300px)
   if (configEmpresa?.logo_url) {
     try {
       let logoImage
@@ -137,55 +136,49 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
       }
 
       if (logoImage) {
-        // Logo mucho más grande (100px en lugar de 50px)
-        const logoScale = 100 / Math.max(logoImage.width, logoImage.height)
+        // Logo 3 veces más grande (300px en lugar de 100px)
+        const logoScale = 300 / Math.max(logoImage.width, logoImage.height)
         const logoDims = logoImage.scale(logoScale)
         
         // Posición esquinada (top-left con pequeño margen)
         page.drawImage(logoImage, {
-          x: 15, // Más pegado al borde izquierdo
-          y: height - 15 - logoDims.height, // Más pegado al borde superior
+          x: 15,
+          y: height - 15 - logoDims.height,
           width: logoDims.width,
           height: logoDims.height,
         })
         
-        logoX = 15 + logoDims.width + 20 // Más espacio después del logo
+        // Datos de empresa DEBAJO del logo
+        let yDatos = height - 20 - logoDims.height - 15
+        
+        if (configEmpresa?.nif || configEmpresa?.telefono || configEmpresa?.email) {
+          page.drawText([
+            configEmpresa?.nif ? `NIF: ${configEmpresa.nif}` : '',
+            configEmpresa?.telefono || '',
+            configEmpresa?.email || ''
+          ].filter(Boolean).join(' • '), {
+            x: 20,
+            y: yDatos,
+            size: 9,
+            font: font,
+            color: grayColor,
+          })
+          yDatos -= 12
+        }
+        
+        if (configEmpresa?.direccion) {
+          page.drawText(configEmpresa.direccion, {
+            x: 20,
+            y: yDatos,
+            size: 9,
+            font: font,
+            color: grayColor,
+          })
+        }
       }
     } catch (error) {
       console.error("[PDF] Error al cargar logo:", error)
     }
-  }
-
-  page.drawText(configEmpresa?.nombre_empresa || "MI EMPRESA", {
-    x: logoX,
-    y: height - 50,
-    size: 24,
-    font: fontBold,
-    color: darkGray, // Texto oscuro sobre fondo gris claro
-  })
-
-  if (configEmpresa?.nif || configEmpresa?.telefono || configEmpresa?.email) {
-    page.drawText([
-      configEmpresa?.nif ? `NIF: ${configEmpresa.nif}` : '',
-      configEmpresa?.telefono || '',
-      configEmpresa?.email || ''
-    ].filter(Boolean).join(' • '), {
-      x: logoX,
-      y: height - 75,
-      size: 9,
-      font: font,
-      color: grayColor,
-    })
-  }
-
-  if (configEmpresa?.direccion) {
-    page.drawText(configEmpresa.direccion, {
-      x: logoX,
-      y: height - 92,
-      size: 9,
-      font: font,
-      color: grayColor,
-    })
   }
 
   // DOCUMENTO INFO (derecha)
@@ -472,7 +465,9 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
 
   y -= 20
 
-  // Bajar más el recuadro del total
+  // Bajar el total 3 filas más (total: 35 + 45 = 80px)
+  y -= 45
+
   page.drawRectangle({
     x: width - margin - 180,
     y: y - 5,
