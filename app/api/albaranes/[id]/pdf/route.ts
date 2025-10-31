@@ -54,20 +54,42 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     cliente = c
   }
 
+  // Obtener items con JOIN a artículos para asegurar que tenemos el nombre
   const { data: items } = await supabase
     .from("items_pedido")
-    .select("articulo_codigo, articulo_nombre, cantidad, precio_unitario, subtotal")
+    .select(`
+      articulo_codigo,
+      articulo_nombre,
+      cantidad,
+      precio_unitario,
+      subtotal,
+      articulo_id,
+      articulos (
+        codigo,
+        nombre
+      )
+    `)
     .eq("pedido_id", albaran.pedido_id)
   
-  console.log("[PDF] Items encontrados:", items?.length || 0)
-  console.log("[PDF] Items data:", items)
+  // Asegurar que cada item tiene el nombre del artículo
+  const itemsConNombre = items?.map(item => ({
+    ...item,
+    articulo_codigo: item.articulo_codigo || item.articulos?.codigo || '-',
+    articulo_nombre: item.articulo_nombre || item.articulos?.nombre || 'Sin nombre',
+    cantidad: item.cantidad || 0,
+    precio_unitario: item.precio_unitario || 0,
+    subtotal: item.subtotal || 0
+  })) || []
+  
+  console.log("[PDF] Items encontrados:", itemsConNombre.length)
+  console.log("[PDF] Primer item:", itemsConNombre[0])
 
   // Obtener configuración de empresa
   const { data: configEmpresa } = await getConfiguracionEmpresa()
 
   // 2) Crear PDF con diseño profesional
   console.log("[PDF] Generando documento PDF profesional...")
-  return await generateProfessionalPDF(albaran, cliente, items || [], configEmpresa)
+  return await generateProfessionalPDF(albaran, cliente, itemsConNombre, configEmpresa)
 }
 
 // Función para generar PDF profesional
@@ -81,9 +103,10 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
   const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold)
 
   // Colores
-  const primaryColor = rgb(0.2, 0.4, 0.6) // Azul corporativo
+  const primaryColor = rgb(0.85, 0.85, 0.85) // Gris claro
   const grayColor = rgb(0.5, 0.5, 0.5)
   const lightGray = rgb(0.9, 0.9, 0.9)
+  const darkGray = rgb(0.3, 0.3, 0.3)
 
   let y = height - margin
 
@@ -96,7 +119,7 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
     color: primaryColor,
   })
 
-  // Logo de empresa (si existe)
+  // Logo de empresa (si existe) - MÁS GRANDE Y ESQUINADO
   let logoX = margin
   if (configEmpresa?.logo_url) {
     try {
@@ -114,17 +137,19 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
       }
 
       if (logoImage) {
-        const logoScale = 50 / Math.max(logoImage.width, logoImage.height)
+        // Logo mucho más grande (100px en lugar de 50px)
+        const logoScale = 100 / Math.max(logoImage.width, logoImage.height)
         const logoDims = logoImage.scale(logoScale)
         
+        // Posición esquinada (top-left con pequeño margen)
         page.drawImage(logoImage, {
-          x: margin,
-          y: height - 45 - logoDims.height / 2,
+          x: 15, // Más pegado al borde izquierdo
+          y: height - 15 - logoDims.height, // Más pegado al borde superior
           width: logoDims.width,
           height: logoDims.height,
         })
         
-        logoX = margin + logoDims.width + 15
+        logoX = 15 + logoDims.width + 20 // Más espacio después del logo
       }
     } catch (error) {
       console.error("[PDF] Error al cargar logo:", error)
@@ -136,7 +161,7 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
     y: height - 50,
     size: 24,
     font: fontBold,
-    color: rgb(1, 1, 1),
+    color: darkGray, // Texto oscuro sobre fondo gris claro
   })
 
   if (configEmpresa?.nif || configEmpresa?.telefono || configEmpresa?.email) {
@@ -149,7 +174,7 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
       y: height - 75,
       size: 9,
       font: font,
-      color: rgb(1, 1, 1),
+      color: grayColor,
     })
   }
 
@@ -159,7 +184,7 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
       y: height - 92,
       size: 9,
       font: font,
-      color: rgb(1, 1, 1),
+      color: grayColor,
     })
   }
 
@@ -170,7 +195,7 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
     y: height - 50,
     size: 20,
     font: fontBold,
-    color: rgb(1, 1, 1),
+    color: darkGray, // Texto oscuro
   })
 
   page.drawText(`Nº ${albaran.numero_albaran || '-'}`, {
@@ -178,7 +203,7 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
     y: height - 72,
     size: 11,
     font: fontBold,
-    color: rgb(1, 1, 1),
+    color: darkGray, // Texto oscuro
   })
 
   page.drawText(`Tipo: ${albaran.tipo === 'entrega' ? 'Entrega' : 'Recogida'}`, {
@@ -186,7 +211,7 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
     y: height - 90,
     size: 9,
     font: font,
-    color: rgb(1, 1, 1),
+    color: grayColor,
   })
 
   y = height - 150
@@ -218,7 +243,7 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
     y: y,
     size: 11,
     font: fontBold,
-    color: primaryColor,
+    color: darkGray, // Cambiado de primaryColor a darkGray
   })
 
   y -= 18
@@ -281,7 +306,7 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
     y: yDir,
     size: 11,
     font: fontBold,
-    color: primaryColor,
+    color: darkGray, // Cambiado de primaryColor a darkGray
   })
 
   yDir -= 18
@@ -452,7 +477,7 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
     y: y - 5,
     width: 180,
     height: 25,
-    color: primaryColor,
+    color: darkGray, // Cambiado de primaryColor (azul) a darkGray
   })
 
   page.drawText("TOTAL:", {
@@ -460,7 +485,7 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
     y: y + 5,
     size: 12,
     font: fontBold,
-    color: rgb(1, 1, 1),
+    color: rgb(1, 1, 1), // Texto blanco sobre fondo gris oscuro
   })
 
   page.drawText(`${total.toFixed(2)} €`, {
@@ -468,7 +493,7 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
     y: y + 5,
     size: 12,
     font: fontBold,
-    color: rgb(1, 1, 1),
+    color: rgb(1, 1, 1), // Texto blanco sobre fondo gris oscuro
   })
 
   // OBSERVACIONES

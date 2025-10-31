@@ -34,7 +34,15 @@ export function ConfiguracionGeneral() {
     try {
       const result = await getConfiguracionEmpresa()
       if (result.success && result.data) {
-        setConfig(result.data)
+        setConfig({
+          nombre_empresa: result.data.nombre_empresa || "",
+          logo_url: result.data.logo_url || "",
+          nif: result.data.nif || "",
+          direccion: result.data.direccion || "",
+          telefono: result.data.telefono || "",
+          email: result.data.email || "",
+          web: result.data.web || "",
+        })
         if (result.data.logo_url) {
           setLogoPreview(result.data.logo_url)
         }
