@@ -2,39 +2,29 @@
 
 ## 🎯 Objetivo
 
-Todas las búsquedas de direcciones y códigos postales en la aplicación están **centralizadas para España**.
+Todas las búsquedas de direcciones y códigos postales en la aplicación están **centralizadas para España** usando las **APIs oficiales españolas**.
 
-## 📍 Configuración
+## 📍 APIs Utilizadas
 
-La configuración está centralizada en: `lib/geocoding-config.ts`
+### 1. **CartoCiudad (IGN)** - API Principal ⭐
+- **Fuente**: Instituto Geográfico Nacional de España
+- **Calidad**: Datos oficiales del gobierno español
+- **Ventajas**: 
+  - ✅ Direcciones precisas y actualizadas
+  - ✅ Incluye números de portal
+  - ✅ Códigos postales exactos
+  - ✅ Sin límite de rate
+  - ✅ Gratuita
+- **URL**: `https://www.cartociudad.es/geocoder/api/geocoder`
+- **Ejemplo**: "Calle Mayor 1 Madrid" → Resultados instantáneos y precisos
 
-### Constantes principales:
+### 2. **Nominatim (OpenStreetMap)** - Fallback
+- **Uso**: Solo si CartoCiudad falla
+- **Filtrado**: Solo España (`countrycodes=es`)
 
-```typescript
-GEOCODING_CONFIG = {
-  COUNTRY: "España",
-  COUNTRY_CODE: "es",
-  NOMINATIM_LIMIT: 8,
-  MIN_SEARCH_LENGTH: 3,
-  CP_LENGTH: 5,
-  DEBOUNCE_SEARCH: 800,
-  DEBOUNCE_CP: 500,
-}
-```
-
-## 🔧 APIs Utilizadas
-
-### 1. Nominatim (OpenStreetMap)
-- **Propósito**: Búsqueda de direcciones
-- **País**: Solo España (`countrycodes=es`)
-- **Límite**: 8 resultados
-- **URL Base**: `https://nominatim.openstreetmap.org/search`
-
-### 2. Zippopotam
-- **Propósito**: Validación de códigos postales
-- **País**: Solo España (`/es/`)
-- **Formato**: Códigos de 5 dígitos
-- **URL Base**: `https://api.zippopotam.us/es/`
+### 3. **Zippopotam** - Códigos Postales
+- **Validación**: Códigos postales de 5 dígitos
+- **Autocompleta**: Municipio y provincia
 
 ## 📦 Componentes
 

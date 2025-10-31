@@ -7,10 +7,13 @@ import { Loader2, MapPin } from "lucide-react"
 import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command"
 import { 
   GEOCODING_CONFIG, 
+  buildCartoCiudadSearchUrl,
   buildNominatimSearchUrl, 
   buildPostalCodeUrl, 
   getNominatimHeaders,
-  isValidSpanishPostalCode 
+  isValidSpanishPostalCode,
+  parseCartoCiudadResult,
+  type ParsedAddress
 } from "@/lib/geocoding-config"
 
 interface DireccionData {
@@ -43,7 +46,7 @@ interface NominatimResult {
 
 export function DireccionAutocomplete({ value, onChange, disabled }: DireccionAutocompleteProps) {
   const [loading, setLoading] = useState(false)
-  const [searchResults, setSearchResults] = useState<NominatimResult[]>([])
+  const [searchResults, setSearchResults] = useState<ParsedAddress[]>([])
   const [showSuggestions, setShowSuggestions] = useState(false)
   const [cpLoading, setCpLoading] = useState(false)
   const wrapperRef = useRef<HTMLDivElement>(null)
@@ -59,7 +62,7 @@ export function DireccionAutocomplete({ value, onChange, disabled }: DireccionAu
     return () => document.removeEventListener("mousedown", handleClickOutside)
   }, [])
 
-  // Buscar direcciones mientras escribes la calle
+  // Buscar direcciones mientras escribes la calle usando CartoCiudad (API oficial española)
   useEffect(() => {
     const searchQuery = value.calle?.trim()
     
@@ -71,16 +74,42 @@ export function DireccionAutocomplete({ value, onChange, disabled }: DireccionAu
     const buscarDirecciones = async () => {
       setLoading(true)
       try {
-        // Búsqueda centralizada en España usando módulo de configuración
-        const url = buildNominatimSearchUrl(searchQuery)
-        const response = await fetch(url, {
+        // Primero intenta con CartoCiudad (más preciso para España)
+        const cartoCiudadUrl = buildCartoCiudadSearchUrl(searchQuery)
+        const response = await fetch(cartoCiudadUrl)
+        
+        if (response.ok) {
+          const data = await response.json()
+          console.log("[Direccion] CartoCiudad respuesta:", data)
+          
+          if (data && Array.isArray(data)) {
+            const parsed = data.map(parseCartoCiudadResult)
+            setSearchResults(parsed)
+            setShowSuggestions(parsed.length > 0)
+            setLoading(false)
+            return
+          }
+        }
+        
+        // Fallback a Nominatim si CartoCiudad falla
+        console.log("[Direccion] Fallback a Nominatim")
+        const nominatimUrl = buildNominatimSearchUrl(searchQuery)
+        const nominatimResponse = await fetch(nominatimUrl, {
           headers: getNominatimHeaders()
         })
         
-        if (response.ok) {
-          const data: NominatimResult[] = await response.json()
-          setSearchResults(data)
-          setShowSuggestions(data.length > 0)
+        if (nominatimResponse.ok) {
+          const nominatimData: NominatimResult[] = await nominatimResponse.json()
+          const parsed: ParsedAddress[] = nominatimData.map(r => ({
+            display_name: r.display_name,
+            road: r.address.road,
+            house_number: r.address.house_number,
+            postcode: r.address.postcode,
+            city: r.address.city || r.address.town || r.address.village,
+            province: r.address.state || r.address.province
+          }))
+          setSearchResults(parsed)
+          setShowSuggestions(parsed.length > 0)
         }
       } catch (error) {
         console.error("Error buscando direcciones:", error)
@@ -135,14 +164,12 @@ export function DireccionAutocomplete({ value, onChange, disabled }: DireccionAu
     return () => clearTimeout(timeoutId)
   }, [value.codigoPostal])
 
-  const seleccionarDireccion = (result: NominatimResult) => {
-    const addr = result.address
-    
+  const seleccionarDireccion = (result: ParsedAddress) => {
     onChange({
-      calle: [addr.road, addr.house_number].filter(Boolean).join(" ") || result.display_name.split(",")[0],
-      codigoPostal: addr.postcode || value.codigoPostal,
-      municipio: addr.city || addr.town || addr.village || addr.municipality || value.municipio,
-      provincia: addr.state || addr.province || value.provincia,
+      calle: [result.road, result.house_number].filter(Boolean).join(" ") || result.full_address?.split(",")[0] || result.display_name.split(",")[0],
+      codigoPostal: result.postcode || value.codigoPostal,
+      municipio: result.city || value.municipio,
+      provincia: result.province || value.provincia,
     })
     
     setShowSuggestions(false)

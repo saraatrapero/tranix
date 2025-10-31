@@ -1,6 +1,10 @@
 /**
  * Configuración centralizada para búsquedas de direcciones y geocodificación
  * Todas las búsquedas están optimizadas para España
+ * 
+ * APIs utilizadas:
+ * 1. CartoCiudad (IGN) - API oficial española, datos precisos
+ * 2. Nominatim (OpenStreetMap) - Fallback
  */
 
 export const GEOCODING_CONFIG = {
@@ -8,7 +12,11 @@ export const GEOCODING_CONFIG = {
   COUNTRY: "España",
   COUNTRY_CODE: "es",
   
-  // Nominatim API (OpenStreetMap)
+  // CartoCiudad API (API oficial del IGN de España)
+  CARTOCIUDAD_URL: "https://www.cartociudad.es/geocoder/api/geocoder",
+  CARTOCIUDAD_LIMIT: 10,
+  
+  // Nominatim API (OpenStreetMap) - Fallback
   NOMINATIM_LIMIT: 8,
   MIN_SEARCH_LENGTH: 3,
   USER_AGENT: "TranixApp/1.0",
@@ -18,12 +26,21 @@ export const GEOCODING_CONFIG = {
   CP_PATTERN: /^\d{5}$/,
   
   // Debounce timings (ms)
-  DEBOUNCE_SEARCH: 800,
+  DEBOUNCE_SEARCH: 600,
   DEBOUNCE_CP: 500,
 } as const
 
 /**
- * Construye la URL para búsqueda de direcciones en Nominatim
+ * Construye la URL para búsqueda con CartoCiudad (API oficial española)
+ * Más precisa y rápida que Nominatim para direcciones españolas
+ */
+export function buildCartoCiudadSearchUrl(query: string, limit?: number): string {
+  const resultLimit = limit || GEOCODING_CONFIG.CARTOCIUDAD_LIMIT
+  return `${GEOCODING_CONFIG.CARTOCIUDAD_URL}/find?q=${encodeURIComponent(query)}&limit=${resultLimit}&no_process=false&countrycode=es`
+}
+
+/**
+ * Construye la URL para búsqueda de direcciones en Nominatim (Fallback)
  * Centraliza la lógica de búsqueda solo en España
  */
 export function buildNominatimSearchUrl(query: string, limit?: number): string {
@@ -62,4 +79,29 @@ export function isValidSpanishPostalCode(cp: string): boolean {
  */
 export function normalizePostalCode(cp: string): string {
   return cp.replace(/\s+/g, '').trim()
+}
+
+/**
+ * Parsea resultado de CartoCiudad a formato común
+ */
+export interface ParsedAddress {
+  display_name: string
+  road?: string
+  house_number?: string
+  postcode?: string
+  city?: string
+  province?: string
+  full_address?: string
+}
+
+export function parseCartoCiudadResult(result: any): ParsedAddress {
+  return {
+    display_name: result.address || result.label || '',
+    road: result.tip_via || '',
+    house_number: result.portal || '',
+    postcode: result.postalCode || result.cod_postal || '',
+    city: result.municipio || result.muni || '',
+    province: result.provincia || result.prov || '',
+    full_address: result.address || result.label || ''
+  }
 }

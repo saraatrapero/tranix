@@ -4,8 +4,11 @@ import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { 
   GEOCODING_CONFIG, 
+  buildCartoCiudadSearchUrl,
   buildNominatimSearchUrl, 
-  getNominatimHeaders 
+  getNominatimHeaders,
+  parseCartoCiudadResult,
+  type ParsedAddress
 } from "@/lib/geocoding-config"
 
 export function DireccionAutocomplete({
@@ -27,7 +30,7 @@ export function DireccionAutocomplete({
   placeholder?: string
   disabled?: boolean
 }) {
-  const [results, setResults] = useState<any[]>([])
+  const [results, setResults] = useState<ParsedAddress[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string>()
 
@@ -36,13 +39,41 @@ export function DireccionAutocomplete({
     setError(undefined)
     setResults([])
     try {
-      // Búsqueda centralizada en España usando módulo de configuración
-      const url = buildNominatimSearchUrl(query)
-      const res = await fetch(url, {
+      // Primero intenta con CartoCiudad (API oficial española - más precisa)
+      const cartoCiudadUrl = buildCartoCiudadSearchUrl(query)
+      const response = await fetch(cartoCiudadUrl)
+      
+      if (response.ok) {
+        const data = await response.json()
+        console.log("[DireccionUI] CartoCiudad respuesta:", data)
+        
+        if (data && Array.isArray(data)) {
+          const parsed = data.map(parseCartoCiudadResult)
+          setResults(parsed)
+          setLoading(false)
+          return
+        }
+      }
+      
+      // Fallback a Nominatim
+      console.log("[DireccionUI] Fallback a Nominatim")
+      const nominatimUrl = buildNominatimSearchUrl(query)
+      const nominatimResponse = await fetch(nominatimUrl, {
         headers: getNominatimHeaders()
       })
-      const data = await res.json()
-      setResults(data)
+      
+      if (nominatimResponse.ok) {
+        const nominatimData = await nominatimResponse.json()
+        const parsed: ParsedAddress[] = nominatimData.map((r: any) => ({
+          display_name: r.display_name,
+          road: r.address?.road,
+          house_number: r.address?.house_number,
+          postcode: r.address?.postcode,
+          city: r.address?.city || r.address?.town || r.address?.village,
+          province: r.address?.state || r.address?.province
+        }))
+        setResults(parsed)
+      }
     } catch (e) {
       setError("Error buscando dirección")
       console.error("Error en búsqueda de dirección:", e)
@@ -69,25 +100,25 @@ export function DireccionAutocomplete({
       {error && <div className="text-xs text-red-600">{error}</div>}
       {results.length > 0 && (
         <div className="border rounded bg-white shadow p-2 max-h-56 overflow-auto z-10">
-          {results.map((r: any) => (
+          {results.map((r, idx) => (
             <button
-              key={r.place_id}
+              key={idx}
               type="button"
-              className="block w-full text-left px-2 py-1 hover:bg-muted"
+              className="block w-full text-left px-2 py-1 hover:bg-muted rounded"
               onClick={() => {
                 onSelect({
-                  calle: r.address.road || "",
-                  ciudad: r.address.city || r.address.town || r.address.village || "",
-                  codigo_postal: r.address.postcode || "",
-                  pais: r.address.country || "",
+                  calle: r.road || r.full_address?.split(",")[0] || r.display_name.split(",")[0] || "",
+                  ciudad: r.city || "",
+                  codigo_postal: r.postcode || "",
+                  pais: "España",
                   display_name: r.display_name,
                 })
                 setResults([])
               }}
             >
-              <div className="font-medium">{r.display_name}</div>
+              <div className="font-medium text-sm">{r.display_name}</div>
               <div className="text-xs text-muted-foreground">
-                {r.address.road || ""} {r.address.postcode || ""} {r.address.city || r.address.town || r.address.village || ""}
+                {[r.road, r.postcode, r.city].filter(Boolean).join(" • ")}
               </div>
             </button>
           ))}

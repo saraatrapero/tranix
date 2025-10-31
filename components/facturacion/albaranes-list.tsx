@@ -214,9 +214,29 @@ export function AlbaranesList() {
                               <Edit className="mr-2 h-4 w-4" />
                               Editar {!albaran.firma_cliente ? "" : "(Bloqueado)"}
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => {
+                            <DropdownMenuItem onClick={async () => {
                               console.log("[v0] Descargando PDF del albarán:", albaran.id)
-                              window.open(`/api/albaranes/${albaran.id}/pdf`, '_blank')
+                              try {
+                                const response = await fetch(`/api/albaranes/${albaran.id}/pdf`)
+                                if (!response.ok) {
+                                  console.error("[v0] Error al descargar PDF:", response.status, response.statusText)
+                                  alert('Error al generar el PDF. Revisa la consola.')
+                                  return
+                                }
+                                const blob = await response.blob()
+                                const url = window.URL.createObjectURL(blob)
+                                const a = document.createElement('a')
+                                a.href = url
+                                a.download = `albaran-${albaran.numero_albaran || albaran.id}.pdf`
+                                document.body.appendChild(a)
+                                a.click()
+                                window.URL.revokeObjectURL(url)
+                                document.body.removeChild(a)
+                                console.log("[v0] PDF descargado correctamente")
+                              } catch (error) {
+                                console.error("[v0] Error al descargar PDF:", error)
+                                alert('Error al descargar el PDF')
+                              }
                             }}>
                               <Download className="mr-2 h-4 w-4" />
                               Descargar PDF
@@ -386,9 +406,29 @@ function AlbaranDetalleCard({ detalle }: { detalle: any }) {
       </div>
       <div className="lg:col-span-3 flex items-center justify-between border-t pt-4">
         <button
-          onClick={() => {
-            console.log("[v0] Abriendo PDF del albarán:", albaran.id)
-            window.open(`/api/albaranes/${albaran.id}/pdf`, '_blank')
+          onClick={async () => {
+            console.log("[v0] Descargando PDF del albarán:", albaran.id)
+            try {
+              const response = await fetch(`/api/albaranes/${albaran.id}/pdf`)
+              if (!response.ok) {
+                console.error("[v0] Error al descargar PDF:", response.status, response.statusText)
+                alert('Error al generar el PDF. Revisa la consola.')
+                return
+              }
+              const blob = await response.blob()
+              const url = window.URL.createObjectURL(blob)
+              const a = document.createElement('a')
+              a.href = url
+              a.download = `albaran-${albaran.numero_albaran || albaran.id}.pdf`
+              document.body.appendChild(a)
+              a.click()
+              window.URL.revokeObjectURL(url)
+              document.body.removeChild(a)
+              console.log("[v0] PDF descargado correctamente")
+            } catch (error) {
+              console.error("[v0] Error al descargar PDF:", error)
+              alert('Error al descargar el PDF')
+            }
           }}
           className="inline-flex items-center gap-2 text-sm text-primary hover:underline cursor-pointer"
         >
