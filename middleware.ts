@@ -12,7 +12,10 @@ export async function middleware(request: NextRequest) {
   })
 
   // If we're skipping auth for development, short-circuit here
-  if (SKIP_AUTH) return supabaseResponse
+  if (SKIP_AUTH) {
+    console.log("[Middleware] SKIP_AUTH activo, permitiendo ruta:", request.nextUrl.pathname)
+    return supabaseResponse
+  }
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL
 
@@ -43,7 +46,7 @@ export async function middleware(request: NextRequest) {
   } = await supabase.auth.getUser()
 
   // Rutas públicas que no requieren autenticación
-  const publicPaths = ['/login', '/setup', '/api/setup-admin']
+  const publicPaths = ['/login', '/setup', '/api/setup-admin', '/api/albaranes']
   const isPublicPath = publicPaths.some(path => request.nextUrl.pathname.startsWith(path))
 
   // Si no hay usuario y la ruta no es pública, redirigir a login
