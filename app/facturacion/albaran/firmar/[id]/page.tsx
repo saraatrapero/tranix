@@ -34,42 +34,46 @@ export default function FirmarAlbaranPage() {
     }
     setIsSaving(true)
 
-    const getCanvasFromSig = (sig: any): HTMLCanvasElement | null => {
-      if (!sig) return null
-      try {
-        if (typeof sig.getTrimmedCanvas === 'function') {
-          const c = sig.getTrimmedCanvas()
-          if (c) return c
-        }
-        if (typeof sig.getCanvas === 'function') {
-          const c2 = sig.getCanvas()
-          if (c2) return c2
-        }
-        if (sig.canvas) return sig.canvas
-        if (sig._canvas) return sig._canvas
-        const container = typeof sig.getContainer === 'function' ? sig.getContainer() : sig
-        if (container && container.querySelector) {
-          const found = container.querySelector('canvas')
-          if (found) return found as HTMLCanvasElement
-        }
-      } catch (err) {
-        console.error('[FirmarAlbaran] getCanvasFromSig error:', err)
-      }
-      return null
-    }
-
     try {
-      const canvasEl = getCanvasFromSig(sigCanvas.current)
-      if (!canvasEl) {
-        console.error('[FirmarAlbaran] No se pudo resolver canvas. sigCanvas.current =', sigCanvas.current)
-        throw new Error('El canvas de firma no está correctamente inicializado. Intenta borrar y firmar de nuevo.')
+      const componentInstance = sigCanvas.current as any
+      
+      let canvasElement: HTMLCanvasElement | null = null
+      
+      // 1. Intentar desde _sigPad._canvas
+      if (componentInstance._sigPad && componentInstance._sigPad._canvas) {
+        canvasElement = componentInstance._sigPad._canvas
+        console.log('[FirmarAlbaran] Canvas desde _sigPad._canvas')
+      }
+      
+      // 2. Intentar desde _canvas directo
+      if (!canvasElement && componentInstance._canvas) {
+        canvasElement = componentInstance._canvas
+        console.log('[FirmarAlbaran] Canvas desde _canvas')
+      }
+      
+      // 3. Buscar en DOM
+      if (!canvasElement) {
+        const canvasInDom = document.querySelector('.sigCanvas') as HTMLCanvasElement
+        if (canvasInDom) {
+          canvasElement = canvasInDom
+          console.log('[FirmarAlbaran] Canvas desde DOM')
+        }
       }
 
-      const firma = canvasEl.toDataURL('image/png')
+      if (!canvasElement) {
+        console.error('[FirmarAlbaran] No se encontró canvas:', {
+          hasSigPad: !!componentInstance._sigPad,
+          hasCanvas: !!componentInstance._canvas,
+          instance: componentInstance
+        })
+        throw new Error('No se pudo acceder al canvas. Recarga la página e intenta de nuevo.')
+      }
+
+      const firma = canvasElement.toDataURL('image/png')
       await updateAlbaranFirma(albaranId, { nombre, dni, firma, observaciones })
       setFirmado(true)
     } catch (e: any) {
-      console.error('[Firma] Error (detallado):', e)
+      console.error('[Firma] Error:', e)
       alert(`Error al firmar: ${e.message || 'Por favor, inténtalo de nuevo.'}`)
     } finally {
       setIsSaving(false)

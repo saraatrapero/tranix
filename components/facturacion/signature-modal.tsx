@@ -42,49 +42,46 @@ export function SignatureModal({
 
     setIsSaving(true)
 
-    // Helper: intenta obtener un canvas desde la instancia de SignatureCanvas con varios fallbacks
-    const getCanvasFromSig = (sig: any): HTMLCanvasElement | null => {
-      if (!sig) return null
-      try {
-        // 1) getTrimmedCanvas()
-        if (typeof sig.getTrimmedCanvas === "function") {
-          const c = sig.getTrimmedCanvas()
-          if (c) return c
-        }
-
-        // 2) getCanvas()
-        if (typeof sig.getCanvas === "function") {
-          const c2 = sig.getCanvas()
-          if (c2) return c2
-        }
-
-        // 3) propiedad directa .canvas o ._canvas
-        if (sig.canvas) return sig.canvas
-        if (sig._canvas) return sig._canvas
-
-        // 4) intentar buscar <canvas> dentro del contenedor
-        // sig puede ser el nodo contenedor o tener método getContainer
-        const container = typeof sig.getContainer === 'function' ? sig.getContainer() : sig
-        if (container && container.querySelector) {
-          const found = container.querySelector('canvas')
-          if (found) return found as HTMLCanvasElement
-        }
-      } catch (e) {
-        console.error('[SignatureModal] getCanvasFromSig error:', e)
-      }
-      return null
-    }
-
     try {
-      const canvasEl = getCanvasFromSig(sigCanvas.current)
-
-      if (!canvasEl) {
-        console.error('[SignatureModal] No se pudo resolver canvas. sigCanvas.current =', sigCanvas.current)
-        throw new Error('El canvas de firma no está correctamente inicializado. Intenta borrar y firmar de nuevo.')
+      // Estrategia: acceder directamente al canvas interno a través de _sigPad
+      const componentInstance = sigCanvas.current as any
+      
+      // El componente SignatureCanvas usa _sigPad internamente que contiene el canvas
+      let canvasElement: HTMLCanvasElement | null = null
+      
+      // 1. Intentar obtener desde _sigPad (instancia interna de signature_pad)
+      if (componentInstance._sigPad && componentInstance._sigPad._canvas) {
+        canvasElement = componentInstance._sigPad._canvas
+        console.log('[SignatureModal] Canvas obtenido desde _sigPad._canvas')
+      }
+      
+      // 2. Intentar obtener desde _canvas directo
+      if (!canvasElement && componentInstance._canvas) {
+        canvasElement = componentInstance._canvas
+        console.log('[SignatureModal] Canvas obtenido desde _canvas')
+      }
+      
+      // 3. Buscar el elemento <canvas> en el DOM usando la clase
+      if (!canvasElement) {
+        const canvasInDom = document.querySelector('.sigCanvas') as HTMLCanvasElement
+        if (canvasInDom) {
+          canvasElement = canvasInDom
+          console.log('[SignatureModal] Canvas obtenido desde DOM querySelector')
+        }
       }
 
-      // Convertir a imagen
-      const signatureImageBase64 = canvasEl.toDataURL('image/png')
+      if (!canvasElement) {
+        console.error('[SignatureModal] No se pudo encontrar canvas. Estructura:', {
+          hasSigPad: !!componentInstance._sigPad,
+          hasCanvas: !!componentInstance._canvas,
+          sigPad: componentInstance._sigPad,
+          instance: componentInstance
+        })
+        throw new Error('No se pudo acceder al canvas de firma. Por favor, recarga la página e intenta de nuevo.')
+      }
+
+      // Convertir canvas a imagen
+      const signatureImageBase64 = canvasElement.toDataURL('image/png')
 
       await updateAlbaranFirma(albaranId, {
         nombre,
@@ -96,7 +93,7 @@ export function SignatureModal({
       alert(`Albarán firmado con éxito por ${nombre}.`)
       onSignatureSave()
     } catch (error: any) {
-      console.error('[v0] Error al guardar firma (detallado):', error)
+      console.error('[v0] Error al guardar firma:', error)
       alert(error.message || 'Error al guardar la firma. Por favor, inténtalo de nuevo.')
     } finally {
       setIsSaving(false)
