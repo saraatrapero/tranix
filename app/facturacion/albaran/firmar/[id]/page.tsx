@@ -14,7 +14,7 @@ export default function FirmarAlbaranPage() {
   const params = useParams<{ id: string }>()
   const router = useRouter()
   const albaranId = params.id
-  const sigCanvas = useRef<any>(null)
+  const sigCanvas = useRef<SignatureCanvas>(null)
   const [nombre, setNombre] = useState("")
   const [dni, setDni] = useState("")
   const [observaciones, setObservaciones] = useState("")
@@ -34,12 +34,19 @@ export default function FirmarAlbaranPage() {
     }
     setIsSaving(true)
     try {
-      // Verificar que getTrimmedCanvas está disponible
-      if (typeof sigCanvas.current.getTrimmedCanvas !== 'function') {
-        throw new Error("El canvas de firma no está correctamente inicializado")
+      // Verificar que el canvas está montado y disponible
+      if (!sigCanvas.current) {
+        throw new Error("El componente de firma no está montado")
       }
 
-      const canvas = sigCanvas.current.getTrimmedCanvas()
+      // Verificar que getTrimmedCanvas existe y es una función
+      const canvasInstance = sigCanvas.current as any
+      if (!canvasInstance.getTrimmedCanvas || typeof canvasInstance.getTrimmedCanvas !== 'function') {
+        console.error("[FirmarAlbaran] getTrimmedCanvas no disponible:", canvasInstance)
+        throw new Error("El canvas de firma no está correctamente inicializado. Intenta borrar y firmar de nuevo.")
+      }
+
+      const canvas = canvasInstance.getTrimmedCanvas()
       if (!canvas) {
         throw new Error("No se pudo obtener el canvas de firma")
       }

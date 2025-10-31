@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-import { Dialog, DialogContent } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Eraser, Check } from "lucide-react"
 import { updateAlbaranFirma } from "@/app/actions/albaranes-actions"
 
@@ -25,7 +25,7 @@ export function SignatureModal({
   const [dni, setDni] = useState("")
   const [observaciones, setObservaciones] = useState("")
   const [isSaving, setIsSaving] = useState(false)
-  const sigCanvas = useRef<any>(null)
+  const sigCanvas = useRef<SignatureCanvas>(null)
 
   const clearSignature = () => sigCanvas.current?.clear()
 
@@ -43,12 +43,19 @@ export function SignatureModal({
     setIsSaving(true)
 
     try {
-      // Verificar que getTrimmedCanvas está disponible
-      if (typeof sigCanvas.current.getTrimmedCanvas !== 'function') {
-        throw new Error("El canvas de firma no está correctamente inicializado")
+      // Verificar que el canvas está montado y disponible
+      if (!sigCanvas.current) {
+        throw new Error("El componente de firma no está montado")
       }
 
-      const canvas = sigCanvas.current.getTrimmedCanvas()
+      // Verificar que getTrimmedCanvas existe y es una función
+      const canvasInstance = sigCanvas.current as any
+      if (!canvasInstance.getTrimmedCanvas || typeof canvasInstance.getTrimmedCanvas !== 'function') {
+        console.error("[SignatureModal] getTrimmedCanvas no disponible:", canvasInstance)
+        throw new Error("El canvas de firma no está correctamente inicializado. Intenta borrar y firmar de nuevo.")
+      }
+
+      const canvas = canvasInstance.getTrimmedCanvas()
       if (!canvas) {
         throw new Error("No se pudo obtener el canvas de firma")
       }
@@ -64,9 +71,9 @@ export function SignatureModal({
 
       alert(`Albarán firmado con éxito por ${nombre}.`)
       onSignatureSave()
-    } catch (error) {
+    } catch (error: any) {
       console.error("[v0] Error al guardar firma:", error)
-      alert("Error al guardar la firma. Por favor, inténtalo de nuevo.")
+      alert(error.message || "Error al guardar la firma. Por favor, inténtalo de nuevo.")
     } finally {
       setIsSaving(false)
     }
@@ -75,6 +82,7 @@ export function SignatureModal({
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-[480px] p-0">
+        <DialogTitle className="sr-only">Firmar Albarán</DialogTitle>
         <Card className="border-none shadow-none">
           <CardHeader>
             <CardTitle className="text-2xl">Firmar Albarán</CardTitle>
