@@ -472,6 +472,7 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
 
   y -= 20
 
+  // Bajar más el recuadro del total
   page.drawRectangle({
     x: width - margin - 180,
     y: y - 5,
@@ -495,6 +496,8 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
     font: fontBold,
     color: rgb(1, 1, 1), // Texto blanco sobre fondo gris oscuro
   })
+
+  y -= 35 // Más espacio después del total
 
   // OBSERVACIONES
   if (albaran.observaciones) {
@@ -525,15 +528,16 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
     page.drawText("Firma del cliente:", {
       x: margin,
       y,
-      size: 9,
+      size: 10,
       font: fontBold,
     })
 
+    // Recuadro de la firma
     page.drawRectangle({
       x: margin,
-      y: y - 70,
+      y: y - 95,
       width: 200,
-      height: 60,
+      height: 85,
       borderColor: lightGray,
       borderWidth: 1,
     })
@@ -541,18 +545,46 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
     try {
       if (albaran.firma_cliente) {
         const parsed = JSON.parse(albaran.firma_cliente)
+        
+        // Dibujar la firma
         if (parsed?.firma?.startsWith("data:image/")) {
           const bin = Buffer.from(parsed.firma.split(",")[1], "base64")
           let img
           if (parsed.firma.includes("image/png")) img = await pdfDoc.embedPng(bin)
           else img = await pdfDoc.embedJpg(bin)
-          const dims = img.scale(0.3)
+          const dims = img.scale(0.25)
           page.drawImage(img, { x: margin + 10, y: y - 65, width: dims.width, height: dims.height })
+        }
+        
+        // Datos del firmante debajo de la firma
+        let yFirmante = y - 78
+        
+        if (parsed?.nombre) {
+          page.drawText(`Nombre: ${parsed.nombre}`, {
+            x: margin + 10,
+            y: yFirmante,
+            size: 8,
+            font: font,
+            color: grayColor,
+          })
+          yFirmante -= 10
+        }
+        
+        if (parsed?.dni) {
+          page.drawText(`DNI: ${parsed.dni}`, {
+            x: margin + 10,
+            y: yFirmante,
+            size: 8,
+            font: font,
+            color: grayColor,
+          })
         }
       }
     } catch (e) {
       console.error("[PDF] Error al cargar firma:", e)
     }
+    
+    y -= 100
   }
 
   // Footer
