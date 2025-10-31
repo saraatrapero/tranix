@@ -119,7 +119,7 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
     color: primaryColor,
   })
 
-  // Logo de empresa (si existe) - MUCHO MÁS GRANDE (300px)
+  // Logo de empresa (si existe) - Tamaño ajustado (100px)
   if (configEmpresa?.logo_url) {
     try {
       let logoImage
@@ -136,20 +136,32 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
       }
 
       if (logoImage) {
-        // Logo 3 veces más grande (300px en lugar de 100px)
-        const logoScale = 300 / Math.max(logoImage.width, logoImage.height)
+        // Logo ajustado para caber en el rectángulo (100px)
+        const logoScale = 100 / Math.max(logoImage.width, logoImage.height)
         const logoDims = logoImage.scale(logoScale)
         
-        // Posición esquinada (top-left con pequeño margen)
+        // Posición dentro del header gris
         page.drawImage(logoImage, {
-          x: 15,
-          y: height - 15 - logoDims.height,
+          x: 20,
+          y: height - 30 - logoDims.height,
           width: logoDims.width,
           height: logoDims.height,
         })
         
-        // Datos de empresa DEBAJO del logo
-        let yDatos = height - 20 - logoDims.height - 15
+        // Datos de empresa AL LADO del logo (a la derecha)
+        let yDatos = height - 35
+        let xDatos = 25 + logoDims.width + 15 // Logo + margen
+        
+        if (configEmpresa?.nombre_empresa) {
+          page.drawText(configEmpresa.nombre_empresa, {
+            x: xDatos,
+            y: yDatos,
+            size: 14,
+            font: fontBold,
+            color: darkGray,
+          })
+          yDatos -= 16
+        }
         
         if (configEmpresa?.nif || configEmpresa?.telefono || configEmpresa?.email) {
           page.drawText([
@@ -157,7 +169,7 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
             configEmpresa?.telefono || '',
             configEmpresa?.email || ''
           ].filter(Boolean).join(' • '), {
-            x: 20,
+            x: xDatos,
             y: yDatos,
             size: 9,
             font: font,
@@ -168,7 +180,7 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
         
         if (configEmpresa?.direccion) {
           page.drawText(configEmpresa.direccion, {
-            x: 20,
+            x: xDatos,
             y: yDatos,
             size: 9,
             font: font,
@@ -465,8 +477,7 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
 
   y -= 20
 
-  // Bajar el total 3 filas más (total: 35 + 45 = 80px)
-  y -= 45
+  // Subir el total 1.5 veces más (eliminamos el desplazamiento extra)
 
   page.drawRectangle({
     x: width - margin - 180,
