@@ -2,6 +2,7 @@
 
 import { createAdminClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
+import bcrypt from "bcryptjs"
 
 export async function getAdminUsuarios() {
   const supabase = createAdminClient()
@@ -294,8 +295,7 @@ export async function updateUsuarioPassword(userId: string, newPassword: string)
   }
 
   try {
-    // Importar bcrypt
-    const bcrypt = require("bcryptjs")
+    // Hashear contraseña con bcrypt
     const passwordHash = await bcrypt.hash(newPassword, 10)
 
     const { error } = await supabase
