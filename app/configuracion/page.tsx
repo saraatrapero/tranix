@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DepartamentoCombobox } from "@/components/configuracion/departamento-combobox"
 import { ConfiguracionGeneral } from "@/components/configuracion/configuracion-general"
-import { getDepartamentos, updateDepartamento, deleteDepartamento } from "@/app/actions/configuracion-actions"
+import { getDepartamentos, updateDepartamento, deleteDepartamento, getCategorias, createCategoria, updateCategoria, deleteCategoria, getTiposTransporte, createTipoTransporte, updateTipoTransporte, deleteTipoTransporte, getEstadosPedido, createEstadoPedido, updateEstadoPedido, deleteEstadoPedido, getTiposAlbaran, createTipoAlbaran, updateTipoAlbaran, deleteTipoAlbaran } from "@/app/actions/configuracion-actions"
 import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -211,20 +211,40 @@ function ConfigSection({
 
 export default function ConfiguracionPage() {
   const [departamentos, setDepartamentos] = useState<Array<any>>([])
-  const [categorias, setCategorias] = useState<ConfigItem[]>(initialCategorias)
-  const [transportes, setTransportes] = useState<ConfigItem[]>(initialTransportes)
-  const [estadosPedido, setEstadosPedido] = useState<ConfigItem[]>(initialEstadosPedido)
-  const [tiposAlbaran, setTiposAlbaran] = useState<ConfigItem[]>(initialTiposAlbaran)
+  const [categorias, setCategorias] = useState<ConfigItem[]>([])
+  const [transportes, setTransportes] = useState<ConfigItem[]>([])
+  const [estadosPedido, setEstadosPedido] = useState<ConfigItem[]>([])
+  const [tiposAlbaran, setTiposAlbaran] = useState<ConfigItem[]>([])
   
   const [editDeptId, setEditDeptId] = useState<string | null>(null)
   const [editDeptNombre, setEditDeptNombre] = useState("")
   const [editDeptActivo, setEditDeptActivo] = useState(true)
 
   useEffect(() => {
-    getDepartamentos().then((res) => {
-      if (res.success) setDepartamentos(res.data)
-    })
+    cargarDatos()
   }, [])
+
+  const cargarDatos = async () => {
+    // Cargar departamentos
+    const deptRes = await getDepartamentos()
+    if (deptRes.success) setDepartamentos(deptRes.data)
+
+    // Cargar categorías
+    const catRes = await getCategorias()
+    if (catRes.success) setCategorias(catRes.data)
+
+    // Cargar transportes
+    const transRes = await getTiposTransporte()
+    if (transRes.success) setTransportes(transRes.data)
+
+    // Cargar estados
+    const estadosRes = await getEstadosPedido()
+    if (estadosRes.success) setEstadosPedido(estadosRes.data)
+
+    // Cargar tipos de albarán
+    const tiposRes = await getTiposAlbaran()
+    if (tiposRes.success) setTiposAlbaran(tiposRes.data)
+  }
 
   const handleEditDept = (d: any) => {
     setEditDeptId(d.id)
@@ -253,59 +273,163 @@ export default function ConfiguracionPage() {
   }
 
   // Handlers para Categorías
-  const handleAddCategoria = (nombre: string, valor: string) => {
-    setCategorias([...categorias, { id: Date.now().toString(), nombre, valor, activo: true }])
+  const handleAddCategoria = async (nombre: string, valor: string) => {
+    const res = await createCategoria(nombre, valor)
+    if (res.success) {
+      setCategorias([...categorias, res.data])
+      toast.success("Categoría creada")
+    } else {
+      toast.error(res.error || "Error al crear categoría")
+    }
   }
-  const handleEditCategoria = (id: string, nombre: string, valor: string) => {
-    setCategorias(categorias.map(c => c.id === id ? { ...c, nombre, valor } : c))
+  const handleEditCategoria = async (id: string, nombre: string, valor: string) => {
+    const categoria = categorias.find(c => c.id === id)
+    const res = await updateCategoria(id, nombre, valor, categoria?.activo ?? true)
+    if (res.success) {
+      setCategorias(categorias.map(c => c.id === id ? res.data : c))
+      toast.success("Categoría actualizada")
+    } else {
+      toast.error(res.error || "Error al actualizar categoría")
+    }
   }
-  const handleDeleteCategoria = (id: string) => {
-    setCategorias(categorias.filter(c => c.id !== id))
+  const handleDeleteCategoria = async (id: string) => {
+    const res = await deleteCategoria(id)
+    if (res.success) {
+      setCategorias(categorias.filter(c => c.id !== id))
+      toast.success("Categoría eliminada")
+    } else {
+      toast.error(res.error || "Error al eliminar categoría")
+    }
   }
-  const handleToggleCategoria = (id: string, activo: boolean) => {
-    setCategorias(categorias.map(c => c.id === id ? { ...c, activo } : c))
+  const handleToggleCategoria = async (id: string, activo: boolean) => {
+    const categoria = categorias.find(c => c.id === id)
+    if (!categoria) return
+    const res = await updateCategoria(id, categoria.nombre, categoria.valor, activo)
+    if (res.success) {
+      setCategorias(categorias.map(c => c.id === id ? { ...c, activo } : c))
+    } else {
+      toast.error(res.error || "Error al actualizar categoría")
+    }
   }
 
   // Handlers para Transportes
-  const handleAddTransporte = (nombre: string, valor: string) => {
-    setTransportes([...transportes, { id: Date.now().toString(), nombre, valor, activo: true }])
+  const handleAddTransporte = async (nombre: string, valor: string) => {
+    const res = await createTipoTransporte(nombre, valor)
+    if (res.success) {
+      setTransportes([...transportes, res.data])
+      toast.success("Transporte creado")
+    } else {
+      toast.error(res.error || "Error al crear transporte")
+    }
   }
-  const handleEditTransporte = (id: string, nombre: string, valor: string) => {
-    setTransportes(transportes.map(t => t.id === id ? { ...t, nombre, valor } : t))
+  const handleEditTransporte = async (id: string, nombre: string, valor: string) => {
+    const transporte = transportes.find(t => t.id === id)
+    const res = await updateTipoTransporte(id, nombre, valor, transporte?.activo ?? true)
+    if (res.success) {
+      setTransportes(transportes.map(t => t.id === id ? res.data : t))
+      toast.success("Transporte actualizado")
+    } else {
+      toast.error(res.error || "Error al actualizar transporte")
+    }
   }
-  const handleDeleteTransporte = (id: string) => {
-    setTransportes(transportes.filter(t => t.id !== id))
+  const handleDeleteTransporte = async (id: string) => {
+    const res = await deleteTipoTransporte(id)
+    if (res.success) {
+      setTransportes(transportes.filter(t => t.id !== id))
+      toast.success("Transporte eliminado")
+    } else {
+      toast.error(res.error || "Error al eliminar transporte")
+    }
   }
-  const handleToggleTransporte = (id: string, activo: boolean) => {
-    setTransportes(transportes.map(t => t.id === id ? { ...t, activo } : t))
+  const handleToggleTransporte = async (id: string, activo: boolean) => {
+    const transporte = transportes.find(t => t.id === id)
+    if (!transporte) return
+    const res = await updateTipoTransporte(id, transporte.nombre, transporte.valor, activo)
+    if (res.success) {
+      setTransportes(transportes.map(t => t.id === id ? { ...t, activo } : t))
+    } else {
+      toast.error(res.error || "Error al actualizar transporte")
+    }
   }
 
   // Handlers para Estados de Pedido
-  const handleAddEstadoPedido = (nombre: string, valor: string) => {
-    setEstadosPedido([...estadosPedido, { id: Date.now().toString(), nombre, valor, activo: true }])
+  const handleAddEstadoPedido = async (nombre: string, valor: string) => {
+    const res = await createEstadoPedido(nombre, valor)
+    if (res.success) {
+      setEstadosPedido([...estadosPedido, res.data])
+      toast.success("Estado creado")
+    } else {
+      toast.error(res.error || "Error al crear estado")
+    }
   }
-  const handleEditEstadoPedido = (id: string, nombre: string, valor: string) => {
-    setEstadosPedido(estadosPedido.map(e => e.id === id ? { ...e, nombre, valor } : e))
+  const handleEditEstadoPedido = async (id: string, nombre: string, valor: string) => {
+    const estado = estadosPedido.find(e => e.id === id)
+    const res = await updateEstadoPedido(id, nombre, valor, estado?.activo ?? true)
+    if (res.success) {
+      setEstadosPedido(estadosPedido.map(e => e.id === id ? res.data : e))
+      toast.success("Estado actualizado")
+    } else {
+      toast.error(res.error || "Error al actualizar estado")
+    }
   }
-  const handleDeleteEstadoPedido = (id: string) => {
-    setEstadosPedido(estadosPedido.filter(e => e.id !== id))
+  const handleDeleteEstadoPedido = async (id: string) => {
+    const res = await deleteEstadoPedido(id)
+    if (res.success) {
+      setEstadosPedido(estadosPedido.filter(e => e.id !== id))
+      toast.success("Estado eliminado")
+    } else {
+      toast.error(res.error || "Error al eliminar estado")
+    }
   }
-  const handleToggleEstadoPedido = (id: string, activo: boolean) => {
-    setEstadosPedido(estadosPedido.map(e => e.id === id ? { ...e, activo } : e))
+  const handleToggleEstadoPedido = async (id: string, activo: boolean) => {
+    const estado = estadosPedido.find(e => e.id === id)
+    if (!estado) return
+    const res = await updateEstadoPedido(id, estado.nombre, estado.valor, activo)
+    if (res.success) {
+      setEstadosPedido(estadosPedido.map(e => e.id === id ? { ...e, activo } : e))
+    } else {
+      toast.error(res.error || "Error al actualizar estado")
+    }
   }
 
   // Handlers para Tipos de Albarán
-  const handleAddTipoAlbaran = (nombre: string, valor: string) => {
-    setTiposAlbaran([...tiposAlbaran, { id: Date.now().toString(), nombre, valor, activo: true }])
+  const handleAddTipoAlbaran = async (nombre: string, valor: string) => {
+    const res = await createTipoAlbaran(nombre, valor)
+    if (res.success) {
+      setTiposAlbaran([...tiposAlbaran, res.data])
+      toast.success("Tipo de albarán creado")
+    } else {
+      toast.error(res.error || "Error al crear tipo de albarán")
+    }
   }
-  const handleEditTipoAlbaran = (id: string, nombre: string, valor: string) => {
-    setTiposAlbaran(tiposAlbaran.map(t => t.id === id ? { ...t, nombre, valor } : t))
+  const handleEditTipoAlbaran = async (id: string, nombre: string, valor: string) => {
+    const tipo = tiposAlbaran.find(t => t.id === id)
+    const res = await updateTipoAlbaran(id, nombre, valor, tipo?.activo ?? true)
+    if (res.success) {
+      setTiposAlbaran(tiposAlbaran.map(t => t.id === id ? res.data : t))
+      toast.success("Tipo de albarán actualizado")
+    } else {
+      toast.error(res.error || "Error al actualizar tipo de albarán")
+    }
   }
-  const handleDeleteTipoAlbaran = (id: string) => {
-    setTiposAlbaran(tiposAlbaran.filter(t => t.id !== id))
+  const handleDeleteTipoAlbaran = async (id: string) => {
+    const res = await deleteTipoAlbaran(id)
+    if (res.success) {
+      setTiposAlbaran(tiposAlbaran.filter(t => t.id !== id))
+      toast.success("Tipo de albarán eliminado")
+    } else {
+      toast.error(res.error || "Error al eliminar tipo de albarán")
+    }
   }
-  const handleToggleTipoAlbaran = (id: string, activo: boolean) => {
-    setTiposAlbaran(tiposAlbaran.map(t => t.id === id ? { ...t, activo } : t))
+  const handleToggleTipoAlbaran = async (id: string, activo: boolean) => {
+    const tipo = tiposAlbaran.find(t => t.id === id)
+    if (!tipo) return
+    const res = await updateTipoAlbaran(id, tipo.nombre, tipo.valor, activo)
+    if (res.success) {
+      setTiposAlbaran(tiposAlbaran.map(t => t.id === id ? { ...t, activo } : t))
+    } else {
+      toast.error(res.error || "Error al actualizar tipo de albarán")
+    }
   }
 
   return (
