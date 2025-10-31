@@ -33,6 +33,7 @@ export async function loginSimple(email: string, password: string): Promise<Logi
           email: "admin@empresa.com",
           nombre: "Admin",
           apellidos: "Sistema",
+          full_name: "Admin Sistema",
           perfil: "admin",
           role: "admin",
           modulos_permitidos: ["todos"],
@@ -83,6 +84,7 @@ export async function loginSimple(email: string, password: string): Promise<Logi
       email: profile.email,
       nombre: profile.nombre || profile.full_name?.split(" ")[0] || "Usuario",
       apellidos: profile.apellidos || profile.full_name?.split(" ").slice(1).join(" ") || "",
+      full_name: profile.full_name || `${profile.nombre || ''} ${profile.apellidos || ''}`.trim(),
       perfil: profile.perfil || "admin",
       role: profile.role || "user",
       modulos_permitidos: profile.modulos_permitidos || [],
@@ -121,6 +123,7 @@ export async function getCurrentUserSimple() {
           email: "admin@empresa.com",
           nombre: "Admin",
           apellidos: "Sistema",
+          full_name: "Admin Sistema",
           perfil: "admin",
           role: "admin",
           modulos_permitidos: ["todos"],
@@ -132,6 +135,12 @@ export async function getCurrentUserSimple() {
     }
 
     const userData = JSON.parse(sessionCookie.value)
+    
+    // Asegurar que full_name esté presente para compatibilidad con componentes antiguos
+    if (!userData.full_name && userData.nombre) {
+      userData.full_name = `${userData.nombre} ${userData.apellidos || ''}`.trim()
+    }
+    
     return { success: true, data: userData }
   } catch (error) {
     console.error("[Auth] Error obteniendo usuario:", error)
