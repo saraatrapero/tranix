@@ -21,6 +21,8 @@ import {
 import { Button } from "@/components/ui/button"
 import { useState, useEffect } from "react"
 import { getCurrentUser, signOut } from "@/app/actions/auth-actions"
+import { getConfiguracionEmpresa } from "@/app/actions/configuracion-empresa-actions"
+import Image from "next/image"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -57,10 +59,25 @@ export function Sidebar() {
   const router = useRouter()
   const [user, setUser] = useState<any>(null)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
+  const [logoUrl, setLogoUrl] = useState<string | null>(null)
+  const [empresaNombre, setEmpresaNombre] = useState<string>("Tranix")
 
   useEffect(() => {
     loadUser()
+    loadEmpresaConfig()
   }, [])
+
+  const loadEmpresaConfig = async () => {
+    const result = await getConfiguracionEmpresa()
+    if (result.success && result.data) {
+      if (result.data.logo_url) {
+        setLogoUrl(result.data.logo_url)
+      }
+      if (result.data.nombre_empresa) {
+        setEmpresaNombre(result.data.nombre_empresa)
+      }
+    }
+  }
 
   const loadUser = async () => {
     const result = await getCurrentUser()
@@ -104,8 +121,22 @@ export function Sidebar() {
   return (
     <aside className="w-64 flex-shrink-0 border-r bg-background flex flex-col">
       <div className="p-4 border-b">
-        <h2 className="text-xl font-bold">Tranix</h2>
-        <p className="text-xs text-muted-foreground">Gestión de Alquileres</p>
+        <div className="flex items-center gap-3">
+          {logoUrl ? (
+            <div className="relative w-10 h-10 flex-shrink-0">
+              <Image
+                src={logoUrl}
+                alt={empresaNombre}
+                fill
+                className="object-contain"
+              />
+            </div>
+          ) : null}
+          <div className="flex-1 min-w-0">
+            <h2 className="text-xl font-bold truncate">{empresaNombre}</h2>
+            <p className="text-xs text-muted-foreground">Gestión de Alquileres</p>
+          </div>
+        </div>
       </div>
       <nav className="flex-1 px-2 py-4 space-y-1 overflow-y-auto">
         {filteredNavigation.map((item) => (
