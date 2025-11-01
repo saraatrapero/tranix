@@ -19,6 +19,8 @@ export async function middleware(request: NextRequest) {
     '/login-simple',
     '/api/login',
     '/api/setup-admin',
+    '/api/init-admin', // Inicializar admin
+    '/api/generate-hash', // Generar hash bcrypt
     '/api/albaranes', // Para firmas de albaranes
     '/facturacion/albaran/firmar', // Firma pública
   ]
