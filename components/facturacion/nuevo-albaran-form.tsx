@@ -317,7 +317,7 @@ export function NuevoAlbaranForm() {
                 <SelectContent>
                   {conductores.map((conductor) => (
                     <SelectItem key={conductor.id} value={conductor.id}>
-                      {conductor.nombre} {conductor.apellido}
+                      {conductor.nombre} {conductor.apellidos}
                     </SelectItem>
                   ))}
                 </SelectContent>

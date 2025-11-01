@@ -171,8 +171,8 @@ export async function getUsuariosByPerfil(perfil: string) {
       return {
         success: true,
         data: [
-          { id: "conductor1", nombre: "Carlos", apellido: "Ruiz", email: "carlos.ruiz@empresa.com" },
-          { id: "conductor2", nombre: "Ana", apellido: "López", email: "ana.lopez@empresa.com" },
+          { id: "conductor1", nombre: "Carlos", apellidos: "Ruiz", email: "carlos.ruiz@empresa.com" },
+          { id: "conductor2", nombre: "Ana", apellidos: "López", email: "ana.lopez@empresa.com" },
         ],
       }
     }
@@ -182,7 +182,7 @@ export async function getUsuariosByPerfil(perfil: string) {
   try {
     const { data, error } = await supabase
       .from("usuarios")
-      .select("id, nombre, apellido, email")
+      .select("id, nombre, apellidos, email")
       .eq("rol", perfil)
       .order("nombre", { ascending: true })
 
@@ -201,8 +201,8 @@ export async function getUsuariosByPerfil(perfil: string) {
       return {
         success: true,
         data: [
-          { id: "conductor1", nombre: "Carlos", apellido: "Ruiz", email: "carlos.ruiz@empresa.com" },
-          { id: "conductor2", nombre: "Ana", apellido: "López", email: "ana.lopez@empresa.com" },
+          { id: "conductor1", nombre: "Carlos", apellidos: "Ruiz", email: "carlos.ruiz@empresa.com" },
+          { id: "conductor2", nombre: "Ana", apellidos: "López", email: "ana.lopez@empresa.com" },
         ],
       }
     }
