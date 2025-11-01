@@ -22,7 +22,8 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useState, useEffect } from "react"
-import { getCurrentUser, signOut } from "@/app/actions/auth-actions"
+import { getUsuarioActual } from "@/lib/auth-helpers"
+import { logoutAction } from "@/app/actions/auth-sistema-actions"
 import { getConfiguracionEmpresa } from "@/app/actions/configuracion-empresa-actions"
 import Image from "next/image"
 import {
@@ -83,43 +84,31 @@ export function Sidebar() {
   }
 
   const loadUser = async () => {
-    const result = await getCurrentUser()
-    console.log("[Sidebar] getCurrentUser result:", result)
-    if (result.success && result.data) {
-      console.log("[Sidebar] Usuario cargado:", { 
-        email: result.data.email, 
-        role: result.data.role,
-        full_name: result.data.full_name 
-      })
-      setUser(result.data)
+    const usuario = await getUsuarioActual()
+    if (usuario) {
+      console.log("[Sidebar] Usuario cargado:", usuario)
+      setUser(usuario)
     } else {
-      console.log("[Sidebar] No se pudo cargar usuario:", result.error)
+      console.log("[Sidebar] No hay usuario autenticado")
     }
   }
 
   const handleSignOut = async () => {
     setIsLoggingOut(true)
-    const result = await signOut()
-    if (result.success) {
-      router.push("/login")
-      router.refresh()
-    }
-    setIsLoggingOut(false)
+    await logoutAction()
   }
 
   // Filtrar navegación según rol
   const filteredNavigation = navigation.filter((item) => {
     if (item.adminOnly) {
-      const hasAccess = user?.role === "admin"
+      const hasAccess = user?.roles?.includes("admin")
       console.log(`[Sidebar] Checking admin access for "${item.name}":`, { 
-        userRole: user?.role, 
+        userRoles: user?.roles, 
         hasAccess,
         itemAdminOnly: item.adminOnly 
       })
       return hasAccess
     }
-    return true
-  })
 
   return (
     <aside 
@@ -189,10 +178,10 @@ export function Sidebar() {
                     isExpanded ? "opacity-100" : "opacity-0 w-0"
                   )}>
                     <p className="text-sm font-medium truncate">
-                      {user.full_name || user.email}
+                      {user.nombre} {user.apellidos}
                     </p>
                     <p className="text-xs text-muted-foreground capitalize">
-                      {user.role || "Usuario"}
+                      {user.roles?.join(", ") || "Usuario"}
                     </p>
                   </div>
                 </div>
@@ -201,7 +190,7 @@ export function Sidebar() {
             <DropdownMenuContent align="end" className="w-56">
               <DropdownMenuLabel>
                 <div>
-                  <p className="font-medium">{user.full_name || "Usuario"}</p>
+                  <p className="font-medium">{user.nombre} {user.apellidos}</p>
                   <p className="text-xs text-muted-foreground font-normal">{user.email}</p>
                 </div>
               </DropdownMenuLabel>
