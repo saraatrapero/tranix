@@ -1,12 +1,24 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Sidebar } from "@/components/sidebar"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,24 +29,40 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { Search, Users, UserPlus, Shield, Trash2, Edit } from "lucide-react"
-import { getAdminUsuarios, updateUsuarioRole, deleteAdminUsuario } from "@/app/actions/admin-usuarios-actions"
+import { Search, UserPlus, Shield, Trash2, Edit, MoreVertical, UserX, UserCheck } from "lucide-react"
+import { 
+  getUsuariosSistema, 
+  eliminarUsuarioSistema,
+  actualizarUsuarioSistema 
+} from "@/app/actions/usuarios-sistema-actions"
 import { useRouter } from "next/navigation"
 import { toast } from "@/hooks/use-toast"
-import { DepartamentoCombobox } from "@/components/configuracion/departamento-combobox"
+
+interface Usuario {
+  id: string
+  username: string
+  email: string
+  nombre: string
+  apellidos: string
+  telefono?: string
+  activo: boolean
+  roles: string[]
+  created_at: string
+  ultimo_acceso?: string
+}
 
 export default function AdminUsuariosPage() {
   const router = useRouter()
-  const [usuarios, setUsuarios] = useState<any[]>([])
+  const [usuarios, setUsuarios] = useState<Usuario[]>([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState("")
   const [deleteUserId, setDeleteUserId] = useState<string | null>(null)
 
   const cargarUsuarios = async () => {
     setLoading(true)
-    const result = await getAdminUsuarios()
-    if (result.success) {
-      console.log("[v0] Admin usuarios cargados:", result.data.length)
+    const result = await getUsuariosSistema()
+    if (result.success && result.data) {
+      console.log("[AdminUsuarios] Usuarios cargados:", result.data.length)
       setUsuarios(result.data)
     } else {
       toast({
@@ -50,27 +78,21 @@ export default function AdminUsuariosPage() {
     cargarUsuarios()
   }, [])
 
-  useEffect(() => {
-    const handleFocus = () => {
-      console.log("[v0] Page focused, refreshing usuarios")
-      cargarUsuarios()
-    }
-    window.addEventListener("focus", handleFocus)
-    return () => window.removeEventListener("focus", handleFocus)
-  }, [])
+  const handleToggleActivo = async (usuario: Usuario) => {
+    const result = await actualizarUsuarioSistema(usuario.id, {
+      activo: !usuario.activo
+    })
 
-  const handleRoleChange = async (userId: string, newRole: string) => {
-    const result = await updateUsuarioRole(userId, newRole)
     if (result.success) {
       toast({
         title: "Éxito",
-        description: "Role actualizado correctamente",
+        description: `Usuario ${usuario.activo ? "desactivado" : "activado"} correctamente`,
       })
       cargarUsuarios()
     } else {
       toast({
         title: "Error",
-        description: result.error || "No se pudo actualizar el role",
+        description: result.error || "No se pudo actualizar el usuario",
         variant: "destructive",
       })
     }
@@ -79,7 +101,8 @@ export default function AdminUsuariosPage() {
   const handleDelete = async () => {
     if (!deleteUserId) return
 
-    const result = await deleteAdminUsuario(deleteUserId)
+    const result = await eliminarUsuarioSistema(deleteUserId)
+    
     if (result.success) {
       toast({
         title: "Éxito",
@@ -100,11 +123,24 @@ export default function AdminUsuariosPage() {
     if (!searchQuery) return true
     const query = searchQuery.toLowerCase()
     return (
-      usuario.full_name?.toLowerCase().includes(query) ||
-      usuario.email?.toLowerCase().includes(query) ||
-      usuario.role?.toLowerCase().includes(query)
+      usuario.username.toLowerCase().includes(query) ||
+      usuario.email.toLowerCase().includes(query) ||
+      usuario.nombre.toLowerCase().includes(query) ||
+      usuario.apellidos.toLowerCase().includes(query) ||
+      usuario.roles.some(r => r.toLowerCase().includes(query))
     )
   })
+
+  const getRoleBadgeColor = (role: string) => {
+    const colors: Record<string, string> = {
+      admin: "bg-red-500",
+      conductor: "bg-blue-500",
+      almacenero: "bg-green-500",
+      contable: "bg-purple-500",
+      comercial: "bg-orange-500",
+    }
+    return colors[role] || "bg-gray-500"
+  }
 
   const totalUsuarios = usuarios.length
   const adminCount = usuarios.filter((u) => u.role === "admin").length
