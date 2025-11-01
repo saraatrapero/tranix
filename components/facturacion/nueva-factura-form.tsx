@@ -16,6 +16,7 @@ import { ArrowLeft, Plus, Trash2, Save } from "lucide-react"
 import Link from "next/link"
 import { getAlbaranes } from "@/app/actions/albaranes-actions"
 import { getClientes } from "@/app/actions/clientes-actions"
+import { getItemsPedido } from "@/app/actions/pedidos-actions"
 
 export function NuevaFacturaForm() {
   const router = useRouter()
@@ -50,6 +51,54 @@ export function NuevaFacturaForm() {
       setAlbaranesSeleccionados([albaranId])
     }
   }, [albaranId, albaranes])
+
+  // Cargar líneas de artículos cuando cambian los albaranes seleccionados
+  useEffect(() => {
+    const cargarLineasDeAlbaranes = async () => {
+      if (albaranesSeleccionados.length === 0) {
+        setLineas([{ articulo: "", descripcion: "", cantidad: 1, precioUnitario: 0, descuento: 0 }])
+        return
+      }
+
+      console.log('[NuevaFactura] Cargando líneas de albaranes seleccionados:', albaranesSeleccionados)
+
+      const lineasCargadas: any[] = []
+
+      for (const albaranId of albaranesSeleccionados) {
+        const albaran = albaranes.find(a => a.id === albaranId)
+        if (!albaran?.pedido_id) continue
+
+        console.log('[NuevaFactura] Cargando items del pedido:', albaran.pedido_id)
+
+        // Obtener items del pedido asociado al albarán
+        const result = await getItemsPedido(albaran.pedido_id)
+        
+        if (result.success && result.data && result.data.length > 0) {
+          console.log('[NuevaFactura] Items cargados:', result.data)
+          
+          result.data.forEach((item: any) => {
+            lineasCargadas.push({
+              articulo: item.articulo_codigo || '',
+              descripcion: item.articulo_nombre || 'Sin descripción',
+              cantidad: item.cantidad || 1,
+              precioUnitario: item.precio_unitario || 0,
+              descuento: 0,
+            })
+          })
+        }
+      }
+
+      console.log('[NuevaFactura] Total líneas cargadas:', lineasCargadas)
+
+      if (lineasCargadas.length > 0) {
+        setLineas(lineasCargadas)
+      } else {
+        setLineas([{ articulo: "", descripcion: "", cantidad: 1, precioUnitario: 0, descuento: 0 }])
+      }
+    }
+
+    cargarLineasDeAlbaranes()
+  }, [albaranesSeleccionados, albaranes])
 
   const cargarDatos = async () => {
     // Cargar todos los albaranes entregados/recogidos pero no facturados

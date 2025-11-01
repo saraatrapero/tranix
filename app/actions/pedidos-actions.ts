@@ -1,4 +1,4 @@
-"use server"
+          "use server"
 
 import { createServerClient, createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
 import { mockStore } from "@/lib/mock-data-store"
@@ -507,5 +507,30 @@ export async function convertirReservaAPedido(reservaId: string) {
   } catch (error) {
     console.error("[v0] Error convirtiendo reserva a pedido:", error)
     return { success: false, error: "Error al convertir reserva a pedido" }
+  }
+}
+
+export async function getItemsPedido(pedidoId: string) {
+  if (!shouldUseSupabase()) {
+    return { success: true, data: [] }
+  }
+
+  const supabase = createAdminClient()
+  if (!supabase) {
+    return { success: false, error: "Supabase no configurado", data: [] }
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from('items_pedido')
+      .select('articulo_codigo, articulo_nombre, cantidad, precio_unitario, subtotal')
+      .eq('pedido_id', pedidoId)
+
+    if (error) throw error
+
+    return { success: true, data: data || [] }
+  } catch (error) {
+    console.error("[Pedidos] Error obteniendo items:", error)
+    return { success: false, error: "Error al obtener items del pedido", data: [] }
   }
 }
