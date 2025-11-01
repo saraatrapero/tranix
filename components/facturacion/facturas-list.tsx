@@ -71,8 +71,8 @@ export function FacturasList() {
   const [searchTerm, setSearchTerm] = useState("")
 
   const handleDescargarPDF = (id: string) => {
-    console.log("[v0] Descargando PDF de factura:", id)
-    alert(`Generando PDF de ${id}...`)
+    console.log("Descargando PDF de factura:", id)
+    window.open(`/api/facturas/${id}/pdf`, "_blank")
   }
 
   const handleEnviarEmail = (id: string, cliente: string) => {
