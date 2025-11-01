@@ -103,20 +103,44 @@ async function obtenerFactura(id: string): Promise<FacturaData | null> {
   if (!supabase) return null
 
   try {
-    // Obtener factura con cliente
+    // Obtener factura
     const { data: factura, error: facturaError } = await supabase
       .from("facturas")
-      .select("*, cliente:clientes(*)")
+      .select("*")
       .eq("id", id)
       .single()
 
-    if (facturaError || !factura) return null
+    if (facturaError || !factura) {
+      console.error('[PDF Factura] Error obteniendo factura:', facturaError)
+      return null
+    }
+
+    console.log('[PDF Factura] Factura obtenida:', factura.numero_factura)
+
+    // Obtener cliente por separado
+    let clienteData = null
+    if (factura.cliente_id) {
+      const { data: cliente, error: clienteError } = await supabase
+        .from("clientes")
+        .select("*")
+        .eq("id", factura.cliente_id)
+        .single()
+
+      if (!clienteError && cliente) {
+        clienteData = cliente
+        console.log('[PDF Factura] Cliente obtenido:', cliente.nombre)
+      } else {
+        console.error('[PDF Factura] Error obteniendo cliente:', clienteError)
+      }
+    }
 
     // Obtener líneas de factura
     const { data: lineas } = await supabase
       .from("lineas_factura")
       .select("descripcion, cantidad, precio_unitario, subtotal")
       .eq("factura_id", id)
+
+    console.log('[PDF Factura] Líneas obtenidas:', lineas?.length || 0)
 
     return {
       id: factura.id,
@@ -127,16 +151,16 @@ async function obtenerFactura(id: string): Promise<FacturaData | null> {
       subtotal: factura.subtotal || 0,
       iva: factura.iva || 0,
       total: factura.total || 0,
-      cliente: factura.cliente
+      cliente: clienteData
         ? {
-            nombre: factura.cliente.nombre,
-            empresa: factura.cliente.empresa,
-            cif: factura.cliente.cif,
-            telefono: factura.cliente.telefono,
-            email: factura.cliente.email,
-            calle: factura.cliente.calle,
-            ciudad: factura.cliente.ciudad,
-            codigo_postal: factura.cliente.codigo_postal,
+            nombre: clienteData.nombre,
+            empresa: clienteData.empresa,
+            cif: clienteData.nif,
+            telefono: clienteData.telefono,
+            email: clienteData.email,
+            calle: clienteData.calle,
+            ciudad: clienteData.ciudad,
+            codigo_postal: clienteData.codigo_postal,
           }
         : undefined,
       lineas: lineas || [],
