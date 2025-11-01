@@ -102,18 +102,43 @@ export function NuevaFacturaForm() {
   }, [albaranesSeleccionados, albaranes])
 
   const cargarDatos = async () => {
+    console.log('[NuevaFactura] Iniciando carga de datos...')
+    
     // Cargar solo albaranes entregados/recogidos (firmados) pero no facturados
     const resultAlbaranes = await getAlbaranes()
 
-    console.log('[NuevaFactura] Albaranes recibidos:', resultAlbaranes)
+    console.log('[NuevaFactura] Albaranes recibidos:', {
+      tipo: typeof resultAlbaranes,
+      esArray: Array.isArray(resultAlbaranes),
+      cantidad: resultAlbaranes?.length || 0,
+      primero: resultAlbaranes?.[0]
+    })
 
     if (resultAlbaranes && Array.isArray(resultAlbaranes)) {
+      console.log('[NuevaFactura] Todos los albaranes con detalles:', resultAlbaranes.map(a => ({
+        id: a.id,
+        numero: a.numero_albaran,
+        estado: a.estado,
+        tieneCliente: !!a.cliente,
+        cliente: a.cliente,
+        tienePedido: !!a.pedido,
+        pedido: a.pedido
+      })))
+      
       // Filtrar solo albaranes con estado 'entregado' o 'recogido' que no estén facturados
       const albaranesNoFacturados = resultAlbaranes.filter(
         (a: any) => (a.estado === 'entregado' || a.estado === 'recogido') && a.estado !== 'facturado'
       )
       
-      console.log('[NuevaFactura] Albaranes firmados y no facturados:', albaranesNoFacturados)
+      console.log('[NuevaFactura] Albaranes firmados y no facturados:', {
+        cantidad: albaranesNoFacturados.length,
+        detalles: albaranesNoFacturados.map(a => ({
+          numero: a.numero_albaran,
+          estado: a.estado,
+          cliente: a.cliente?.nombre
+        }))
+      })
+      
       setAlbaranes(albaranesNoFacturados)
       
       // Extraer clientes únicos que tienen albaranes sin facturar
@@ -379,11 +404,17 @@ export function NuevaFacturaForm() {
                 
                 <div className="border rounded-lg p-4 max-h-[400px] overflow-y-auto space-y-2">
                   {albaranesFiltrados.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">
-                      {albaranes.length === 0 
-                        ? "No hay albaranes disponibles para facturar" 
-                        : "No se encontraron albaranes con los filtros aplicados"}
-                    </p>
+                    <div className="text-sm text-muted-foreground space-y-2">
+                      {albaranes.length === 0 ? (
+                        <>
+                          <p className="font-medium">No hay albaranes disponibles para facturar</p>
+                          <p className="text-xs">Los albaranes deben estar en estado <Badge variant="outline">entregado</Badge> o <Badge variant="outline">recogido</Badge> (firmados) para poder facturarse.</p>
+                          <p className="text-xs">Los albaranes en estado <Badge variant="secondary">pendiente</Badge> no se pueden facturar hasta que se firmen.</p>
+                        </>
+                      ) : (
+                        <p>No se encontraron albaranes con los filtros aplicados</p>
+                      )}
+                    </div>
                   ) : (
                     albaranesFiltrados.map((albaran) => (
                       <div
