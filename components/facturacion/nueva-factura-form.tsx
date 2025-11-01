@@ -54,7 +54,6 @@ export function NuevaFacturaForm() {
   const cargarDatos = async () => {
     // Cargar todos los albaranes entregados/recogidos pero no facturados
     const resultAlbaranes = await getAlbaranes()
-    const resultClientes = await getClientes()
 
     if (resultAlbaranes && Array.isArray(resultAlbaranes)) {
       // Filtrar solo albaranes con estado 'entregado' o 'recogido' que no estén facturados
@@ -62,10 +61,24 @@ export function NuevaFacturaForm() {
         (a: any) => (a.estado === 'entregado' || a.estado === 'recogido') && a.estado !== 'facturado'
       )
       setAlbaranes(albaranesNoFacturados)
-    }
-
-    if (resultClientes.success) {
-      setClientes(resultClientes.data)
+      
+      // Extraer clientes únicos que tienen albaranes sin facturar
+      const clientesConAlbaranes = new Map()
+      albaranesNoFacturados.forEach((albaran: any) => {
+        const clienteId = albaran.pedido?.cliente_id
+        const clienteNombre = albaran.cliente?.nombre || albaran.pedido?.cliente?.nombre
+        const clienteEmpresa = albaran.cliente?.empresa || albaran.pedido?.cliente?.empresa
+        
+        if (clienteId && !clientesConAlbaranes.has(clienteId)) {
+          clientesConAlbaranes.set(clienteId, {
+            id: clienteId,
+            nombre: clienteNombre || 'Sin nombre',
+            empresa: clienteEmpresa
+          })
+        }
+      })
+      
+      setClientes(Array.from(clientesConAlbaranes.values()))
     }
   }
 
@@ -77,6 +90,16 @@ export function NuevaFacturaForm() {
         return [...prev, albaranId]
       }
     })
+  }
+
+  // Cuando cambia el filtro de cliente, actualizar el clienteId del formulario
+  const handleFiltroClienteChange = (value: string) => {
+    setFiltroCliente(value)
+    if (value && value !== "__todos__") {
+      setFormData(prev => ({ ...prev, clienteId: value }))
+    } else {
+      setFormData(prev => ({ ...prev, clienteId: "" }))
+    }
   }
 
   const albaranesSeleccionadosData = albaranes.filter(a => albaranesSeleccionados.includes(a.id))
@@ -219,8 +242,8 @@ export function NuevaFacturaForm() {
                 {/* FILTROS */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                   <div>
-                    <Label htmlFor="filtroCliente">Filtrar por Cliente</Label>
-                    <Select value={filtroCliente} onValueChange={setFiltroCliente}>
+                    <Label htmlFor="filtroCliente">Seleccionar Cliente</Label>
+                    <Select value={filtroCliente} onValueChange={handleFiltroClienteChange}>
                       <SelectTrigger>
                         <SelectValue placeholder="Todos los clientes" />
                       </SelectTrigger>
@@ -233,12 +256,15 @@ export function NuevaFacturaForm() {
                         ))}
                       </SelectContent>
                     </Select>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Solo clientes con albaranes sin facturar
+                    </p>
                   </div>
                   <div>
                     <Label htmlFor="filtroBusqueda">Buscar Albarán</Label>
                     <Input
                       id="filtroBusqueda"
-                      placeholder="Buscar por número, tipo o cliente..."
+                      placeholder="Buscar por número, tipo..."
                       value={filtroBusqueda}
                       onChange={(e) => setFiltroBusqueda(e.target.value)}
                       className="w-full"
@@ -298,25 +324,6 @@ export function NuevaFacturaForm() {
                     </ul>
                   </div>
                 )}
-              </div>
-
-              <div>
-                <Label htmlFor="clienteId">Cliente</Label>
-                <Select
-                  value={formData.clienteId}
-                  onValueChange={(value) => setFormData({ ...formData, clienteId: value })}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Seleccionar cliente" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {clientes.map((cliente) => (
-                      <SelectItem key={cliente.id} value={cliente.id}>
-                        {cliente.nombre} {cliente.empresa ? `- ${cliente.empresa}` : ""}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
               </div>
             </div>
 
