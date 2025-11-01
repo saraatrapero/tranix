@@ -29,7 +29,7 @@ export async function getClientes(filters?: { search?: string; tipo?: string }) 
   }
 
   try {
-    let query = supabase.from("clientes").select("*").order("created_at", { ascending: false })
+    let query = supabase.from("usuarios").select("*").order("created_at", { ascending: false })
 
     if (filters?.search) {
       query = query.or(
@@ -95,7 +95,7 @@ export async function createCliente(formData: {
       pais: formData.pais || "España",
     }
 
-    const { data, error } = await supabase.from("clientes").insert([insertData]).select().single()
+    const { data, error } = await supabase.from("usuarios").insert([insertData]).select().single()
 
     if (error) {
       console.error("[v0] Error from Supabase:", error)
@@ -122,7 +122,7 @@ export async function updateCliente(id: string, formData: any) {
   }
 
   try {
-    const { data, error } = await supabase.from("clientes").update(formData).eq("id", id).select().single()
+    const { data, error } = await supabase.from("usuarios").update(formData).eq("id", id).select().single()
 
     if (error) throw error
 
@@ -145,7 +145,7 @@ export async function deleteCliente(id: string) {
   }
 
   try {
-    const { error } = await supabase.from("clientes").delete().eq("id", id)
+    const { error } = await supabase.from("usuarios").delete().eq("id", id)
 
     if (error) throw error
 
@@ -168,7 +168,7 @@ export async function getClienteById(id: string) {
   }
 
   try {
-    const { data, error } = await supabase.from("clientes").select("*").eq("id", id).single()
+    const { data, error } = await supabase.from("usuarios").select("*").eq("id", id).single()
 
     if (error) throw error
 
