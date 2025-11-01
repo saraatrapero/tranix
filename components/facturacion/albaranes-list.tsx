@@ -124,12 +124,17 @@ export function AlbaranesList() {
     fetchData()
   }, [])
 
-  const filteredAlbaranes = albaranes.filter(
-    (albaran) =>
-      albaran.numero_albaran.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      albaran.cliente?.nombre.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      albaran.cliente?.email.toLowerCase().includes(searchTerm.toLowerCase()),
-  )
+  const filteredAlbaranes = albaranes.filter((albaran) => {
+    const searchLower = searchTerm.toLowerCase()
+    return (
+      albaran.numero_albaran.toLowerCase().includes(searchLower) ||
+      (albaran.cliente?.nombre && albaran.cliente.nombre.toLowerCase().includes(searchLower)) ||
+      (albaran.cliente?.email && albaran.cliente.email.toLowerCase().includes(searchLower)) ||
+      (albaran.pedido?.numero_pedido && albaran.pedido.numero_pedido.toLowerCase().includes(searchLower)) ||
+      (albaran.tipo && albaran.tipo.toLowerCase().includes(searchLower)) ||
+      (albaran.estado && albaran.estado.toLowerCase().includes(searchLower))
+    )
+  })
 
   if (isLoading) {
     return <div className="text-center p-8 text-lg font-medium">Cargando albaranes...</div>
@@ -141,8 +146,8 @@ export function AlbaranesList() {
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Buscar por ID, Cliente o Email..."
-            className="pl-9 w-[300px]"
+            placeholder="Buscar por ID, Cliente, Email, Pedido, Tipo o Estado..."
+            className="pl-9 w-[400px]"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
@@ -158,6 +163,9 @@ export function AlbaranesList() {
                 <tr>
                   <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
                     ID
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                    Tipo
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
                     Cliente/Email
@@ -183,6 +191,14 @@ export function AlbaranesList() {
                     <tr>
                       <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-card-foreground">
                         {albaran.numero_albaran}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <Badge 
+                          variant={albaran.tipo === 'entrega' ? 'default' : 'outline'}
+                          className={albaran.tipo === 'entrega' ? 'bg-green-100 text-green-800 border-green-300' : 'bg-orange-100 text-orange-800 border-orange-300'}
+                        >
+                          {albaran.tipo === 'entrega' ? '📦 Entrega' : '🔄 Recogida'}
+                        </Badge>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="text-sm font-medium text-card-foreground">{albaran.cliente?.nombre}</div>

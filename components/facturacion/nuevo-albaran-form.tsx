@@ -304,25 +304,50 @@ export function NuevoAlbaranForm() {
 
             {formData.pedidosIds.length > 0 && (
               <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                <h4 className="font-semibold text-blue-900 mb-2">📅 Fechas automáticas por pedido:</h4>
-                <div className="space-y-2 text-sm">
+                <h4 className="font-semibold text-blue-900 mb-3">� Albaranes que se crearán:</h4>
+                <div className="space-y-3">
                   {formData.pedidosIds.map((pedidoId) => {
                     const pedido = pedidosPendientes.find((p) => p.id === pedidoId)
                     if (!pedido) return null
                     return (
-                      <div key={pedidoId} className="flex justify-between items-center">
-                        <span className="font-medium text-blue-800">{pedido.numero_pedido}</span>
-                        <span className="text-blue-700">
-                          Entrega: {pedido.fecha_inicio ? new Date(pedido.fecha_inicio).toLocaleDateString('es-ES') : 'N/A'} | 
-                          Recogida: {pedido.fecha_fin ? new Date(pedido.fecha_fin).toLocaleDateString('es-ES') : 'N/A'}
-                        </span>
+                      <div key={pedidoId} className="border-l-4 border-blue-400 pl-3 py-2 bg-white rounded">
+                        <p className="font-semibold text-blue-900 mb-2">{pedido.numero_pedido}</p>
+                        <div className="space-y-1 text-sm">
+                          <div className="flex items-center gap-2">
+                            <span className="bg-green-100 text-green-800 px-2 py-0.5 rounded font-medium">📦 ENTREGA</span>
+                            <span className="text-gray-700">
+                              {pedido.fecha_inicio ? new Date(pedido.fecha_inicio).toLocaleDateString('es-ES', { 
+                                weekday: 'short', 
+                                year: 'numeric', 
+                                month: 'short', 
+                                day: 'numeric' 
+                              }) : 'Fecha no disponible'}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="bg-orange-100 text-orange-800 px-2 py-0.5 rounded font-medium">🔄 RECOGIDA</span>
+                            <span className="text-gray-700">
+                              {pedido.fecha_fin ? new Date(pedido.fecha_fin).toLocaleDateString('es-ES', { 
+                                weekday: 'short', 
+                                year: 'numeric', 
+                                month: 'short', 
+                                day: 'numeric' 
+                              }) : 'Fecha no disponible'}
+                            </span>
+                          </div>
+                        </div>
                       </div>
                     )
                   })}
                 </div>
-                <p className="text-xs text-blue-600 mt-2">
-                  Las fechas de entrega y recogida se tomarán automáticamente de cada pedido
-                </p>
+                <div className="mt-3 pt-3 border-t border-blue-200">
+                  <p className="text-sm font-semibold text-blue-900">
+                    Total: {formData.pedidosIds.length * 2} albaranes 
+                    <span className="text-blue-700 font-normal">
+                      ({formData.pedidosIds.length} de entrega + {formData.pedidosIds.length} de recogida)
+                    </span>
+                  </p>
+                </div>
               </div>
             )}
 
