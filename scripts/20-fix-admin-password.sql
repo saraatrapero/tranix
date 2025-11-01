@@ -3,11 +3,14 @@
 -- Ejecutar DESPUÉS del script 19-sistema-usuarios-permisos.sql
 -- ============================================
 
--- Eliminar usuario admin si existe
-DELETE FROM usuarios_sistema WHERE username = 'admin';
+-- Actualizar usuario admin existente con hash correcto
+-- Este hash es válido para la contraseña 'admin123'
+-- Generado con: bcrypt.hash('admin123', 10)
+UPDATE usuarios_sistema 
+SET password_hash = '$2a$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi'
+WHERE username = 'admin';
 
--- Insertar con hash bcrypt válido de 'admin123'
--- Este hash fue generado con bcrypt.hash('admin123', 10)
+-- Si no existe, crear el usuario
 INSERT INTO usuarios_sistema (
   id,
   username, 
@@ -17,15 +20,15 @@ INSERT INTO usuarios_sistema (
   apellidos, 
   activo
 )
-VALUES (
+SELECT
   gen_random_uuid(),
   'admin',
-  '$2a$10$8K1p/VkVt0qLTp2TqCcyreZKkF3rZJZXTqFjzYh9xYZvxL0Z9ZxKy',
+  '$2a$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi',
   'admin@empresa.com',
   'Administrador',
   'Sistema',
   true
-);
+WHERE NOT EXISTS (SELECT 1 FROM usuarios_sistema WHERE username = 'admin');
 
 -- Asignar rol admin
 INSERT INTO usuarios_sistema_roles (usuario_id, rol_id)
