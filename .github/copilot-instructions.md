@@ -56,13 +56,13 @@ Estas reglas te hacen productivo rápidamente en este proyecto (Next.js App Rout
 - **Casos de uso de artículos**: crear artículo genera `codigo` prefijado y, si hay entidades físicas, inserta en `entidades_articulos`.
 - **Albaranes por pedido**: cada pedido auto-crea 2 albaranes (tipo `entrega` y `recogida`) con `crearAlbaranesPedido()` en `albaranes-actions.ts`.
 - **PDF de albarán sin precios**: en `app/api/albaranes/[id]/pdf/route.ts` se filtran campos económicos antes de generar PDF:
-  ```typescript
+  \`\`\`typescript
   const itemsSinPrecio = items.map(i => ({
     articulo_codigo: i.articulo_codigo,
     articulo_nombre: i.articulo_nombre,
     cantidad: i.cantidad,
   }))
-  ```
+  \`\`\`
   Solo facturas deben mostrar precios; albaranes son documentos de entrega/recogida sin información económica.
 - **Firma digital**: `components/facturacion/signature-modal.tsx` y página pública `/facturacion/albaran/firmar/[id]` usan `react-signature-canvas`. Guardan firma como JSON (`{ firma: dataURL, nombre, dni }`). Validación robusta con fallbacks para capturar canvas (getTrimmedCanvas, getCanvas, búsqueda DOM).
 
