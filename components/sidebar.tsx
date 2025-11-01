@@ -17,6 +17,8 @@ import {
   Truck,
   LogOut,
   User,
+  Menu,
+  ChevronLeft,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useState, useEffect } from "react"
@@ -61,6 +63,7 @@ export function Sidebar() {
   const [isLoggingOut, setIsLoggingOut] = useState(false)
   const [logoUrl, setLogoUrl] = useState<string | null>(null)
   const [empresaNombre, setEmpresaNombre] = useState<string>("Tranix")
+  const [isExpanded, setIsExpanded] = useState(false)
 
   useEffect(() => {
     loadUser()
@@ -119,24 +122,36 @@ export function Sidebar() {
   })
 
   return (
-    <aside className="w-64 flex-shrink-0 border-r bg-background flex flex-col">
-      <div className="p-4 border-b">
-        <div className="flex items-center gap-3">
-          {logoUrl ? (
-            <div className="relative w-10 h-10 flex-shrink-0">
-              <Image
-                src={logoUrl}
-                alt={empresaNombre}
-                fill
-                className="object-contain"
-              />
-            </div>
-          ) : null}
-          <div className="flex-1 min-w-0">
-            <h2 className="text-xl font-bold truncate">{empresaNombre}</h2>
-            <p className="text-xs text-muted-foreground">Gestión de Alquileres</p>
+    <aside 
+      className={cn(
+        "flex-shrink-0 border-r bg-background flex flex-col transition-all duration-300",
+        isExpanded ? "w-64" : "w-20"
+      )}
+      onMouseEnter={() => setIsExpanded(true)}
+      onMouseLeave={() => setIsExpanded(false)}
+    >
+      {/* Header con logo */}
+      <div className="p-4 border-b flex items-center justify-center">
+        {logoUrl ? (
+          <div className={cn(
+            "relative transition-all duration-300",
+            isExpanded ? "w-16 h-16" : "w-12 h-12"
+          )}>
+            <Image
+              src={logoUrl}
+              alt={empresaNombre}
+              fill
+              className="object-contain"
+            />
           </div>
-        </div>
+        ) : (
+          <div className={cn(
+            "flex items-center justify-center font-bold text-primary transition-all duration-300",
+            isExpanded ? "text-2xl" : "text-xl"
+          )}>
+            {empresaNombre.substring(0, 2).toUpperCase()}
+          </div>
+        )}
       </div>
       <nav className="flex-1 px-2 py-4 space-y-1 overflow-y-auto">
         {filteredNavigation.map((item) => (
@@ -150,8 +165,13 @@ export function Sidebar() {
                 : "hover:bg-muted text-muted-foreground hover:text-foreground",
             )}
           >
-            <item.icon className="h-4 w-4" />
-            {item.name}
+            <item.icon className="h-4 w-4 flex-shrink-0" />
+            <span className={cn(
+              "transition-opacity duration-300 whitespace-nowrap overflow-hidden",
+              isExpanded ? "opacity-100" : "opacity-0 w-0"
+            )}>
+              {item.name}
+            </span>
           </Link>
         ))}
       </nav>
@@ -161,10 +181,13 @@ export function Sidebar() {
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" className="w-full justify-start gap-2 h-auto py-2 px-3">
                 <div className="flex items-center gap-3 w-full">
-                  <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center">
+                  <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
                     <User className="h-4 w-4 text-primary" />
                   </div>
-                  <div className="flex-1 text-left overflow-hidden">
+                  <div className={cn(
+                    "flex-1 text-left overflow-hidden transition-opacity duration-300",
+                    isExpanded ? "opacity-100" : "opacity-0 w-0"
+                  )}>
                     <p className="text-sm font-medium truncate">
                       {user.full_name || user.email}
                     </p>
