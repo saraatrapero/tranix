@@ -4,8 +4,7 @@ import { NextResponse } from "next/server"
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
   
-  // MODO DESARROLLO: Comentar esta línea cuando quieras activar autenticación
-  // TODO: Cambiar a false cuando la autenticación esté lista
+  // MODO DESARROLLO: Cambiar a false para activar autenticación
   const DEVELOPMENT_MODE = true
   
   if (DEVELOPMENT_MODE) {
@@ -13,15 +12,14 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next()
   }
   
-  // Si SKIP_AUTH está activo, permitir todo el acceso (modo desarrollo)
-  const skipAuth = process.env.SKIP_AUTH === "true"
-  if (skipAuth) {
-    console.log("[Middleware] SKIP_AUTH activo, permitiendo:", pathname)
-    return NextResponse.next()
-  }
-  
   // Rutas públicas que no requieren autenticación
-  const publicPaths = ['/login', '/login-simple', '/api/login', '/api/setup-admin', '/api/albaranes']
+  const publicPaths = [
+    '/login',
+    '/api/login',
+    '/api/setup-admin',
+    '/api/albaranes', // Para firmas de albaranes
+    '/facturacion/albaran/firmar', // Firma pública
+  ]
   const isPublicPath = publicPaths.some(path => pathname.startsWith(path))
   
   // Si es ruta pública, permitir acceso
@@ -34,10 +32,35 @@ export async function middleware(request: NextRequest) {
   
   if (!sessionCookie) {
     console.log("[Middleware] No hay sesión, redirigiendo a login:", pathname)
-    return NextResponse.redirect(new URL('/login-simple', request.url))
+    return NextResponse.redirect(new URL('/login', request.url))
   }
-  
-  return NextResponse.next()
+
+  try {
+    // Validar que la sesión sea válida
+    const sessionData = JSON.parse(sessionCookie.value)
+    
+    if (!sessionData.userId || !sessionData.timestamp) {
+      console.log("[Middleware] Sesión inválida")
+      return NextResponse.redirect(new URL('/login', request.url))
+    }
+
+    // Verificar expiración de sesión (7 días)
+    const sessionAge = Date.now() - sessionData.timestamp
+    const maxAge = 7 * 24 * 60 * 60 * 1000 // 7 días en ms
+    
+    if (sessionAge > maxAge) {
+      console.log("[Middleware] Sesión expirada")
+      const response = NextResponse.redirect(new URL('/login', request.url))
+      response.cookies.delete("user_session")
+      return response
+    }
+
+    // Sesión válida
+    return NextResponse.next()
+  } catch (error) {
+    console.error("[Middleware] Error validando sesión:", error)
+    return NextResponse.redirect(new URL('/login', request.url))
+  }
 }
 
 export const config = {

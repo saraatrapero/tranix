@@ -184,7 +184,7 @@ export async function getFacturas() {
     let clientesMap = new Map()
     if (clienteIds.length > 0) {
       const { data: clientes } = await supabase
-        .from("usuarios")
+        .from("clientes")
         .select("id, nombre, apellidos, empresa, email, nif")
         .in("id", clienteIds)
       
