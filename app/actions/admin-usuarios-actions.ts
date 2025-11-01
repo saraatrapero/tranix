@@ -181,12 +181,15 @@ export async function getUsuariosByPerfil(perfil: string) {
 
   try {
     const { data, error } = await supabase
-      .from("profiles")
+      .from("usuarios")
       .select("id, nombre, apellidos, email")
       .eq("perfil", perfil)
       .order("nombre", { ascending: true })
 
-    if (error) throw error
+    if (error) {
+      console.error(`[v0] Error obteniendo usuarios con perfil '${perfil}':`, error.message)
+      throw error
+    }
 
     console.log(`[v0] Usuarios con perfil '${perfil}' obtenidos:`, data?.length || 0)
     return { success: true, data: data || [] }
