@@ -171,8 +171,8 @@ export async function getUsuariosByPerfil(perfil: string) {
       return {
         success: true,
         data: [
-          { id: "conductor1", nombre: "Carlos", apellidos: "Ruiz", email: "carlos.ruiz@empresa.com" },
-          { id: "conductor2", nombre: "Ana", apellidos: "López", email: "ana.lopez@empresa.com" },
+          { id: "conductor1", nombre: "Carlos", apellidos: "Ruiz", email: "carlos.ruiz@empresa.com", full_name: "Carlos Ruiz" },
+          { id: "conductor2", nombre: "Ana", apellidos: "López", email: "ana.lopez@empresa.com", full_name: "Ana López" },
         ],
       }
     }
@@ -180,29 +180,30 @@ export async function getUsuariosByPerfil(perfil: string) {
   }
 
   try {
+    // Los conductores están en la tabla 'profiles' con role='conductor'
     const { data, error } = await supabase
-      .from("usuarios")
-      .select("id, nombre, apellidos, email")
-      .eq("rol", perfil)
-      .order("nombre", { ascending: true })
+      .from("profiles")
+      .select("id, full_name, email")
+      .eq("role", perfil)
+      .order("full_name", { ascending: true })
 
     if (error) {
-      console.error(`[v0] Error obteniendo usuarios con rol '${perfil}':`, error.message)
+      console.error(`[v0] Error obteniendo usuarios con role '${perfil}':`, error.message)
       throw error
     }
 
-    console.log(`[v0] Usuarios con rol '${perfil}' obtenidos:`, data?.length || 0)
+    console.log(`[v0] Usuarios con role '${perfil}' obtenidos:`, data?.length || 0)
     return { success: true, data: data || [] }
   } catch (error: any) {
-    console.error(`[v0] Error obteniendo usuarios con rol '${perfil}':`, error)
+    console.error(`[v0] Error obteniendo usuarios con role '${perfil}':`, error)
     
     // Fallback con datos mock para conductores
     if (perfil === "conductor") {
       return {
         success: true,
         data: [
-          { id: "conductor1", nombre: "Carlos", apellidos: "Ruiz", email: "carlos.ruiz@empresa.com" },
-          { id: "conductor2", nombre: "Ana", apellidos: "López", email: "ana.lopez@empresa.com" },
+          { id: "conductor1", nombre: "Carlos", apellidos: "Ruiz", email: "carlos.ruiz@empresa.com", full_name: "Carlos Ruiz" },
+          { id: "conductor2", nombre: "Ana", apellidos: "López", email: "ana.lopez@empresa.com", full_name: "Ana López" },
         ],
       }
     }
