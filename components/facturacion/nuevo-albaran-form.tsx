@@ -14,7 +14,7 @@ import Link from "next/link"
 import { createAlbaran } from "@/app/actions/albaranes-actions"
 import { getPedidos, getItemsPedido } from "@/app/actions/pedidos-actions"
 import { getClientes } from "@/app/actions/clientes-actions"
-import { getUsuariosByPerfil } from "@/app/actions/usuarios-actions"
+import { getUsuariosByPerfil } from "@/app/actions/admin-usuarios-actions"
 import { Checkbox } from "@/components/ui/checkbox"
 
 export function NuevoAlbaranForm() {
