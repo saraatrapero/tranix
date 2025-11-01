@@ -12,9 +12,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ArrowLeft, Save } from "lucide-react"
 import Link from "next/link"
 import { createAlbaran } from "@/app/actions/albaranes-actions"
-import { getPedidos } from "@/app/actions/pedidos-actions"
+import { getPedidos, getItemsPedido } from "@/app/actions/pedidos-actions"
 import { getClientes } from "@/app/actions/clientes-actions"
-import { getUsuariosByPerfil } from "@/app/actions/admin-usuarios-actions"
+import { getUsuariosByPerfil } from "@/app/actions/usuarios-actions"
 import { Checkbox } from "@/components/ui/checkbox"
 
 export function NuevoAlbaranForm() {
@@ -35,6 +35,7 @@ export function NuevoAlbaranForm() {
   const [clientes, setClientes] = useState<any[]>([])
   const [pedidosPendientes, setPedidosPendientes] = useState<any[]>([])
   const [conductores, setConductores] = useState<any[]>([])
+  const [articulosResumen, setArticulosResumen] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -103,6 +104,34 @@ export function NuevoAlbaranForm() {
       }
     }
   }, [formData.pedidosIds, pedidosPendientes])
+
+  // Cargar artículos de los pedidos seleccionados (para mostrar resumen)
+  useEffect(() => {
+    const cargarArticulos = async () => {
+      if (formData.pedidosIds.length === 0) {
+        setArticulosResumen([])
+        return
+      }
+
+      console.log('[nuevo-albaran] Cargando artículos para pedidos:', formData.pedidosIds)
+      const todosArticulos = []
+      
+      for (const pedidoId of formData.pedidosIds) {
+        const resultado = await getItemsPedido(pedidoId)
+        if (resultado.success && resultado.data) {
+          console.log(`[nuevo-albaran] Items cargados para pedido ${pedidoId}:`, resultado.data.length)
+          todosArticulos.push(...resultado.data)
+        } else {
+          console.error(`[nuevo-albaran] Error cargando items del pedido ${pedidoId}`)
+        }
+      }
+      
+      console.log('[nuevo-albaran] Total artículos cargados:', todosArticulos.length)
+      setArticulosResumen(todosArticulos)
+    }
+
+    cargarArticulos()
+  }, [formData.pedidosIds])
 
   const handlePedidoToggle = (pedidoId: string) => {
     setFormData((prev) => ({
@@ -402,54 +431,31 @@ export function NuevoAlbaranForm() {
           <CardContent>
             {formData.pedidosIds.length === 0 ? (
               <p className="text-sm text-muted-foreground">Selecciona uno o más pedidos para ver los artículos</p>
+            ) : articulosResumen.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Cargando artículos...</p>
             ) : (
-              <div className="space-y-4">
-                {formData.pedidosIds.map((pedidoId) => {
-                  const pedido = pedidosPendientes.find((p) => p.id === pedidoId);
-                  if (!pedido) return null;
-                  
-                  const hasArticulos = Array.isArray(pedido.articulos) && pedido.articulos.length > 0;
-                  
-                  return (
-                    <div key={pedidoId} className="border rounded-lg p-3">
-                      <h4 className="font-semibold mb-2">
-                        {pedido.numero_pedido}
-                        {pedido.fecha_inicio && ` - Entrega: ${new Date(pedido.fecha_inicio).toLocaleDateString('es-ES')}`}
-                      </h4>
-                      {!hasArticulos ? (
-                        <p className="text-sm text-muted-foreground">
-                          {typeof pedido.articulos === 'number' 
-                            ? `${pedido.articulos} artículo(s) sin detalles`
-                            : 'Sin artículos detallados'}
-                        </p>
-                      ) : (
-                        <div className="space-y-2">
-                          {pedido.articulos.map((item: any, index: number) => (
-                            <div key={index} className="flex items-center justify-between p-2 bg-muted/50 rounded">
-                              <div className="flex-1">
-                                <p className="font-medium text-sm">{item.articulo_nombre}</p>
-                                <p className="text-xs text-muted-foreground">
-                                  Código: {item.articulo_codigo || 'N/A'}
-                                </p>
-                              </div>
-                              <div className="text-right">
-                                <p className="font-medium text-sm">x{item.cantidad}</p>
-                              </div>
-                            </div>
-                          ))}
-                          <div className="pt-2 border-t text-sm">
-                            <span className="text-muted-foreground">Total: </span>
-                            <span className="font-bold">{pedido.articulos.length} artículo(s)</span>
-                          </div>
-                        </div>
-                      )}
+              <div className="space-y-2">
+                {articulosResumen.map((item, index) => (
+                  <div key={index} className="flex items-center justify-between p-2 bg-muted/50 rounded">
+                    <div className="flex-1">
+                      <p className="font-medium text-sm">{item.articulo_nombre}</p>
+                      <p className="text-xs text-muted-foreground">
+                        Código: {item.articulo_codigo || 'N/A'}
+                      </p>
                     </div>
-                  );
-                })}
+                    <div className="text-right">
+                      <p className="font-medium text-sm">x{item.cantidad}</p>
+                    </div>
+                  </div>
+                ))}
                 <div className="pt-3 border-t">
                   <div className="flex justify-between items-center">
-                    <span className="font-medium">Pedidos seleccionados:</span>
-                    <span className="font-bold">{formData.pedidosIds.length}</span>
+                    <span className="font-medium">Total artículos:</span>
+                    <span className="font-bold">{articulosResumen.length}</span>
+                  </div>
+                  <div className="flex justify-between items-center text-sm text-muted-foreground">
+                    <span>Pedidos seleccionados:</span>
+                    <span>{formData.pedidosIds.length}</span>
                   </div>
                 </div>
               </div>

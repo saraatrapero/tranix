@@ -403,7 +403,10 @@ export async function crearFacturaDesdeAlbaranes(datos: {
       console.log('[crearFacturaDesdeAlbaranes] Albaranes marcados como facturados')
     }
 
+    // Revalidar todas las rutas relevantes
     revalidatePath('/facturacion')
+    revalidatePath('/facturacion/albaranes')
+    revalidatePath('/facturacion/nueva-factura')
     
     return { 
       success: true, 

@@ -1,6 +1,7 @@
 "use server"
 
 import { createAdminClient } from "@/lib/supabase/server"
+import { revalidatePath } from "next/cache"
 
 export interface Albaran {
   id: string
@@ -152,6 +153,10 @@ export async function updateAlbaranFirma(
   }
 
   console.log('[updateAlbaranFirma] Actualización exitosa:', data)
+  
+  // Revalidar para que el cambio se refleje inmediatamente
+  revalidatePath('/facturacion')
+  revalidatePath('/facturacion/albaranes')
 }
 
 export async function createAlbaran(formData: {
@@ -206,6 +211,11 @@ export async function createAlbaran(formData: {
     }
 
     console.log("[v0] Albarán creado exitosamente:", data)
+    
+    // Revalidar rutas para que aparezcan inmediatamente
+    revalidatePath('/facturacion')
+    revalidatePath('/facturacion/nueva-factura')
+    
     return { success: true, data }
   } catch (error: any) {
     console.error("[v0] Error creando albarán:", error.message || error)
@@ -355,6 +365,11 @@ export async function crearAlbaranesPedido(pedidoId: string, pedidoData: any) {
       recogida_id: albaranRecogida.id,
       pedido_id: pedidoId
     })
+    
+    // Revalidar rutas para reflejar los nuevos albaranes
+    revalidatePath('/facturacion')
+    revalidatePath('/facturacion/albaranes')
+    revalidatePath('/facturacion/nueva-factura')
     
     return {
       success: true,
