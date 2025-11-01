@@ -155,6 +155,8 @@ export async function crearFacturaParaCliente(clienteId: string) {
 }
 
 export async function getFacturas() {
+  console.log("[getFacturas] Iniciando carga de facturas - VERSION NUEVA SIN CONFLICTOS")
+  
   if (!shouldUseSupabase()) {
     return { success: true, data: mockStore.getFacturas() }
   }
@@ -162,27 +164,44 @@ export async function getFacturas() {
   if (!supabase) return { success: false, error: "Supabase no configurado" }
   
   try {
+    // Obtener facturas sin JOIN complejo (evita error de FK)
     const { data: facturas, error } = await supabase
       .from("facturas")
-      .select(`
-        *,
-        cliente:usuarios!facturas_cliente_id_fkey (
-          id,
-          nombre,
-          apellidos,
-          empresa,
-          email,
-          nif
-        )
-      `)
+      .select("*")
       .order("created_at", { ascending: false })
 
-    if (error) throw error
+    if (error) {
+      console.error("[getFacturas] Error obteniendo facturas:", error)
+      throw error
+    }
     
     console.log("[getFacturas] Facturas obtenidas:", facturas?.length || 0)
-    return { success: true, data: facturas || [] }
+    
+    // Obtener clientes únicos
+    const clienteIds = [...new Set(facturas?.map(f => f.cliente_id).filter(Boolean))]
+    console.log("[getFacturas] IDs de clientes únicos:", clienteIds.length)
+    
+    let clientesMap = new Map()
+    if (clienteIds.length > 0) {
+      const { data: clientes } = await supabase
+        .from("usuarios")
+        .select("id, nombre, apellidos, empresa, email, nif")
+        .in("id", clienteIds)
+      
+      console.log("[getFacturas] Clientes obtenidos:", clientes?.length || 0)
+      clientes?.forEach(c => clientesMap.set(c.id, c))
+    }
+    
+    // Combinar facturas con clientes
+    const facturasConCliente = (facturas || []).map(f => ({
+      ...f,
+      cliente: clientesMap.get(f.cliente_id) || null
+    }))
+    
+    console.log("[getFacturas] ÉXITO - Facturas con clientes:", facturasConCliente.length)
+    return { success: true, data: facturasConCliente }
   } catch (error: any) {
-    console.error("[getFacturas] Error:", error)
+    console.error("[getFacturas] ERROR FATAL:", error)
     return { success: false, error: error.message, data: [] }
   }
 }
