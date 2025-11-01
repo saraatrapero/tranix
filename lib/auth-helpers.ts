@@ -196,6 +196,8 @@ export async function verificarCredenciales(
   }
 
   try {
+    console.log("[verificarCredenciales] Buscando usuario:", username)
+    
     // Buscar usuario
     const { data: usuario, error } = await supabase
       .from("usuarios_sistema")
@@ -203,16 +205,26 @@ export async function verificarCredenciales(
       .eq("username", username)
       .single()
 
+    console.log("[verificarCredenciales] Usuario encontrado:", usuario ? "SÍ" : "NO", error)
+
     if (error || !usuario) {
+      console.log("[verificarCredenciales] Error al buscar usuario:", error)
       return { success: false, error: "Usuario o contraseña incorrectos" }
     }
 
     if (!usuario.activo) {
+      console.log("[verificarCredenciales] Usuario desactivado")
       return { success: false, error: "Usuario desactivado" }
     }
 
     // Verificar contraseña
+    console.log("[verificarCredenciales] Hash en BD:", usuario.password_hash)
+    console.log("[verificarCredenciales] Contraseña ingresada:", password)
+    
     const passwordValida = await bcrypt.compare(password, usuario.password_hash)
+    
+    console.log("[verificarCredenciales] Contraseña válida:", passwordValida)
+    
     if (!passwordValida) {
       return { success: false, error: "Usuario o contraseña incorrectos" }
     }
