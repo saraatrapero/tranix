@@ -109,6 +109,8 @@ export function Sidebar() {
       })
       return hasAccess
     }
+    return true
+  })
 
   return (
     <aside 
