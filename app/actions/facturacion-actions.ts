@@ -239,3 +239,130 @@ export async function getAlbaranDetalle(albaranId: string) {
     return { success: false, error: error.message }
   }
 }
+
+export async function crearFacturaDesdeAlbaranes(datos: {
+  numeroFactura: string
+  clienteId: string
+  albaranesIds: string[]
+  fechaEmision: string
+  fechaVencimiento: string
+  metodoPago: string
+  notas: string
+  lineas: Array<{
+    descripcion: string
+    cantidad: number
+    precioUnitario: number
+    descuento: number
+  }>
+}) {
+  if (!shouldUseSupabase()) {
+    return { success: false, error: "Modo mock no soportado para esta operación" }
+  }
+
+  const supabase = createAdminClient()
+  if (!supabase) {
+    return { success: false, error: "Supabase no configurado" }
+  }
+
+  try {
+    console.log('[crearFacturaDesdeAlbaranes] Datos recibidos:', datos)
+
+    // Calcular totales
+    const subtotal = datos.lineas.reduce((sum, linea) => {
+      const lineaSubtotal = linea.cantidad * linea.precioUnitario
+      return sum + (lineaSubtotal - (lineaSubtotal * linea.descuento) / 100)
+    }, 0)
+    
+    const iva = subtotal * 0.21
+    const total = subtotal + iva
+
+    // 1. Crear la factura
+    const { data: factura, error: facturaError } = await supabase
+      .from('facturas')
+      .insert({
+        numero_factura: datos.numeroFactura,
+        cliente_id: datos.clienteId,
+        fecha_emision: datos.fechaEmision,
+        fecha_vencimiento: datos.fechaVencimiento,
+        metodo_pago: datos.metodoPago,
+        notas: datos.notas,
+        subtotal,
+        iva,
+        total,
+        estado: 'pendiente',
+      })
+      .select()
+      .single()
+
+    if (facturaError) {
+      console.error('[crearFacturaDesdeAlbaranes] Error creando factura:', facturaError)
+      throw facturaError
+    }
+
+    console.log('[crearFacturaDesdeAlbaranes] Factura creada:', factura)
+
+    // 2. Crear las líneas de la factura
+    const lineasParaInsertar = datos.lineas.map((linea) => ({
+      factura_id: factura.id,
+      descripcion: linea.descripcion,
+      cantidad: linea.cantidad,
+      precio_unitario: linea.precioUnitario,
+      subtotal: linea.cantidad * linea.precioUnitario * (1 - linea.descuento / 100),
+    }))
+
+    const { error: lineasError } = await supabase
+      .from('lineas_factura')
+      .insert(lineasParaInsertar)
+
+    if (lineasError) {
+      console.error('[crearFacturaDesdeAlbaranes] Error creando líneas:', lineasError)
+      throw lineasError
+    }
+
+    console.log('[crearFacturaDesdeAlbaranes] Líneas creadas:', lineasParaInsertar.length)
+
+    // 3. Vincular albaranes con la factura en la tabla facturas_albaranes
+    const vinculosAlbaranes = datos.albaranesIds.map((albaranId) => ({
+      factura_id: factura.id,
+      albaran_id: albaranId,
+    }))
+
+    const { error: vinculosError } = await supabase
+      .from('facturas_albaranes')
+      .insert(vinculosAlbaranes)
+
+    if (vinculosError) {
+      console.error('[crearFacturaDesdeAlbaranes] Error vinculando albaranes:', vinculosError)
+      // No es crítico, continuamos
+    } else {
+      console.log('[crearFacturaDesdeAlbaranes] Albaranes vinculados:', datos.albaranesIds.length)
+    }
+
+    // 4. Actualizar estado de los albaranes a 'facturado'
+    const { error: albaranesError } = await supabase
+      .from('albaranes')
+      .update({ estado: 'facturado' })
+      .in('id', datos.albaranesIds)
+
+    if (albaranesError) {
+      console.error('[crearFacturaDesdeAlbaranes] Error actualizando estado albaranes:', albaranesError)
+      // No es crítico, continuamos
+    } else {
+      console.log('[crearFacturaDesdeAlbaranes] Albaranes marcados como facturados')
+    }
+
+    revalidatePath('/facturacion')
+    
+    return { 
+      success: true, 
+      data: factura,
+      message: `Factura ${factura.numero_factura} creada exitosamente`
+    }
+  } catch (error: any) {
+    console.error('[crearFacturaDesdeAlbaranes] Error:', error)
+    return { 
+      success: false, 
+      error: error.message || 'Error al crear la factura' 
+    }
+  }
+}

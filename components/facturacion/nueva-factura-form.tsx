@@ -17,6 +17,7 @@ import Link from "next/link"
 import { getAlbaranes } from "@/app/actions/albaranes-actions"
 import { getClientes } from "@/app/actions/clientes-actions"
 import { getItemsPedido } from "@/app/actions/pedidos-actions"
+import { crearFacturaDesdeAlbaranes } from "@/app/actions/facturacion-actions"
 
 export function NuevaFacturaForm() {
   const router = useRouter()
@@ -234,15 +235,45 @@ export function NuevaFacturaForm() {
       alert("Debes seleccionar al menos un albarán para facturar")
       return
     }
+
+    if (!formData.clienteId) {
+      alert("Debes seleccionar un cliente")
+      return
+    }
+
+    if (lineas.length === 0 || lineas.every(l => !l.descripcion)) {
+      alert("Debes tener al menos una línea de factura con descripción")
+      return
+    }
     
-    console.log("[v0] Creando nueva factura:", { 
+    console.log("[NuevaFactura] Creando factura:", { 
       formData, 
       lineas,
       albaranesIds: albaranesSeleccionados 
     })
-    
-    alert(`Factura creada exitosamente con ${albaranesSeleccionados.length} albarán(es)`)
-    router.push("/facturacion")
+
+    try {
+      const resultado = await crearFacturaDesdeAlbaranes({
+        numeroFactura: formData.numeroFactura,
+        clienteId: formData.clienteId,
+        albaranesIds: albaranesSeleccionados,
+        fechaEmision: formData.fechaEmision,
+        fechaVencimiento: formData.fechaVencimiento,
+        metodoPago: formData.metodoPago,
+        notas: formData.notas,
+        lineas: lineas.filter(l => l.descripcion), // Solo líneas con descripción
+      })
+
+      if (resultado.success) {
+        alert(resultado.message || "Factura creada exitosamente")
+        router.push("/facturacion")
+      } else {
+        alert("Error al crear factura: " + (resultado.error || "Error desconocido"))
+      }
+    } catch (error) {
+      console.error("[NuevaFactura] Error:", error)
+      alert("Error al crear la factura")
+    }
   }
 
   const totales = calcularTotales()

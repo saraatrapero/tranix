@@ -523,12 +523,35 @@ export async function getItemsPedido(pedidoId: string) {
   try {
     const { data, error } = await supabase
       .from('items_pedido')
-      .select('articulo_codigo, articulo_nombre, cantidad, precio_unitario, subtotal')
+      .select(`
+        articulo_codigo, 
+        articulo_nombre, 
+        cantidad, 
+        precio_unitario, 
+        subtotal,
+        articulo_id,
+        articulos (
+          codigo,
+          nombre,
+          descripcion
+        )
+      `)
       .eq('pedido_id', pedidoId)
 
     if (error) throw error
 
-    return { success: true, data: data || [] }
+    // Asegurar que cada item tenga nombre (de items_pedido o de artículos)
+    const itemsConNombre = (data || []).map((item: any) => ({
+      articulo_codigo: item.articulo_codigo || item.articulos?.codigo || '',
+      articulo_nombre: item.articulo_nombre || item.articulos?.nombre || item.articulos?.descripcion || 'Sin descripción',
+      cantidad: item.cantidad || 0,
+      precio_unitario: item.precio_unitario || 0,
+      subtotal: item.subtotal || 0,
+    }))
+
+    console.log('[getItemsPedido] Items procesados:', itemsConNombre)
+
+    return { success: true, data: itemsConNombre }
   } catch (error) {
     console.error("[Pedidos] Error obteniendo items:", error)
     return { success: false, error: "Error al obtener items del pedido", data: [] }
