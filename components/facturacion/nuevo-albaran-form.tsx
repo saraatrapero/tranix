@@ -339,38 +339,59 @@ export function NuevoAlbaranForm() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Artículos del Pedido</CardTitle>
+            <CardTitle>Resumen de Artículos</CardTitle>
           </CardHeader>
           <CardContent>
-            {!pedidoSeleccionado ? (
-              <p className="text-sm text-muted-foreground">Selecciona un pedido para ver los artículos</p>
-            ) : !Array.isArray(pedidoSeleccionado.articulos) || pedidoSeleccionado.articulos.length === 0 ? (
-              <p className="text-sm text-destructive">
-                ⚠️ El pedido seleccionado no tiene artículos
-                {typeof pedidoSeleccionado.articulos === 'number' && ` (${pedidoSeleccionado.articulos} artículos sin detalles)`}
-              </p>
+            {formData.pedidosIds.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Selecciona uno o más pedidos para ver los artículos</p>
             ) : (
-              <div className="space-y-3">
-                {pedidoSeleccionado.articulos.map((item: any, index: number) => (
-                  <div key={index} className="flex items-center justify-between p-3 border rounded-lg bg-muted/50">
-                    <div className="flex-1">
-                      <p className="font-medium">{item.articulo_nombre}</p>
-                      <p className="text-sm text-muted-foreground">
-                        Código: {item.articulo_codigo || 'N/A'} · Precio: €{item.precio_unitario}
-                      </p>
+              <div className="space-y-4">
+                {formData.pedidosIds.map((pedidoId) => {
+                  const pedido = pedidosPendientes.find((p) => p.id === pedidoId);
+                  if (!pedido) return null;
+                  
+                  const hasArticulos = Array.isArray(pedido.articulos) && pedido.articulos.length > 0;
+                  
+                  return (
+                    <div key={pedidoId} className="border rounded-lg p-3">
+                      <h4 className="font-semibold mb-2">
+                        {pedido.numero_pedido}
+                        {pedido.fecha_inicio && ` - Entrega: ${new Date(pedido.fecha_inicio).toLocaleDateString('es-ES')}`}
+                      </h4>
+                      {!hasArticulos ? (
+                        <p className="text-sm text-muted-foreground">
+                          {typeof pedido.articulos === 'number' 
+                            ? `${pedido.articulos} artículo(s) sin detalles`
+                            : 'Sin artículos detallados'}
+                        </p>
+                      ) : (
+                        <div className="space-y-2">
+                          {pedido.articulos.map((item: any, index: number) => (
+                            <div key={index} className="flex items-center justify-between p-2 bg-muted/50 rounded">
+                              <div className="flex-1">
+                                <p className="font-medium text-sm">{item.articulo_nombre}</p>
+                                <p className="text-xs text-muted-foreground">
+                                  Código: {item.articulo_codigo || 'N/A'}
+                                </p>
+                              </div>
+                              <div className="text-right">
+                                <p className="font-medium text-sm">x{item.cantidad}</p>
+                              </div>
+                            </div>
+                          ))}
+                          <div className="pt-2 border-t text-sm">
+                            <span className="text-muted-foreground">Total: </span>
+                            <span className="font-bold">{pedido.articulos.length} artículo(s)</span>
+                          </div>
+                        </div>
+                      )}
                     </div>
-                    <div className="text-right">
-                      <p className="font-medium">x{item.cantidad}</p>
-                      <p className="text-sm text-muted-foreground">
-                        €{(item.precio_unitario * item.cantidad).toFixed(2)}
-                      </p>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
                 <div className="pt-3 border-t">
                   <div className="flex justify-between items-center">
-                    <span className="font-medium">Total artículos:</span>
-                    <span className="font-bold">{pedidoSeleccionado.articulos.length}</span>
+                    <span className="font-medium">Pedidos seleccionados:</span>
+                    <span className="font-bold">{formData.pedidosIds.length}</span>
                   </div>
                 </div>
               </div>
