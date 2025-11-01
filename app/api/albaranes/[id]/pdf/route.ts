@@ -105,13 +105,20 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
 // Función para generar PDF profesional
 async function generateProfessionalPDF(albaran: any, cliente: any, items: any[], configEmpresa: any) {
-  const pdfDoc = await PDFDocument.create()
-  const page = pdfDoc.addPage([595.28, 841.89]) // A4
-  const { width, height } = page.getSize()
-  const margin = 50
+  try {
+    console.log("[PDF] Iniciando generación de PDF profesional")
+    console.log("[PDF] Albarán:", { numero: albaran.numero_albaran, tipo: albaran.tipo })
+    console.log("[PDF] Cliente:", cliente?.nombre || 'Sin cliente')
+    console.log("[PDF] Items:", items?.length || 0)
+    console.log("[PDF] Config empresa:", configEmpresa?.nombre_empresa || 'Sin config')
+    
+    const pdfDoc = await PDFDocument.create()
+    const page = pdfDoc.addPage([595.28, 841.89]) // A4
+    const { width, height } = page.getSize()
+    const margin = 50
 
-  const font = await pdfDoc.embedFont(StandardFonts.Helvetica)
-  const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold)
+    const font = await pdfDoc.embedFont(StandardFonts.Helvetica)
+    const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold)
 
   // Colores
   const grayHeader = rgb(0.95, 0.95, 0.95)
@@ -192,13 +199,16 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
   })
   dataY -= 18
 
-  const tipoTexto = albaran.tipo === 'entrega' ? '📦 ENTREGA' : '🔄 RECOGIDA'
+  // Tipo de albarán sin emojis (Helvetica no los soporta)
+  const tipoTexto = albaran.tipo === 'entrega' ? 'ENTREGA' : 'RECOGIDA'
+  const tipoColor = albaran.tipo === 'entrega' ? rgb(0.13, 0.55, 0.13) : rgb(0.85, 0.55, 0.1)
+  
   page.drawText(`Tipo: ${tipoTexto}`, {
     x: dataX,
     y: dataY,
     size: 10,
     font: fontBold,
-    color: albaran.tipo === 'entrega' ? rgb(0, 0.5, 0) : rgb(0.8, 0.4, 0),
+    color: tipoColor,
   })
   dataY -= 16
 
@@ -633,6 +643,10 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
   })
   
   return new Response(pdfBytes, { status: 200, headers })
+  } catch (error) {
+    console.error("[PDF] Error generando PDF:", error)
+    return new Response(`Error generando PDF: ${error}`, { status: 500 })
+  }
 }
 
 // Función helper para wrap de texto
