@@ -1,4 +1,4 @@
-          "use server"
+"use server"
 
 import { createServerClient, createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
 import { mockStore } from "@/lib/mock-data-store"
