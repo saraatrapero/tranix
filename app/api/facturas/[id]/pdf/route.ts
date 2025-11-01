@@ -170,65 +170,78 @@ async function generarFacturaPDF(factura: FacturaData, config: any): Promise<Uin
   // ==========================================
   const headerHeight = 100
   page.drawRectangle({
-    x: margin,
-    y: y - headerHeight,
-    width: width - 2 * margin,
+    x: 0,
+    y: height - headerHeight,
+    width: width,
     height: headerHeight,
     color: grayHeader,
   })
 
-  // Logo (izquierda)
-  let logoWidth = 0
+  // LOGO IZQUIERDA - Ocupa todo el alto de la zona gris
+  let logoWidth = 150
   if (config?.logo_url) {
     try {
-      const logoResponse = await fetch(config.logo_url)
-      const logoBuffer = await logoResponse.arrayBuffer()
-      const logoBytes = new Uint8Array(logoBuffer)
-
       let logoImage
-      if (config.logo_url.toLowerCase().includes(".png")) {
-        logoImage = await pdfDoc.embedPng(logoBytes)
+      if (config.logo_url.startsWith('data:image/')) {
+        const base64Data = config.logo_url.split(',')[1]
+        const logoBytes = Buffer.from(base64Data, 'base64')
+
+        if (config.logo_url.includes('image/png')) {
+          logoImage = await pdfDoc.embedPng(logoBytes)
+        } else if (config.logo_url.includes('image/jpeg') || config.logo_url.includes('image/jpg')) {
+          logoImage = await pdfDoc.embedJpg(logoBytes)
+        }
       } else {
-        logoImage = await pdfDoc.embedJpg(logoBytes)
+        // URL externa
+        const logoResponse = await fetch(config.logo_url)
+        const logoBuffer = await logoResponse.arrayBuffer()
+        const logoBytes = new Uint8Array(logoBuffer)
+
+        if (config.logo_url.toLowerCase().includes(".png")) {
+          logoImage = await pdfDoc.embedPng(logoBytes)
+        } else {
+          logoImage = await pdfDoc.embedJpg(logoBytes)
+        }
       }
 
-      const logoMaxWidth = 150
-      const logoMaxHeight = 80
-      const logoDims = logoImage.scale(1)
-      const logoScale = Math.min(logoMaxWidth / logoDims.width, logoMaxHeight / logoDims.height, 1)
+      if (logoImage) {
+        // Logo centrado verticalmente en la zona gris, ocupando todo el alto
+        const maxLogoHeight = headerHeight - 20
+        const logoScale = Math.min(maxLogoHeight / logoImage.height, 120 / logoImage.width)
+        const logoDims = logoImage.scale(logoScale)
 
-      logoWidth = logoDims.width * logoScale
-      const logoHeight = logoDims.height * logoScale
+        page.drawImage(logoImage, {
+          x: margin + 10,
+          y: height - headerHeight + (headerHeight - logoDims.height) / 2,
+          width: logoDims.width,
+          height: logoDims.height,
+        })
 
-      page.drawImage(logoImage, {
-        x: margin + 10,
-        y: y - headerHeight + (headerHeight - logoHeight) / 2,
-        width: logoWidth,
-        height: logoHeight,
-      })
+        logoWidth = logoDims.width + 30
+      }
     } catch (error) {
       console.error("Error cargando logo:", error)
     }
   }
 
-  // Datos de factura (derecha)
+  // DATOS DE LA FACTURA DERECHA - En la zona gris
   const facturaDataX = width - margin - 200
-  let facturaY = y - 25
+  let facturaY = height - 30
 
   page.drawText("FACTURA", {
     x: facturaDataX,
     y: facturaY,
-    size: 18,
+    size: 20,
     font: fontBold,
-    color: black,
+    color: darkGray,
   })
   facturaY -= 25
 
-  page.drawText(`Nº: ${factura.numero_factura}`, {
+  page.drawText(`Nº ${factura.numero_factura}`, {
     x: facturaDataX,
     y: facturaY,
-    size: 11,
-    font: fontRegular,
+    size: 12,
+    font: fontBold,
     color: darkGray,
   })
   facturaY -= 18
@@ -236,142 +249,155 @@ async function generarFacturaPDF(factura: FacturaData, config: any): Promise<Uin
   page.drawText(`Fecha: ${formatDate(factura.fecha_emision)}`, {
     x: facturaDataX,
     y: facturaY,
-    size: 10,
+    size: 9,
     font: fontRegular,
     color: darkGray,
   })
-  facturaY -= 15
+  facturaY -= 14
 
   page.drawText(`Vencimiento: ${formatDate(factura.fecha_vencimiento)}`, {
     x: facturaDataX,
     y: facturaY,
-    size: 10,
+    size: 9,
     font: fontRegular,
     color: darkGray,
   })
 
-  y -= headerHeight + 30
+  // ==========================================
+  // ÁREA BLANCA: Datos empresa (izq) + Datos cliente (der)
+  // ==========================================
+  y = height - headerHeight - 30
 
-  // ==========================================
-  // ÁREA BLANCA: Datos empresa (izquierda) + Datos cliente (derecha)
-  // ==========================================
   const columnWidth = (width - 2 * margin - 20) / 2
-  const empresaX = margin
-  const clienteX = margin + columnWidth + 20
 
-  // Datos empresa (izquierda)
-  let empresaY = y
+  // RECTÁNGULO IZQUIERDO: DATOS DE MI EMPRESA
+  const rectEmpresaX = margin
+  const rectEmpresaY = y - 110
+  page.drawRectangle({
+    x: rectEmpresaX,
+    y: rectEmpresaY,
+    width: columnWidth,
+    height: 110,
+    borderColor: lightGray,
+    borderWidth: 1,
+  })
 
-  page.drawText("DATOS DEL EMISOR", {
-    x: empresaX,
+  let empresaY = y - 10
+  page.drawText("DATOS DE LA EMPRESA", {
+    x: rectEmpresaX + 10,
     y: empresaY,
     size: 11,
     font: fontBold,
-    color: black,
+    color: darkGray,
   })
-  empresaY -= 20
+  empresaY -= 18
 
   if (config?.nombre_empresa) {
     page.drawText(config.nombre_empresa, {
-      x: empresaX,
+      x: rectEmpresaX + 10,
       y: empresaY,
       size: 10,
       font: fontBold,
-      color: darkGray,
     })
-    empresaY -= 15
+    empresaY -= 14
   }
 
   if (config?.cif) {
     page.drawText(`CIF: ${config.cif}`, {
-      x: empresaX,
+      x: rectEmpresaX + 10,
       y: empresaY,
       size: 9,
       font: fontRegular,
       color: darkGray,
     })
-    empresaY -= 14
+    empresaY -= 12
   }
 
   if (config?.direccion) {
-    const direccionLines = wrapText(config.direccion, columnWidth - 10, fontRegular, 9)
-    for (const line of direccionLines) {
-      page.drawText(line, {
-        x: empresaX,
-        y: empresaY,
-        size: 9,
-        font: fontRegular,
-        color: darkGray,
-      })
-      empresaY -= 14
-    }
+    page.drawText(config.direccion, {
+      x: rectEmpresaX + 10,
+      y: empresaY,
+      size: 9,
+      font: fontRegular,
+      color: darkGray,
+    })
+    empresaY -= 12
   }
 
   if (config?.telefono) {
     page.drawText(`Tel: ${config.telefono}`, {
-      x: empresaX,
+      x: rectEmpresaX + 10,
       y: empresaY,
       size: 9,
       font: fontRegular,
       color: darkGray,
     })
-    empresaY -= 14
+    empresaY -= 12
   }
 
   if (config?.email) {
     page.drawText(`Email: ${config.email}`, {
-      x: empresaX,
+      x: rectEmpresaX + 10,
       y: empresaY,
       size: 9,
       font: fontRegular,
       color: darkGray,
     })
-    empresaY -= 14
   }
 
-  // Datos cliente (derecha)
-  let clienteY = y
+  // RECTÁNGULO DERECHO: DATOS DEL CLIENTE
+  const rectClienteX = rectEmpresaX + columnWidth + 20
+  const rectClienteY = y - 110
+  page.drawRectangle({
+    x: rectClienteX,
+    y: rectClienteY,
+    width: columnWidth,
+    height: 110,
+    borderColor: lightGray,
+    borderWidth: 1,
+  })
 
+  let clienteY = y - 10
   page.drawText("DATOS DEL CLIENTE", {
-    x: clienteX,
+    x: rectClienteX + 10,
     y: clienteY,
     size: 11,
     font: fontBold,
-    color: black,
+    color: darkGray,
   })
-  clienteY -= 20
+  clienteY -= 18
 
   if (factura.cliente?.nombre) {
     page.drawText(factura.cliente.nombre, {
-      x: clienteX,
+      x: rectClienteX + 10,
       y: clienteY,
       size: 10,
       font: fontBold,
       color: darkGray,
     })
-    clienteY -= 15
+    clienteY -= 14
   }
 
   if (factura.cliente?.empresa) {
     page.drawText(factura.cliente.empresa, {
-      x: clienteX,
+      x: rectClienteX + 10,
       y: clienteY,
       size: 9,
       font: fontRegular,
       color: darkGray,
     })
-    clienteY -= 14
+    clienteY -= 12
   }
 
   if (factura.cliente?.cif) {
     page.drawText(`CIF: ${factura.cliente.cif}`, {
-      x: clienteX,
+      x: rectClienteX + 10,
       y: clienteY,
       size: 9,
       font: fontRegular,
       color: darkGray,
     })
-    clienteY -= 14
+    clienteY -= 12
   }
 
   if (factura.cliente?.calle || factura.cliente?.ciudad || factura.cliente?.codigo_postal) {
@@ -383,42 +409,39 @@ async function generarFacturaPDF(factura: FacturaData, config: any): Promise<Uin
       .filter(Boolean)
       .join(", ")
 
-    const direccionLines = wrapText(direccion, columnWidth - 10, fontRegular, 9)
-    for (const line of direccionLines) {
-      page.drawText(line, {
-        x: clienteX,
-        y: clienteY,
-        size: 9,
-        font: fontRegular,
-        color: darkGray,
-      })
-      clienteY -= 14
-    }
+    page.drawText(direccion.length > 50 ? direccion.substring(0, 47) + "..." : direccion, {
+      x: rectClienteX + 10,
+      y: clienteY,
+      size: 9,
+      font: fontRegular,
+      color: darkGray,
+    })
+    clienteY -= 12
   }
 
   if (factura.cliente?.telefono) {
     page.drawText(`Tel: ${factura.cliente.telefono}`, {
-      x: clienteX,
+      x: rectClienteX + 10,
       y: clienteY,
       size: 9,
       font: fontRegular,
       color: darkGray,
     })
-    clienteY -= 14
+    clienteY -= 12
   }
 
   if (factura.cliente?.email) {
     page.drawText(`Email: ${factura.cliente.email}`, {
-      x: clienteX,
+      x: rectClienteX + 10,
       y: clienteY,
       size: 9,
       font: fontRegular,
       color: darkGray,
     })
-    clienteY -= 14
   }
 
-  y = Math.min(empresaY, clienteY) - 30
+  // Posicionamos la tabla debajo de los rectángulos
+  y = rectClienteY - 40
 
   // ==========================================
   // TABLA DE CONCEPTOS CON PRECIOS
