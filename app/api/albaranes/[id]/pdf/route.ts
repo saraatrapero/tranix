@@ -127,19 +127,19 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
   // ==========================================
   const headerHeight = 100
   page.drawRectangle({
-    x: margin,
-    y: y - headerHeight,
-    width: width - 2 * margin,
+    x: 0,
+    y: height - headerHeight,
+    width: width,
     height: headerHeight,
     color: grayHeader,
   })
 
-  // Logo de empresa (si existe) - Tamaño ajustado (100px)
+  // LOGO IZQUIERDA - Ocupa todo el alto de la zona gris
+  let logoWidth = 150
   if (configEmpresa?.logo_url) {
     try {
       let logoImage
       if (configEmpresa.logo_url.startsWith('data:image/')) {
-        // Es base64
         const base64Data = configEmpresa.logo_url.split(',')[1]
         const imageBytes = Buffer.from(base64Data, 'base64')
         
@@ -151,168 +151,262 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
       }
 
       if (logoImage) {
-        // Logo ajustado para caber en el rectángulo (100px)
-        const logoScale = 100 / Math.max(logoImage.width, logoImage.height)
+        // Logo centrado verticalmente en la zona gris, ocupando todo el alto
+        const maxLogoHeight = headerHeight - 20 // Margen vertical
+        const logoScale = Math.min(maxLogoHeight / logoImage.height, 120 / logoImage.width)
         const logoDims = logoImage.scale(logoScale)
         
-        // Posición dentro del header gris
         page.drawImage(logoImage, {
-          x: 20,
-          y: height - 30 - logoDims.height,
+          x: margin + 10,
+          y: height - headerHeight + (headerHeight - logoDims.height) / 2,
           width: logoDims.width,
           height: logoDims.height,
         })
         
-        // Datos de empresa AL LADO del logo (a la derecha)
-        let yDatos = height - 35
-        let xDatos = 25 + logoDims.width + 15 // Logo + margen
-        
-        if (configEmpresa?.nombre_empresa) {
-          page.drawText(configEmpresa.nombre_empresa, {
-            x: xDatos,
-            y: yDatos,
-            size: 14,
-            font: fontBold,
-            color: darkGray,
-          })
-          yDatos -= 16
-        }
-        
-        if (configEmpresa?.nif || configEmpresa?.telefono || configEmpresa?.email) {
-          page.drawText([
-            configEmpresa?.nif ? `NIF: ${configEmpresa.nif}` : '',
-            configEmpresa?.telefono || '',
-            configEmpresa?.email || ''
-          ].filter(Boolean).join(' • '), {
-            x: xDatos,
-            y: yDatos,
-            size: 9,
-            font: font,
-            color: grayColor,
-          })
-          yDatos -= 12
-        }
-        
-        if (configEmpresa?.direccion) {
-          page.drawText(configEmpresa.direccion, {
-            x: xDatos,
-            y: yDatos,
-            size: 9,
-            font: font,
-            color: grayColor,
-          })
-        }
+        logoWidth = logoDims.width + 30
       }
     } catch (error) {
       console.error("[PDF] Error al cargar logo:", error)
     }
   }
 
-  // DOCUMENTO INFO (derecha)
-  const docX = width - margin - 150
+  // DATOS DEL ALBARÁN DERECHA - En la zona gris
+  const dataX = width - margin - 200
+  let dataY = height - 30
+  
   page.drawText("ALBARÁN", {
-    x: docX,
-    y: height - 50,
+    x: dataX,
+    y: dataY,
     size: 20,
     font: fontBold,
-    color: darkGray, // Texto oscuro
+    color: darkGray,
   })
+  dataY -= 25
 
   page.drawText(`Nº ${albaran.numero_albaran || '-'}`, {
-    x: docX,
-    y: height - 72,
-    size: 11,
+    x: dataX,
+    y: dataY,
+    size: 12,
     font: fontBold,
-    color: darkGray, // Texto oscuro
+    color: darkGray,
   })
+  dataY -= 18
 
-  page.drawText(`Tipo: ${albaran.tipo === 'entrega' ? 'Entrega' : 'Recogida'}`, {
-    x: docX,
-    y: height - 90,
+  const tipoTexto = albaran.tipo === 'entrega' ? '📦 ENTREGA' : '🔄 RECOGIDA'
+  page.drawText(`Tipo: ${tipoTexto}`, {
+    x: dataX,
+    y: dataY,
+    size: 10,
+    font: fontBold,
+    color: albaran.tipo === 'entrega' ? rgb(0, 0.5, 0) : rgb(0.8, 0.4, 0),
+  })
+  dataY -= 16
+
+  const fecha = albaran.fecha_emision ? new Date(albaran.fecha_emision).toLocaleDateString('es-ES') : new Date().toLocaleDateString('es-ES')
+  page.drawText(`Fecha: ${fecha}`, {
+    x: dataX,
+    y: dataY,
     size: 9,
     font: font,
     color: grayColor,
   })
 
-  y = height - 150
+  // ==========================================
+  // ÁREA BLANCA: Datos empresa (izq) + Datos cliente (der)
+  // ==========================================
+  y = height - headerHeight - 30
 
-  // FECHA
-  const fecha = albaran.fecha_emision ? new Date(albaran.fecha_emision).toLocaleDateString('es-ES') : new Date().toLocaleDateString('es-ES')
-  page.drawText(`Fecha: ${fecha}`, {
-    x: margin,
-    y,
-    size: 10,
-    font: font,
-    color: grayColor,
-  })
+  const columnWidth = (width - 2 * margin - 20) / 2
 
-  y -= 35
-
-  // CLIENTE
+  // RECTÁNGULO IZQUIERDO: DATOS DE MI EMPRESA
+  const rectEmpresaX = margin
+  const rectEmpresaY = y - 110
   page.drawRectangle({
-    x: margin,
-    y: y - 75,
-    width: (width - margin * 2) / 2 - 10,
-    height: 90,
+    x: rectEmpresaX,
+    y: rectEmpresaY,
+    width: columnWidth,
+    height: 110,
     borderColor: lightGray,
     borderWidth: 1,
   })
 
-  page.drawText("CLIENTE", {
-    x: margin + 10,
-    y: y,
+  let empresaY = y - 10
+  page.drawText("DATOS DE LA EMPRESA", {
+    x: rectEmpresaX + 10,
+    y: empresaY,
     size: 11,
     font: fontBold,
-    color: darkGray, // Cambiado de primaryColor a darkGray
+    color: darkGray,
   })
+  empresaY -= 18
 
-  y -= 18
-  if (cliente?.nombre || cliente?.apellidos) {
-    page.drawText(`${cliente.nombre || ''} ${cliente.apellidos || ''}`.trim(), {
-      x: margin + 10,
-      y,
+  if (configEmpresa?.nombre_empresa) {
+    page.drawText(configEmpresa.nombre_empresa, {
+      x: rectEmpresaX + 10,
+      y: empresaY,
       size: 10,
       font: fontBold,
     })
-    y -= 14
+    empresaY -= 14
+  }
+
+  if (configEmpresa?.nif) {
+    page.drawText(`NIF: ${configEmpresa.nif}`, {
+      x: rectEmpresaX + 10,
+      y: empresaY,
+      size: 9,
+      font: font,
+      color: grayColor,
+    })
+    empresaY -= 12
+  }
+
+  if (configEmpresa?.direccion) {
+    page.drawText(configEmpresa.direccion, {
+      x: rectEmpresaX + 10,
+      y: empresaY,
+      size: 9,
+      font: font,
+      color: grayColor,
+    })
+    empresaY -= 12
+  }
+
+  if (configEmpresa?.telefono) {
+    page.drawText(`Tel: ${configEmpresa.telefono}`, {
+      x: rectEmpresaX + 10,
+      y: empresaY,
+      size: 9,
+      font: font,
+      color: grayColor,
+    })
+    empresaY -= 12
+  }
+
+  if (configEmpresa?.email) {
+    page.drawText(`Email: ${configEmpresa.email}`, {
+      x: rectEmpresaX + 10,
+      y: empresaY,
+      size: 9,
+      font: font,
+      color: grayColor,
+    })
+  }
+
+  // RECTÁNGULO DERECHO: DATOS DEL CLIENTE
+  const rectClienteX = rectEmpresaX + columnWidth + 20
+  const rectClienteY = y - 110
+  page.drawRectangle({
+    x: rectClienteX,
+    y: rectClienteY,
+    width: columnWidth,
+    height: 110,
+    borderColor: lightGray,
+    borderWidth: 1,
+  })
+
+  let clienteY = y - 10
+  page.drawText("DATOS DEL CLIENTE", {
+    x: rectClienteX + 10,
+    y: clienteY,
+    size: 11,
+    font: fontBold,
+    color: darkGray,
+  })
+  clienteY -= 18
+
+  if (cliente?.nombre || cliente?.apellidos) {
+    page.drawText(`${cliente.nombre || ''} ${cliente.apellidos || ''}`.trim(), {
+      x: rectClienteX + 10,
+      y: clienteY,
+      size: 10,
+      font: fontBold,
+    })
+    clienteY -= 14
   }
 
   if (cliente?.empresa) {
     page.drawText(cliente.empresa, {
-      x: margin + 10,
-      y,
+      x: rectClienteX + 10,
+      y: clienteY,
       size: 9,
       font: font,
     })
-    y -= 12
+    clienteY -= 12
   }
 
   if (cliente?.nif) {
     page.drawText(`NIF: ${cliente.nif}`, {
-      x: margin + 10,
+      x: rectClienteX + 10,
+      y: clienteY,
+      size: 9,
+      font: font,
+      color: grayColor,
+    })
+    clienteY -= 12
+  }
+
+  if (cliente?.calle || cliente?.ciudad || cliente?.codigo_postal) {
+    const direccionCliente = [cliente?.calle, `${cliente?.codigo_postal || ''} ${cliente?.ciudad || ''}`.trim()]
+      .filter(Boolean)
+      .join(', ')
+    page.drawText(direccionCliente, {
+      x: rectClienteX + 10,
+      y: clienteY,
+      size: 9,
+      font: font,
+      color: grayColor,
+    })
+    clienteY -= 12
+  }
+
+  if (cliente?.telefono) {
+    page.drawText(`Tel: ${cliente.telefono}`, {
+      x: rectClienteX + 10,
+      y: clienteY,
+      size: 9,
+      font: font,
+      color: grayColor,
+    })
+    clienteY -= 12
+  }
+
+  if (cliente?.email) {
+    page.drawText(`Email: ${cliente.email}`, {
+      x: rectClienteX + 10,
+      y: clienteY,
+      size: 9,
+      font: font,
+      color: grayColor,
+    })
+  }
+
+  // ==========================================
+  // TABLA DE ARTÍCULOS
+  // ==========================================
+  y = rectClienteY - 40
+
+  // DIRECCIÓN ENTREGA (si existe)
+  if (albaran.direccion_entrega) {
+    page.drawText("Dirección de entrega/recogida:", {
+      x: margin,
+      y,
+      size: 9,
+      font: fontBold,
+      color: grayColor,
+    })
+    y -= 12
+    page.drawText(albaran.direccion_entrega, {
+      x: margin,
       y,
       size: 9,
       font: font,
       color: grayColor,
     })
-    y -= 12
-  }
-
-  if (cliente?.telefono || cliente?.email) {
-    page.drawText([cliente.telefono, cliente.email].filter(Boolean).join(' • '), {
-      x: margin + 10,
-      y,
-      size: 8,
-      font: font,
-      color: grayColor,
-    })
-  }
-
-  // DIRECCIÓN ENTREGA
-  const midX = width / 2 + 5
-  let yDir = height - 185
-
-  page.drawRectangle({
+    y -= 25
+  } else {
+    y -= 10
+  }  page.drawRectangle({
     x: midX,
     y: yDir - 75,
     width: (width - margin * 2) / 2 - 10,
