@@ -127,33 +127,61 @@ export function NuevoAlbaranForm() {
     }
 
     try {
-      console.log("Creando albarán para múltiples pedidos:", {
+      console.log("Creando albaranes (entrega y recogida) para múltiples pedidos:", {
         cliente: formData.clienteId,
         pedidos: formData.pedidosIds,
-        tipo: formData.tipo
       })
 
-      // Crear un albarán por cada pedido seleccionado
+      // Crear 2 albaranes por cada pedido seleccionado: uno de entrega y otro de recogida
       const resultados = []
+      let contadorAlbaran = 1
+      
       for (const pedidoId of formData.pedidosIds) {
-        const result = await createAlbaran({
-          numero_albaran: `${formData.numeroAlbaran}-${resultados.length + 1}`,
+        // Buscar el pedido para obtener sus fechas específicas
+        const pedido = pedidosPendientes.find((p) => p.id === pedidoId)
+        
+        if (!pedido) {
+          console.error(`Pedido ${pedidoId} no encontrado`)
+          continue
+        }
+
+        // Crear albarán de ENTREGA (usa fecha_inicio del pedido)
+        const resultEntrega = await createAlbaran({
+          numero_albaran: `${formData.numeroAlbaran}-${contadorAlbaran}`,
           pedido_id: pedidoId,
-          tipo: formData.tipo,
+          tipo: "entrega",
           fecha_emision: formData.fechaEmision,
-          fecha_entrega: formData.fechaEntrega,
+          fecha_entrega: pedido.fecha_inicio || formData.fechaEntrega, // Usa fecha_inicio del pedido
           direccion_entrega: formData.direccionEntrega,
           responsable_entrega: formData.responsableEntrega,
           observaciones: formData.observaciones,
           estado: "pendiente",
         })
-        resultados.push(result)
+        resultados.push(resultEntrega)
+        contadorAlbaran++
+
+        // Crear albarán de RECOGIDA (usa fecha_fin del pedido)
+        const resultRecogida = await createAlbaran({
+          numero_albaran: `${formData.numeroAlbaran}-${contadorAlbaran}`,
+          pedido_id: pedidoId,
+          tipo: "recogida",
+          fecha_emision: formData.fechaEmision,
+          fecha_entrega: pedido.fecha_fin || formData.fechaEntrega, // Usa fecha_fin del pedido
+          direccion_entrega: formData.direccionEntrega,
+          responsable_entrega: formData.responsableEntrega,
+          observaciones: formData.observaciones,
+          estado: "pendiente",
+        })
+        resultados.push(resultRecogida)
+        contadorAlbaran++
       }
 
       const exitosos = resultados.filter(r => r.success).length
+      const totalEsperados = formData.pedidosIds.length * 2 // 2 albaranes por pedido
       
       if (exitosos > 0) {
-        console.log(`${exitosos} albarán(es) creado(s) exitosamente`)
+        console.log(`${exitosos} de ${totalEsperados} albarán(es) creado(s) exitosamente`)
+        alert(`Se crearon ${exitosos} albaranes: ${formData.pedidosIds.length} de entrega y ${formData.pedidosIds.length} de recogida`)
         router.push("/facturacion")
       } else {
         console.error("Error al crear albaranes")
@@ -177,7 +205,7 @@ export function NuevoAlbaranForm() {
           </Link>
           <div>
             <h1 className="text-3xl font-bold">Nuevo Albarán</h1>
-            <p className="text-muted-foreground mt-1">Crear un nuevo albarán de entrega o recogida</p>
+            <p className="text-muted-foreground mt-1">Se crearán automáticamente albaranes de entrega y recogida</p>
           </div>
         </div>
       </div>
@@ -186,29 +214,33 @@ export function NuevoAlbaranForm() {
         <Card>
           <CardHeader>
             <CardTitle>Información General</CardTitle>
+            <p className="text-sm text-muted-foreground mt-1">
+              Por cada pedido seleccionado se crearán 2 albaranes: uno de entrega y otro de recogida
+            </p>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <Label htmlFor="numeroAlbaran">Número de Albarán</Label>
+                <Label htmlFor="numeroAlbaran">Número de Albarán Base</Label>
                 <Input
                   id="numeroAlbaran"
                   value={formData.numeroAlbaran}
                   onChange={(e) => setFormData({ ...formData, numeroAlbaran: e.target.value })}
                   required
                 />
+                <p className="text-xs text-muted-foreground mt-1">
+                  Se añadirán sufijos automáticos: -1, -2, -3, etc.
+                </p>
               </div>
               <div>
-                <Label htmlFor="tipo">Tipo de Albarán</Label>
-                <Select value={formData.tipo} onValueChange={(value: "entrega" | "recogida") => setFormData({ ...formData, tipo: value })}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Seleccionar tipo" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="entrega">Entrega</SelectItem>
-                    <SelectItem value="recogida">Recogida</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Label htmlFor="fechaEmision">Fecha de Emisión</Label>
+                <Input
+                  id="fechaEmision"
+                  type="date"
+                  value={formData.fechaEmision}
+                  onChange={(e) => setFormData({ ...formData, fechaEmision: e.target.value })}
+                  required
+                />
               </div>
             </div>
 
@@ -233,16 +265,6 @@ export function NuevoAlbaranForm() {
                 <p className="text-xs text-muted-foreground mt-1">
                   Primero selecciona el cliente para ver sus pedidos pendientes
                 </p>
-              </div>
-              <div>
-                <Label htmlFor="fechaEmision">Fecha de Emisión</Label>
-                <Input
-                  id="fechaEmision"
-                  type="date"
-                  value={formData.fechaEmision}
-                  onChange={(e) => setFormData({ ...formData, fechaEmision: e.target.value })}
-                  required
-                />
               </div>
             </div>
 
@@ -280,18 +302,29 @@ export function NuevoAlbaranForm() {
               </div>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <Label htmlFor="fechaEntrega">Fecha de Entrega/Recogida Prevista</Label>
-                <Input
-                  id="fechaEntrega"
-                  type="date"
-                  value={formData.fechaEntrega}
-                  onChange={(e) => setFormData({ ...formData, fechaEntrega: e.target.value })}
-                  required
-                />
+            {formData.pedidosIds.length > 0 && (
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                <h4 className="font-semibold text-blue-900 mb-2">📅 Fechas automáticas por pedido:</h4>
+                <div className="space-y-2 text-sm">
+                  {formData.pedidosIds.map((pedidoId) => {
+                    const pedido = pedidosPendientes.find((p) => p.id === pedidoId)
+                    if (!pedido) return null
+                    return (
+                      <div key={pedidoId} className="flex justify-between items-center">
+                        <span className="font-medium text-blue-800">{pedido.numero_pedido}</span>
+                        <span className="text-blue-700">
+                          Entrega: {pedido.fecha_inicio ? new Date(pedido.fecha_inicio).toLocaleDateString('es-ES') : 'N/A'} | 
+                          Recogida: {pedido.fecha_fin ? new Date(pedido.fecha_fin).toLocaleDateString('es-ES') : 'N/A'}
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
+                <p className="text-xs text-blue-600 mt-2">
+                  Las fechas de entrega y recogida se tomarán automáticamente de cada pedido
+                </p>
               </div>
-            </div>
+            )}
 
             <div>
               <Label htmlFor="direccionEntrega">Dirección de Entrega</Label>
