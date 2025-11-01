@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib"
 import { createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
-import { getConfiguracionEmpresa } from "@/app/actions/configuracion-actions"
+import { getConfiguracionEmpresa } from "@/app/actions/configuracion-empresa-actions"
 
 interface LineaFactura {
   descripcion: string
