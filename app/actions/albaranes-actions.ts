@@ -338,6 +338,20 @@ export async function crearAlbaranesPedido(pedidoId: string, pedidoData: any) {
     
     console.log("[Albaranes] ✅ Albarán de recogida creado:", albaranRecogida.id)
 
+    // Actualizar el estado del pedido para evitar duplicados
+    console.log("[Albaranes] Actualizando estado del pedido a 'confirmado'...")
+    const { error: updateError } = await supabase
+      .from("pedidos")
+      .update({ estado: "confirmado" })
+      .eq("id", pedidoId)
+
+    if (updateError) {
+      console.error("[Albaranes] ⚠️ Error actualizando estado del pedido:", updateError)
+      // No falla toda la operación, los albaranes ya están creados
+    } else {
+      console.log("[Albaranes] ✅ Estado del pedido actualizado a 'confirmado'")
+    }
+
     console.log("[Albaranes] ✅ AMBOS ALBARANES CREADOS EXITOSAMENTE", {
       entrega_id: albaranEntrega.id,
       recogida_id: albaranRecogida.id,

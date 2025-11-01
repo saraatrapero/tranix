@@ -114,20 +114,24 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
   const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold)
 
   // Colores
-  const primaryColor = rgb(0.85, 0.85, 0.85) // Gris claro
+  const grayHeader = rgb(0.95, 0.95, 0.95)
   const grayColor = rgb(0.5, 0.5, 0.5)
   const lightGray = rgb(0.9, 0.9, 0.9)
   const darkGray = rgb(0.3, 0.3, 0.3)
+  const black = rgb(0, 0, 0)
 
   let y = height - margin
 
-  // HEADER - Empresa
+  // ==========================================
+  // CABECERA GRIS: Logo (izquierda) + Datos del albarán (derecha)
+  // ==========================================
+  const headerHeight = 100
   page.drawRectangle({
-    x: 0,
-    y: height - 120,
-    width: width,
-    height: 120,
-    color: primaryColor,
+    x: margin,
+    y: y - headerHeight,
+    width: width - 2 * margin,
+    height: headerHeight,
+    color: grayHeader,
   })
 
   // Logo de empresa (si existe) - Tamaño ajustado (100px)
