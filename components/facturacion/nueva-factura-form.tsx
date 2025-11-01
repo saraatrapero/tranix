@@ -25,6 +25,8 @@ export function NuevaFacturaForm() {
   const [albaranes, setAlbaranes] = useState<any[]>([])
   const [clientes, setClientes] = useState<any[]>([])
   const [albaranesSeleccionados, setAlbaranesSeleccionados] = useState<string[]>([])
+  const [filtroCliente, setFiltroCliente] = useState<string>("")
+  const [filtroBusqueda, setFiltroBusqueda] = useState<string>("")
 
   const [formData, setFormData] = useState({
     numeroFactura: `FAC-2025-${String(Math.floor(Math.random() * 1000)).padStart(4, "0")}`,
@@ -78,6 +80,29 @@ export function NuevaFacturaForm() {
   }
 
   const albaranesSeleccionadosData = albaranes.filter(a => albaranesSeleccionados.includes(a.id))
+
+  // Filtrar albaranes por cliente y búsqueda
+  const albaranesFiltrados = albaranes.filter(albaran => {
+    // Filtro por cliente
+    if (filtroCliente && filtroCliente !== "__todos__" && albaran.pedido?.cliente_id !== filtroCliente) {
+      return false
+    }
+    
+    // Filtro por búsqueda (número de albarán, tipo, cliente)
+    if (filtroBusqueda) {
+      const searchLower = filtroBusqueda.toLowerCase()
+      const matchNumero = albaran.numero_albaran?.toLowerCase().includes(searchLower)
+      const matchTipo = albaran.tipo?.toLowerCase().includes(searchLower)
+      const matchCliente = albaran.cliente?.nombre?.toLowerCase().includes(searchLower) ||
+                          albaran.pedido?.cliente?.nombre?.toLowerCase().includes(searchLower)
+      
+      if (!matchNumero && !matchTipo && !matchCliente) {
+        return false
+      }
+    }
+    
+    return true
+  })
 
   const agregarLinea = () => {
     setLineas([...lineas, { articulo: "", descripcion: "", cantidad: 1, precioUnitario: 0, descuento: 0 }])
@@ -191,11 +216,45 @@ export function NuevaFacturaForm() {
                   Selecciona uno o varios albaranes para incluir en esta factura
                 </p>
                 
+                {/* FILTROS */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                  <div>
+                    <Label htmlFor="filtroCliente">Filtrar por Cliente</Label>
+                    <Select value={filtroCliente} onValueChange={setFiltroCliente}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Todos los clientes" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__todos__">Todos los clientes</SelectItem>
+                        {clientes.map((cliente) => (
+                          <SelectItem key={cliente.id} value={cliente.id}>
+                            {cliente.nombre} {cliente.empresa ? `- ${cliente.empresa}` : ""}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label htmlFor="filtroBusqueda">Buscar Albarán</Label>
+                    <Input
+                      id="filtroBusqueda"
+                      placeholder="Buscar por número, tipo o cliente..."
+                      value={filtroBusqueda}
+                      onChange={(e) => setFiltroBusqueda(e.target.value)}
+                      className="w-full"
+                    />
+                  </div>
+                </div>
+                
                 <div className="border rounded-lg p-4 max-h-[400px] overflow-y-auto space-y-2">
-                  {albaranes.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">No hay albaranes disponibles para facturar</p>
+                  {albaranesFiltrados.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">
+                      {albaranes.length === 0 
+                        ? "No hay albaranes disponibles para facturar" 
+                        : "No se encontraron albaranes con los filtros aplicados"}
+                    </p>
                   ) : (
-                    albaranes.map((albaran) => (
+                    albaranesFiltrados.map((albaran) => (
                       <div
                         key={albaran.id}
                         className="flex items-start space-x-3 p-3 hover:bg-gray-50 rounded-lg border"
