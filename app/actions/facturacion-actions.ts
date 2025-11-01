@@ -154,6 +154,39 @@ export async function crearFacturaParaCliente(clienteId: string) {
   }
 }
 
+export async function getFacturas() {
+  if (!shouldUseSupabase()) {
+    return { success: true, data: mockStore.getFacturas() }
+  }
+  const supabase = createAdminClient()
+  if (!supabase) return { success: false, error: "Supabase no configurado" }
+  
+  try {
+    const { data: facturas, error } = await supabase
+      .from("facturas")
+      .select(`
+        *,
+        cliente:usuarios!facturas_cliente_id_fkey (
+          id,
+          nombre,
+          apellidos,
+          empresa,
+          email,
+          nif
+        )
+      `)
+      .order("created_at", { ascending: false })
+
+    if (error) throw error
+    
+    console.log("[getFacturas] Facturas obtenidas:", facturas?.length || 0)
+    return { success: true, data: facturas || [] }
+  } catch (error: any) {
+    console.error("[getFacturas] Error:", error)
+    return { success: false, error: error.message, data: [] }
+  }
+}
+
 export async function getFacturaDetalle(facturaId: string) {
   if (!shouldUseSupabase()) {
     const f = mockStore.getFacturas().find((x) => x.id === facturaId)
