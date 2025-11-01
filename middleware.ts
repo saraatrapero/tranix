@@ -5,7 +5,7 @@ export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
   
   // MODO DESARROLLO: Cambiar a false para activar autenticación
-  const DEVELOPMENT_MODE = true
+  const DEVELOPMENT_MODE = false
   
   if (DEVELOPMENT_MODE) {
     console.log("[Middleware] MODO DESARROLLO activo, permitiendo:", pathname)
@@ -14,7 +14,9 @@ export async function middleware(request: NextRequest) {
   
   // Rutas públicas que no requieren autenticación
   const publicPaths = [
+    '/login-sistema',
     '/login',
+    '/login-simple',
     '/api/login',
     '/api/setup-admin',
     '/api/albaranes', // Para firmas de albaranes
@@ -32,7 +34,7 @@ export async function middleware(request: NextRequest) {
   
   if (!sessionCookie) {
     console.log("[Middleware] No hay sesión, redirigiendo a login:", pathname)
-    return NextResponse.redirect(new URL('/login', request.url))
+    return NextResponse.redirect(new URL('/login-sistema', request.url))
   }
 
   try {
@@ -41,7 +43,7 @@ export async function middleware(request: NextRequest) {
     
     if (!sessionData.userId || !sessionData.timestamp) {
       console.log("[Middleware] Sesión inválida")
-      return NextResponse.redirect(new URL('/login', request.url))
+      return NextResponse.redirect(new URL('/login-sistema', request.url))
     }
 
     // Verificar expiración de sesión (7 días)
@@ -50,7 +52,7 @@ export async function middleware(request: NextRequest) {
     
     if (sessionAge > maxAge) {
       console.log("[Middleware] Sesión expirada")
-      const response = NextResponse.redirect(new URL('/login', request.url))
+      const response = NextResponse.redirect(new URL('/login-sistema', request.url))
       response.cookies.delete("user_session")
       return response
     }
@@ -59,7 +61,7 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next()
   } catch (error) {
     console.error("[Middleware] Error validando sesión:", error)
-    return NextResponse.redirect(new URL('/login', request.url))
+    return NextResponse.redirect(new URL('/login-sistema', request.url))
   }
 }
 
