@@ -22,8 +22,7 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useState, useEffect } from "react"
-import { getUsuarioActual } from "@/lib/auth-helpers"
-import { logoutAction } from "@/app/actions/auth-sistema-actions"
+import { getCurrentUserAction, logoutAction } from "@/app/actions/auth-sistema-actions"
 import { getConfiguracionEmpresa } from "@/app/actions/configuracion-empresa-actions"
 import Image from "next/image"
 import {
@@ -84,7 +83,7 @@ export function Sidebar() {
   }
 
   const loadUser = async () => {
-    const usuario = await getUsuarioActual()
+    const usuario = await getCurrentUserAction()
     if (usuario) {
       console.log("[Sidebar] Usuario cargado:", usuario)
       setUser(usuario)

@@ -1,7 +1,15 @@
 "use server"
 
-import { verificarCredenciales, crearSesion, cerrarSesion } from "@/lib/auth-helpers"
+import { verificarCredenciales, crearSesion, cerrarSesion, getUsuarioActual } from "@/lib/auth-helpers"
 import { redirect } from "next/navigation"
+
+/**
+ * Obtener usuario actual (para componentes cliente)
+ */
+export async function getCurrentUserAction() {
+  const usuario = await getUsuarioActual()
+  return usuario
+}
 
 /**
  * Acción de login
