@@ -131,11 +131,11 @@ export function Sidebar() {
       onMouseLeave={() => setIsExpanded(false)}
     >
       {/* Header con logo */}
-      <div className="p-4 border-b flex items-center justify-center">
+      <div className="p-6 border-b flex items-center justify-center min-h-[200px]">
         {logoUrl ? (
           <div className={cn(
             "relative transition-all duration-300",
-            isExpanded ? "w-16 h-16" : "w-12 h-12"
+            isExpanded ? "w-48 h-48" : "w-36 h-36"
           )}>
             <Image
               src={logoUrl}
