@@ -66,19 +66,20 @@ export async function getUsuarioActual(): Promise<UsuarioSistema | null> {
 
     const roles = rolesData?.map((r: any) => r.roles.nombre) || []
 
-    // Obtener permisos
+    // Obtener permisos a través de roles
     const { data: permisosData } = await supabase
       .from("usuarios_sistema_roles")
       .select(`
-        permisos_modulos (
-          modulo_id,
-          puede_ver,
-          puede_crear,
-          puede_editar,
-          puede_eliminar,
-          solo_asignados,
-          modulos (
-            nombre
+        roles (
+          permisos_modulos (
+            puede_ver,
+            puede_crear,
+            puede_editar,
+            puede_eliminar,
+            solo_asignados,
+            modulos (
+              nombre
+            )
           )
         )
       `)
@@ -86,7 +87,7 @@ export async function getUsuarioActual(): Promise<UsuarioSistema | null> {
 
     const permisos: any = {}
     permisosData?.forEach((item: any) => {
-      item.permisos_modulos?.forEach((permiso: any) => {
+      item.roles?.permisos_modulos?.forEach((permiso: any) => {
         const moduloNombre = permiso.modulos?.nombre
         if (moduloNombre) {
           permisos[moduloNombre] = {

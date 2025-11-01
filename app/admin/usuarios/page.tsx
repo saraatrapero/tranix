@@ -146,182 +146,146 @@ export default function AdminUsuariosPage() {
   const adminCount = usuarios.filter((u) => u.role === "admin").length
   const premiumCount = usuarios.filter((u) => u.role === "premium").length
 
-  const getRoleBadgeVariant = (role: string) => {
-    switch (role) {
-      case "admin":
-        return "destructive"
-      case "premium":
-        return "default"
-      default:
-        return "secondary"
+  const getRoleBadgeColor = (role: string) => {
+    const colors: Record<string, string> = {
+      admin: "bg-red-500",
+      conductor: "bg-blue-500",
+      almacenero: "bg-green-500",
+      contable: "bg-purple-500",
+      comercial: "bg-orange-500",
     }
-  }
-
-  const getRoleLabel = (role: string) => {
-    switch (role) {
-      case "admin":
-        return "Administrador"
-      case "premium":
-        return "Premium"
-      default:
-        return "Estándar"
-    }
+    return colors[role] || "bg-gray-500"
   }
 
   return (
-    <div className="flex min-h-screen bg-background">
-      <Sidebar />
-      <div className="flex-1 flex flex-col">
-        <main className="flex-1 p-6 space-y-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-3xl font-bold tracking-tight">Gestión de Usuarios</h1>
-              <p className="text-muted-foreground">Administración de usuarios y permisos del sistema</p>
-            </div>
-            <Button onClick={() => router.push("/admin/usuarios/nuevo")}>
-              <UserPlus className="w-4 h-4 mr-2" />
-              Nuevo Usuario
-            </Button>
-          </div>
-
-          {/* Stats Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Usuarios</CardTitle>
-                <Users className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{totalUsuarios}</div>
-                <p className="text-xs text-muted-foreground">Usuarios registrados</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Administradores</CardTitle>
-                <Shield className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{adminCount}</div>
-                <p className="text-xs text-muted-foreground">Con acceso completo</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Premium</CardTitle>
-                <Users className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{premiumCount}</div>
-                <p className="text-xs text-muted-foreground">Usuarios premium</p>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Search */}
-          <div className="flex items-center gap-4">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Buscar por nombre, email o role..."
-                className="pl-10"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-            </div>
-          </div>
-
-          {/* Users List */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Lista de Usuarios</CardTitle>
-              <CardDescription>
-                Mostrando {usuariosFiltrados.length} de {totalUsuarios} usuarios
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {loading ? (
-                <div className="flex items-center justify-center py-12">
-                  <div className="text-center">
-                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-                    <p className="text-muted-foreground">Cargando usuarios...</p>
-                  </div>
-                </div>
-              ) : usuariosFiltrados.length === 0 ? (
-                <div className="text-center py-12">
-                  <Users className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                  <p className="text-muted-foreground">No se encontraron usuarios</p>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {usuariosFiltrados.map((usuario) => (
-                    <div
-                      key={usuario.id}
-                      className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors"
-                    >
-                      <div className="flex-1">
-                        <div className="flex items-center gap-3 mb-2">
-                          <h3 className="font-semibold text-lg">{usuario.full_name || "Sin nombre"}</h3>
-                          <Badge variant={getRoleBadgeVariant(usuario.role)}>{getRoleLabel(usuario.role)}</Badge>
-                        </div>
-                        <div className="text-sm text-muted-foreground">
-                          <p>ID: {usuario.id}</p>
-                          <p>Creado: {new Date(usuario.created_at).toLocaleDateString("es-ES")}</p>
-                          <div className="mt-2">
-                            <DepartamentoCombobox
-                              value={usuario.departamento}
-                              onChange={async (id) => {
-                                await updateUsuarioRole(usuario.id, usuario.role, id)
-                                cargarUsuarios()
-                              }}
-                            />
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Button 
-                          variant="outline" 
-                          size="icon" 
-                          onClick={() => router.push(`/admin/usuarios/${usuario.id}/editar`)}
-                          title="Editar usuario"
-                        >
-                          <Edit className="h-4 w-4" />
-                        </Button>
-                        <Select value={usuario.role} onValueChange={(value) => handleRoleChange(usuario.id, value)}>
-                          <SelectTrigger className="w-[140px]">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="standard">Estándar</SelectItem>
-                            <SelectItem value="premium">Premium</SelectItem>
-                            <SelectItem value="admin">Administrador</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <Button variant="outline" size="icon" onClick={() => setDeleteUserId(usuario.id)}>
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </main>
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold">Usuarios del Sistema</h1>
+          <p className="text-muted-foreground mt-1">
+            Gestiona usuarios, roles y permisos
+          </p>
+        </div>
+        <Button onClick={() => router.push("/admin/usuarios/nuevo")}>
+          <UserPlus className="mr-2 h-4 w-4" />
+          Nuevo Usuario
+        </Button>
       </div>
 
-      {/* Delete Confirmation Dialog */}
-      <AlertDialog open={!!deleteUserId} onOpenChange={() => setDeleteUserId(null)}>
+      <Card>
+        <CardHeader>
+          <CardTitle>Lista de Usuarios</CardTitle>
+          <CardDescription>
+            {loading ? "Cargando..." : `${usuariosFiltrados.length} usuarios encontrados`}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-4">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Buscar por usuario, email, nombre o rol..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-10"
+              />
+            </div>
+
+            {loading ? (
+              <div className="text-center py-8">
+                <p className="text-muted-foreground">Cargando usuarios...</p>
+              </div>
+            ) : usuariosFiltrados.length === 0 ? (
+              <div className="text-center py-8">
+                <Shield className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
+                <p className="text-muted-foreground">No se encontraron usuarios</p>
+              </div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Usuario</TableHead>
+                    <TableHead>Nombre</TableHead>
+                    <TableHead>Email</TableHead>
+                    <TableHead>Roles</TableHead>
+                    <TableHead>Estado</TableHead>
+                    <TableHead className="text-right">Acciones</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {usuariosFiltrados.map((usuario) => (
+                    <TableRow key={usuario.id}>
+                      <TableCell className="font-medium">{usuario.username}</TableCell>
+                      <TableCell>{usuario.nombre} {usuario.apellidos}</TableCell>
+                      <TableCell>{usuario.email}</TableCell>
+                      <TableCell>
+                        <div className="flex gap-1 flex-wrap">
+                          {usuario.roles.map((rol) => (
+                            <Badge key={rol} className={`${getRoleBadgeColor(rol)} text-white`}>
+                              {rol}
+                            </Badge>
+                          ))}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={usuario.activo ? "default" : "secondary"}>
+                          {usuario.activo ? "Activo" : "Inactivo"}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="sm">
+                              <MoreVertical className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={() => router.push(`/admin/usuarios/${usuario.id}`)}>
+                              <Edit className="mr-2 h-4 w-4" />
+                              Editar
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleToggleActivo(usuario)}>
+                              {usuario.activo ? (
+                                <>
+                                  <UserX className="mr-2 h-4 w-4" />
+                                  Desactivar
+                                </>
+                              ) : (
+                                <>
+                                  <UserCheck className="mr-2 h-4 w-4" />
+                                  Activar
+                                </>
+                              )}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => setDeleteUserId(usuario.id)} className="text-destructive">
+                              <Trash2 className="mr-2 h-4 w-4" />
+                              Eliminar
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      <AlertDialog open={!!deleteUserId} onOpenChange={(open) => !open && setDeleteUserId(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>¿Estás seguro?</AlertDialogTitle>
+            <AlertDialogTitle>¿Eliminar usuario?</AlertDialogTitle>
             <AlertDialogDescription>
-              Esta acción no se puede deshacer. El usuario será eliminado permanentemente del sistema.
+              ¿Estás seguro de que deseas eliminar este usuario? Esta acción no se puede deshacer.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete}>Eliminar</AlertDialogAction>
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground">
+              Eliminar
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
