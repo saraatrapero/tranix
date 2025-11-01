@@ -81,7 +81,7 @@ export async function getDashboardStats() {
     if (articulosError) throw articulosError
 
     const { count: totalClientes, error: clientesError } = await supabase
-      .from("usuarios")
+      .from("clientes")
       .select("*", { count: "exact", head: true })
 
     if (clientesError) throw clientesError

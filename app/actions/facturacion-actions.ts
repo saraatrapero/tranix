@@ -271,7 +271,7 @@ export async function getAlbaranDetalle(albaranId: string) {
     let cliente: any = null
     if (albaran?.pedido?.cliente_id) {
       const { data: c } = await supabase
-        .from("usuarios")
+        .from("clientes")
         .select("id, nombre, apellidos, email, telefono, empresa, nif, calle, ciudad, codigo_postal")
         .eq("id", albaran.pedido.cliente_id)
         .single()

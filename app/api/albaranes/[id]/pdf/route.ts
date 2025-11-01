@@ -47,7 +47,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   let cliente: any = null
   if (albaran?.pedido?.cliente_id) {
     const { data: c } = await supabase
-      .from("usuarios")
+      .from("clientes")
       .select("id, nombre, apellidos, email, telefono, empresa, nif, calle, ciudad, codigo_postal")
       .eq("id", albaran.pedido.cliente_id)
       .single()
