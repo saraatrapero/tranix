@@ -67,16 +67,47 @@ CREATE TABLE permisos_modulos (
   UNIQUE(rol_id, modulo_id)
 );
 
--- PASO 6: RENOMBRAR TABLA USUARIOS ACTUAL A CLIENTES
+-- PASO 6: RENOMBRAR TABLA USUARIOS ACTUAL A CLIENTES (SI EXISTE)
 -- Los clientes NO acceden al sistema, solo son datos de negocio
-DROP TABLE IF EXISTS clientes CASCADE;
-ALTER TABLE IF EXISTS usuarios RENAME TO clientes;
-
--- Ajustar columnas de clientes si es necesario
-ALTER TABLE clientes 
-  DROP COLUMN IF EXISTS rol,
-  ADD COLUMN IF NOT EXISTS nif VARCHAR(50),
-  ADD COLUMN IF NOT EXISTS observaciones TEXT;
+-- Primero verificar si usuarios existe, si no, crear clientes desde cero
+DO $$
+BEGIN
+  -- Si existe tabla usuarios, renombrarla
+  IF EXISTS (SELECT FROM pg_tables WHERE schemaname = 'public' AND tablename = 'usuarios') THEN
+    DROP TABLE IF EXISTS clientes CASCADE;
+    ALTER TABLE usuarios RENAME TO clientes;
+    
+    -- Ajustar columnas
+    ALTER TABLE clientes 
+      DROP COLUMN IF EXISTS rol,
+      ADD COLUMN IF NOT EXISTS nif VARCHAR(50),
+      ADD COLUMN IF NOT EXISTS observaciones TEXT;
+      
+  -- Si no existe usuarios pero sí clientes, solo ajustar columnas
+  ELSIF EXISTS (SELECT FROM pg_tables WHERE schemaname = 'public' AND tablename = 'clientes') THEN
+    ALTER TABLE clientes 
+      DROP COLUMN IF EXISTS rol,
+      ADD COLUMN IF NOT EXISTS nif VARCHAR(50),
+      ADD COLUMN IF NOT EXISTS observaciones TEXT;
+      
+  -- Si no existe ninguna, crear tabla clientes desde cero
+  ELSE
+    CREATE TABLE clientes (
+      id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+      nombre VARCHAR(255) NOT NULL,
+      empresa VARCHAR(255),
+      email VARCHAR(255),
+      telefono VARCHAR(50),
+      nif VARCHAR(50),
+      calle VARCHAR(255),
+      ciudad VARCHAR(100),
+      codigo_postal VARCHAR(20),
+      observaciones TEXT,
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      updated_at TIMESTAMPTZ DEFAULT NOW()
+    );
+  END IF;
+END $$;
 
 -- PASO 7: INSERTAR ROLES POR DEFECTO
 INSERT INTO roles (nombre, descripcion, activo) VALUES
