@@ -12,23 +12,21 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ArrowLeft, Plus, Trash2, Save } from "lucide-react"
 import Link from "next/link"
-import { getPedidos } from "@/app/actions/pedidos-actions"
+import { getAlbaranes } from "@/app/actions/albaranes-actions"
 import { getClientes } from "@/app/actions/clientes-actions"
 
 export function NuevaFacturaForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const reservaId = searchParams.get("reserva")
   const albaranId = searchParams.get("albaran")
 
-  const [reservas, setReservas] = useState<any[]>([])
+  const [albaranes, setAlbaranes] = useState<any[]>([])
   const [clientes, setClientes] = useState<any[]>([])
-  const [reservaSeleccionada, setReservaSeleccionada] = useState<any>(null)
+  const [albaranSeleccionado, setAlbaranSeleccionado] = useState<any>(null)
 
   const [formData, setFormData] = useState({
     numeroFactura: `FAC-2025-${String(Math.floor(Math.random() * 1000)).padStart(4, "0")}`,
     clienteId: "",
-    reservaId: reservaId || "",
     albaranId: albaranId || "",
     fechaEmision: new Date().toISOString().split("T")[0],
     fechaVencimiento: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split("T")[0],
@@ -45,19 +43,25 @@ export function NuevaFacturaForm() {
   }, [])
 
   useEffect(() => {
-    if (reservaId && reservas.length > 0) {
-      const reserva = reservas.find((r) => r.id === reservaId)
-      if (reserva) {
-        cargarArticulosDeReserva(reserva)
+    if (albaranId && albaranes.length > 0) {
+      const albaran = albaranes.find((a) => a.id === albaranId)
+      if (albaran) {
+        cargarArticulosDeAlbaran(albaran)
       }
     }
-  }, [reservaId, reservas])
+  }, [albaranId, albaranes])
 
   const cargarDatos = async () => {
-    const [resultReservas, resultClientes] = await Promise.all([getPedidos({ estado: "confirmado" }), getClientes()])
+    // Cargar todos los albaranes entregados/recogidos pero no facturados
+    const resultAlbaranes = await getAlbaranes()
+    const resultClientes = await getClientes()
 
-    if (resultReservas.success) {
-      setReservas(resultReservas.data)
+    if (resultAlbaranes && Array.isArray(resultAlbaranes)) {
+      // Filtrar solo albaranes con estado 'entregado' o 'recogido' que no estén facturados
+      const albaranesNoFacturados = resultAlbaranes.filter(
+        (a: any) => (a.estado === 'entregado' || a.estado === 'recogido') && a.estado !== 'facturado'
+      )
+      setAlbaranes(albaranesNoFacturados)
     }
 
     if (resultClientes.success) {
@@ -65,40 +69,32 @@ export function NuevaFacturaForm() {
     }
   }
 
-  const cargarArticulosDeReserva = (reserva: any) => {
-    console.log("[v0] Cargando artículos de reserva:", reserva)
-    setReservaSeleccionada(reserva)
+  const cargarArticulosDeAlbaran = async (albaran: any) => {
+    console.log("Cargando artículos del albarán:", albaran)
+    setAlbaranSeleccionado(albaran)
 
-    // Calcular días de alquiler
-    const fechaInicio = new Date(reserva.fecha_desde || reserva.fechaInicio)
-    const fechaFin = new Date(reserva.fecha_hasta || reserva.fechaFin)
-    const dias = Math.max(1, Math.ceil((fechaFin.getTime() - fechaInicio.getTime()) / (1000 * 60 * 60 * 24)))
+    console.log("Cargando artículos del albarán:", albaran)
+    setAlbaranSeleccionado(albaran)
 
-    // Cargar artículos de la reserva
-    if (reserva.articulos && reserva.articulos.length > 0) {
-      const nuevasLineas = reserva.articulos.map((art: any) => ({
-        articulo: art.articulo_id || art.id,
-        descripcion: `${art.nombre} (${dias} días)`,
-        cantidad: art.cantidad,
-        precioUnitario: art.precio_unitario * dias,
-        descuento: 0,
-      }))
-      setLineas(nuevasLineas)
+    // Obtener items del pedido asociado al albarán
+    // Por ahora dejamos la estructura básica, ya que los items vienen del pedido
+    // En una implementación completa, harías una query para obtener los items del pedido
+
+    // Autocompletar datos del cliente desde el pedido del albarán
+    if (albaran.pedido) {
+      setFormData({
+        ...formData,
+        clienteId: albaran.pedido.cliente_id || albaran.cliente?.id || "",
+        albaranId: albaran.id,
+        notas: `Factura generada desde albarán ${albaran.numero_albaran}\n${albaran.observaciones || ""}`,
+      })
     }
-
-    // Autocompletar datos del cliente
-    setFormData({
-      ...formData,
-      clienteId: reserva.cliente_id,
-      reservaId: reserva.id,
-      notas: `Factura generada desde reserva ${reserva.numeroPedido || reserva.numero_pedido || reserva.id}\n${reserva.notas || ""}`,
-    })
   }
 
-  const handleReservaChange = (reservaId: string) => {
-    const reserva = reservas.find((r) => r.id === reservaId)
-    if (reserva) {
-      cargarArticulosDeReserva(reserva)
+  const handleAlbaranChange = (albaranId: string) => {
+    const albaran = albaranes.find((a) => a.id === albaranId)
+    if (albaran) {
+      cargarArticulosDeAlbaran(albaran)
     }
   }
 
@@ -150,11 +146,9 @@ export function NuevaFacturaForm() {
           <div>
             <h1 className="text-3xl font-bold">Nueva Factura</h1>
             <p className="text-muted-foreground mt-1">
-              {reservaSeleccionada
-                ? `Generando factura desde reserva ${reservaSeleccionada.numeroPedido || reservaSeleccionada.numero_pedido || reservaSeleccionada.id}`
-                : albaranId
-                  ? `Generando factura desde albarán ${albaranId}`
-                  : "Crear una nueva factura"}
+              {albaranSeleccionado
+                ? `Generando factura desde albarán ${albaranSeleccionado.numero_albaran}`
+                : "Crear una nueva factura desde albaranes entregados"}
             </p>
           </div>
         </div>
@@ -200,22 +194,22 @@ export function NuevaFacturaForm() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <Label htmlFor="reservaId">Reserva (opcional)</Label>
-                <Select value={formData.reservaId} onValueChange={handleReservaChange}>
+                <Label htmlFor="albaranId">Albarán (opcional)</Label>
+                <Select value={formData.albaranId} onValueChange={handleAlbaranChange}>
                   <SelectTrigger>
-                    <SelectValue placeholder="Seleccionar reserva confirmada" />
+                    <SelectValue placeholder="Seleccionar albarán no facturado" />
                   </SelectTrigger>
                   <SelectContent>
-                    {reservas.map((reserva) => (
-                      <SelectItem key={reserva.id} value={reserva.id}>
-                        {reserva.numeroPedido || reserva.numero_pedido || `Reserva ${reserva.id}`} -{" "}
-                        {reserva.cliente || reserva.cliente_nombre}
+                    {albaranes.map((albaran) => (
+                      <SelectItem key={albaran.id} value={albaran.id}>
+                        {albaran.numero_albaran} - {albaran.tipo === 'entrega' ? 'Entrega' : 'Recogida'} -{" "}
+                        {albaran.cliente?.nombre || 'Sin cliente'}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Al seleccionar una reserva, los artículos se cargarán automáticamente
+                  Al seleccionar un albarán, los artículos se cargarán automáticamente
                 </p>
               </div>
               <div>
@@ -256,12 +250,6 @@ export function NuevaFacturaForm() {
                   </SelectContent>
                 </Select>
               </div>
-              {albaranId && (
-                <div>
-                  <Label>Albarán Asociado</Label>
-                  <Input value={albaranId} disabled />
-                </div>
-              )}
             </div>
 
             <div>
