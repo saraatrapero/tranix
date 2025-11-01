@@ -89,7 +89,18 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
   // 2) Crear PDF con diseño profesional
   console.log("[PDF] Generando documento PDF profesional...")
-  return await generateProfessionalPDF(albaran, cliente, itemsConNombre, configEmpresa)
+
+  // Por seguridad, limpiamos los campos económicos de los items antes de
+  // pasarlos al generador de PDF de albarán para garantizar que nunca
+  // aparezcan "precio", "subtotal" o totales en un albarán.
+  const itemsSinPrecio = itemsConNombre.map(i => ({
+    articulo_codigo: i.articulo_codigo,
+    articulo_nombre: i.articulo_nombre,
+    cantidad: i.cantidad,
+    articulo_id: i.articulo_id,
+  }))
+
+  return await generateProfessionalPDF(albaran, cliente, itemsSinPrecio, configEmpresa)
 }
 
 // Función para generar PDF profesional
