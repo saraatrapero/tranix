@@ -19,12 +19,20 @@ export default function LoginSistemaPage() {
   const [loading, setLoading] = useState(false)
   const [initializing, setInitializing] = useState(true)
 
-  // Auto-inicializar admin al cargar la página
+  // Auto-inicializar admin al cargar la página (solo una vez)
   useEffect(() => {
     const initAdmin = async () => {
+      // Solo inicializar si es la primera vez
+      const alreadyInit = sessionStorage.getItem("admin_initialized")
+      if (alreadyInit) {
+        setInitializing(false)
+        return
+      }
+
       try {
         console.log("[LoginSistema] Inicializando admin...")
         await fetch("/api/generate-hash?update=true")
+        sessionStorage.setItem("admin_initialized", "true")
         console.log("[LoginSistema] Admin inicializado")
       } catch (err) {
         console.error("[LoginSistema] Error al inicializar:", err)
@@ -44,16 +52,16 @@ export default function LoginSistemaPage() {
       const result = await loginAction(username, password)
 
       if (result.success) {
-        console.log("[LoginSistema] Login exitoso")
-        router.push("/")
-        router.refresh()
+        console.log("[LoginSistema] Login exitoso, redirigiendo...")
+        // Redirigir usando window.location para forzar recarga completa
+        window.location.href = "/"
       } else {
         setError(result.error || "Error al iniciar sesión")
+        setLoading(false)
       }
     } catch (err) {
       console.error("[LoginSistema] Error:", err)
       setError("Error al iniciar sesión")
-    } finally {
       setLoading(false)
     }
   }
