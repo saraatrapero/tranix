@@ -416,40 +416,7 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
     y -= 25
   } else {
     y -= 10
-  }  page.drawRectangle({
-    x: midX,
-    y: yDir - 75,
-    width: (width - margin * 2) / 2 - 10,
-    height: 90,
-    borderColor: lightGray,
-    borderWidth: 1,
-  })
-
-  page.drawText("DIRECCIÓN DE ENTREGA", {
-    x: midX + 10,
-    y: yDir,
-    size: 11,
-    font: fontBold,
-    color: darkGray, // Cambiado de primaryColor a darkGray
-  })
-
-  yDir -= 18
-  const direccion = albaran.direccion_entrega || `${cliente?.calle || ''} ${cliente?.codigo_postal || ''} ${cliente?.ciudad || ''}`.trim()
-  
-  if (direccion) {
-    const dirLines = wrapText(direccion, 45)
-    for (const line of dirLines.slice(0, 3)) {
-      page.drawText(line, {
-        x: midX + 10,
-        y: yDir,
-        size: 9,
-        font: font,
-      })
-      yDir -= 12
-    }
   }
-
-  y = height - 300
 
   // TABLA DE ARTÍCULOS (sin precios - solo para control de entrega)
   page.drawRectangle({
