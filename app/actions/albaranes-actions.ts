@@ -66,7 +66,7 @@ export async function getAlbaranes(filtros?: { conductorId?: string }): Promise<
   let clientesData: any[] = []
   if (clienteIds.length > 0) {
     const { data, error: clientesError } = await supabase
-      .from("usuarios")
+      .from("clientes")
       .select("id, nombre, apellidos, email, empresa, nif")
       .in("id", clienteIds)
 
@@ -417,7 +417,7 @@ export async function getAlbaranesByResponsable(responsable: string): Promise<an
   let clientesData: any[] = []
   if (clienteIds.length > 0) {
     const { data, error: clientesError } = await supabase
-      .from("usuarios")
+      .from("clientes")
       .select("id, nombre, email")
       .in("id", clienteIds)
 
