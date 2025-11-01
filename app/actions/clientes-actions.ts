@@ -204,3 +204,46 @@ export async function getClientePedidos(clienteId: string) {
     return { success: false, data: [], error: "Error al obtener pedidos" }
   }
 }
+
+// Obtener clientes que tienen pedidos confirmados (para crear albaranes)
+export async function getClientesConPedidosConfirmados() {
+  if (!shouldUseSupabase()) {
+    return { success: true, data: mockStore.getClientes() }
+  }
+
+  const supabase = createAdminClient()
+  if (!supabase) {
+    return { success: false, data: [], error: "Supabase no configurado" }
+  }
+
+  try {
+    // Obtener IDs de clientes que tienen pedidos confirmados
+    const { data: pedidos, error: pedidosError } = await supabase
+      .from("pedidos")
+      .select("cliente_id")
+      .eq("estado", "confirmado")
+
+    if (pedidosError) throw pedidosError
+
+    // Obtener IDs únicos
+    const clienteIds = [...new Set(pedidos?.map(p => p.cliente_id).filter(Boolean))]
+
+    if (clienteIds.length === 0) {
+      return { success: true, data: [] }
+    }
+
+    // Obtener datos de esos clientes
+    const { data: clientes, error: clientesError } = await supabase
+      .from("clientes")
+      .select("*")
+      .in("id", clienteIds)
+      .order("nombre", { ascending: true })
+
+    if (clientesError) throw clientesError
+
+    return { success: true, data: clientes || [] }
+  } catch (error) {
+    console.error("[v0] Error obteniendo clientes con pedidos:", error)
+    return { success: false, data: [], error: "Error al obtener clientes" }
+  }
+}

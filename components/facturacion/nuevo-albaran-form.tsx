@@ -13,7 +13,7 @@ import { ArrowLeft, Save } from "lucide-react"
 import Link from "next/link"
 import { createAlbaran } from "@/app/actions/albaranes-actions"
 import { getPedidos, getItemsPedido } from "@/app/actions/pedidos-actions"
-import { getClientes } from "@/app/actions/clientes-actions"
+import { getClientesConPedidosConfirmados } from "@/app/actions/clientes-actions"
 import { getUsuariosByPerfil } from "@/app/actions/admin-usuarios-actions"
 import { Checkbox } from "@/components/ui/checkbox"
 
@@ -42,13 +42,13 @@ export function NuevoAlbaranForm() {
     const loadData = async () => {
       try {
         const [resultClientes, resultConductores] = await Promise.all([
-          getClientes(),
+          getClientesConPedidosConfirmados(),
           getUsuariosByPerfil("conductor")
         ])
         
         if (resultClientes.success && resultClientes.data) {
           setClientes(resultClientes.data)
-          console.log("Clientes cargados:", resultClientes.data.length)
+          console.log("Clientes con pedidos confirmados:", resultClientes.data.length)
         }
         
         if (resultConductores.success && resultConductores.data) {
@@ -186,6 +186,11 @@ export function NuevoAlbaranForm() {
           observaciones: formData.observaciones,
           estado: "pendiente",
         })
+        
+        if (!resultEntrega.success) {
+          console.error(`Error creando albarán de entrega para pedido ${pedidoId}:`, resultEntrega.error)
+        }
+        
         resultados.push(resultEntrega)
         contadorAlbaran++
 
@@ -201,20 +206,33 @@ export function NuevoAlbaranForm() {
           observaciones: formData.observaciones,
           estado: "pendiente",
         })
+        
+        if (!resultRecogida.success) {
+          console.error(`Error creando albarán de recogida para pedido ${pedidoId}:`, resultRecogida.error)
+        }
+        
         resultados.push(resultRecogida)
         contadorAlbaran++
       }
 
       const exitosos = resultados.filter(r => r.success).length
+      const fallidos = resultados.filter(r => !r.success)
       const totalEsperados = formData.pedidosIds.length * 2 // 2 albaranes por pedido
+      
+      console.log(`Resultados: ${exitosos} exitosos, ${fallidos.length} fallidos de ${totalEsperados} totales`)
+      
+      if (fallidos.length > 0) {
+        console.error('Errores encontrados:', fallidos.map(f => f.error))
+      }
       
       if (exitosos > 0) {
         console.log(`${exitosos} de ${totalEsperados} albarán(es) creado(s) exitosamente`)
-        alert(`Se crearon ${exitosos} albaranes: ${formData.pedidosIds.length} de entrega y ${formData.pedidosIds.length} de recogida`)
+        alert(`Se crearon ${exitosos} albaranes correctamente${fallidos.length > 0 ? `, ${fallidos.length} fallaron` : ''}`)
         router.push("/facturacion")
       } else {
-        console.error("Error al crear albaranes")
-        alert("Error al crear los albaranes")
+        console.error("Ningún albarán se creó exitosamente")
+        const errores = fallidos.map(f => f.error).join(', ')
+        alert(`Error al crear los albaranes: ${errores}`)
       }
     } catch (error) {
       console.error("Error al crear albaranes:", error)

@@ -102,7 +102,7 @@ export function NuevaFacturaForm() {
   }, [albaranesSeleccionados, albaranes])
 
   const cargarDatos = async () => {
-    // Cargar todos los albaranes entregados/recogidos pero no facturados
+    // Cargar solo albaranes entregados/recogidos (firmados) pero no facturados
     const resultAlbaranes = await getAlbaranes()
 
     console.log('[NuevaFactura] Albaranes recibidos:', resultAlbaranes)
@@ -113,7 +113,7 @@ export function NuevaFacturaForm() {
         (a: any) => (a.estado === 'entregado' || a.estado === 'recogido') && a.estado !== 'facturado'
       )
       
-      console.log('[NuevaFactura] Albaranes no facturados:', albaranesNoFacturados)
+      console.log('[NuevaFactura] Albaranes firmados y no facturados:', albaranesNoFacturados)
       setAlbaranes(albaranesNoFacturados)
       
       // Extraer clientes únicos que tienen albaranes sin facturar
