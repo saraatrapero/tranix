@@ -10,6 +10,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Badge } from "@/components/ui/badge"
 import { ArrowLeft, Plus, Trash2, Save } from "lucide-react"
 import Link from "next/link"
 import { getAlbaranes } from "@/app/actions/albaranes-actions"
@@ -22,12 +24,11 @@ export function NuevaFacturaForm() {
 
   const [albaranes, setAlbaranes] = useState<any[]>([])
   const [clientes, setClientes] = useState<any[]>([])
-  const [albaranSeleccionado, setAlbaranSeleccionado] = useState<any>(null)
+  const [albaranesSeleccionados, setAlbaranesSeleccionados] = useState<string[]>([])
 
   const [formData, setFormData] = useState({
     numeroFactura: `FAC-2025-${String(Math.floor(Math.random() * 1000)).padStart(4, "0")}`,
     clienteId: "",
-    albaranId: albaranId || "",
     fechaEmision: new Date().toISOString().split("T")[0],
     fechaVencimiento: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split("T")[0],
     metodoPago: "",
@@ -44,10 +45,7 @@ export function NuevaFacturaForm() {
 
   useEffect(() => {
     if (albaranId && albaranes.length > 0) {
-      const albaran = albaranes.find((a) => a.id === albaranId)
-      if (albaran) {
-        cargarArticulosDeAlbaran(albaran)
-      }
+      setAlbaranesSeleccionados([albaranId])
     }
   }, [albaranId, albaranes])
 
@@ -69,34 +67,17 @@ export function NuevaFacturaForm() {
     }
   }
 
-  const cargarArticulosDeAlbaran = async (albaran: any) => {
-    console.log("Cargando artículos del albarán:", albaran)
-    setAlbaranSeleccionado(albaran)
-
-    console.log("Cargando artículos del albarán:", albaran)
-    setAlbaranSeleccionado(albaran)
-
-    // Obtener items del pedido asociado al albarán
-    // Por ahora dejamos la estructura básica, ya que los items vienen del pedido
-    // En una implementación completa, harías una query para obtener los items del pedido
-
-    // Autocompletar datos del cliente desde el pedido del albarán
-    if (albaran.pedido) {
-      setFormData({
-        ...formData,
-        clienteId: albaran.pedido.cliente_id || albaran.cliente?.id || "",
-        albaranId: albaran.id,
-        notas: `Factura generada desde albarán ${albaran.numero_albaran}\n${albaran.observaciones || ""}`,
-      })
-    }
+  const handleAlbaranToggle = (albaranId: string) => {
+    setAlbaranesSeleccionados(prev => {
+      if (prev.includes(albaranId)) {
+        return prev.filter(id => id !== albaranId)
+      } else {
+        return [...prev, albaranId]
+      }
+    })
   }
 
-  const handleAlbaranChange = (albaranId: string) => {
-    const albaran = albaranes.find((a) => a.id === albaranId)
-    if (albaran) {
-      cargarArticulosDeAlbaran(albaran)
-    }
-  }
+  const albaranesSeleccionadosData = albaranes.filter(a => albaranesSeleccionados.includes(a.id))
 
   const agregarLinea = () => {
     setLineas([...lineas, { articulo: "", descripcion: "", cantidad: 1, precioUnitario: 0, descuento: 0 }])
@@ -126,8 +107,19 @@ export function NuevaFacturaForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    console.log("[v0] Creando nueva factura:", { formData, lineas })
-    alert("Factura creada exitosamente")
+    
+    if (albaranesSeleccionados.length === 0) {
+      alert("Debes seleccionar al menos un albarán para facturar")
+      return
+    }
+    
+    console.log("[v0] Creando nueva factura:", { 
+      formData, 
+      lineas,
+      albaranesIds: albaranesSeleccionados 
+    })
+    
+    alert(`Factura creada exitosamente con ${albaranesSeleccionados.length} albarán(es)`)
     router.push("/facturacion")
   }
 
@@ -146,9 +138,9 @@ export function NuevaFacturaForm() {
           <div>
             <h1 className="text-3xl font-bold">Nueva Factura</h1>
             <p className="text-muted-foreground mt-1">
-              {albaranSeleccionado
-                ? `Generando factura desde albarán ${albaranSeleccionado.numero_albaran}`
-                : "Crear una nueva factura desde albaranes entregados"}
+              {albaranesSeleccionados.length > 0
+                ? `Facturando ${albaranesSeleccionados.length} albarán(es) seleccionado(s)`
+                : "Selecciona los albaranes a facturar"}
             </p>
           </div>
         </div>
@@ -192,26 +184,63 @@ export function NuevaFacturaForm() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-4">
               <div>
-                <Label htmlFor="albaranId">Albarán (opcional)</Label>
-                <Select value={formData.albaranId} onValueChange={handleAlbaranChange}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Seleccionar albarán no facturado" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {albaranes.map((albaran) => (
-                      <SelectItem key={albaran.id} value={albaran.id}>
-                        {albaran.numero_albaran} - {albaran.tipo === 'entrega' ? 'Entrega' : 'Recogida'} -{" "}
-                        {albaran.cliente?.nombre || 'Sin cliente'}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Al seleccionar un albarán, los artículos se cargarán automáticamente
+                <Label>Albaranes a Facturar</Label>
+                <p className="text-xs text-muted-foreground mt-1 mb-3">
+                  Selecciona uno o varios albaranes para incluir en esta factura
                 </p>
+                
+                <div className="border rounded-lg p-4 max-h-[400px] overflow-y-auto space-y-2">
+                  {albaranes.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">No hay albaranes disponibles para facturar</p>
+                  ) : (
+                    albaranes.map((albaran) => (
+                      <div
+                        key={albaran.id}
+                        className="flex items-start space-x-3 p-3 hover:bg-gray-50 rounded-lg border"
+                      >
+                        <Checkbox
+                          id={`albaran-${albaran.id}`}
+                          checked={albaranesSeleccionados.includes(albaran.id)}
+                          onCheckedChange={() => handleAlbaranToggle(albaran.id)}
+                        />
+                        <label
+                          htmlFor={`albaran-${albaran.id}`}
+                          className="flex-1 cursor-pointer"
+                        >
+                          <div className="font-medium">{albaran.numero_albaran}</div>
+                          <div className="text-sm text-muted-foreground">
+                            <Badge className={albaran.tipo === 'entrega' ? 'bg-green-100 text-green-800' : 'bg-orange-100 text-orange-800'}>
+                              {albaran.tipo === 'entrega' ? 'Entrega' : 'Recogida'}
+                            </Badge>
+                            {' • '}
+                            {albaran.cliente?.nombre || albaran.pedido?.cliente?.nombre || 'Sin cliente'}
+                            {albaran.fecha_emision && ` • ${new Date(albaran.fecha_emision).toLocaleDateString('es-ES')}`}
+                          </div>
+                        </label>
+                      </div>
+                    ))
+                  )}
+                </div>
+                
+                {albaranesSeleccionadosData.length > 0 && (
+                  <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                    <h4 className="font-medium text-sm mb-2">Resumen de selección:</h4>
+                    <ul className="text-sm space-y-1">
+                      {albaranesSeleccionadosData.map((albaran) => (
+                        <li key={albaran.id} className="flex items-center gap-2">
+                          <Badge variant="outline" className="text-xs">
+                            {albaran.numero_albaran}
+                          </Badge>
+                          <span className="text-muted-foreground">{albaran.tipo === 'entrega' ? 'Entrega' : 'Recogida'}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
+
               <div>
                 <Label htmlFor="clienteId">Cliente</Label>
                 <Select
