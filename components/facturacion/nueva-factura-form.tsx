@@ -55,30 +55,55 @@ export function NuevaFacturaForm() {
     // Cargar todos los albaranes entregados/recogidos pero no facturados
     const resultAlbaranes = await getAlbaranes()
 
+    console.log('[NuevaFactura] Albaranes recibidos:', resultAlbaranes)
+
     if (resultAlbaranes && Array.isArray(resultAlbaranes)) {
       // Filtrar solo albaranes con estado 'entregado' o 'recogido' que no estén facturados
       const albaranesNoFacturados = resultAlbaranes.filter(
         (a: any) => (a.estado === 'entregado' || a.estado === 'recogido') && a.estado !== 'facturado'
       )
+      
+      console.log('[NuevaFactura] Albaranes no facturados:', albaranesNoFacturados)
       setAlbaranes(albaranesNoFacturados)
       
       // Extraer clientes únicos que tienen albaranes sin facturar
       const clientesConAlbaranes = new Map()
       albaranesNoFacturados.forEach((albaran: any) => {
-        const clienteId = albaran.pedido?.cliente_id
-        const clienteNombre = albaran.cliente?.nombre || albaran.pedido?.cliente?.nombre
-        const clienteEmpresa = albaran.cliente?.empresa || albaran.pedido?.cliente?.empresa
+        console.log('[NuevaFactura] Procesando albarán:', {
+          id: albaran.id,
+          numero: albaran.numero_albaran,
+          pedido_id: albaran.pedido_id,
+          pedido: albaran.pedido,
+          cliente: albaran.cliente
+        })
+        
+        // Intentar obtener el cliente_id de varias fuentes
+        const clienteId = albaran.pedido?.cliente_id || albaran.cliente_id
+        
+        // Obtener datos del cliente de donde estén disponibles
+        let clienteNombre = 'Sin nombre'
+        let clienteEmpresa = null
+        
+        if (albaran.cliente) {
+          clienteNombre = albaran.cliente.nombre || clienteNombre
+          clienteEmpresa = albaran.cliente.empresa
+        } else if (albaran.pedido?.cliente) {
+          clienteNombre = albaran.pedido.cliente.nombre || clienteNombre
+          clienteEmpresa = albaran.pedido.cliente.empresa
+        }
         
         if (clienteId && !clientesConAlbaranes.has(clienteId)) {
           clientesConAlbaranes.set(clienteId, {
             id: clienteId,
-            nombre: clienteNombre || 'Sin nombre',
+            nombre: clienteNombre,
             empresa: clienteEmpresa
           })
         }
       })
       
-      setClientes(Array.from(clientesConAlbaranes.values()))
+      const clientesArray = Array.from(clientesConAlbaranes.values())
+      console.log('[NuevaFactura] Clientes extraídos:', clientesArray)
+      setClientes(clientesArray)
     }
   }
 

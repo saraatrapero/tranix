@@ -29,7 +29,16 @@ export async function getAlbaranes(filtros?: { conductorId?: string }): Promise<
 
   let query = supabase
     .from("albaranes")
-    .select("*")
+    .select(`
+      *,
+      pedido:pedidos (
+        id,
+        cliente_id,
+        numero_pedido,
+        fecha_inicio,
+        fecha_fin
+      )
+    `)
     .order("fecha_emision", { ascending: false })
 
   // Filtrar por conductor si se proporciona
@@ -48,35 +57,17 @@ export async function getAlbaranes(filtros?: { conductorId?: string }): Promise<
     return []
   }
 
-  const pedidoIds = albaranesData.map((a: any) => a.pedido_id).filter(Boolean)
-
-  if (pedidoIds.length === 0) {
-    return albaranesData.map((albaran: any) => ({
-      ...albaran,
-      cliente: {
-        id: "",
-        nombre: "Sin cliente",
-        email: "",
-      },
-    }))
-  }
-
-  const { data: pedidosData, error: pedidosError } = await supabase
-    .from("pedidos")
-    .select("id, cliente_id")
-    .in("id", pedidoIds)
-
-  if (pedidosError) {
-    console.error("[v0] Error al obtener pedidos:", pedidosError)
-  }
-
-  const clienteIds = (pedidosData || []).map((p: any) => p.cliente_id).filter(Boolean)
+  // Obtener IDs únicos de clientes desde los pedidos
+  const clienteIds = albaranesData
+    .map((a: any) => a.pedido?.cliente_id)
+    .filter((id): id is string => Boolean(id))
+    .filter((id, index, self) => self.indexOf(id) === index) // únicos
 
   let clientesData: any[] = []
   if (clienteIds.length > 0) {
     const { data, error: clientesError } = await supabase
       .from("usuarios")
-      .select("id, nombre, email")
+      .select("id, nombre, apellidos, email, empresa, nif")
       .in("id", clienteIds)
 
     if (clientesError) {
@@ -86,16 +77,23 @@ export async function getAlbaranes(filtros?: { conductorId?: string }): Promise<
     }
   }
 
+  // Mapear albaranes con sus clientes
   const albaranes = albaranesData.map((albaran: any) => {
-    const pedido = pedidosData?.find((p: any) => p.id === albaran.pedido_id)
-    const cliente = clientesData.find((c: any) => c.id === pedido?.cliente_id)
+    const cliente = clientesData.find((c: any) => c.id === albaran.pedido?.cliente_id)
 
     return {
       ...albaran,
-      cliente: {
-        id: cliente?.id || "",
-        nombre: cliente?.nombre || "Cliente desconocido",
-        email: cliente?.email || "",
+      cliente: cliente ? {
+        id: cliente.id,
+        nombre: cliente.nombre || "Cliente desconocido",
+        apellidos: cliente.apellidos,
+        email: cliente.email || "",
+        empresa: cliente.empresa,
+        nif: cliente.nif,
+      } : {
+        id: "",
+        nombre: "Sin cliente",
+        email: "",
       },
     }
   })
