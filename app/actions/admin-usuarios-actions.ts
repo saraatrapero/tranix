@@ -171,8 +171,8 @@ export async function getUsuariosByPerfil(perfil: string) {
       return {
         success: true,
         data: [
-          { id: "conductor1", nombre: "Carlos", apellidos: "Ruiz", email: "carlos.ruiz@empresa.com" },
-          { id: "conductor2", nombre: "Ana", apellidos: "López", email: "ana.lopez@empresa.com" },
+          { id: "conductor1", nombre: "Carlos", apellido: "Ruiz", email: "carlos.ruiz@empresa.com" },
+          { id: "conductor2", nombre: "Ana", apellido: "López", email: "ana.lopez@empresa.com" },
         ],
       }
     }
@@ -182,27 +182,27 @@ export async function getUsuariosByPerfil(perfil: string) {
   try {
     const { data, error } = await supabase
       .from("usuarios")
-      .select("id, nombre, apellidos, email")
-      .eq("perfil", perfil)
+      .select("id, nombre, apellido, email")
+      .eq("rol", perfil)
       .order("nombre", { ascending: true })
 
     if (error) {
-      console.error(`[v0] Error obteniendo usuarios con perfil '${perfil}':`, error.message)
+      console.error(`[v0] Error obteniendo usuarios con rol '${perfil}':`, error.message)
       throw error
     }
 
-    console.log(`[v0] Usuarios con perfil '${perfil}' obtenidos:`, data?.length || 0)
+    console.log(`[v0] Usuarios con rol '${perfil}' obtenidos:`, data?.length || 0)
     return { success: true, data: data || [] }
   } catch (error: any) {
-    console.error(`[v0] Error obteniendo usuarios con perfil '${perfil}':`, error)
+    console.error(`[v0] Error obteniendo usuarios con rol '${perfil}':`, error)
     
     // Fallback con datos mock para conductores
     if (perfil === "conductor") {
       return {
         success: true,
         data: [
-          { id: "conductor1", nombre: "Carlos", apellidos: "Ruiz", email: "carlos.ruiz@empresa.com" },
-          { id: "conductor2", nombre: "Ana", apellidos: "López", email: "ana.lopez@empresa.com" },
+          { id: "conductor1", nombre: "Carlos", apellido: "Ruiz", email: "carlos.ruiz@empresa.com" },
+          { id: "conductor2", nombre: "Ana", apellido: "López", email: "ana.lopez@empresa.com" },
         ],
       }
     }
