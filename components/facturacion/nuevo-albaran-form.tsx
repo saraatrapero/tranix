@@ -13,14 +13,17 @@ import { ArrowLeft, Save } from "lucide-react"
 import Link from "next/link"
 import { createAlbaran } from "@/app/actions/albaranes-actions"
 import { getPedidos } from "@/app/actions/pedidos-actions"
+import { getClientes } from "@/app/actions/clientes-actions"
 import { getUsuariosByPerfil } from "@/app/actions/admin-usuarios-actions"
+import { Checkbox } from "@/components/ui/checkbox"
 
 export function NuevoAlbaranForm() {
   const router = useRouter()
 
   const [formData, setFormData] = useState({
     numeroAlbaran: `ALB-2025-${String(Math.floor(Math.random() * 1000)).padStart(4, "0")}`,
-    pedidoId: null as string | null,
+    clienteId: "",
+    pedidosIds: [] as string[],
     tipo: "entrega" as "entrega" | "recogida",
     fechaEmision: new Date().toISOString().split("T")[0],
     fechaEntrega: "",
@@ -29,30 +32,30 @@ export function NuevoAlbaranForm() {
     observaciones: "",
   })
 
-  const [pedidos, setPedidos] = useState<any[]>([])
+  const [clientes, setClientes] = useState<any[]>([])
+  const [pedidosPendientes, setPedidosPendientes] = useState<any[]>([])
   const [conductores, setConductores] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
-  const [pedidoSeleccionado, setPedidoSeleccionado] = useState<any>(null)
 
   useEffect(() => {
     const loadData = async () => {
       try {
-        const [resultPedidos, resultConductores] = await Promise.all([
-          getPedidos(),
+        const [resultClientes, resultConductores] = await Promise.all([
+          getClientes(),
           getUsuariosByPerfil("conductor")
         ])
         
-        if (resultPedidos.success && resultPedidos.data) {
-          setPedidos(resultPedidos.data)
-          console.log("[v0] Pedidos cargados:", resultPedidos.data.length)
+        if (resultClientes.success && resultClientes.data) {
+          setClientes(resultClientes.data)
+          console.log("Clientes cargados:", resultClientes.data.length)
         }
         
         if (resultConductores.success && resultConductores.data) {
           setConductores(resultConductores.data)
-          console.log("[v0] Conductores cargados:", resultConductores.data.length)
+          console.log("Conductores cargados:", resultConductores.data.length)
         }
       } catch (error) {
-        console.error("[v0] Error cargando datos:", error)
+        console.error("Error cargando datos:", error)
       } finally {
         setLoading(false)
       }
@@ -60,74 +63,105 @@ export function NuevoAlbaranForm() {
     loadData()
   }, [])
 
+  // Cargar pedidos pendientes cuando se selecciona un cliente
   useEffect(() => {
-    if (formData.pedidoId) {
-      const pedido = pedidos.find((p) => p.id === formData.pedidoId)
-      if (pedido) {
-        console.log("[v0] Pedido seleccionado:", {
-          id: pedido.id,
-          numero: pedido.numero_pedido,
-          items: pedido.articulos?.length || 0
-        })
-        setPedidoSeleccionado(pedido)
+    const loadPedidosPendientes = async () => {
+      if (!formData.clienteId) {
+        setPedidosPendientes([])
+        return
+      }
+
+      try {
+        const resultPedidos = await getPedidos()
+        
+        if (resultPedidos.success && resultPedidos.data) {
+          // Filtrar solo pedidos confirmados (listos para servir) del cliente seleccionado
+          const pedidosDelCliente = resultPedidos.data.filter(
+            (p: any) => p.cliente_id === formData.clienteId && p.estado === 'confirmado'
+          )
+          setPedidosPendientes(pedidosDelCliente)
+          console.log("Pedidos pendientes del cliente:", pedidosDelCliente.length)
+        }
+      } catch (error) {
+        console.error("Error cargando pedidos:", error)
+      }
+    }
+    loadPedidosPendientes()
+  }, [formData.clienteId])
+
+  // Actualizar dirección cuando se seleccionan pedidos
+  useEffect(() => {
+    if (formData.pedidosIds.length > 0) {
+      const primerPedido = pedidosPendientes.find((p) => p.id === formData.pedidosIds[0])
+      if (primerPedido) {
         setFormData((prev) => ({
           ...prev,
-          fechaEntrega: pedido.fecha_inicio || "",
+          fechaEntrega: primerPedido.fecha_inicio || "",
           direccionEntrega:
-            `${pedido.calle || ""}, ${pedido.codigo_postal || ""} ${pedido.ciudad || ""}`.trim(),
+            `${primerPedido.calle || ""}, ${primerPedido.codigo_postal || ""} ${primerPedido.ciudad || ""}`.trim(),
         }))
       }
-    } else {
-      setPedidoSeleccionado(null)
     }
-  }, [formData.pedidoId, pedidos])
+  }, [formData.pedidosIds, pedidosPendientes])
+
+  const handlePedidoToggle = (pedidoId: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      pedidosIds: prev.pedidosIds.includes(pedidoId)
+        ? prev.pedidosIds.filter((id) => id !== pedidoId)
+        : [...prev.pedidosIds, pedidoId],
+    }))
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
-    if (!formData.pedidoId) {
-      alert("Por favor selecciona un pedido")
+    if (!formData.clienteId) {
+      alert("Por favor selecciona un cliente")
       return
     }
 
-    if (!pedidoSeleccionado) {
-      alert("No se ha cargado el pedido seleccionado")
-      return
-    }
-
-    if (!Array.isArray(pedidoSeleccionado.articulos) || pedidoSeleccionado.articulos.length === 0) {
-      alert("El pedido seleccionado no tiene artículos. No se puede crear el albarán.")
+    if (formData.pedidosIds.length === 0) {
+      alert("Por favor selecciona al menos un pedido")
       return
     }
 
     try {
-      console.log("[v0] Creando nuevo albarán:", {
-        formData,
-        pedido_items: pedidoSeleccionado.articulos.length
+      console.log("Creando albarán para múltiples pedidos:", {
+        cliente: formData.clienteId,
+        pedidos: formData.pedidosIds,
+        tipo: formData.tipo
       })
 
-      const result = await createAlbaran({
-        numero_albaran: formData.numeroAlbaran,
-        pedido_id: formData.pedidoId,
-        tipo: formData.tipo,
-        fecha_emision: formData.fechaEmision,
-        fecha_entrega: formData.fechaEntrega,
-        direccion_entrega: formData.direccionEntrega,
-        responsable_entrega: formData.responsableEntrega,
-        observaciones: formData.observaciones,
-        estado: "pendiente",
-      })
+      // Crear un albarán por cada pedido seleccionado
+      const resultados = []
+      for (const pedidoId of formData.pedidosIds) {
+        const result = await createAlbaran({
+          numero_albaran: `${formData.numeroAlbaran}-${resultados.length + 1}`,
+          pedido_id: pedidoId,
+          tipo: formData.tipo,
+          fecha_emision: formData.fechaEmision,
+          fecha_entrega: formData.fechaEntrega,
+          direccion_entrega: formData.direccionEntrega,
+          responsable_entrega: formData.responsableEntrega,
+          observaciones: formData.observaciones,
+          estado: "pendiente",
+        })
+        resultados.push(result)
+      }
 
-      if (result.success) {
-        console.log("[v0] Albarán creado exitosamente")
+      const exitosos = resultados.filter(r => r.success).length
+      
+      if (exitosos > 0) {
+        console.log(`${exitosos} albarán(es) creado(s) exitosamente`)
         router.push("/facturacion")
       } else {
-        console.error("[v0] Error al crear albarán:", result.error)
-        alert("Error al crear el albarán: " + result.error)
+        console.error("Error al crear albaranes")
+        alert("Error al crear los albaranes")
       }
     } catch (error) {
-      console.error("[v0] Error al crear albarán:", error)
-      alert("Error al crear el albarán")
+      console.error("Error al crear albaranes:", error)
+      alert("Error al crear los albaranes")
     }
   }
 
@@ -180,23 +214,25 @@ export function NuevoAlbaranForm() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <Label htmlFor="pedidoId">Pedido Asociado</Label>
+                <Label htmlFor="clienteId">Cliente *</Label>
                 <Select
-                  value={formData.pedidoId || ""}
-                  onValueChange={(value) => setFormData({ ...formData, pedidoId: value })}
+                  value={formData.clienteId}
+                  onValueChange={(value) => setFormData({ ...formData, clienteId: value, pedidosIds: [] })}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder={loading ? "Cargando..." : "Seleccionar pedido"} />
+                    <SelectValue placeholder={loading ? "Cargando..." : "Seleccionar cliente"} />
                   </SelectTrigger>
                   <SelectContent>
-                    {pedidos.map((pedido) => (
-                      <SelectItem
-                        key={pedido.id}
-                        value={pedido.id}
-                      >{`${pedido.numero_pedido} - ${pedido.cliente_nombre}`}</SelectItem>
+                    {clientes.map((cliente) => (
+                      <SelectItem key={cliente.id} value={cliente.id}>
+                        {cliente.nombre} {cliente.apellidos} {cliente.empresa ? `- ${cliente.empresa}` : ""}
+                      </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Primero selecciona el cliente para ver sus pedidos pendientes
+                </p>
               </div>
               <div>
                 <Label htmlFor="fechaEmision">Fecha de Emisión</Label>
@@ -209,6 +245,41 @@ export function NuevoAlbaranForm() {
                 />
               </div>
             </div>
+
+            {formData.clienteId && (
+              <div>
+                <Label>Pedidos Confirmados del Cliente (Selecciona uno o varios) *</Label>
+                <div className="border rounded-lg p-4 space-y-2 max-h-60 overflow-y-auto">
+                  {pedidosPendientes.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">
+                      No hay pedidos confirmados para este cliente
+                    </p>
+                  ) : (
+                    pedidosPendientes.map((pedido) => (
+                      <div key={pedido.id} className="flex items-center space-x-3 p-2 hover:bg-muted rounded">
+                        <Checkbox
+                          id={`pedido-${pedido.id}`}
+                          checked={formData.pedidosIds.includes(pedido.id)}
+                          onCheckedChange={() => handlePedidoToggle(pedido.id)}
+                        />
+                        <label
+                          htmlFor={`pedido-${pedido.id}`}
+                          className="flex-1 text-sm cursor-pointer"
+                        >
+                          <span className="font-medium">{pedido.numero_pedido}</span>
+                          {pedido.articulos && ` - ${pedido.articulos.length} artículo(s)`}
+                          {pedido.fecha_inicio && ` - Entrega: ${new Date(pedido.fecha_inicio).toLocaleDateString('es-ES')}`}
+                        </label>
+                      </div>
+                    ))
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Los pedidos seleccionados cambiarán a estado "En Servicio"
+                </p>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <Label htmlFor="fechaEntrega">Fecha de Entrega/Recogida Prevista</Label>
