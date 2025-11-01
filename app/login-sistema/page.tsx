@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, FormEvent } from "react"
+import { useState, FormEvent, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -17,6 +17,23 @@ export default function LoginSistemaPage() {
   const [password, setPassword] = useState("")
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
+  const [initializing, setInitializing] = useState(true)
+
+  // Auto-inicializar admin al cargar la página
+  useEffect(() => {
+    const initAdmin = async () => {
+      try {
+        console.log("[LoginSistema] Inicializando admin...")
+        await fetch("/api/generate-hash?update=true")
+        console.log("[LoginSistema] Admin inicializado")
+      } catch (err) {
+        console.error("[LoginSistema] Error al inicializar:", err)
+      } finally {
+        setInitializing(false)
+      }
+    }
+    initAdmin()
+  }, [])
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -56,13 +73,19 @@ export default function LoginSistemaPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {error && (
-              <Alert variant="destructive">
-                <AlertCircle className="h-4 w-4" />
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            )}
+          {initializing ? (
+            <div className="text-center py-8">
+              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+              <p className="text-sm text-muted-foreground">Inicializando sistema...</p>
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {error && (
+                <Alert variant="destructive">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
+              )}
 
             <div className="space-y-2">
               <Label htmlFor="username">Usuario</Label>
@@ -96,6 +119,7 @@ export default function LoginSistemaPage() {
               {loading ? "Iniciando sesión..." : "Iniciar Sesión"}
             </Button>
           </form>
+          )}
 
           <div className="mt-6 text-center text-sm text-muted-foreground">
             <p>Usuario por defecto: <strong>admin</strong></p>

@@ -189,18 +189,18 @@ ON CONFLICT (rol_id, modulo_id) DO UPDATE SET
 
 -- PASO 10: CREAR USUARIO ADMIN POR DEFECTO
 -- Password: admin123 (cambiar en producción)
--- Hash bcrypt de "admin123": $2a$10$rKZLQQxq5O5Y8GXqF7yC4OxH0GKxJO5vXQYHFJ5vXQYHFJ5vXQYHF
+-- IMPORTANTE: Este hash está en TEXTO PLANO, se hasheará en la app
+-- Usaremos un trigger o lo actualizaremos después con el endpoint /api/generate-hash
 INSERT INTO usuarios_sistema (username, password_hash, email, nombre, apellidos, activo)
 VALUES (
   'admin',
-  '$2a$10$rKZLQQxq5O5Y8GXqF7yC4OxH0GKxJO5vXQYHFJ5vXQYHFJ5vXQYHF',
+  'TEMP_HASH_PLEASE_UPDATE',
   'admin@empresa.com',
   'Administrador',
   'Sistema',
   true
 )
 ON CONFLICT (username) DO UPDATE SET
-  password_hash = EXCLUDED.password_hash,
   email = EXCLUDED.email;
 
 -- Asignar rol admin al usuario admin
