@@ -106,6 +106,7 @@ CREATE TABLE IF NOT EXISTS proveedores (
   contacto VARCHAR(100),
   email VARCHAR(255),
   telefono VARCHAR(20),
+  cif VARCHAR(20),
   direccion TEXT,
   notas TEXT,
   activo BOOLEAN DEFAULT true,
