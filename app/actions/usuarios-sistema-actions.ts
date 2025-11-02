@@ -40,7 +40,7 @@ export async function getUsuariosSistema() {
     // Formatear respuesta
     const usuariosFormateados = usuarios?.map((u: any) => ({
       ...u,
-      roles: u.usuarios_sistema_roles?.map((ur: any) => ur.roles) || [],
+      roles: u.usuarios_sistema_roles?.map((ur: any) => ur.roles?.nombre).filter(Boolean) || [],
       usuarios_sistema_roles: undefined,
     }))
 
