@@ -189,8 +189,8 @@ ON CONFLICT (rol_id, modulo_id) DO UPDATE SET
 
 -- PASO 10: CREAR USUARIO ADMIN POR DEFECTO
 -- Password: admin123 (cambiar en producción)
--- IMPORTANTE: Este hash está en TEXTO PLANO, se hasheará en la app
--- Usaremos un trigger o lo actualizaremos después con el endpoint /api/generate-hash
+-- IMPORTANTE: Después de ejecutar este script, ejecuta:
+-- UPDATE usuarios_sistema SET password_hash = '$2a$10$rOZKqVlU7YXqvNzR6mYvH.pCJZ7hZxFqR1xN5k8NxGKq8nP8yQ7Hy' WHERE username = 'admin';
 INSERT INTO usuarios_sistema (username, password_hash, email, nombre, apellidos, activo)
 VALUES (
   'admin',
