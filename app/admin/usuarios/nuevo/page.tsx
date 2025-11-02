@@ -2,71 +2,63 @@
 
 import type React from "react"
 
-import { useState } from "react"
-import { Sidebar } from "@/components/sidebar"
+import { useState, useEffect } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ArrowLeft, UserPlus } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { toast } from "@/hooks/use-toast"
-import { createAdminUsuario } from "@/app/actions/admin-usuarios-actions"
-import { DepartamentoCombobox } from "@/components/configuracion/departamento-combobox"
+import { crearUsuarioSistema, getRoles } from "@/app/actions/usuarios-sistema-actions"
 
-const MODULOS_DISPONIBLES = [
-  { id: "dashboard", label: "Dashboard" },
-  { id: "articulos", label: "Artículos" },
-  { id: "clientes", label: "Clientes" },
-  { id: "pedidos", label: "Pedidos" },
-  { id: "reservas", label: "Reservas" },
-  { id: "facturacion", label: "Facturación" },
-  { id: "proveedores", label: "Proveedores" },
-  { id: "admin", label: "Administración" },
-]
-
-const ROLES_PRESETS = {
-  admin: ["dashboard", "articulos", "clientes", "pedidos", "reservas", "facturacion", "proveedores", "admin"],
-  premium: ["dashboard", "articulos", "clientes", "pedidos", "reservas", "facturacion"],
-  conductor: ["facturacion"],
-  standard: ["dashboard", "pedidos", "reservas"],
+interface Rol {
+  id: string
+  nombre: string
+  descripcion: string
 }
 
 export default function NuevoUsuarioPage() {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
+  const [roles, setRoles] = useState<Rol[]>([])
   const [formData, setFormData] = useState({
-    full_name: "",
-    email: "",
+    username: "",
     password: "",
-    role: "standard",
-    departamento: "",
-    modulos_permitidos: [] as string[],
+    confirmPassword: "",
+    email: "",
+    nombre: "",
+    apellidos: "",
+    telefono: "",
+    rolesIds: [] as string[],
   })
 
-  const handleRoleChange = (role: string) => {
-    setFormData({
-      ...formData,
-      role,
-      modulos_permitidos: ROLES_PRESETS[role as keyof typeof ROLES_PRESETS] || [],
-    })
+  useEffect(() => {
+    cargarRoles()
+  }, [])
+
+  const cargarRoles = async () => {
+    const result = await getRoles()
+    if (result.success && result.data) {
+      setRoles(result.data)
+    }
   }
 
-  const handleModuloToggle = (moduloId: string) => {
+  const handleRoleToggle = (rolId: string) => {
     setFormData({
       ...formData,
-      modulos_permitidos: formData.modulos_permitidos.includes(moduloId)
-        ? formData.modulos_permitidos.filter((m) => m !== moduloId)
-        : [...formData.modulos_permitidos, moduloId],
+      rolesIds: formData.rolesIds.includes(rolId)
+        ? formData.rolesIds.filter((id) => id !== rolId)
+        : [...formData.rolesIds, rolId],
     })
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
-    if (!formData.full_name || !formData.email || !formData.password) {
+    // Validaciones
+    if (!formData.username || !formData.password || !formData.email || !formData.nombre || !formData.apellidos) {
       toast({
         title: "Error",
         description: "Por favor completa todos los campos obligatorios",
@@ -84,17 +76,27 @@ export default function NuevoUsuarioPage() {
       return
     }
 
-    if (formData.modulos_permitidos.length === 0) {
+    if (formData.password !== formData.confirmPassword) {
       toast({
         title: "Error",
-        description: "Debes seleccionar al menos un módulo",
+        description: "Las contraseñas no coinciden",
+        variant: "destructive",
+      })
+      return
+    }
+
+    if (formData.rolesIds.length === 0) {
+      toast({
+        title: "Error",
+        description: "Debes seleccionar al menos un rol",
         variant: "destructive",
       })
       return
     }
 
     setLoading(true)
-    const result = await createAdminUsuario(formData)
+    const { confirmPassword, ...datosUsuario } = formData
+    const result = await crearUsuarioSistema(datosUsuario)
 
     if (result.success) {
       toast({
@@ -113,151 +115,168 @@ export default function NuevoUsuarioPage() {
   }
 
   return (
-    <div className="flex min-h-screen bg-background">
-      <Sidebar />
-      <div className="flex-1 flex flex-col">
-        <main className="flex-1 p-6 space-y-6">
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" onClick={() => router.back()}>
-              <ArrowLeft className="h-4 w-4" />
-            </Button>
-            <div>
-              <h1 className="text-3xl font-bold tracking-tight">Nuevo Usuario</h1>
-              <p className="text-muted-foreground">Crear un nuevo usuario del sistema</p>
-            </div>
-          </div>
-
-          <form onSubmit={handleSubmit} className="max-w-2xl space-y-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Información Personal</CardTitle>
-                <CardDescription>Datos básicos del usuario</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="full_name">
-                    Nombre Completo <span className="text-destructive">*</span>
-                  </Label>
-                  <Input
-                    id="full_name"
-                    placeholder="Juan Pérez García"
-                    value={formData.full_name}
-                    onChange={(e) => setFormData({ ...formData, full_name: e.target.value })}
-                    required
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="email">
-                    Email <span className="text-destructive">*</span>
-                  </Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    placeholder="usuario@empresa.com"
-                    value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    required
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="password">
-                    Contraseña <span className="text-destructive">*</span>
-                  </Label>
-                  <Input
-                    id="password"
-                    type="password"
-                    placeholder="Mínimo 6 caracteres"
-                    value={formData.password}
-                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                    required
-                  />
-                </div>
-
-                <div>
-                  <Label htmlFor="departamento">Departamento</Label>
-                  <DepartamentoCombobox
-                    value={formData.departamento}
-                    onChange={(id) => setFormData({ ...formData, departamento: id })}
-                  />
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Permisos y Acceso</CardTitle>
-                <CardDescription>Define el rol y los módulos a los que tendrá acceso</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="role">
-                    Rol <span className="text-destructive">*</span>
-                  </Label>
-                  <Select value={formData.role} onValueChange={handleRoleChange}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="standard">Estándar</SelectItem>
-                      <SelectItem value="premium">Premium</SelectItem>
-                      <SelectItem value="conductor">Conductor</SelectItem>
-                      <SelectItem value="admin">Administrador</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <p className="text-xs text-muted-foreground">
-                    Los conductores solo verán albaranes asignados a ellos
-                  </p>
-                </div>
-
-                <div className="space-y-3">
-                  <Label>Módulos Permitidos</Label>
-                  <div className="grid grid-cols-2 gap-3">
-                    {MODULOS_DISPONIBLES.map((modulo) => (
-                      <div key={modulo.id} className="flex items-center space-x-2">
-                        <Checkbox
-                          id={modulo.id}
-                          checked={formData.modulos_permitidos.includes(modulo.id)}
-                          onCheckedChange={() => handleModuloToggle(modulo.id)}
-                        />
-                        <label
-                          htmlFor={modulo.id}
-                          className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
-                        >
-                          {modulo.label}
-                        </label>
-                      </div>
-                    ))}
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Selecciona los módulos a los que este usuario tendrá acceso
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-
-            <div className="flex gap-3">
-              <Button type="submit" disabled={loading}>
-                {loading ? (
-                  <>
-                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                    Creando...
-                  </>
-                ) : (
-                  <>
-                    <UserPlus className="w-4 h-4 mr-2" />
-                    Crear Usuario
-                  </>
-                )}
-              </Button>
-              <Button type="button" variant="outline" onClick={() => router.back()}>
-                Cancelar
-              </Button>
-            </div>
-          </form>
-        </main>
+    <div className="space-y-6">
+      <div className="flex items-center gap-4">
+        <Button variant="ghost" size="icon" onClick={() => router.back()}>
+          <ArrowLeft className="h-4 w-4" />
+        </Button>
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">Nuevo Usuario</h1>
+          <p className="text-muted-foreground">Crear un nuevo usuario del sistema</p>
+        </div>
       </div>
+
+      <form onSubmit={handleSubmit} className="max-w-2xl space-y-6">
+        <Card>
+          <CardHeader>
+            <CardTitle>Información Personal</CardTitle>
+            <CardDescription>Datos básicos del usuario</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="nombre">
+                  Nombre <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="nombre"
+                  placeholder="Juan"
+                  value={formData.nombre}
+                  onChange={(e) => setFormData({ ...formData, nombre: e.target.value })}
+                  required
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="apellidos">
+                  Apellidos <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="apellidos"
+                  placeholder="Pérez García"
+                  value={formData.apellidos}
+                  onChange={(e) => setFormData({ ...formData, apellidos: e.target.value })}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="email">
+                Email <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="email"
+                type="email"
+                placeholder="usuario@empresa.com"
+                value={formData.email}
+                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                required
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="telefono">Teléfono</Label>
+              <Input
+                id="telefono"
+                type="tel"
+                placeholder="+34 600 000 000"
+                value={formData.telefono}
+                onChange={(e) => setFormData({ ...formData, telefono: e.target.value })}
+              />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Credenciales de Acceso</CardTitle>
+            <CardDescription>Nombre de usuario y contraseña</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="username">
+                Nombre de Usuario <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="username"
+                placeholder="juanperez"
+                value={formData.username}
+                onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+                required
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="password">
+                Contraseña <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="password"
+                type="password"
+                placeholder="Mínimo 6 caracteres"
+                value={formData.password}
+                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                required
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="confirmPassword">
+                Confirmar Contraseña <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="confirmPassword"
+                type="password"
+                placeholder="Repite la contraseña"
+                value={formData.confirmPassword}
+                onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
+                required
+              />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Roles y Permisos</CardTitle>
+            <CardDescription>
+              Selecciona los roles que tendrá el usuario <span className="text-destructive">*</span>
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {roles.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Cargando roles...</p>
+            ) : (
+              roles.map((rol) => (
+                <div key={rol.id} className="flex items-start space-x-3 p-3 border rounded-lg">
+                  <Checkbox
+                    id={`rol-${rol.id}`}
+                    checked={formData.rolesIds.includes(rol.id)}
+                    onCheckedChange={() => handleRoleToggle(rol.id)}
+                  />
+                  <div className="space-y-1">
+                    <Label htmlFor={`rol-${rol.id}`} className="font-semibold cursor-pointer">
+                      {rol.nombre}
+                    </Label>
+                    <p className="text-sm text-muted-foreground">{rol.descripcion}</p>
+                  </div>
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
+
+        <div className="flex gap-4">
+          <Button type="submit" disabled={loading}>
+            <UserPlus className="mr-2 h-4 w-4" />
+            {loading ? "Creando..." : "Crear Usuario"}
+          </Button>
+          <Button type="button" variant="outline" onClick={() => router.back()} disabled={loading}>
+            Cancelar
+          </Button>
+        </div>
+      </form>
     </div>
   )
 }
