@@ -65,6 +65,7 @@ export async function getUsuarioActual(): Promise<UsuarioSistema | null> {
       .eq("usuario_id", userId)
 
     const roles = rolesData?.map((r: any) => r.roles.nombre) || []
+    console.log("[getUsuarioActual] Roles cargados:", { userId, rolesData, roles })
 
     // Obtener permisos a través de roles
     const { data: permisosData } = await supabase

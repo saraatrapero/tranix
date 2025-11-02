@@ -37,6 +37,7 @@ import {
 } from "@/app/actions/usuarios-sistema-actions"
 import { useRouter } from "next/navigation"
 import { toast } from "@/hooks/use-toast"
+import { Sidebar } from "@/components/sidebar"
 
 interface Usuario {
   id: string
@@ -143,19 +144,22 @@ export default function AdminUsuariosPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold">Usuarios del Sistema</h1>
-          <p className="text-muted-foreground mt-1">
-            Gestiona usuarios, roles y permisos
-          </p>
-        </div>
-        <Button onClick={() => router.push("/admin/usuarios/nuevo")}>
-          <UserPlus className="mr-2 h-4 w-4" />
-          Nuevo Usuario
-        </Button>
-      </div>
+    <div className="flex min-h-screen bg-background">
+      <Sidebar />
+      <div className="flex-1 flex flex-col">
+        <main className="flex-1 p-6 space-y-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-3xl font-bold">Usuarios del Sistema</h1>
+              <p className="text-muted-foreground mt-1">
+                Gestiona usuarios, roles y permisos
+              </p>
+            </div>
+            <Button onClick={() => router.push("/admin/usuarios/nuevo")}>
+              <UserPlus className="mr-2 h-4 w-4" />
+              Nuevo Usuario
+            </Button>
+          </div>
 
       <Card>
         <CardHeader>
@@ -274,6 +278,8 @@ export default function AdminUsuariosPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+        </main>
+      </div>
     </div>
   )
 }

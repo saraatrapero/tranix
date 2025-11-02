@@ -12,6 +12,7 @@ import { ArrowLeft, UserPlus } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { toast } from "@/hooks/use-toast"
 import { crearUsuarioSistema, getRoles } from "@/app/actions/usuarios-sistema-actions"
+import { Sidebar } from "@/components/sidebar"
 
 interface Rol {
   id: string
@@ -115,16 +116,19 @@ export default function NuevoUsuarioPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon" onClick={() => router.back()}>
-          <ArrowLeft className="h-4 w-4" />
-        </Button>
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Nuevo Usuario</h1>
-          <p className="text-muted-foreground">Crear un nuevo usuario del sistema</p>
-        </div>
-      </div>
+    <div className="flex min-h-screen bg-background">
+      <Sidebar />
+      <div className="flex-1 flex flex-col">
+        <main className="flex-1 p-6 space-y-6">
+          <div className="flex items-center gap-4">
+            <Button variant="ghost" size="icon" onClick={() => router.back()}>
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+            <div>
+              <h1 className="text-3xl font-bold tracking-tight">Nuevo Usuario</h1>
+              <p className="text-muted-foreground">Crear un nuevo usuario del sistema</p>
+            </div>
+          </div>
 
       <form onSubmit={handleSubmit} className="max-w-2xl space-y-6">
         <Card>
@@ -277,6 +281,8 @@ export default function NuevoUsuarioPage() {
           </Button>
         </div>
       </form>
+        </main>
+      </div>
     </div>
   )
 }

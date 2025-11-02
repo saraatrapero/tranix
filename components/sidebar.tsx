@@ -97,12 +97,14 @@ export function Sidebar() {
     await logoutAction()
   }
 
-  // Filtrar navegación según rol
+  // Filtrar navegación según permisos
   const filteredNavigation = navigation.filter((item) => {
     if (item.adminOnly) {
-      const hasAccess = user?.roles?.includes("admin")
+      // Verificar si tiene permiso para el módulo admin_usuarios
+      const hasAccess = user?.permisos?.["admin_usuarios"]?.puede_ver || user?.roles?.includes("admin")
       console.log(`[Sidebar] Checking admin access for "${item.name}":`, { 
-        userRoles: user?.roles, 
+        userRoles: user?.roles,
+        adminUsuariosPermiso: user?.permisos?.["admin_usuarios"],
         hasAccess,
         itemAdminOnly: item.adminOnly 
       })
