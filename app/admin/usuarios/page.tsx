@@ -229,12 +229,10 @@ export default function AdminUsuariosPage() {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            {/* TODO: Crear página de edición con nuevo sistema
                             <DropdownMenuItem onClick={() => router.push(`/admin/usuarios/${usuario.id}`)}>
                               <Edit className="mr-2 h-4 w-4" />
                               Editar
                             </DropdownMenuItem>
-                            */}
                             <DropdownMenuItem onClick={() => handleToggleActivo(usuario)}>
                               {usuario.activo ? (
                                 <>
