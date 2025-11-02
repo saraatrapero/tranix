@@ -142,21 +142,6 @@ export default function AdminUsuariosPage() {
     return colors[role] || "bg-gray-500"
   }
 
-  const totalUsuarios = usuarios.length
-  const adminCount = usuarios.filter((u) => u.role === "admin").length
-  const premiumCount = usuarios.filter((u) => u.role === "premium").length
-
-  const getRoleBadgeColor = (role: string) => {
-    const colors: Record<string, string> = {
-      admin: "bg-red-500",
-      conductor: "bg-blue-500",
-      almacenero: "bg-green-500",
-      contable: "bg-purple-500",
-      comercial: "bg-orange-500",
-    }
-    return colors[role] || "bg-gray-500"
-  }
-
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
