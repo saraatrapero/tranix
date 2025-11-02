@@ -19,15 +19,15 @@ interface LoginResult {
 }
 
 /**
- * Login simple usando tabla profiles
+ * Login simple usando tabla usuarios_sistema
  */
-export async function loginSimple(email: string, password: string): Promise<LoginResult> {
+export async function loginSimple(username: string, password: string): Promise<LoginResult> {
   try {
     const supabase = createAdminClient()
     
     if (!supabase) {
       // Modo demo sin BD - usuario admin por defecto
-      if (email === "admin@empresa.com" && password === "admin123") {
+      if (username === "admin" && password === "admin123") {
         const mockUser = {
           id: "00000000-0000-0000-0000-000000000000",
           email: "admin@empresa.com",
@@ -40,7 +40,15 @@ export async function loginSimple(email: string, password: string): Promise<Logi
         }
         
         // Guardar sesión en cookie
-        cookies().set("user_session", JSON.stringify(mockUser), {
+        cookies().set("user_session", JSON.stringify({
+          userId: mockUser.id,
+          username: username,
+          email: mockUser.email,
+          nombre: mockUser.nombre,
+          apellidos: mockUser.apellidos,
+          roles: ["admin"],
+          timestamp: Date.now(),
+        }), {
           httpOnly: true,
           secure: process.env.NODE_ENV === "production",
           sameSite: "lax",
@@ -53,7 +61,7 @@ export async function loginSimple(email: string, password: string): Promise<Logi
       return { success: false, error: "Credenciales incorrectas" }
     }
 
-    // Buscar usuario por email en usuarios_sistema
+    // Buscar usuario por username en usuarios_sistema
     const { data: usuario, error } = await supabase
       .from("usuarios_sistema")
       .select(`
@@ -66,25 +74,25 @@ export async function loginSimple(email: string, password: string): Promise<Logi
         telefono,
         activo
       `)
-      .eq("email", email)
+      .eq("username", username)
       .eq("activo", true)
       .single()
 
     if (error || !usuario) {
-      console.error("[Login] Usuario no encontrado:", email, error)
+      console.error("[Login] Usuario no encontrado:", username, error)
       return { success: false, error: "Credenciales incorrectas" }
     }
 
     // Verificar contraseña
     if (!usuario.password_hash) {
-      console.error("[Login] Usuario sin contraseña configurada:", email)
+      console.error("[Login] Usuario sin contraseña configurada:", username)
       return { success: false, error: "Usuario sin contraseña configurada. Contacte al administrador." }
     }
 
     const passwordMatch = await bcrypt.compare(password, usuario.password_hash)
     
     if (!passwordMatch) {
-      console.error("[Login] Contraseña incorrecta para:", email)
+      console.error("[Login] Contraseña incorrecta para:", username)
       return { success: false, error: "Credenciales incorrectas" }
     }
 
@@ -122,7 +130,7 @@ export async function loginSimple(email: string, password: string): Promise<Logi
       maxAge: 60 * 60 * 24 * 7, // 7 días
     })
 
-    console.log("[Login] Login exitoso:", email, "- Roles:", roles)
+    console.log("[Login] Login exitoso:", username, "- Roles:", roles)
     
     return { 
       success: true, 

@@ -12,7 +12,7 @@ import { loginSimple } from "@/app/actions/auth-simple-actions"
 
 export default function LoginPage() {
   const router = useRouter()
-  const [email, setEmail] = useState("")
+  const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
@@ -23,7 +23,7 @@ export default function LoginPage() {
     setLoading(true)
 
     try {
-      const result = await loginSimple(email, password)
+      const result = await loginSimple(username, password)
 
       if (result.success) {
         console.log("[Login] Login exitoso, redirigiendo...")
@@ -46,7 +46,7 @@ export default function LoginPage() {
         <CardHeader className="space-y-1">
           <CardTitle className="text-2xl font-bold text-center">Iniciar Sesión</CardTitle>
           <CardDescription className="text-center">
-            Ingresa tu email y contraseña para acceder al sistema
+            Ingresa tu usuario y contraseña para acceder al sistema
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -59,16 +59,16 @@ export default function LoginPage() {
             )}
 
             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="username">Usuario</Label>
               <Input
-                id="email"
-                type="email"
-                placeholder="usuario@empresa.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                id="username"
+                type="text"
+                placeholder="admin"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
                 required
                 disabled={loading}
-                autoComplete="email"
+                autoComplete="username"
               />
             </div>
 
