@@ -112,18 +112,23 @@ export function DireccionSearch({ value, onChange, disabled }: DireccionSearchPr
       // CartoCiudad devuelve JSONP, necesitamos extraer el JSON
       let data: any
       try {
-        // Buscar el patrón callback({...})
-        const jsonMatch = text.match(/\{[\s\S]*\}/)
-        if (!jsonMatch) {
-          console.warn("No se encontró JSON en la respuesta")
-          setSugerencias([])
-          setMostrarSugerencias(false)
-          return
+        // CartoCiudad devuelve: jsonp_callback_123({...})
+        // Necesitamos extraer solo el contenido entre paréntesis
+        let jsonText = text.trim()
+        
+        // Si empieza con un nombre de función seguido de paréntesis, extraer el JSON
+        if (jsonText.includes('(') && jsonText.includes(')')) {
+          const startIdx = jsonText.indexOf('(')
+          const endIdx = jsonText.lastIndexOf(')')
+          if (startIdx !== -1 && endIdx !== -1 && endIdx > startIdx) {
+            jsonText = jsonText.substring(startIdx + 1, endIdx)
+          }
         }
         
-        data = JSON.parse(jsonMatch[0])
+        data = JSON.parse(jsonText)
       } catch (error) {
         console.error("Error al parsear JSON:", error)
+        console.log("Texto recibido:", text.substring(0, 200))
         setSugerencias([])
         setMostrarSugerencias(false)
         return
