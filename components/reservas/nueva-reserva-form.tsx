@@ -106,7 +106,9 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
       console.log("[DEBUG] Cantidad de artículos seleccionados:", articulosSeleccionados.length)
       console.log("[DEBUG] Artículos seleccionados completos:", JSON.stringify(articulosSeleccionados, null, 2))
 
-      const direccionCompleta = `${direccionEvento.calle} ${direccionEvento.numero}, ${direccionEvento.codigoPostal} ${direccionEvento.ciudad}, ${direccionEvento.provincia}`.trim()
+      const direccionCompleta = direccionEvento 
+        ? `${direccionEvento.calle || ''} ${direccionEvento.numero || ''}, ${direccionEvento.codigoPostal || ''} ${direccionEvento.ciudad || ''}, ${direccionEvento.provincia || ''}`.trim()
+        : ''
       const nombreCompleto = `${formData.nombre} ${formData.apellido}`.trim()
 
       const dias = Math.ceil(
