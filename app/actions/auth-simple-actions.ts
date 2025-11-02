@@ -61,8 +61,8 @@ export async function loginSimple(username: string, password: string): Promise<L
       return { success: false, error: "Credenciales incorrectas" }
     }
 
-    // Buscar usuario por username en usuarios_sistema
-    const { data: usuario, error } = await supabase
+    // Buscar usuario por username en usuarios_sistema (case-insensitive)
+    const { data: usuarios, error: queryError } = await supabase
       .from("usuarios_sistema")
       .select(`
         id,
@@ -74,20 +74,29 @@ export async function loginSimple(username: string, password: string): Promise<L
         telefono,
         activo
       `)
-      .eq("username", username)
+      .ilike("username", username)
       .eq("activo", true)
-      .single()
 
-    if (error || !usuario) {
-      console.error("[Login] Usuario no encontrado:", username, error)
+    if (queryError) {
+      console.error("[Login] Error en query:", queryError)
+      return { success: false, error: "Error al buscar usuario" }
+    }
+
+    if (!usuarios || usuarios.length === 0) {
+      console.error("[Login] Usuario no encontrado:", username)
       return { success: false, error: "Credenciales incorrectas" }
     }
+
+    const usuario = usuarios[0]
 
     // Verificar contraseña
     if (!usuario.password_hash) {
       console.error("[Login] Usuario sin contraseña configurada:", username)
       return { success: false, error: "Usuario sin contraseña configurada. Contacte al administrador." }
     }
+
+    console.log("[Login] Hash almacenado:", usuario.password_hash.substring(0, 20) + "...")
+    console.log("[Login] Password ingresado:", password)
 
     const passwordMatch = await bcrypt.compare(password, usuario.password_hash)
     
