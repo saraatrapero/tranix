@@ -16,7 +16,7 @@ import { createReserva } from "@/app/actions/reservas-actions"
 import { createPedido } from "@/app/actions/pedidos-actions"
 import { getAdminUsuarios } from "@/app/actions/admin-usuarios-actions"
 import { useRouter } from "next/navigation"
-import { DireccionAutocomplete } from "@/components/ui/direccion-autocomplete"
+import { DireccionSearch } from "@/components/ui/direccion-search"
 
 const pasos = [
   { id: 1, nombre: "Paso principal", descripcion: "Selección de artículos y fechas", icono: Package },
@@ -67,10 +67,6 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
   const [formData, setFormData] = useState({
     fechaInicio: "",
     fechaFin: "",
-    direccionEvento: "",
-    calle: "",
-    ciudad: "",
-    codigoPostal: "",
     clienteId: "",
     notas: "",
     nombre: "",
@@ -79,7 +75,14 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
     telefono: "",
     empresa: "",
     idFiscal: "",
-    pais: "España",
+  })
+  
+  const [direccionEvento, setDireccionEvento] = useState({
+    calle: "",
+    numero: "",
+    codigoPostal: "",
+    ciudad: "",
+    provincia: "",
   })
 
   const [cantidadTemp, setCantidadTemp] = useState<{ [key: string]: number }>({})
@@ -102,7 +105,7 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
       console.log("[DEBUG] Cantidad de artículos seleccionados:", articulosSeleccionados.length)
       console.log("[DEBUG] Artículos seleccionados completos:", JSON.stringify(articulosSeleccionados, null, 2))
 
-      const direccionCompleta = `${formData.calle}, ${formData.codigoPostal} ${formData.ciudad}`
+      const direccionCompleta = `${direccionEvento.calle} ${direccionEvento.numero}, ${direccionEvento.codigoPostal} ${direccionEvento.ciudad}, ${direccionEvento.provincia}`.trim()
       const nombreCompleto = `${formData.nombre} ${formData.apellido}`.trim()
 
       const dias = Math.ceil(
@@ -414,51 +417,11 @@ function PasoPrincipal({
           </div>
 
           <div className="space-y-2">
-            <Label>Dirección completa</Label>
-            <DireccionAutocomplete
-              value={formData.direccionEvento}
-              onChange={(val) => setFormData({ ...formData, direccionEvento: val })}
-              onSelect={(data) => setFormData({
-                ...formData,
-                direccionEvento: data.display_name,
-                calle: data.calle,
-                ciudad: data.ciudad,
-                codigoPostal: data.codigo_postal,
-                pais: data.pais,
-              })}
-              placeholder="Buscar dirección..."
+            <Label>Dirección del Evento</Label>
+            <DireccionSearch
+              value={direccionEvento}
+              onChange={setDireccionEvento}
             />
-          </div>
-
-          {/* Campos autocompletados visibles */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="calle-evento">Calle</Label>
-              <Input
-                id="calle-evento"
-                placeholder="Calle"
-                value={formData.calle || ""}
-                onChange={(e) => setFormData({ ...formData, calle: e.target.value })}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="cp-evento">Código Postal</Label>
-              <Input
-                id="cp-evento"
-                placeholder="CP"
-                value={formData.codigoPostal || ""}
-                onChange={(e) => setFormData({ ...formData, codigoPostal: e.target.value })}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="ciudad-evento">Ciudad</Label>
-              <Input
-                id="ciudad-evento"
-                placeholder="Ciudad"
-                value={formData.ciudad || ""}
-                onChange={(e) => setFormData({ ...formData, ciudad: e.target.value })}
-              />
-            </div>
           </div>
         </CardContent>
       </Card>

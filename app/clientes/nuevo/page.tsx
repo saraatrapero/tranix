@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ArrowLeft } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { createCliente } from "@/app/actions/clientes-actions"
-import { DireccionAutocomplete } from "@/components/direccion-autocomplete"
+import { DireccionSearch } from "@/components/ui/direccion-search"
 
 export default function NuevoClientePage() {
   const router = useRouter()
@@ -25,12 +25,15 @@ export default function NuevoClientePage() {
     empresa: "",
     nif: "",
     tipo_cliente: "particular",
+    notas: "",
+  })
+  
+  const [direccionData, setDireccionData] = useState({
     calle: "",
-    codigo_postal: "",
+    numero: "",
+    codigoPostal: "",
     ciudad: "",
     provincia: "",
-    pais: "España",
-    notas: "",
   })
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -46,10 +49,10 @@ export default function NuevoClientePage() {
       telefono: formData.telefono,
       empresa: formData.empresa || undefined,
       nif: formData.nif || undefined,
-      calle: formData.calle || undefined,
-      codigo_postal: formData.codigo_postal || undefined,
-      ciudad: formData.ciudad || undefined,
-      pais: formData.pais || undefined,
+      calle: direccionData.calle || undefined,
+      codigo_postal: direccionData.codigoPostal || undefined,
+      ciudad: direccionData.ciudad || undefined,
+      provincia: direccionData.provincia || undefined,
     })
 
     setLoading(false)
@@ -192,25 +195,12 @@ export default function NuevoClientePage() {
               <Card className="lg:col-span-3">
                 <CardHeader>
                   <CardTitle>Dirección de Facturación</CardTitle>
-                  <CardDescription>Introduce el código postal y se autocompletará</CardDescription>
+                  <CardDescription>Busca la dirección o completa los campos manualmente</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <DireccionAutocomplete
-                    value={{
-                      calle: formData.calle,
-                      codigoPostal: formData.codigo_postal,
-                      municipio: formData.ciudad,
-                      provincia: formData.provincia,
-                    }}
-                    onChange={(data) =>
-                      setFormData({
-                        ...formData,
-                        calle: data.calle,
-                        codigo_postal: data.codigoPostal,
-                        ciudad: data.municipio,
-                        provincia: data.provincia,
-                      })
-                    }
+                  <DireccionSearch
+                    value={direccionData}
+                    onChange={setDireccionData}
                     disabled={loading}
                   />
                 </CardContent>

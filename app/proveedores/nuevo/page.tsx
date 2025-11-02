@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { ArrowLeft } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { createProveedor } from "@/app/actions/proveedores-actions"
-import { DireccionAutocomplete } from "@/components/ui/direccion-autocomplete"
+import { DireccionSearch } from "@/components/ui/direccion-search"
 
 export default function NuevoProveedorPage() {
   const router = useRouter()
@@ -22,20 +22,31 @@ export default function NuevoProveedorPage() {
     contacto: "",
     telefono: "",
     email: "",
-    direccion: "",
+    cif: "",
     notas: "",
+  })
+  
+  const [direccionData, setDireccionData] = useState({
+    calle: "",
+    numero: "",
+    codigoPostal: "",
+    ciudad: "",
+    provincia: "",
   })
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
 
-    console.log("[v0] Enviando datos del proveedor:", formData)
+    // Concatenar dirección completa
+    const direccionCompleta = `${direccionData.calle} ${direccionData.numero}, ${direccionData.codigoPostal} ${direccionData.ciudad}, ${direccionData.provincia}`.trim()
 
-    // Filtrar solo los campos que existen en la tabla proveedores
-    const { ciudad, codigo_postal, pais, ...proveedorData } = formData as any
+    console.log("[v0] Enviando datos del proveedor:", { ...formData, direccion: direccionCompleta })
     
-    const result = await createProveedor(proveedorData)
+    const result = await createProveedor({
+      ...formData,
+      direccion: direccionCompleta
+    })
 
     console.log("[v0] Resultado de createProveedor:", result)
 
@@ -119,76 +130,48 @@ export default function NuevoProveedorPage() {
                       />
                     </div>
                   </div>
+                  
+                  <div className="space-y-2">
+                    <Label htmlFor="cif">CIF / NIF</Label>
+                    <Input
+                      id="cif"
+                      value={formData.cif}
+                      onChange={(e) => handleChange("cif", e.target.value)}
+                      placeholder="B12345678"
+                    />
+                  </div>
                 </CardContent>
               </Card>
 
               <Card>
                 <CardHeader>
-                  <CardTitle>Información Adicional</CardTitle>
-                  <CardDescription>Dirección y notas</CardDescription>
+                  <CardTitle>Dirección</CardTitle>
+                  <CardDescription>Datos de ubicación del proveedor</CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-4">
-                  {/* Dirección autocompletada */}
-                  <div className="space-y-2">
-                    <Label>Dirección completa</Label>
-                    <DireccionAutocomplete
-                      value={formData.direccion}
-                      onChange={(val) => setFormData((prev) => ({ ...prev, direccion: val }))}
-                      onSelect={(data) => setFormData((prev) => ({
-                        ...prev,
-                        direccion: data.display_name,
-                        ciudad: data.ciudad,
-                        codigo_postal: data.codigo_postal,
-                        pais: data.pais,
-                      }))}
-                      placeholder="Buscar dirección..."
-                    />
-                  </div>
-
-                  {/* Campos autocompletados visibles */}
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="direccion-field">Dirección</Label>
-                      <Input
-                        id="direccion-field"
-                        placeholder="Calle"
-                        value={formData.direccion || ""}
-                        onChange={(e) => handleChange("direccion", e.target.value)}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="codigo-postal">Código Postal</Label>
-                      <Input
-                        id="codigo-postal"
-                        placeholder="CP"
-                        value={formData.codigo_postal || ""}
-                        onChange={(e) => handleChange("codigo_postal", e.target.value)}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="ciudad">Ciudad</Label>
-                      <Input
-                        id="ciudad"
-                        placeholder="Ciudad"
-                        value={formData.ciudad || ""}
-                        onChange={(e) => handleChange("ciudad", e.target.value)}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="notas">Notas</Label>
-                    <Textarea
-                      id="notas"
-                      value={formData.notas}
-                      onChange={(e) => handleChange("notas", e.target.value)}
-                      placeholder="Información adicional sobre el proveedor..."
-                      rows={4}
-                    />
-                  </div>
+                <CardContent>
+                  <DireccionSearch
+                    value={direccionData}
+                    onChange={setDireccionData}
+                  />
                 </CardContent>
               </Card>
             </div>
+
+            <Card className="mt-6">
+              <CardHeader>
+                <CardTitle>Notas</CardTitle>
+                <CardDescription>Información adicional</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Textarea
+                  id="notas"
+                  value={formData.notas}
+                  onChange={(e) => handleChange("notas", e.target.value)}
+                  placeholder="Información adicional sobre el proveedor..."
+                  rows={4}
+                />
+              </CardContent>
+            </Card>
 
             <div className="flex justify-end gap-4 mt-6">
               <Button type="button" variant="outline" onClick={() => router.back()}>
