@@ -17,6 +17,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { cn } from "@/lib/utils"
 import { createArticulo, updateArticulo } from "@/app/actions/articulos-actions"
 import { uploadImage } from "@/app/actions/upload-actions"
+import { getCategorias } from "@/app/actions/configuracion-actions"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { ProveedorCombobox } from "@/components/proveedor-combobox"
@@ -52,6 +53,7 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
   const [isLoading, setIsLoading] = useState(false)
   const [uploadingImages, setUploadingImages] = useState(false)
   const [errors, setErrors] = useState<ValidationErrors>({})
+  const [categorias, setCategorias] = useState<Array<{id: string, nombre: string, valor: string}>>([])
 
   const [nombre, setNombre] = useState(articulo?.nombre || "")
   const [categoria, setCategoria] = useState(articulo?.categoria || "")
@@ -84,11 +86,11 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
     noche: { activo: false, valor: 0 },
   })
 
-  // Cargar imágenes existentes cuando se está editando
+    // Cargar imágenes existentes cuando se está editando
   useEffect(() => {
-    if (isEditing && articulo?.imagenes && Array.isArray(articulo.imagenes) && articulo.imagenes.length > 0) {
+    if (isEditing && articulo?.imagenes && Array.isArray(articulo.imagenes)) {
       const imagenesExistentes: ImageFile[] = articulo.imagenes.map((url: string, index: number) => ({
-        file: null as any, // No hay archivo físico para imágenes ya subidas
+        file: null as any,
         url: url,
         name: `Imagen ${index + 1}`,
         size: 0,
@@ -97,17 +99,30 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
       }))
       setImagenes(imagenesExistentes)
     } else if (isEditing && articulo?.imagen_url) {
-      // Compatibilidad con campo antiguo imagen_url
-      setImagenes([{
-        file: null as any,
-        url: articulo.imagen_url,
-        name: 'Imagen 1',
-        size: 0,
-        uploaded: true,
-        uploadedUrl: articulo.imagen_url,
-      }])
+      // Si tiene el campo legacy imagen_url (singular)
+      setImagenes([
+        {
+          file: null as any,
+          url: articulo.imagen_url,
+          name: "Imagen principal",
+          size: 0,
+          uploaded: true,
+          uploadedUrl: articulo.imagen_url,
+        },
+      ])
     }
   }, [isEditing, articulo?.imagenes, articulo?.imagen_url])
+
+  // Cargar categorías dinámicamente desde la BD
+  useEffect(() => {
+    const cargarCategorias = async () => {
+      const result = await getCategorias()
+      if (result.success && result.data) {
+        setCategorias(result.data.filter((cat: any) => cat.activo))
+      }
+    }
+    cargarCategorias()
+  }, [])
 
   const validateForm = (): boolean => {
     const newErrors: ValidationErrors = {}
@@ -424,12 +439,17 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
                       <SelectValue placeholder="Seleccionar categoría" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="mobiliario">Mobiliario</SelectItem>
-                      <SelectItem value="iluminacion">Iluminación</SelectItem>
-                      <SelectItem value="sonido">Sonido</SelectItem>
-                      <SelectItem value="decoracion">Decoración</SelectItem>
-                      <SelectItem value="catering">Catering</SelectItem>
-                      <SelectItem value="tecnologia">Tecnología</SelectItem>
+                      {categorias.length > 0 ? (
+                        categorias.map((cat) => (
+                          <SelectItem key={cat.id} value={cat.valor}>
+                            {cat.nombre}
+                          </SelectItem>
+                        ))
+                      ) : (
+                        <SelectItem value="sin_categoria" disabled>
+                          No hay categorías disponibles
+                        </SelectItem>
+                      )}
                     </SelectContent>
                   </Select>
                   {errors.categoria && <p className="text-sm text-destructive">{errors.categoria}</p>}
