@@ -77,6 +77,11 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
   const [transporte, setTransporte] = useState(articulo?.transporte || "")
   const [horarioDesde, setHorarioDesde] = useState(articulo?.horario_desde || articulo?.horarioDesde || "")
   const [horarioHasta, setHorarioHasta] = useState(articulo?.horario_hasta || articulo?.horarioHasta || "")
+  
+  // Conceptos adicionales de compra
+  const [conceptosCompra, setConceptosCompra] = useState<Array<{id: string, concepto: string, coste: number}>>(
+    articulo?.conceptos_compra || []
+  )
 
   const [precios, setPrecios] = useState(articulo?.precios || {
     metro: { activo: false, valor: 0 },
@@ -231,6 +236,32 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
     handleImageUpload(files)
   }
 
+  // Funciones para manejar conceptos de compra
+  const agregarConceptoCompra = () => {
+    const nuevoConcepto = {
+      id: Date.now().toString(),
+      concepto: "",
+      coste: 0
+    }
+    setConceptosCompra([...conceptosCompra, nuevoConcepto])
+  }
+
+  const eliminarConceptoCompra = (id: string) => {
+    setConceptosCompra(conceptosCompra.filter(c => c.id !== id))
+  }
+
+  const actualizarConceptoCompra = (id: string, campo: 'concepto' | 'coste', valor: string | number) => {
+    setConceptosCompra(conceptosCompra.map(c => 
+      c.id === id ? { ...c, [campo]: valor } : c
+    ))
+  }
+
+  const calcularCostoTotal = () => {
+    const costoBase = costeCompra || 0
+    const costoConceptos = conceptosCompra.reduce((sum, c) => sum + (c.coste || 0), 0)
+    return costoBase + costoConceptos
+  }
+
   const eliminarImagen = (index: number) => {
     const imagenAEliminar = imagenes[index]
     URL.revokeObjectURL(imagenAEliminar.url)
@@ -346,7 +377,9 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
         fecha_compra: fechaCompra || undefined,
         proveedor: proveedor || undefined,
         entidades: entidades.length > 0 ? entidades : undefined,
-        prefijo: prefijo
+        prefijo: prefijo,
+        conceptos_compra: conceptosCompra.length > 0 ? conceptosCompra : undefined,
+        coste_total: calcularCostoTotal()
       }
 
       const result = isEditing && articulo?.id
@@ -362,8 +395,11 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
           toast.success(`${nombre} ha sido ${isEditing ? 'actualizado' : 'creado'} exitosamente`)
         }
 
-        router.push("/articulos")
-        router.refresh()
+        // Pequeño delay para mostrar el toast antes de navegar
+        setTimeout(() => {
+          router.push("/articulos")
+          router.refresh()
+        }, 500)
       } else {
         throw new Error(result.error || `Error al ${isEditing ? 'actualizar' : 'crear'} artículo`)
       }
@@ -625,9 +661,19 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
               <CardTitle>Información de Compra</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
+              {/* Total de Compra */}
+              <div className="p-4 bg-blue-50 dark:bg-blue-950 rounded-lg border-2 border-blue-200 dark:border-blue-800">
+                <div className="flex justify-between items-center">
+                  <span className="text-sm font-medium text-blue-900 dark:text-blue-100">Coste Total de Compra</span>
+                  <span className="text-2xl font-bold text-blue-600 dark:text-blue-400">
+                    €{calcularCostoTotal().toFixed(2)}
+                  </span>
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="coste-compra">Coste de Compra (€)</Label>
+                  <Label htmlFor="coste-compra">Coste Base de Compra (€)</Label>
                   <Input
                     id="coste-compra"
                     type="number"
@@ -652,6 +698,64 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
               <div className="space-y-2">
                 <Label htmlFor="proveedor">Proveedor</Label>
                 <ProveedorCombobox value={proveedor} onValueChange={setProveedor} />
+              </div>
+
+              {/* Conceptos Adicionales de Compra */}
+              <div className="space-y-3 pt-4 border-t">
+                <div className="flex justify-between items-center">
+                  <Label className="text-base">Conceptos Adicionales</Label>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={agregarConceptoCompra}
+                  >
+                    <Plus className="h-4 w-4 mr-1" />
+                    Agregar Concepto
+                  </Button>
+                </div>
+
+                {conceptosCompra.length > 0 && (
+                  <div className="space-y-2">
+                    {conceptosCompra.map((concepto) => (
+                      <div key={concepto.id} className="flex gap-2 items-start p-3 bg-gray-50 dark:bg-gray-900 rounded-lg">
+                        <div className="flex-1 space-y-2">
+                          <Input
+                            placeholder="Concepto (ej: transporte, instalación...)"
+                            value={concepto.concepto}
+                            onChange={(e) => actualizarConceptoCompra(concepto.id, 'concepto', e.target.value)}
+                          />
+                        </div>
+                        <div className="w-32">
+                          <Input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            placeholder="0.00"
+                            value={concepto.coste || ''}
+                            onChange={(e) => actualizarConceptoCompra(concepto.id, 'coste', Number.parseFloat(e.target.value) || 0)}
+                          />
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => eliminarConceptoCompra(concepto.id)}
+                          className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ))}
+                    
+                    <div className="flex justify-end items-center gap-2 pt-2 text-sm font-medium">
+                      <span className="text-muted-foreground">Subtotal conceptos:</span>
+                      <span className="text-blue-600 dark:text-blue-400">
+                        €{conceptosCompra.reduce((sum, c) => sum + (c.coste || 0), 0).toFixed(2)}
+                      </span>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
