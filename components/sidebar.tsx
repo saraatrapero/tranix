@@ -39,21 +39,22 @@ type NavItem = {
   href: string
   icon: React.ElementType
   adminOnly?: boolean
+  moduleName?: string // Nombre del módulo en la base de datos
 }
 
 const navigation: NavItem[] = [
-  { name: "Dashboard", href: "/", icon: LayoutDashboard },
-  { name: "Artículos", href: "/articulos", icon: Package },
-  { name: "Reservas", href: "/reservas", icon: Calendar },
-  { name: "Pedidos", href: "/pedidos", icon: ShoppingCart },
-  { name: "Clientes", href: "/clientes", icon: Users },
-  { name: "Proveedores", href: "/proveedores", icon: Truck },
-  { name: "Disponibilidad", href: "/disponibilidad", icon: Calendar },
-  { name: "Facturación", href: "/facturacion", icon: FileText },
-  { name: "Informes", href: "/informes", icon: BarChart3 },
-  { name: "Ventas", href: "/ventas", icon: TrendingUp },
-  { name: "Gestión de Usuarios", href: "/admin/usuarios", icon: Users, adminOnly: true },
-  { name: "Configuración", href: "/configuracion", icon: Settings },
+  { name: "Dashboard", href: "/", icon: LayoutDashboard, moduleName: "dashboard" },
+  { name: "Artículos", href: "/articulos", icon: Package, moduleName: "articulos" },
+  { name: "Reservas", href: "/reservas", icon: Calendar, moduleName: "reservas" },
+  { name: "Pedidos", href: "/pedidos", icon: ShoppingCart, moduleName: "pedidos" },
+  { name: "Clientes", href: "/clientes", icon: Users, moduleName: "clientes" },
+  { name: "Proveedores", href: "/proveedores", icon: Truck, moduleName: "proveedores" },
+  { name: "Disponibilidad", href: "/disponibilidad", icon: Calendar, moduleName: "inventario" },
+  { name: "Facturación", href: "/facturacion", icon: FileText, moduleName: "facturacion" },
+  { name: "Informes", href: "/informes", icon: BarChart3, moduleName: "informes" },
+  // { name: "Ventas", href: "/ventas", icon: TrendingUp, moduleName: "ventas" }, // Módulo no existe en BD
+  { name: "Gestión de Usuarios", href: "/admin/usuarios", icon: Users, adminOnly: true, moduleName: "admin_usuarios" },
+  { name: "Configuración", href: "/configuracion", icon: Settings, moduleName: "configuracion" },
 ]
 
 export function Sidebar() {
@@ -99,18 +100,21 @@ export function Sidebar() {
 
   // Filtrar navegación según permisos
   const filteredNavigation = navigation.filter((item) => {
-    if (item.adminOnly) {
-      // Verificar si tiene permiso para el módulo admin_usuarios
-      const hasAccess = user?.permisos?.["admin_usuarios"]?.puede_ver || user?.roles?.includes("admin")
-      console.log(`[Sidebar] Checking admin access for "${item.name}":`, { 
-        userRoles: user?.roles,
-        adminUsuariosPermiso: user?.permisos?.["admin_usuarios"],
-        hasAccess,
-        itemAdminOnly: item.adminOnly 
-      })
-      return hasAccess
-    }
-    return true
+    // Si no tiene moduleName, mostrar siempre (por compatibilidad)
+    if (!item.moduleName) return true
+
+    // Verificar si el usuario tiene permiso para ver este módulo
+    const moduloPermiso = user?.permisos?.[item.moduleName]
+    const tienePermiso = moduloPermiso?.puede_ver || user?.roles?.includes("admin")
+    
+    console.log(`[Sidebar] Checking access for "${item.name}":`, { 
+      moduleName: item.moduleName,
+      userRoles: user?.roles,
+      moduloPermiso,
+      tienePermiso
+    })
+    
+    return tienePermiso
   })
 
   return (
