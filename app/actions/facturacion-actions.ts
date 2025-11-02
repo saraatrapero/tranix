@@ -164,6 +164,16 @@ export async function getFacturas() {
   if (!supabase) return { success: false, error: "Supabase no configurado" }
   
   try {
+    // IMPORTANTE: Los conductores con solo_asignados NO deben ver facturas
+    // Solo ven albaranes asignados a ellos
+    const { getUsuarioActual } = await import("@/lib/auth-helpers")
+    const usuario = await getUsuarioActual()
+    
+    if (usuario?.permisos?.facturacion?.solo_asignados) {
+      console.log("[getFacturas] Usuario con solo_asignados - devolviendo array vacío")
+      return { success: true, data: [] }
+    }
+    
     // Obtener facturas sin JOIN complejo (evita error de FK)
     const { data: facturas, error } = await supabase
       .from("facturas")

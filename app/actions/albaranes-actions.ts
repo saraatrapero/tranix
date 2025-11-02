@@ -22,10 +22,28 @@ export interface Albaran {
   }
 }
 
+import { createAdminClient } from "@/lib/supabase/server"
+import { revalidatePath } from "next/cache"
+import { getUsuarioActual } from "@/lib/auth-helpers"
+
+/**
+ * Obtener todos los albaranes
+ * Si el usuario tiene solo_asignados=true en facturación, solo verá sus albaranes
+ */
 export async function getAlbaranes(filtros?: { conductorId?: string }): Promise<any[]> {
   const supabase = createAdminClient()
   if (!supabase) {
     return []
+  }
+
+  // Verificar permisos del usuario actual
+  const usuario = await getUsuarioActual()
+  let conductorIdFinal = filtros?.conductorId
+
+  // Si el usuario tiene solo_asignados en facturación, solo puede ver sus albaranes
+  if (usuario?.permisos?.facturacion?.solo_asignados) {
+    console.log("[getAlbaranes] Usuario con solo_asignados, filtrando por:", usuario.id)
+    conductorIdFinal = usuario.id
   }
 
   let query = supabase
@@ -42,9 +60,9 @@ export async function getAlbaranes(filtros?: { conductorId?: string }): Promise<
     `)
     .order("fecha_emision", { ascending: false })
 
-  // Filtrar por conductor si se proporciona
-  if (filtros?.conductorId) {
-    query = query.eq("responsable_entrega", filtros.conductorId)
+  // Filtrar por conductor si se proporciona o si es obligatorio por permisos
+  if (conductorIdFinal) {
+    query = query.eq("responsable_entrega", conductorIdFinal)
   }
 
   const { data: albaranesData, error: albaranesError } = await query
