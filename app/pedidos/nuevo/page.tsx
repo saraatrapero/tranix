@@ -4,6 +4,8 @@ import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 
+export const dynamic = 'force-dynamic'
+
 export default function NuevoPedidoPage() {
   return (
     <div className="flex min-h-screen bg-background">
