@@ -72,6 +72,8 @@ export async function createArticulo(formData: {
   proveedor?: string
   entidades?: string[]
   prefijo?: string
+  conceptos_compra?: Array<{id: string, concepto: string, coste: number}>
+  coste_total?: number
 }) {
   if (!shouldUseSupabase()) {
     const newArticulo = mockStore.addArticulo({
@@ -111,6 +113,13 @@ export async function createArticulo(formData: {
       tipo_precio: 'dia',
       activo: true,
     }
+
+    // Campos de compra
+    if (formData.coste_compra !== undefined) articuloData.coste_compra = formData.coste_compra
+    if (formData.fecha_compra !== undefined) articuloData.fecha_compra = formData.fecha_compra
+    if (formData.proveedor !== undefined) articuloData.proveedor = formData.proveedor
+    if (formData.conceptos_compra !== undefined) articuloData.conceptos_compra = formData.conceptos_compra
+    if (formData.coste_total !== undefined) articuloData.coste_total = formData.coste_total
 
     // La tabla real usa 'imagenes' (array) en lugar de 'imagen_url' (string)
     if (formData.imagenes && formData.imagenes.length > 0) {
@@ -178,6 +187,8 @@ export async function updateArticulo(
     fecha_compra?: string
     proveedor?: string
     entidades?: string[]
+    conceptos_compra?: Array<{id: string, concepto: string, coste: number}>
+    coste_total?: number
   },
 ) {
   if (!shouldUseSupabase()) {
@@ -220,6 +231,13 @@ export async function updateArticulo(
     if (formData.categoria !== undefined) updateData.categoria = formData.categoria // Guardar como string
     if (formData.precio_alquiler !== undefined) updateData.precio_por_dia = formData.precio_alquiler
     if (formData.cantidad_total !== undefined) updateData.cantidad_total = formData.cantidad_total
+    
+    // Campos de compra
+    if (formData.coste_compra !== undefined) updateData.coste_compra = formData.coste_compra
+    if (formData.fecha_compra !== undefined) updateData.fecha_compra = formData.fecha_compra
+    if (formData.proveedor !== undefined) updateData.proveedor = formData.proveedor
+    if (formData.conceptos_compra !== undefined) updateData.conceptos_compra = formData.conceptos_compra
+    if (formData.coste_total !== undefined) updateData.coste_total = formData.coste_total
     
     // Imágenes: actualizar el array 'imagenes' si se proporcionan nuevas
     if (formData.imagenes !== undefined && formData.imagenes.length > 0) {

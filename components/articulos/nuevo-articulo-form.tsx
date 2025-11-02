@@ -129,6 +129,53 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
     cargarCategorias()
   }, [])
 
+  // Cargar datos de compra al editar
+  useEffect(() => {
+    if (isEditing && articulo) {
+      console.log('[Editar] Cargando datos de compra del artículo:', {
+        coste_compra: articulo.coste_compra,
+        fecha_compra: articulo.fecha_compra,
+        conceptos_compra: articulo.conceptos_compra,
+        coste_total: articulo.coste_total
+      })
+      
+      // Cargar coste de compra
+      if (articulo.coste_compra !== undefined && articulo.coste_compra !== null) {
+        setCosteCompra(Number(articulo.coste_compra))
+      }
+      
+      // Cargar fecha de compra
+      if (articulo.fecha_compra) {
+        setFechaCompra(articulo.fecha_compra)
+      }
+      
+      // Cargar proveedor
+      if (articulo.proveedor || articulo.proveedor_id) {
+        setProveedor(articulo.proveedor || articulo.proveedor_id)
+      }
+      
+      // Cargar conceptos de compra
+      if (articulo.conceptos_compra) {
+        // Si viene como string JSON, parsearlo
+        let conceptos = articulo.conceptos_compra
+        if (typeof conceptos === 'string') {
+          try {
+            conceptos = JSON.parse(conceptos)
+          } catch (e) {
+            console.error('[Editar] Error al parsear conceptos_compra:', e)
+            conceptos = []
+          }
+        }
+        
+        // Verificar que sea un array válido
+        if (Array.isArray(conceptos) && conceptos.length > 0) {
+          console.log('[Editar] Cargando conceptos de compra:', conceptos)
+          setConceptosCompra(conceptos)
+        }
+      }
+    }
+  }, [isEditing, articulo])
+
   const validateForm = (): boolean => {
     const newErrors: ValidationErrors = {}
 
