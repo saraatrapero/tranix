@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { useState, useRef } from "react"
+import { useState, useRef, useEffect } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -83,6 +83,31 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
     diaCalendario: { activo: false, valor: 0 },
     noche: { activo: false, valor: 0 },
   })
+
+  // Cargar imágenes existentes cuando se está editando
+  useEffect(() => {
+    if (isEditing && articulo?.imagenes && Array.isArray(articulo.imagenes) && articulo.imagenes.length > 0) {
+      const imagenesExistentes: ImageFile[] = articulo.imagenes.map((url: string, index: number) => ({
+        file: null as any, // No hay archivo físico para imágenes ya subidas
+        url: url,
+        name: `Imagen ${index + 1}`,
+        size: 0,
+        uploaded: true,
+        uploadedUrl: url,
+      }))
+      setImagenes(imagenesExistentes)
+    } else if (isEditing && articulo?.imagen_url) {
+      // Compatibilidad con campo antiguo imagen_url
+      setImagenes([{
+        file: null as any,
+        url: articulo.imagen_url,
+        name: 'Imagen 1',
+        size: 0,
+        uploaded: true,
+        uploadedUrl: articulo.imagen_url,
+      }])
+    }
+  }, [isEditing, articulo?.imagenes, articulo?.imagen_url])
 
   const validateForm = (): boolean => {
     const newErrors: ValidationErrors = {}
@@ -218,13 +243,26 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
   }
 
   const subirImagenes = async () => {
-    const imagenesNoSubidas = imagenes.filter((img) => !img.uploaded)
-    if (imagenesNoSubidas.length === 0) return []
+    // Solo subir imágenes nuevas (que no tienen uploaded: true)
+    const imagenesNoSubidas = imagenes.filter((img) => !img.uploaded && img.file)
+    
+    // Si todas las imágenes ya están subidas, devolver sus URLs
+    if (imagenesNoSubidas.length === 0) {
+      return imagenes.filter(img => img.uploadedUrl || img.url).map(img => img.uploadedUrl || img.url)
+    }
 
     setUploadingImages(true)
     const urlsSubidas: string[] = []
 
     try {
+      // Primero agregar las URLs de imágenes ya subidas
+      imagenes.forEach(img => {
+        if (img.uploaded && img.uploadedUrl) {
+          urlsSubidas.push(img.uploadedUrl)
+        }
+      })
+
+      // Luego subir las nuevas
       for (const imagen of imagenesNoSubidas) {
         const formData = new FormData()
         formData.append("file", imagen.file)
