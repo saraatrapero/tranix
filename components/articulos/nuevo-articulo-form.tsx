@@ -243,41 +243,48 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
   }
 
   const subirImagenes = async () => {
-    // Solo subir imágenes nuevas (que no tienen uploaded: true)
+    // Separar imágenes ya subidas de las nuevas
+    const imagenesYaSubidas = imagenes.filter((img) => img.uploaded && img.uploadedUrl)
     const imagenesNoSubidas = imagenes.filter((img) => !img.uploaded && img.file)
     
-    // Si todas las imágenes ya están subidas, devolver sus URLs
+    console.log('[subirImagenes] Ya subidas:', imagenesYaSubidas.length, 'Nuevas:', imagenesNoSubidas.length)
+    
+    // Si no hay imágenes nuevas, devolver solo las existentes
     if (imagenesNoSubidas.length === 0) {
-      return imagenes.filter(img => img.uploadedUrl || img.url).map(img => img.uploadedUrl || img.url)
+      const urlsExistentes = imagenesYaSubidas.map(img => img.uploadedUrl)
+      console.log('[subirImagenes] Sin imágenes nuevas, devolviendo existentes:', urlsExistentes)
+      return urlsExistentes
     }
 
     setUploadingImages(true)
     const urlsSubidas: string[] = []
 
     try {
-      // Primero agregar las URLs de imágenes ya subidas
-      imagenes.forEach(img => {
-        if (img.uploaded && img.uploadedUrl) {
-          urlsSubidas.push(img.uploadedUrl)
-        }
+      // Primero agregar las URLs de imágenes ya subidas (mantener orden)
+      imagenesYaSubidas.forEach(img => {
+        urlsSubidas.push(img.uploadedUrl!)
       })
 
       // Luego subir las nuevas
       for (const imagen of imagenesNoSubidas) {
+        console.log('[subirImagenes] Subiendo nueva imagen:', imagen.name)
         const formData = new FormData()
         formData.append("file", imagen.file)
 
         const result = await uploadImage(formData)
         if (result.success && result.url) {
+          console.log('[subirImagenes] Imagen subida exitosamente:', result.url)
           urlsSubidas.push(result.url)
           setImagenes((prev) =>
             prev.map((img) => (img.url === imagen.url ? { ...img, uploaded: true, uploadedUrl: result.url } : img)),
           )
         } else {
-          console.error("[v0] Error subiendo imagen:", result.error)
+          console.error("[subirImagenes] Error subiendo imagen:", result.error)
           toast.error(`Error subiendo ${imagen.name}`)
         }
       }
+      
+      console.log('[subirImagenes] Total URLs a guardar:', urlsSubidas)
     } finally {
       setUploadingImages(false)
     }
@@ -318,12 +325,8 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
         precio_alquiler: precioDia,
         cantidad_total: cantidad,
         estado: "disponible",
-        // Solo enviar imagen_url si hay nuevas imágenes subidas
-        // Si no, el backend preservará la existente
-        ...(urlsImagenes.length > 0 && { 
-          imagen_url: urlsImagenes[0],
-          imagenes: urlsImagenes 
-        }),
+        imagen_url: urlsImagenes.length > 0 ? urlsImagenes[0] : (articulo?.imagen_url || ''),
+        imagenes: urlsImagenes.length > 0 ? urlsImagenes : (articulo?.imagenes || []),
         coste_compra: costeCompra > 0 ? costeCompra : undefined,
         fecha_compra: fechaCompra || undefined,
         proveedor: proveedor || undefined,

@@ -221,13 +221,16 @@ export async function updateArticulo(
     if (formData.precio_alquiler !== undefined) updateData.precio_por_dia = formData.precio_alquiler
     if (formData.cantidad_total !== undefined) updateData.cantidad_total = formData.cantidad_total
     
-    // Imagen: solo actualizar si hay una nueva, si no, preservar la existente
-    if (formData.imagen_url !== undefined && formData.imagen_url !== null && formData.imagen_url !== '') {
-      updateData.imagen_url = formData.imagen_url
-    } else if (formData.imagenes !== undefined && formData.imagenes.length > 0) {
-      updateData.imagen_url = formData.imagenes[0]
+    // Imágenes: actualizar el array 'imagenes' si se proporcionan nuevas
+    if (formData.imagenes !== undefined && formData.imagenes.length > 0) {
+      updateData.imagenes = formData.imagenes
+      console.log("[updateArticulo] Actualizando imágenes:", formData.imagenes)
+    } else if (formData.imagen_url !== undefined && formData.imagen_url !== null && formData.imagen_url !== '') {
+      // Si solo hay imagen_url, convertir a array
+      updateData.imagenes = [formData.imagen_url]
+      console.log("[updateArticulo] Convirtiendo imagen_url a array:", [formData.imagen_url])
     }
-    // Si no se proporciona imagen, NO incluir imagen_url en updateData (se preserva la existente)
+    // Si no se proporciona ninguna, NO incluir imagenes en updateData (se preservan las existentes)
 
     console.log("[v0] Actualizando artículo con datos:", updateData)
     console.log("[v0] Artículo actual:", articuloActual)
