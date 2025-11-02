@@ -84,14 +84,20 @@ export function DireccionSearch({ value, onChange, disabled }: DireccionSearchPr
   const buscarDirecciones = async (query: string) => {
     setLoading(true)
     try {
-      // Usar CartoCiudad API (oficial del IGN de España)
-      const url = `https://www.cartociudad.es/geocoder/api/geocoder/candidatesJsonp?` +
+      // Usar Nominatim de OpenStreetMap con countrycodes=es para solo España
+      const url = `https://nominatim.openstreetmap.org/search?` +
         `q=${encodeURIComponent(query)}&` +
-        `limit=10&` +
-        `no_process=false&` +
-        `countrycode=esp`
+        `countrycodes=es&` +
+        `format=json&` +
+        `addressdetails=1&` +
+        `limit=10`
 
-      const response = await fetch(url)
+      const response = await fetch(url, {
+        headers: {
+          "Accept": "application/json",
+          "User-Agent": "TranixApp/1.0",
+        },
+      })
 
       if (!response.ok) {
         console.error("Error HTTP:", response.status)
@@ -100,68 +106,24 @@ export function DireccionSearch({ value, onChange, disabled }: DireccionSearchPr
         return
       }
 
-      const text = await response.text()
-      
-      if (!text || text.trim() === "") {
-        console.warn("Respuesta vacía")
+      const data = await response.json()
+
+      if (!Array.isArray(data)) {
+        console.warn("La respuesta no es un array")
         setSugerencias([])
         setMostrarSugerencias(false)
         return
       }
 
-      // CartoCiudad devuelve JSONP, necesitamos extraer el JSON
-      let data: any
-      try {
-        // CartoCiudad devuelve: jsonp_callback_123({...})
-        // Necesitamos extraer solo el contenido entre paréntesis
-        let jsonText = text.trim()
-        
-        // Si empieza con un nombre de función seguido de paréntesis, extraer el JSON
-        if (jsonText.includes('(') && jsonText.includes(')')) {
-          const startIdx = jsonText.indexOf('(')
-          const endIdx = jsonText.lastIndexOf(')')
-          if (startIdx !== -1 && endIdx !== -1 && endIdx > startIdx) {
-            jsonText = jsonText.substring(startIdx + 1, endIdx)
-          }
-        }
-        
-        data = JSON.parse(jsonText)
-      } catch (error) {
-        console.error("Error al parsear JSON:", error)
-        console.log("Texto recibido:", text.substring(0, 200))
+      if (data.length === 0) {
+        console.log("No se encontraron resultados para:", query)
         setSugerencias([])
         setMostrarSugerencias(false)
         return
       }
 
-      // CartoCiudad devuelve un objeto con resultados
-      const resultados = data?.candidates || []
-      
-      if (!Array.isArray(resultados) || resultados.length === 0) {
-        setSugerencias([])
-        setMostrarSugerencias(false)
-        return
-      }
-
-      // Convertir formato CartoCiudad a nuestro formato
-      const resultadosFormateados = resultados.map((item: any) => ({
-        display_name: item.address || "",
-        address: {
-          road: item.tip_via || item.type || "",
-          house_number: item.portalNumber?.toString() || "",
-          postcode: item.postalCode || "",
-          city: item.muni || "",
-          town: item.muni || "",
-          village: item.muni || "",
-          municipality: item.muni || "",
-          province: item.province || "",
-          state: item.province || "",
-        },
-        lat: item.lat?.toString() || "",
-        lon: item.lng?.toString() || "",
-      }))
-
-      setSugerencias(resultadosFormateados)
+      console.log("Resultados encontrados:", data.length)
+      setSugerencias(data)
       setMostrarSugerencias(true)
     } catch (error) {
       console.error("Error al buscar direcciones:", error)
