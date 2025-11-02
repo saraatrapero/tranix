@@ -53,41 +53,65 @@ export async function loginSimple(email: string, password: string): Promise<Logi
       return { success: false, error: "Credenciales incorrectas" }
     }
 
-    // Buscar usuario por email
-    const { data: profile, error } = await supabase
-      .from("profiles")
-      .select("*")
+    // Buscar usuario por email en usuarios_sistema
+    const { data: usuario, error } = await supabase
+      .from("usuarios_sistema")
+      .select(`
+        id,
+        username,
+        email,
+        password_hash,
+        nombre,
+        apellidos,
+        telefono,
+        activo
+      `)
       .eq("email", email)
+      .eq("activo", true)
       .single()
 
-    if (error || !profile) {
-      console.error("[Login] Usuario no encontrado:", email)
+    if (error || !usuario) {
+      console.error("[Login] Usuario no encontrado:", email, error)
       return { success: false, error: "Credenciales incorrectas" }
     }
 
     // Verificar contraseña
-    if (!profile.password_hash) {
+    if (!usuario.password_hash) {
       console.error("[Login] Usuario sin contraseña configurada:", email)
       return { success: false, error: "Usuario sin contraseña configurada. Contacte al administrador." }
     }
 
-    const passwordMatch = await bcrypt.compare(password, profile.password_hash)
+    const passwordMatch = await bcrypt.compare(password, usuario.password_hash)
     
     if (!passwordMatch) {
       console.error("[Login] Contraseña incorrecta para:", email)
       return { success: false, error: "Credenciales incorrectas" }
     }
 
-    // Preparar datos del usuario
+    // Obtener roles del usuario
+    const { data: rolesData } = await supabase
+      .from("usuarios_sistema_roles")
+      .select(`
+        roles (
+          nombre
+        )
+      `)
+      .eq("usuario_id", usuario.id)
+
+    const roles = rolesData?.map((r: any) => r.roles.nombre) || []
+    
+    console.log("[Login] Roles del usuario:", roles)
+
+    // Preparar datos del usuario para la sesión
     const userData = {
-      id: profile.id,
-      email: profile.email,
-      nombre: profile.nombre || profile.full_name?.split(" ")[0] || "Usuario",
-      apellidos: profile.apellidos || profile.full_name?.split(" ").slice(1).join(" ") || "",
-      full_name: profile.full_name || `${profile.nombre || ''} ${profile.apellidos || ''}`.trim(),
-      perfil: profile.perfil || "admin",
-      role: profile.role || "user",
-      modulos_permitidos: profile.modulos_permitidos || [],
+      userId: usuario.id,
+      username: usuario.username,
+      email: usuario.email,
+      nombre: usuario.nombre || "",
+      apellidos: usuario.apellidos || "",
+      telefono: usuario.telefono || "",
+      roles: roles,
+      timestamp: Date.now(),
     }
 
     // Guardar sesión en cookie
@@ -98,9 +122,20 @@ export async function loginSimple(email: string, password: string): Promise<Logi
       maxAge: 60 * 60 * 24 * 7, // 7 días
     })
 
-    console.log("[Login] Login exitoso:", email, "- Perfil:", userData.perfil)
+    console.log("[Login] Login exitoso:", email, "- Roles:", roles)
     
-    return { success: true, user: userData }
+    return { 
+      success: true, 
+      user: {
+        id: usuario.id,
+        email: usuario.email,
+        nombre: usuario.nombre,
+        apellidos: usuario.apellidos,
+        perfil: roles[0] || "empleado",
+        role: roles[0] || "empleado",
+        modulos_permitidos: [],
+      }
+    }
   } catch (error: any) {
     console.error("[Login] Error en login:", error)
     return { success: false, error: "Error al iniciar sesión" }
