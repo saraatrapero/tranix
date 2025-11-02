@@ -233,7 +233,7 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
         />
       )}
       {pasoActual === 2 && <PasoExtras />}
-      {pasoActual === 3 && <PasoEnvioEntrega formData={formData} setFormData={setFormData} />}
+      {pasoActual === 3 && <PasoEnvioEntrega formData={formData} setFormData={setFormData} direccionEvento={direccionEvento} setDireccionEvento={setDireccionEvento} />}
       {pasoActual === 4 && <PasoDatosContacto formData={formData} setFormData={setFormData} />}
       {pasoActual === 5 && (
         <PasoPagos 
@@ -589,7 +589,17 @@ function PasoExtras() {
   )
 }
 
-function PasoEnvioEntrega({ formData, setFormData }: { formData: any; setFormData: any }) {
+function PasoEnvioEntrega({ 
+  formData, 
+  setFormData,
+  direccionEvento,
+  setDireccionEvento 
+}: { 
+  formData: any; 
+  setFormData: any;
+  direccionEvento: any;
+  setDireccionEvento: any;
+}) {
   const [conductores, setConductores] = useState<any[]>([])
   const [cargandoConductores, setCargandoConductores] = useState(true)
 
