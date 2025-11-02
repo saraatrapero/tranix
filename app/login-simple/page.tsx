@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -16,6 +16,21 @@ export default function LoginPage() {
   const [password, setPassword] = useState("")
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
+
+  // Verificar si ya hay sesión
+  useEffect(() => {
+    const checkSession = () => {
+      const cookies = document.cookie.split(';')
+      const sessionCookie = cookies.find(c => c.trim().startsWith('user_session='))
+      
+      if (sessionCookie) {
+        console.log("[Login] Ya hay sesión activa, redirigiendo...")
+        window.location.href = "/"
+      }
+    }
+    
+    checkSession()
+  }, [])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()

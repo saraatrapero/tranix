@@ -46,7 +46,7 @@ export async function middleware(request: NextRequest) {
     
     if (!sessionData.userId || !sessionData.timestamp) {
       console.log("[Middleware] Sesión inválida")
-      return NextResponse.redirect(new URL('/login-sistema', request.url))
+      return NextResponse.redirect(new URL('/login-simple', request.url))
     }
 
     // Verificar expiración de sesión (7 días)
@@ -55,7 +55,7 @@ export async function middleware(request: NextRequest) {
     
     if (sessionAge > maxAge) {
       console.log("[Middleware] Sesión expirada")
-      const response = NextResponse.redirect(new URL('/login-sistema', request.url))
+      const response = NextResponse.redirect(new URL('/login-simple', request.url))
       response.cookies.delete("user_session")
       return response
     }
@@ -64,7 +64,7 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next()
   } catch (error) {
     console.error("[Middleware] Error validando sesión:", error)
-    return NextResponse.redirect(new URL('/login-sistema', request.url))
+    return NextResponse.redirect(new URL('/login-simple', request.url))
   }
 }
 
