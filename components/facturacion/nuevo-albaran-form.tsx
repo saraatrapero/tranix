@@ -14,7 +14,7 @@ import Link from "next/link"
 import { createAlbaran } from "@/app/actions/albaranes-actions"
 import { getPedidos, getItemsPedido } from "@/app/actions/pedidos-actions"
 import { getClientesConPedidosConfirmados } from "@/app/actions/clientes-actions"
-import { getUsuariosByPerfil } from "@/app/actions/admin-usuarios-actions"
+import { getUsuariosPorRol } from "@/app/actions/admin-usuarios-actions"
 import { Checkbox } from "@/components/ui/checkbox"
 
 export function NuevoAlbaranForm() {
@@ -43,7 +43,7 @@ export function NuevoAlbaranForm() {
       try {
         const [resultClientes, resultConductores] = await Promise.all([
           getClientesConPedidosConfirmados(),
-          getUsuariosByPerfil("conductor")
+          getUsuariosPorRol("conductor")
         ])
         
         if (resultClientes.success && resultClientes.data) {
@@ -422,7 +422,9 @@ export function NuevoAlbaranForm() {
                 <SelectContent>
                   {conductores.map((conductor) => (
                     <SelectItem key={conductor.id} value={conductor.id}>
-                      {conductor.full_name || `${conductor.nombre || ''} ${conductor.apellidos || ''}`.trim() || conductor.email}
+                      {conductor.nombre && conductor.apellidos 
+                        ? `${conductor.nombre} ${conductor.apellidos} (${conductor.username})`
+                        : conductor.username || conductor.email}
                     </SelectItem>
                   ))}
                 </SelectContent>
