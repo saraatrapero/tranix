@@ -27,15 +27,15 @@ export default function LoginPage() {
 
       if (result.success) {
         console.log("[Login] Login exitoso, redirigiendo...")
-        router.push("/")
-        router.refresh()
+        // Usar window.location para forzar recarga completa y que la cookie se envíe
+        window.location.href = "/"
       } else {
         setError(result.error || "Error al iniciar sesión")
+        setLoading(false)
       }
     } catch (err) {
       console.error("[Login] Error:", err)
       setError("Error al iniciar sesión")
-    } finally {
       setLoading(false)
     }
   }
