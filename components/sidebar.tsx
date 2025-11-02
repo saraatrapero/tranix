@@ -127,11 +127,11 @@ export function Sidebar() {
       onMouseLeave={() => setIsExpanded(false)}
     >
       {/* Header con logo */}
-      <div className="p-6 border-b flex items-center justify-center min-h-[200px]">
+      <div className="p-3 border-b flex items-center justify-center min-h-[100px]">
         {logoUrl ? (
           <div className={cn(
             "relative transition-all duration-300",
-            isExpanded ? "w-48 h-48" : "w-36 h-36"
+            isExpanded ? "w-32 h-32" : "w-12 h-12"
           )}>
             <Image
               src={logoUrl}
@@ -143,7 +143,7 @@ export function Sidebar() {
         ) : (
           <div className={cn(
             "flex items-center justify-center font-bold text-primary transition-all duration-300",
-            isExpanded ? "text-2xl" : "text-xl"
+            isExpanded ? "text-xl" : "text-lg"
           )}>
             {empresaNombre.substring(0, 2).toUpperCase()}
           </div>
