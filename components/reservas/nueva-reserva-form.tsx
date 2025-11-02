@@ -68,6 +68,7 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
     fechaInicio: "",
     fechaFin: "",
     clienteId: "",
+    responsableEntrega: "",
     notas: "",
     nombre: "",
     apellido: "",
@@ -138,9 +139,8 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
         cliente_nif: formData.idFiscal,
         fecha_inicio: formData.fechaInicio,
         fecha_fin: formData.fechaFin,
-        calle: formData.calle,
-        codigo_postal: formData.codigoPostal,
-        ciudad: formData.ciudad,
+        direccion_entrega: direccionCompleta,
+        responsable_entrega: formData.responsableEntrega || null,
         items: articulosSeleccionados.map((art) => ({
           articulo_id: art.id,
           articulo_codigo: art.codigo,
@@ -233,7 +233,7 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
         />
       )}
       {pasoActual === 2 && <PasoExtras />}
-      {pasoActual === 3 && <PasoEnvioEntrega />}
+      {pasoActual === 3 && <PasoEnvioEntrega formData={formData} setFormData={setFormData} />}
       {pasoActual === 4 && <PasoDatosContacto formData={formData} setFormData={setFormData} />}
       {pasoActual === 5 && (
         <PasoPagos 
@@ -589,7 +589,7 @@ function PasoExtras() {
   )
 }
 
-function PasoEnvioEntrega() {
+function PasoEnvioEntrega({ formData, setFormData }: { formData: any; setFormData: any }) {
   const [conductores, setConductores] = useState<any[]>([])
   const [cargandoConductores, setCargandoConductores] = useState(true)
 
@@ -624,7 +624,10 @@ function PasoEnvioEntrega() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-2">
             <Label htmlFor="responsable-entrega">Responsable de Entrega</Label>
-            <Select>
+            <Select 
+              value={formData.responsableEntrega} 
+              onValueChange={(value) => setFormData({ ...formData, responsableEntrega: value })}
+            >
               <SelectTrigger>
                 <SelectValue placeholder={cargandoConductores ? "Cargando conductores..." : "Seleccionar conductor"} />
               </SelectTrigger>
