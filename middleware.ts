@@ -37,7 +37,7 @@ export async function middleware(request: NextRequest) {
   
   if (!sessionCookie) {
     console.log("[Middleware] No hay sesión, redirigiendo a login:", pathname)
-    return NextResponse.redirect(new URL('/login-sistema', request.url))
+    return NextResponse.redirect(new URL('/login-simple', request.url))
   }
 
   try {

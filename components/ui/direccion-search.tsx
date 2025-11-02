@@ -84,20 +84,14 @@ export function DireccionSearch({ value, onChange, disabled }: DireccionSearchPr
   const buscarDirecciones = async (query: string) => {
     setLoading(true)
     try {
-      // Usar Nominatim de OpenStreetMap con countrycodes=es para solo España
-      const url = `https://nominatim.openstreetmap.org/search?` +
+      // Usar CartoCiudad API (oficial del IGN de España)
+      const url = `https://www.cartociudad.es/geocoder/api/geocoder/candidatesJsonp?` +
         `q=${encodeURIComponent(query)}&` +
-        `countrycodes=es&` +
-        `format=json&` +
-        `addressdetails=1&` +
-        `limit=8`
+        `limit=10&` +
+        `no_process=false&` +
+        `countrycode=esp`
 
-      const response = await fetch(url, {
-        headers: {
-          "Accept": "application/json",
-          "User-Agent": "TranixApp/1.0",
-        },
-      })
+      const response = await fetch(url)
 
       if (!response.ok) {
         console.error("Error HTTP:", response.status)
@@ -115,9 +109,19 @@ export function DireccionSearch({ value, onChange, disabled }: DireccionSearchPr
         return
       }
 
+      // CartoCiudad devuelve JSONP, necesitamos extraer el JSON
       let data: any
       try {
-        data = JSON.parse(text)
+        // Buscar el patrón callback({...})
+        const jsonMatch = text.match(/\{[\s\S]*\}/)
+        if (!jsonMatch) {
+          console.warn("No se encontró JSON en la respuesta")
+          setSugerencias([])
+          setMostrarSugerencias(false)
+          return
+        }
+        
+        data = JSON.parse(jsonMatch[0])
       } catch (error) {
         console.error("Error al parsear JSON:", error)
         setSugerencias([])
@@ -125,20 +129,34 @@ export function DireccionSearch({ value, onChange, disabled }: DireccionSearchPr
         return
       }
 
-      if (!Array.isArray(data)) {
-        console.warn("La respuesta no es un array")
+      // CartoCiudad devuelve un objeto con resultados
+      const resultados = data?.candidates || []
+      
+      if (!Array.isArray(resultados) || resultados.length === 0) {
         setSugerencias([])
         setMostrarSugerencias(false)
         return
       }
 
-      if (data.length === 0) {
-        setSugerencias([])
-        setMostrarSugerencias(false)
-        return
-      }
+      // Convertir formato CartoCiudad a nuestro formato
+      const resultadosFormateados = resultados.map((item: any) => ({
+        display_name: item.address || "",
+        address: {
+          road: item.tip_via || item.type || "",
+          house_number: item.portalNumber?.toString() || "",
+          postcode: item.postalCode || "",
+          city: item.muni || "",
+          town: item.muni || "",
+          village: item.muni || "",
+          municipality: item.muni || "",
+          province: item.province || "",
+          state: item.province || "",
+        },
+        lat: item.lat?.toString() || "",
+        lon: item.lng?.toString() || "",
+      }))
 
-      setSugerencias(data)
+      setSugerencias(resultadosFormateados)
       setMostrarSugerencias(true)
     } catch (error) {
       console.error("Error al buscar direcciones:", error)

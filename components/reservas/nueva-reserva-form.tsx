@@ -590,24 +590,29 @@ function PasoExtras() {
 }
 
 function PasoEnvioEntrega() {
-  const [usuarios, setUsuarios] = useState<any[]>([])
-  const [cargandoUsuarios, setCargandoUsuarios] = useState(true)
+  const [conductores, setConductores] = useState<any[]>([])
+  const [cargandoConductores, setCargandoConductores] = useState(true)
 
   useEffect(() => {
-    cargarUsuarios()
+    cargarConductores()
   }, [])
 
-  const cargarUsuarios = async () => {
-    setCargandoUsuarios(true)
+  const cargarConductores = async () => {
+    setCargandoConductores(true)
     try {
-      const resultado = await getAdminUsuarios()
+      // Importar la función para obtener usuarios por rol
+      const { getUsuariosPorRol } = await import("@/app/actions/admin-usuarios-actions")
+      const resultado = await getUsuariosPorRol("conductor")
       if (resultado.success && resultado.data) {
-        setUsuarios(resultado.data)
+        console.log("[PasoEnvioEntrega] Conductores cargados:", resultado.data)
+        setConductores(resultado.data)
+      } else {
+        console.error("[PasoEnvioEntrega] Error:", resultado.error)
       }
     } catch (error) {
-      console.error('[v0] Error cargando usuarios:', error)
+      console.error('[PasoEnvioEntrega] Error cargando conductores:', error)
     }
-    setCargandoUsuarios(false)
+    setCargandoConductores(false)
   }
 
   return (
@@ -617,6 +622,27 @@ function PasoEnvioEntrega() {
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <Label htmlFor="responsable-entrega">Responsable de Entrega</Label>
+            <Select>
+              <SelectTrigger>
+                <SelectValue placeholder={cargandoConductores ? "Cargando conductores..." : "Seleccionar conductor"} />
+              </SelectTrigger>
+              <SelectContent>
+                {conductores.length === 0 && !cargandoConductores && (
+                  <SelectItem value="ninguno" disabled>
+                    No hay conductores disponibles
+                  </SelectItem>
+                )}
+                {conductores.map((conductor) => (
+                  <SelectItem key={conductor.id} value={conductor.id}>
+                    {conductor.nombre} {conductor.apellidos} ({conductor.username})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          
           <div className="space-y-2">
             <Label htmlFor="medio-transporte">Medio de Transporte</Label>
             <Select>
