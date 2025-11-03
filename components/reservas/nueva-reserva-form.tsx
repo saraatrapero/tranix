@@ -68,7 +68,6 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
     fechaInicio: "",
     fechaFin: "",
     clienteId: "",
-    responsableEntrega: "",
     notas: "",
     nombre: "",
     apellido: "",
@@ -142,7 +141,6 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
         fecha_inicio: formData.fechaInicio,
         fecha_fin: formData.fechaFin,
         direccion_entrega: direccionCompleta,
-        responsable_entrega: formData.responsableEntrega || null,
         items: articulosSeleccionados.map((art) => ({
           articulo_id: art.id,
           articulo_codigo: art.codigo,
@@ -617,31 +615,6 @@ function PasoEnvioEntrega({
   direccionEvento: any;
   setDireccionEvento: any;
 }) {
-  const [conductores, setConductores] = useState<any[]>([])
-  const [cargandoConductores, setCargandoConductores] = useState(true)
-
-  useEffect(() => {
-    cargarConductores()
-  }, [])
-
-  const cargarConductores = async () => {
-    setCargandoConductores(true)
-    try {
-      // Importar la función para obtener usuarios por rol
-      const { getUsuariosPorRol } = await import("@/app/actions/admin-usuarios-actions")
-      const resultado = await getUsuariosPorRol("conductor")
-      if (resultado.success && resultado.data) {
-        console.log("[PasoEnvioEntrega] Conductores cargados:", resultado.data)
-        setConductores(resultado.data)
-      } else {
-        console.error("[PasoEnvioEntrega] Error:", resultado.error)
-      }
-    } catch (error) {
-      console.error('[PasoEnvioEntrega] Error cargando conductores:', error)
-    }
-    setCargandoConductores(false)
-  }
-
   return (
     <Card>
       <CardHeader>
@@ -649,30 +622,6 @@ function PasoEnvioEntrega({
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="space-y-2">
-            <Label htmlFor="responsable-entrega">Responsable de Entrega</Label>
-            <Select 
-              value={formData.responsableEntrega} 
-              onValueChange={(value) => setFormData({ ...formData, responsableEntrega: value })}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder={cargandoConductores ? "Cargando conductores..." : "Seleccionar conductor"} />
-              </SelectTrigger>
-              <SelectContent>
-                {conductores.length === 0 && !cargandoConductores && (
-                  <SelectItem value="ninguno" disabled>
-                    No hay conductores disponibles
-                  </SelectItem>
-                )}
-                {conductores.map((conductor) => (
-                  <SelectItem key={conductor.id} value={conductor.id}>
-                    {conductor.nombre} {conductor.apellidos} ({conductor.username})
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          
           <div className="space-y-2">
             <Label htmlFor="medio-transporte">Medio de Transporte</Label>
             <Select>
@@ -687,9 +636,7 @@ function PasoEnvioEntrega({
               </SelectContent>
             </Select>
           </div>
-        </div>
-        
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          
           <div className="space-y-2">
             <Label htmlFor="distancia">Distancia (km)</Label>
             <Input id="distancia" type="number" placeholder="Ej: 25" />
