@@ -232,6 +232,8 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
           setArticulosSeleccionados={setArticulosSeleccionados}
           cantidadTemp={cantidadTemp}
           setCantidadTemp={setCantidadTemp}
+          direccionEvento={direccionEvento}
+          setDireccionEvento={setDireccionEvento}
         />
       )}
       {pasoActual === 2 && <PasoExtras />}
@@ -276,6 +278,8 @@ function PasoPrincipal({
   setArticulosSeleccionados,
   cantidadTemp,
   setCantidadTemp,
+  direccionEvento,
+  setDireccionEvento,
 }: {
   formData: any
   setFormData: any
@@ -283,6 +287,8 @@ function PasoPrincipal({
   setArticulosSeleccionados: any
   cantidadTemp: any
   setCantidadTemp: any
+  direccionEvento: any
+  setDireccionEvento: any
 }) {
   const [articulos, setArticulos] = useState<any[]>([])
   const [articulosFiltrados, setArticulosFiltrados] = useState<any[]>([])
