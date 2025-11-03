@@ -251,10 +251,6 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
         />
       )}
 
-                tipo={tipo}
-        />
-      )}
-
       <div className="flex justify-between">
         <Button variant="outline" onClick={pasoAnterior} disabled={pasoActual === 1}>
           <ArrowLeft className="w-4 h-4 mr-2" />
