@@ -289,9 +289,6 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
     </div>
   )
 }
-    </div>
-  )
-}
 
 function PasoPrincipal({
   formData,
