@@ -258,6 +258,9 @@ export async function getClienteById(id: string) {
     }
 
     console.log("[v0] getClienteById - Cliente encontrado:", data)
+    console.log("[v0] getClienteById - Campos del cliente:", Object.keys(data))
+    console.log("[v0] getClienteById - Tiene calle?:", !!data.calle, "- Valor:", data.calle)
+    console.log("[v0] getClienteById - Tiene notas?:", !!data.notas, "- Valor:", data.notas)
     return { success: true, data }
   } catch (error) {
     console.error("[v0] Error obteniendo cliente:", error)
