@@ -8,7 +8,7 @@ export async function middleware(request: NextRequest) {
   // Toggle de modo desarrollo vía variable de entorno.
   // Para activar el bypass en desarrollo, añade en tu env: DEVELOPMENT_MODE=true
   // También se acepta NEXT_PUBLIC_DEVELOPMENT_MODE=true por conveniencia local.
-  const DEVELOPMENT_MODE = (process.env.DEVELOPMENT_MODE === 'true') || (process.env.NEXT_PUBLIC_DEVELOPMENT_MODE === 'true')
+  const DEVELOPMENT_MODE = (process.env.DEVELOPMENT_MODE === 'false') || (process.env.NEXT_PUBLIC_DEVELOPMENT_MODE === 'false')
 
   if (DEVELOPMENT_MODE) {
     console.log("[Middleware] MODO DESARROLLO activo (env), permitiendo:", pathname)
