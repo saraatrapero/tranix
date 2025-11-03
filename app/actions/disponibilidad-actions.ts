@@ -29,7 +29,7 @@ export async function getDisponibilidadArticulos(params: {
         imagen_url,
         entidades_articulos (
           id,
-          codigo_entidad,
+          codigo_unico,
           estado
         )
       `)
@@ -105,7 +105,7 @@ export async function getDisponibilidadArticulos(params: {
 
         return {
           id: entidad.id,
-          codigo: entidad.codigo_entidad,
+          codigo: entidad.codigo_unico,
           estado: entidad.estado,
           disponible: !estaOcupada && entidad.estado === "disponible",
           reservas: reservasEntidad.map((item: any) => ({
