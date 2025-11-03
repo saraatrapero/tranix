@@ -291,6 +291,17 @@ export function PedidosList() {
             const total = calcularTotalPedido(pedido)
             const pagado = pedido.pagado || 0
             const pendiente = pedido.pendiente || (total - pagado)
+            
+            // Debug: ver qué fechas tiene el pedido
+            console.log('[Pedido]', numeroPedido, {
+              fecha_inicio: pedido.fecha_inicio,
+              fecha_fin: pedido.fecha_fin,
+              fechaRecogida: pedido.fechaRecogida,
+              fechaDevolucion: pedido.fechaDevolucion,
+              fecha_pedido: pedido.fecha_pedido,
+              fechaInicio,
+              fechaFin
+            })
 
             return (
             <Card key={pedido.id} className="hover:shadow-md transition-shadow">
@@ -355,9 +366,13 @@ export function PedidosList() {
                           Hasta: {new Date(fechaFin).toLocaleDateString('es-ES')}
                         </p>
                       </>
-                    ) : (
+                    ) : fechaInicio ? (
                       <p className="text-sm text-muted-foreground ml-6">
-                        {fechaInicio ? new Date(fechaInicio).toLocaleDateString('es-ES') : 'No especificada'}
+                        {new Date(fechaInicio).toLocaleDateString('es-ES')}
+                      </p>
+                    ) : (
+                      <p className="text-sm text-red-500 ml-6">
+                        ⚠️ Fechas no disponibles
                       </p>
                     )}
                   </div>

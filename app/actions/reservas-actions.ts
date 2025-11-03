@@ -283,6 +283,16 @@ export async function convertirReservaAPedido(reservaId: string) {
     const subtotal = totalConDias / 1.21
     const iva = totalConDias - subtotal
 
+    console.log('[Reservas] Convirtiendo reserva a pedido:', {
+      reserva_id: reservaId,
+      fecha_inicio: reserva.fecha_inicio,
+      fecha_fin: reserva.fecha_fin,
+      dias,
+      totalConDias,
+      subtotal,
+      iva
+    })
+
     // Crear el pedido desde la reserva
     const { data: pedido, error: pedidoError } = await adminClient
       .from("pedidos")
@@ -311,6 +321,14 @@ export async function convertirReservaAPedido(reservaId: string) {
       .single()
 
     if (pedidoError) throw pedidoError
+
+    console.log('[Reservas] Pedido creado exitosamente:', {
+      pedido_id: pedido.id,
+      numero_pedido: pedido.numero_pedido,
+      fecha_inicio: pedido.fecha_inicio,
+      fecha_fin: pedido.fecha_fin,
+      total: pedido.total
+    })
 
     // Copiar items de la reserva al pedido con subtotal correcto (cantidad × precio × días)
     const itemsPedido = reserva.items_reserva.map((item: any) => ({
