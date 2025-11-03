@@ -55,22 +55,61 @@ export default function EditarProveedorPage({ params }: { params: { id: string }
           notas: proveedor.notas || "",
         })
         
-        // Cargar campos de dirección individuales
-        setDireccionData({
-          calle: proveedor.calle || "",
-          numero: proveedor.numero || "",
-          codigoPostal: proveedor.codigo_postal || "",
-          ciudad: proveedor.ciudad || "",
-          provincia: proveedor.provincia || "",
-        })
-        
-        console.log("[ProveedorEditar] Dirección cargada:", {
-          calle: proveedor.calle,
-          numero: proveedor.numero,
-          codigo_postal: proveedor.codigo_postal,
-          ciudad: proveedor.ciudad,
-          provincia: proveedor.provincia,
-        })
+        // Cargar campos de dirección: prioriza campos individuales, si no hay parsea direccion concatenada
+        if (proveedor.calle || proveedor.numero || proveedor.codigo_postal || proveedor.ciudad || proveedor.provincia) {
+          // Tiene campos individuales (nuevo formato)
+          setDireccionData({
+            calle: proveedor.calle || "",
+            numero: proveedor.numero || "",
+            codigoPostal: proveedor.codigo_postal || "",
+            ciudad: proveedor.ciudad || "",
+            provincia: proveedor.provincia || "",
+          })
+          console.log("[ProveedorEditar] Dirección cargada (campos individuales):", {
+            calle: proveedor.calle,
+            numero: proveedor.numero,
+            codigo_postal: proveedor.codigo_postal,
+            ciudad: proveedor.ciudad,
+            provincia: proveedor.provincia,
+          })
+        } else if (proveedor.direccion) {
+          // Solo tiene direccion concatenada (formato antiguo) - parsear
+          console.log("[ProveedorEditar] Parseando direccion concatenada:", proveedor.direccion)
+          const parts = proveedor.direccion.split(",").map((p: string) => p.trim())
+          
+          // Intentar extraer componentes del formato: "Calle Nombre 123, 28080 Madrid, Comunidad"
+          let calleCompleta = parts[0] || ""
+          const codigoPostalCiudad = parts[1] || ""
+          const provincia = parts[2] || ""
+          
+          // Separar calle y número del primer componente
+          const calleMatch = calleCompleta.match(/^(.+?)\s+(\d+[A-Za-z]?)$/)
+          const calle = calleMatch ? calleMatch[1] : calleCompleta
+          const numero = calleMatch ? calleMatch[2] : ""
+          
+          // Separar código postal y ciudad del segundo componente
+          const cpCiudadMatch = codigoPostalCiudad.match(/^(\d{5})\s+(.+)$/)
+          const codigoPostal = cpCiudadMatch ? cpCiudadMatch[1] : ""
+          const ciudad = cpCiudadMatch ? cpCiudadMatch[2] : codigoPostalCiudad
+          
+          setDireccionData({
+            calle,
+            numero,
+            codigoPostal,
+            ciudad,
+            provincia,
+          })
+          console.log("[ProveedorEditar] Dirección parseada:", { calle, numero, codigoPostal, ciudad, provincia })
+        } else {
+          // Sin dirección
+          setDireccionData({
+            calle: "",
+            numero: "",
+            codigoPostal: "",
+            ciudad: "",
+            provincia: "",
+          })
+        }
       } else {
         console.error("[ProveedorEditar] Error o sin datos:", result.error)
         toast({
