@@ -17,6 +17,7 @@ import { createPedido } from "@/app/actions/pedidos-actions"
 import { getAdminUsuarios } from "@/app/actions/admin-usuarios-actions"
 import { useRouter } from "next/navigation"
 import { DireccionSearch } from "@/components/ui/direccion-search"
+import { SelectorEntidadesModal } from "@/components/reservas/selector-entidades-modal"
 
 const pasos = [
   { id: 1, nombre: "Paso principal", descripcion: "Selección de artículos y fechas", icono: Package },
@@ -61,6 +62,7 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
       codigo: string
       cantidad: number
       precio_unitario: number
+      entidades_ids?: string[]  // IDs de entidades específicas asignadas
     }>
   >([])
 
@@ -86,6 +88,9 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
   })
 
   const [cantidadTemp, setCantidadTemp] = useState<{ [key: string]: number }>({})
+  const [modalSelectorOpen, setModalSelectorOpen] = useState(false)
+  const [articuloParaSelector, setArticuloParaSelector] = useState<any>(null)
+  const [entidadesPorArticulo, setEntidadesPorArticulo] = useState<{ [key: string]: any[] }>({})
 
   const siguientePaso = () => {
     if (pasoActual < pasos.length) {
@@ -246,6 +251,10 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
         />
       )}
 
+                tipo={tipo}
+        />
+      )}
+
       <div className="flex justify-between">
         <Button variant="outline" onClick={pasoAnterior} disabled={pasoActual === 1}>
           <ArrowLeft className="w-4 h-4 mr-2" />
@@ -265,6 +274,21 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
           )}
         </div>
       </div>
+
+      {/* Modal de selección de entidades */}
+      {articuloParaSelector && (
+        <SelectorEntidadesModal
+          open={modalSelectorOpen}
+          onOpenChange={setModalSelectorOpen}
+          articulo={articuloParaSelector}
+          entidades={entidadesPorArticulo[articuloParaSelector.id] || []}
+          cantidadSolicitada={articuloParaSelector.cantidadSolicitada || 1}
+          onConfirmar={confirmarSeleccionEntidades}
+        />
+      )}
+    </div>
+  )
+}
     </div>
   )
 }
@@ -326,26 +350,60 @@ function PasoPrincipal({
     setCargando(false)
   }
 
-  const agregarArticulo = (articulo: any, cantidad: number) => {
+  const agregarArticulo = async (articulo: any, cantidad: number) => {
     if (cantidad <= 0) return
 
-    const existe = articulosSeleccionados.find((a) => a.id === articulo.id)
+    // Cargar entidades del artículo si no están cargadas
+    if (!entidadesPorArticulo[articulo.id]) {
+      try {
+        const response = await fetch(`/api/articulos/${articulo.id}/entidades`)
+        if (response.ok) {
+          const { data } = await response.json()
+          setEntidadesPorArticulo(prev => ({ ...prev, [articulo.id]: data || [] }))
+        }
+      } catch (error) {
+        console.error("Error cargando entidades:", error)
+      }
+    }
+
+    // Abrir modal para seleccionar entidades específicas
+    setArticuloParaSelector({ ...articulo, cantidadSolicitada: cantidad })
+    setModalSelectorOpen(true)
+  }
+
+  const confirmarSeleccionEntidades = (entidadesIds: string[]) => {
+    if (!articuloParaSelector) return
+
+    const existe = articulosSeleccionados.find((a) => a.id === articuloParaSelector.id)
     if (existe) {
+      // Agregar más entidades al artículo existente
       setArticulosSeleccionados(
-        articulosSeleccionados.map((a) => (a.id === articulo.id ? { ...a, cantidad: a.cantidad + cantidad } : a)),
+        articulosSeleccionados.map((a) =>
+          a.id === articuloParaSelector.id
+            ? {
+                ...a,
+                cantidad: a.cantidad + entidadesIds.length,
+                entidades_ids: [...(a.entidades_ids || []), ...entidadesIds],
+              }
+            : a
+        )
       )
     } else {
+      // Agregar nuevo artículo con entidades seleccionadas
       setArticulosSeleccionados([
         ...articulosSeleccionados,
         {
-          id: articulo.id,
-          nombre: articulo.nombre,
-          codigo: articulo.codigo || 'N/A',
-          cantidad: cantidad,
-          precio_unitario: articulo.precio_dia || articulo.precio_por_dia || 0,
+          id: articuloParaSelector.id,
+          nombre: articuloParaSelector.nombre,
+          codigo: articuloParaSelector.codigo || "N/A",
+          cantidad: entidadesIds.length,
+          precio_unitario: articuloParaSelector.precio_dia || articuloParaSelector.precio_por_dia || 0,
+          entidades_ids: entidadesIds,
         },
       ])
     }
+
+    setArticuloParaSelector(null)
   }
 
   const quitarArticulo = (articuloId: string) => {
