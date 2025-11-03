@@ -124,9 +124,23 @@ export function ReservaDetalles({ reservaId }: ReservaDetallesProps) {
 
   const calcularTotal = () => {
     if (!reserva.items || reserva.items.length === 0) return 0
+    
+    // Calcular días entre fecha inicio y fin
+    const dias = Math.ceil(
+      (new Date(reserva.fecha_fin).getTime() - new Date(reserva.fecha_inicio).getTime()) / (1000 * 60 * 60 * 24)
+    )
+    
+    // Multiplicar por días ya que el precio_unitario es precio por día
     return reserva.items.reduce((sum: number, item: any) => {
-      return sum + (item.cantidad * item.precio_unitario)
+      return sum + (item.cantidad * item.precio_unitario * dias)
     }, 0)
+  }
+
+  const calcularDias = () => {
+    if (!reserva.fecha_inicio || !reserva.fecha_fin) return 0
+    return Math.ceil(
+      (new Date(reserva.fecha_fin).getTime() - new Date(reserva.fecha_inicio).getTime()) / (1000 * 60 * 60 * 24)
+    )
   }
 
   const formatearFecha = (fecha: string) => {
@@ -264,6 +278,11 @@ export function ReservaDetalles({ reservaId }: ReservaDetallesProps) {
           </CardHeader>
           <CardContent className="space-y-3">
             <div>
+              <div className="text-sm text-muted-foreground">Días de alquiler</div>
+              <div className="font-medium">{calcularDias()} {calcularDias() === 1 ? 'día' : 'días'}</div>
+            </div>
+            
+            <div>
               <div className="text-sm text-muted-foreground">Artículos</div>
               <div className="font-medium">
                 {reserva.items?.length || 0} {reserva.items?.length === 1 ? 'artículo' : 'artículos'}
@@ -298,27 +317,32 @@ export function ReservaDetalles({ reservaId }: ReservaDetallesProps) {
         <CardContent>
           {reserva.items && reserva.items.length > 0 ? (
             <div className="space-y-2">
-              {reserva.items.map((item: any, index: number) => (
-                <div 
-                  key={index}
-                  className="flex items-center justify-between p-3 bg-muted rounded-lg"
-                >
-                  <div className="flex-1">
-                    <div className="font-medium">{item.articulo_nombre}</div>
-                    <div className="text-sm text-muted-foreground">
-                      Código: {item.articulo_codigo}
+              {reserva.items.map((item: any, index: number) => {
+                const dias = calcularDias()
+                const subtotalItem = item.cantidad * item.precio_unitario * dias
+                
+                return (
+                  <div 
+                    key={index}
+                    className="flex items-center justify-between p-3 bg-muted rounded-lg"
+                  >
+                    <div className="flex-1">
+                      <div className="font-medium">{item.articulo_nombre}</div>
+                      <div className="text-sm text-muted-foreground">
+                        Código: {item.articulo_codigo}
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="font-medium">
+                        {item.cantidad} x €{item.precio_unitario.toFixed(2)}/día x {dias} {dias === 1 ? 'día' : 'días'}
+                      </div>
+                      <div className="text-sm text-muted-foreground">
+                        Subtotal: €{subtotalItem.toFixed(2)}
+                      </div>
                     </div>
                   </div>
-                  <div className="text-right">
-                    <div className="font-medium">
-                      {item.cantidad} x €{item.precio_unitario.toFixed(2)}
-                    </div>
-                    <div className="text-sm text-muted-foreground">
-                      Subtotal: €{(item.cantidad * item.precio_unitario).toFixed(2)}
-                    </div>
-                  </div>
-                </div>
-              ))}
+                )
+              })}
             </div>
           ) : (
             <div className="text-center py-8 text-muted-foreground">
