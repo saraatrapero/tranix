@@ -365,6 +365,7 @@ function PasoPrincipal({
         if (response.ok) {
           const { data } = await response.json()
           setEntidadesPorArticulo((prev: any) => ({ ...prev, [articulo.id]: data || [] }))
+>>>>>>> 2e1a0ec0dc1888f7a9d7646d4c71a91eb3c3dce4
         }
       } catch (error) {
         console.error("Error cargando entidades:", error)
