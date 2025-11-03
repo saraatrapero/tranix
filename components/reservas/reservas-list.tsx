@@ -47,6 +47,22 @@ export function ReservasList() {
     setCargando(false)
   }
 
+  // Calcular total de una reserva multiplicando por días
+  const calcularTotalReserva = (reserva: any) => {
+    if (!reserva.items_reserva || reserva.items_reserva.length === 0) return 0
+    
+    // Calcular días de alquiler
+    const dias = Math.ceil(
+      (new Date(reserva.fecha_fin).getTime() - new Date(reserva.fecha_inicio).getTime()) 
+      / (1000 * 60 * 60 * 24)
+    )
+    
+    // Sumar: cantidad × precio_unitario × días para cada artículo
+    return reserva.items_reserva.reduce((sum: number, item: any) => {
+      return sum + (item.cantidad * item.precio_unitario * dias)
+    }, 0)
+  }
+
   const handleContactar = (telefono: string, cliente: string) => {
     const mensaje = `Hola ${cliente}, le contacto desde la empresa de alquiler...`
     window.open(`https://wa.me/${telefono.replace(/\D/g, "")}?text=${encodeURIComponent(mensaje)}`, "_blank")
@@ -191,7 +207,7 @@ export function ReservasList() {
                       <div className="flex items-center gap-2 text-sm">
                         <span className="font-medium">Total:</span>
                       </div>
-                      <p className="text-lg font-bold text-primary ml-6">€{reserva.total?.toFixed(2) || "0.00"}</p>
+                      <p className="text-lg font-bold text-primary ml-6">€{calcularTotalReserva(reserva).toFixed(2)}</p>
                       <p className="text-xs text-muted-foreground ml-6">{itemsCount} artículos</p>
                     </div>
                   </div>
