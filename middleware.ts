@@ -7,6 +7,12 @@ export async function middleware(request: NextRequest) {
   
   // MODO DESARROLLO: Cambiar a true para desactivar autenticación
   const DEVELOPMENT_MODE = false
+  
+  // Log para debug
+  console.log("[Middleware] DEVELOPMENT_MODE:", DEVELOPMENT_MODE, "| ENV VARS:", {
+    DEVELOPMENT_MODE: process.env.DEVELOPMENT_MODE,
+    NEXT_PUBLIC_DEVELOPMENT_MODE: process.env.NEXT_PUBLIC_DEVELOPMENT_MODE
+  })
 
   if (DEVELOPMENT_MODE) {
     console.log("[Middleware] MODO DESARROLLO activo, permitiendo:", pathname)
