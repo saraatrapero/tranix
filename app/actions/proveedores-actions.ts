@@ -114,3 +114,124 @@ export async function createProveedor(formData: {
     return { success: false, error: "Error al crear proveedor" }
   }
 }
+
+export async function getProveedorById(id: string) {
+  if (!shouldUseSupabase()) {
+    const mockProveedores: Proveedor[] = [
+      {
+        id: "1",
+        nombre: "Muebles García S.L.",
+        contacto: "Juan García",
+        telefono: "912345678",
+        email: "info@mueblesgarcia.com",
+        activo: true,
+      },
+      {
+        id: "2",
+        nombre: "Eventos Pro",
+        contacto: "María López",
+        telefono: "923456789",
+        email: "ventas@eventospro.com",
+        activo: true,
+      },
+    ]
+    const proveedor = mockProveedores.find((p) => p.id === id)
+    if (proveedor) {
+      return { success: true, data: proveedor }
+    }
+    return { success: false, error: "Proveedor no encontrado" }
+  }
+
+  const supabase = createAdminClient()
+  if (!supabase) {
+    return { success: false, error: "Supabase no configurado" }
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from("proveedores")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle()
+
+    if (error) throw error
+    if (!data) {
+      return { success: false, error: "Proveedor no encontrado" }
+    }
+
+    return { success: true, data }
+  } catch (error) {
+    console.error("[v0] Error obteniendo proveedor:", error)
+    return { success: false, error: "Error al obtener proveedor" }
+  }
+}
+
+export async function updateProveedor(
+  id: string,
+  formData: {
+    nombre: string
+    contacto?: string
+    telefono?: string
+    email?: string
+    direccion?: string
+    cif?: string
+    notas?: string
+    activo?: boolean
+  }
+) {
+  if (!shouldUseSupabase()) {
+    return { success: true, data: { id, ...formData } }
+  }
+
+  const supabase = createAdminClient()
+  if (!supabase) {
+    return { success: false, error: "Supabase no configurado" }
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from("proveedores")
+      .update(formData)
+      .eq("id", id)
+      .select()
+      .single()
+
+    if (error) throw error
+
+    revalidatePath("/proveedores")
+    revalidatePath(`/proveedores/${id}`)
+    return { success: true, data }
+  } catch (error: any) {
+    console.error("[v0] Error actualizando proveedor:", error)
+    if (error.code === "23505") {
+      return { success: false, error: "Ya existe un proveedor con ese nombre" }
+    }
+    return { success: false, error: "Error al actualizar proveedor" }
+  }
+}
+
+export async function deleteProveedor(id: string) {
+  if (!shouldUseSupabase()) {
+    return { success: true }
+  }
+
+  const supabase = createAdminClient()
+  if (!supabase) {
+    return { success: false, error: "Supabase no configurado" }
+  }
+
+  try {
+    const { error } = await supabase.from("proveedores").delete().eq("id", id)
+
+    if (error) throw error
+
+    revalidatePath("/proveedores")
+    return { success: true }
+  } catch (error: any) {
+    console.error("[v0] Error eliminando proveedor:", error)
+    if (error.code === "23503") {
+      return { success: false, error: "No se puede eliminar el proveedor porque tiene artículos asociados" }
+    }
+    return { success: false, error: "Error al eliminar proveedor" }
+  }
+}

@@ -6,15 +6,19 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { Search, Package, Plus, Phone, Mail } from "lucide-react"
-import { getProveedores } from "@/app/actions/proveedores-actions"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { Search, Package, Plus, Phone, Mail, MoreHorizontal, Eye, Edit, Trash2 } from "lucide-react"
+import { getProveedores, deleteProveedor } from "@/app/actions/proveedores-actions"
 import { useRouter } from "next/navigation"
+import { useToast } from "@/hooks/use-toast"
 
 export default function ProveedoresPage() {
   const router = useRouter()
+  const { toast } = useToast()
   const [proveedores, setProveedores] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState("")
+  const [eliminando, setEliminando] = useState<string | null>(null)
 
   useEffect(() => {
     cargarProveedores()
@@ -47,6 +51,38 @@ export default function ProveedoresPage() {
       proveedor.contacto?.toLowerCase().includes(query)
     )
   })
+
+  const handleVerDetalles = (id: string) => {
+    router.push(`/proveedores/${id}`)
+  }
+
+  const handleEditar = (id: string) => {
+    router.push(`/proveedores/${id}/editar`)
+  }
+
+  const handleEliminar = async (id: string) => {
+    if (!confirm("¿Estás seguro de que quieres eliminar este proveedor?")) {
+      return
+    }
+
+    setEliminando(id)
+    const result = await deleteProveedor(id)
+    
+    if (result.success) {
+      toast({
+        title: "Proveedor eliminado",
+        description: "El proveedor se ha eliminado correctamente",
+      })
+      await cargarProveedores()
+    } else {
+      toast({
+        title: "Error",
+        description: result.error || "No se pudo eliminar el proveedor",
+        variant: "destructive",
+      })
+    }
+    setEliminando(null)
+  }
 
   return (
     <div className="flex min-h-screen bg-background">
@@ -179,18 +215,31 @@ export default function ProveedoresPage() {
                           <p className="text-sm text-muted-foreground mt-1">{proveedor.direccion}</p>
                         )}
                       </div>
-                      <div className="flex items-center gap-2 ml-4">
-                        <Button variant="outline" size="sm" onClick={() => router.push(`/proveedores/${proveedor.id}`)}>
-                          Ver
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => router.push(`/proveedores/${proveedor.id}/editar`)}
-                        >
-                          Editar
-                        </Button>
-                      </div>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="sm">
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={(e) => { e.stopPropagation(); handleVerDetalles(proveedor.id); }}>
+                            <Eye className="mr-2 h-4 w-4" />
+                            Ver detalles
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={(e) => { e.stopPropagation(); handleEditar(proveedor.id); }}>
+                            <Edit className="mr-2 h-4 w-4" />
+                            Editar
+                          </DropdownMenuItem>
+                          <DropdownMenuItem 
+                            className="text-destructive" 
+                            onClick={(e) => { e.stopPropagation(); handleEliminar(proveedor.id); }}
+                            disabled={eliminando === proveedor.id}
+                          >
+                            <Trash2 className="mr-2 h-4 w-4" />
+                            {eliminando === proveedor.id ? "Eliminando..." : "Eliminar"}
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </div>
                   ))}
                 </div>
