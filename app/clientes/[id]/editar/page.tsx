@@ -240,58 +240,12 @@ export default function EditarClientePage({ params }: { params: { id: string } }
               </CardHeader>
               <CardContent className="space-y-4">
                 <DireccionSearch
-                  value={direccionData.calle}
-                  onAddressSelect={(address) => {
-                    setDireccionData({
-                      calle: address.calle || "",
-                      numero: address.numero || "",
-                      codigoPostal: address.codigoPostal || "",
-                      ciudad: address.ciudad || "",
-                      provincia: address.provincia || "",
-                    })
+                  value={direccionData}
+                  onChange={(newDireccion) => {
+                    setDireccionData(newDireccion)
                   }}
-                  onManualChange={(value) => setDireccionData({ ...direccionData, calle: value })}
+                  disabled={loading}
                 />
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="numero">Número</Label>
-                    <Input
-                      id="numero"
-                      placeholder="Nº"
-                      value={direccionData.numero}
-                      onChange={(e) => setDireccionData({ ...direccionData, numero: e.target.value })}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="codigoPostal">Código Postal</Label>
-                    <Input
-                      id="codigoPostal"
-                      placeholder="28001"
-                      value={direccionData.codigoPostal}
-                      onChange={(e) => setDireccionData({ ...direccionData, codigoPostal: e.target.value })}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="ciudad">Ciudad</Label>
-                    <Input
-                      id="ciudad"
-                      placeholder="Madrid"
-                      value={direccionData.ciudad}
-                      onChange={(e) => setDireccionData({ ...direccionData, ciudad: e.target.value })}
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="provincia">Provincia</Label>
-                  <Input
-                    id="provincia"
-                    placeholder="Madrid"
-                    value={direccionData.provincia}
-                    onChange={(e) => setDireccionData({ ...direccionData, provincia: e.target.value })}
-                  />
-                </div>
               </CardContent>
             </Card>
 
