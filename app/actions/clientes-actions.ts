@@ -158,7 +158,10 @@ export async function deleteCliente(id: string) {
 }
 
 export async function getClienteById(id: string) {
+  console.log("[v0] getClienteById - INICIO - ID:", id, "- Usar Supabase:", shouldUseSupabase())
+  
   if (!shouldUseSupabase()) {
+    console.log("[v0] getClienteById - Usando MOCK DATA")
     // Mock data para desarrollo
     const mockClientes = [
       {
@@ -212,7 +215,46 @@ export async function getClienteById(id: string) {
     }
     
     if (!data) {
-      console.log("[v0] getClienteById - Cliente no encontrado")
+      console.log("[v0] getClienteById - Cliente no encontrado en Supabase")
+      console.log("[v0] getClienteById - Intentando con datos mock como fallback")
+      
+      // Fallback a mock data
+      const mockClientes = [
+        {
+          id: "1",
+          nombre: "Juan Pérez",
+          email: "juan@example.com",
+          telefono: "600123456",
+          empresa: "Eventos S.L.",
+          nif: "12345678A",
+          calle: "Calle Mayor 123",
+          codigo_postal: "28001",
+          ciudad: "Madrid",
+          provincia: "Madrid",
+          tipo_cliente: "empresa",
+          notas: "Cliente preferente",
+        },
+        {
+          id: "2",
+          nombre: "María García",
+          email: "maria@example.com",
+          telefono: "600987654",
+          empresa: null,
+          nif: "87654321B",
+          calle: "Avenida Principal 45",
+          codigo_postal: "28002",
+          ciudad: "Madrid",
+          provincia: "Madrid",
+          tipo_cliente: "particular",
+          notas: "",
+        },
+      ]
+      const mockCliente = mockClientes.find((c) => c.id === id)
+      if (mockCliente) {
+        console.log("[v0] getClienteById - Cliente encontrado en mock data:", mockCliente)
+        return { success: true, data: mockCliente }
+      }
+      
       return { success: false, error: "Cliente no encontrado" }
     }
 

@@ -25,6 +25,7 @@ export default function ClientesPage() {
     const result = await getClientes()
     if (result.success) {
       console.log("[v0] Clientes cargados:", result.data.length)
+      console.log("[v0] IDs de clientes:", result.data.map(c => ({ id: c.id, nombre: c.nombre })))
       setClientes(result.data)
     }
     setLoading(false)
