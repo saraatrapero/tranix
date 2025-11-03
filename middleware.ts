@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server"
 import { NextResponse } from "next/server"
 
+// Middleware para autenticación y protección de rutas
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
   
