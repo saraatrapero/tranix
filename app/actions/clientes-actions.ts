@@ -1,7 +1,6 @@
 "use server"
 
-import { createServerClient, shouldUseSupabase } from "@/lib/supabase/server"
-import { createAdminClient } from "@/lib/supabase/server"
+import { shouldUseSupabase, createAdminClient } from "@/lib/supabase/server"
 import { mockStore } from "@/lib/mock-data-store"
 import { revalidatePath } from "next/cache"
 
@@ -116,7 +115,7 @@ export async function updateCliente(id: string, formData: any) {
     return { success: true, data: null }
   }
 
-  const supabase = createServerClient()
+  const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
   }
@@ -139,7 +138,7 @@ export async function deleteCliente(id: string) {
     return { success: true }
   }
 
-  const supabase = createServerClient()
+  const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
   }
@@ -200,7 +199,7 @@ export async function getClienteById(id: string) {
     return { success: false, error: "Cliente no encontrado" }
   }
 
-  const supabase = createServerClient()
+  const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
   }
@@ -271,7 +270,7 @@ export async function getClientePedidos(clienteId: string) {
     return { success: true, data: [] }
   }
 
-  const supabase = createServerClient()
+  const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, data: [], error: "Supabase no configurado" }
   }
