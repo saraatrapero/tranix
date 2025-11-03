@@ -133,12 +133,28 @@ export async function updateCliente(id: string, formData: any) {
   }
 
   try {
-    // Mapear notas → observaciones para la base de datos
-    const datosParaDB = { ...formData }
-    if ('notas' in datosParaDB) {
-      datosParaDB.observaciones = datosParaDB.notas
-      delete datosParaDB.notas
+    // Mapear campos del frontend a la base de datos
+    const datosParaDB: any = {}
+    
+    // Campos que SÍ existen en la tabla clientes
+    const camposPermitidos = [
+      'nombre', 'apellidos', 'email', 'telefono', 'empresa', 'nif',
+      'calle', 'numero', 'codigo_postal', 'ciudad', 'provincia', 'pais'
+    ]
+    
+    // Copiar solo campos permitidos
+    for (const campo of camposPermitidos) {
+      if (campo in formData) {
+        datosParaDB[campo] = formData[campo]
+      }
     }
+    
+    // Mapear notas → observaciones
+    if ('notas' in formData) {
+      datosParaDB.observaciones = formData.notas
+    }
+    
+    console.log("[v0] updateCliente - Datos a guardar:", datosParaDB)
     
     const { data, error } = await supabase.from("clientes").update(datosParaDB).eq("id", id).select().single()
 
