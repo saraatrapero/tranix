@@ -61,6 +61,41 @@ export async function getReservas(filters?: {
 }
 
 /**
+ * Obtener una reserva por ID
+ */
+export async function getReservaById(id: string) {
+  if (!shouldUseSupabase()) {
+    return { success: false, error: "Supabase no configurado" }
+  }
+
+  const supabase = createServerClient()
+  if (!supabase) {
+    return { success: false, error: "Supabase no configurado" }
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from("reservas")
+      .select(`
+        *,
+        items:items_reserva(*)
+      `)
+      .eq("id", id)
+      .single()
+
+    if (error) {
+      console.error("[Reservas] Error obteniendo reserva:", error)
+      throw error
+    }
+
+    return { success: true, data }
+  } catch (error: any) {
+    console.error("[Reservas] Error obteniendo reserva por ID:", error)
+    return { success: false, error: error.message || "Error al obtener reserva" }
+  }
+}
+
+/**
  * Crear una nueva reserva
  */
 export async function createReserva(formData: {

@@ -1,0 +1,332 @@
+"use client"
+
+import { useEffect, useState } from "react"
+import { useRouter } from "next/navigation"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Separator } from "@/components/ui/separator"
+import { 
+  ArrowLeft, 
+  Calendar, 
+  User, 
+  MapPin, 
+  Phone, 
+  Mail, 
+  Package,
+  FileText,
+  Clock,
+  AlertCircle,
+  CheckCircle2,
+  XCircle
+} from "lucide-react"
+import { getReservaById } from "@/app/actions/reservas-actions"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+
+interface ReservaDetallesProps {
+  reservaId: string
+}
+
+export function ReservaDetalles({ reservaId }: ReservaDetallesProps) {
+  const router = useRouter()
+  const [reserva, setReserva] = useState<any>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    cargarReserva()
+  }, [reservaId])
+
+  const cargarReserva = async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const resultado = await getReservaById(reservaId)
+      if (resultado.success && resultado.data) {
+        setReserva(resultado.data)
+      } else {
+        setError(resultado.error || "Error al cargar la reserva")
+      }
+    } catch (err: any) {
+      console.error("[ReservaDetalles] Error:", err)
+      setError(err.message || "Error inesperado")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const getEstadoBadge = (estado: string) => {
+    const estados: Record<string, { variant: any; icon: any; label: string }> = {
+      pendiente: { 
+        variant: "secondary" as const, 
+        icon: Clock, 
+        label: "Pendiente" 
+      },
+      confirmada: { 
+        variant: "default" as const, 
+        icon: CheckCircle2, 
+        label: "Confirmada" 
+      },
+      cancelada: { 
+        variant: "destructive" as const, 
+        icon: XCircle, 
+        label: "Cancelada" 
+      },
+    }
+    
+    const config = estados[estado] || estados.pendiente
+    const Icon = config.icon
+
+    return (
+      <Badge variant={config.variant} className="gap-1">
+        <Icon className="h-3 w-3" />
+        {config.label}
+      </Badge>
+    )
+  }
+
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center gap-4">
+          <Button variant="outline" onClick={() => router.back()}>
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Volver
+          </Button>
+        </div>
+        <Card>
+          <CardContent className="p-8 text-center text-muted-foreground">
+            Cargando detalles de la reserva...
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  if (error || !reserva) {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center gap-4">
+          <Button variant="outline" onClick={() => router.back()}>
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Volver
+          </Button>
+        </div>
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>
+            {error || "No se pudo cargar la reserva"}
+          </AlertDescription>
+        </Alert>
+      </div>
+    )
+  }
+
+  const calcularTotal = () => {
+    if (!reserva.items || reserva.items.length === 0) return 0
+    return reserva.items.reduce((sum: number, item: any) => {
+      return sum + (item.cantidad * item.precio_unitario)
+    }, 0)
+  }
+
+  const formatearFecha = (fecha: string) => {
+    if (!fecha) return "-"
+    return new Date(fecha).toLocaleDateString('es-ES', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric'
+    })
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <Button variant="outline" onClick={() => router.back()}>
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Volver
+          </Button>
+          <div>
+            <h1 className="text-3xl font-bold">Reserva #{reserva.numero_reserva}</h1>
+            <p className="text-muted-foreground">
+              Creada el {formatearFecha(reserva.created_at)}
+            </p>
+          </div>
+        </div>
+        {getEstadoBadge(reserva.estado)}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Información del cliente */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <User className="h-5 w-5" />
+              Cliente
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div>
+              <div className="text-sm text-muted-foreground">Nombre</div>
+              <div className="font-medium">{reserva.cliente_nombre || "-"}</div>
+            </div>
+            
+            {reserva.cliente_empresa && (
+              <div>
+                <div className="text-sm text-muted-foreground">Empresa</div>
+                <div className="font-medium">{reserva.cliente_empresa}</div>
+              </div>
+            )}
+            
+            {reserva.cliente_nif && (
+              <div>
+                <div className="text-sm text-muted-foreground">NIF</div>
+                <div className="font-medium">{reserva.cliente_nif}</div>
+              </div>
+            )}
+            
+            <Separator />
+            
+            {reserva.cliente_email && (
+              <div className="flex items-center gap-2">
+                <Mail className="h-4 w-4 text-muted-foreground" />
+                <a 
+                  href={`mailto:${reserva.cliente_email}`}
+                  className="text-sm hover:underline"
+                >
+                  {reserva.cliente_email}
+                </a>
+              </div>
+            )}
+            
+            {reserva.cliente_telefono && (
+              <div className="flex items-center gap-2">
+                <Phone className="h-4 w-4 text-muted-foreground" />
+                <a 
+                  href={`tel:${reserva.cliente_telefono}`}
+                  className="text-sm hover:underline"
+                >
+                  {reserva.cliente_telefono}
+                </a>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Información de fechas y ubicación */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Calendar className="h-5 w-5" />
+              Fechas y Ubicación
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div>
+              <div className="text-sm text-muted-foreground">Fecha de Inicio</div>
+              <div className="font-medium">{formatearFecha(reserva.fecha_inicio)}</div>
+            </div>
+            
+            <div>
+              <div className="text-sm text-muted-foreground">Fecha de Fin</div>
+              <div className="font-medium">{formatearFecha(reserva.fecha_fin)}</div>
+            </div>
+            
+            <Separator />
+            
+            {reserva.direccion_entrega && (
+              <div className="flex items-start gap-2">
+                <MapPin className="h-4 w-4 text-muted-foreground mt-0.5 flex-shrink-0" />
+                <div className="text-sm">{reserva.direccion_entrega}</div>
+              </div>
+            )}
+            
+            {reserva.notas && (
+              <>
+                <Separator />
+                <div>
+                  <div className="text-sm text-muted-foreground mb-1">Notas</div>
+                  <div className="text-sm bg-muted p-2 rounded">{reserva.notas}</div>
+                </div>
+              </>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Resumen financiero */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <FileText className="h-5 w-5" />
+              Resumen
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div>
+              <div className="text-sm text-muted-foreground">Artículos</div>
+              <div className="font-medium">
+                {reserva.items?.length || 0} {reserva.items?.length === 1 ? 'artículo' : 'artículos'}
+              </div>
+            </div>
+            
+            <div>
+              <div className="text-sm text-muted-foreground">Unidades totales</div>
+              <div className="font-medium">
+                {reserva.items?.reduce((sum: number, item: any) => sum + item.cantidad, 0) || 0}
+              </div>
+            </div>
+            
+            <Separator />
+            
+            <div>
+              <div className="text-sm text-muted-foreground">Total</div>
+              <div className="text-2xl font-bold">€{calcularTotal().toFixed(2)}</div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Artículos de la reserva */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Package className="h-5 w-5" />
+            Artículos Reservados
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {reserva.items && reserva.items.length > 0 ? (
+            <div className="space-y-2">
+              {reserva.items.map((item: any, index: number) => (
+                <div 
+                  key={index}
+                  className="flex items-center justify-between p-3 bg-muted rounded-lg"
+                >
+                  <div className="flex-1">
+                    <div className="font-medium">{item.articulo_nombre}</div>
+                    <div className="text-sm text-muted-foreground">
+                      Código: {item.articulo_codigo}
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="font-medium">
+                      {item.cantidad} x €{item.precio_unitario.toFixed(2)}
+                    </div>
+                    <div className="text-sm text-muted-foreground">
+                      Subtotal: €{(item.cantidad * item.precio_unitario).toFixed(2)}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-center py-8 text-muted-foreground">
+              No hay artículos en esta reserva
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
