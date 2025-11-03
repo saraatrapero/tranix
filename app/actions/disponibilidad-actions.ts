@@ -24,13 +24,9 @@ export async function getDisponibilidadArticulos(params: {
         id,
         nombre,
         codigo,
-        precio_alquiler,
-        categoria_id,
+        precio_por_dia,
+        categoria,
         imagen_url,
-        categorias (
-          id,
-          nombre
-        ),
         entidades_articulos (
           id,
           codigo_entidad,
@@ -41,7 +37,7 @@ export async function getDisponibilidadArticulos(params: {
       .order("nombre")
 
     if (categoriaId) {
-      queryArticulos = queryArticulos.eq("categoria_id", categoriaId)
+      queryArticulos = queryArticulos.eq("categoria", categoriaId)
     }
 
     if (search) {
@@ -130,9 +126,8 @@ export async function getDisponibilidadArticulos(params: {
         id: articulo.id,
         nombre: articulo.nombre,
         codigo: articulo.codigo,
-        precio: articulo.precio_alquiler || 0,
-        categoria: articulo.categorias?.nombre || "Sin categoría",
-        categoriaId: articulo.categoria_id,
+        precio: articulo.precio_por_dia || 0,
+        categoria: articulo.categoria || "Sin categoría",
         imagen: articulo.imagen_url,
         cantidad: totalEntidades,
         disponibles,
