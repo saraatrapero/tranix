@@ -6,15 +6,19 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { Search, Users, UserPlus, Phone, Mail, Building2, MapPin } from "lucide-react"
-import { getClientes } from "@/app/actions/clientes-actions"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { Search, Users, UserPlus, Phone, Mail, Building2, MapPin, MoreHorizontal, Eye, Edit, Trash2 } from "lucide-react"
+import { getClientes, deleteCliente } from "@/app/actions/clientes-actions"
 import { useRouter } from "next/navigation"
+import { useToast } from "@/hooks/use-toast"
 
 export default function ClientesPage() {
   const router = useRouter()
+  const { toast } = useToast()
   const [clientes, setClientes] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState("")
+  const [eliminando, setEliminando] = useState<string | null>(null)
 
   const cargarClientes = async () => {
     setLoading(true)
@@ -49,6 +53,38 @@ export default function ClientesPage() {
       cliente.telefono?.includes(query)
     )
   })
+
+  const handleVerDetalles = (id: string) => {
+    router.push(`/clientes/${id}`)
+  }
+
+  const handleEditar = (id: string) => {
+    router.push(`/clientes/${id}/editar`)
+  }
+
+  const handleEliminar = async (id: string) => {
+    if (!confirm("¿Estás seguro de que quieres eliminar este cliente?")) {
+      return
+    }
+
+    setEliminando(id)
+    const result = await deleteCliente(id)
+    
+    if (result.success) {
+      toast({
+        title: "Cliente eliminado",
+        description: "El cliente se ha eliminado correctamente",
+      })
+      await cargarClientes()
+    } else {
+      toast({
+        title: "Error",
+        description: result.error || "No se pudo eliminar el cliente",
+        variant: "destructive",
+      })
+    }
+    setEliminando(null)
+  }
 
   const totalClientes = clientes.length
   const clientesActivos = clientes.filter((c) => c.estado !== "inactivo").length
@@ -156,8 +192,7 @@ export default function ClientesPage() {
                   {clientesFiltrados.map((cliente) => (
                     <div
                       key={cliente.id}
-                      className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors cursor-pointer"
-                      onClick={() => router.push(`/clientes/${cliente.id}`)}
+                      className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors"
                     >
                       <div className="flex-1">
                         <div className="flex items-center gap-3 mb-2">
@@ -186,9 +221,31 @@ export default function ClientesPage() {
                           )}
                         </div>
                       </div>
-                      <Button variant="outline" size="sm">
-                        Ver detalles
-                      </Button>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="sm">
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={(e) => { e.stopPropagation(); handleVerDetalles(cliente.id); }}>
+                            <Eye className="mr-2 h-4 w-4" />
+                            Ver detalles
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={(e) => { e.stopPropagation(); handleEditar(cliente.id); }}>
+                            <Edit className="mr-2 h-4 w-4" />
+                            Editar
+                          </DropdownMenuItem>
+                          <DropdownMenuItem 
+                            className="text-destructive" 
+                            onClick={(e) => { e.stopPropagation(); handleEliminar(cliente.id); }}
+                            disabled={eliminando === cliente.id}
+                          >
+                            <Trash2 className="mr-2 h-4 w-4" />
+                            {eliminando === cliente.id ? "Eliminando..." : "Eliminar"}
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </div>
                   ))}
                 </div>
