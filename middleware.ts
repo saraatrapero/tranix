@@ -6,8 +6,7 @@ export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
   
   // MODO DESARROLLO: Cambiar a true para desactivar autenticación
-  // También puedes usar variables de entorno: DEVELOPMENT_MODE=true o NEXT_PUBLIC_DEVELOPMENT_MODE=true
-  const DEVELOPMENT_MODE = false || (process.env.DEVELOPMENT_MODE === 'false') || (process.env.NEXT_PUBLIC_DEVELOPMENT_MODE === 'false')
+  const DEVELOPMENT_MODE = false
 
   if (DEVELOPMENT_MODE) {
     console.log("[Middleware] MODO DESARROLLO activo, permitiendo:", pathname)
