@@ -55,30 +55,22 @@ export default function EditarProveedorPage({ params }: { params: { id: string }
           notas: proveedor.notas || "",
         })
         
-        // Intentar parsear la dirección si existe
-        if (proveedor.direccion) {
-          // La dirección está en formato: "Calle Número, CP Ciudad, Provincia"
-          const parts = proveedor.direccion.split(",")
-          if (parts.length >= 2) {
-            const calleParts = parts[0].trim().split(" ")
-            const numero = calleParts[calleParts.length - 1]
-            const calle = calleParts.slice(0, -1).join(" ")
-            
-            const cpCiudad = parts[1].trim().split(" ")
-            const codigoPostal = cpCiudad[0]
-            const ciudad = cpCiudad.slice(1).join(" ")
-            
-            const provincia = parts[2]?.trim() || ""
-            
-            setDireccionData({
-              calle: calle || "",
-              numero: numero || "",
-              codigoPostal: codigoPostal || "",
-              ciudad: ciudad || "",
-              provincia: provincia || "",
-            })
-          }
-        }
+        // Cargar campos de dirección individuales
+        setDireccionData({
+          calle: proveedor.calle || "",
+          numero: proveedor.numero || "",
+          codigoPostal: proveedor.codigo_postal || "",
+          ciudad: proveedor.ciudad || "",
+          provincia: proveedor.provincia || "",
+        })
+        
+        console.log("[ProveedorEditar] Dirección cargada:", {
+          calle: proveedor.calle,
+          numero: proveedor.numero,
+          codigo_postal: proveedor.codigo_postal,
+          ciudad: proveedor.ciudad,
+          provincia: proveedor.provincia,
+        })
       } else {
         console.error("[ProveedorEditar] Error o sin datos:", result.error)
         toast({
@@ -97,12 +89,13 @@ export default function EditarProveedorPage({ params }: { params: { id: string }
     e.preventDefault()
     setLoading(true)
 
-    // Concatenar dirección completa
-    const direccionCompleta = `${direccionData.calle} ${direccionData.numero}, ${direccionData.codigoPostal} ${direccionData.ciudad}, ${direccionData.provincia}`.trim()
-
     const result = await updateProveedor(params.id, {
       ...formData,
-      direccion: direccionCompleta
+      calle: direccionData.calle,
+      numero: direccionData.numero,
+      codigo_postal: direccionData.codigoPostal,
+      ciudad: direccionData.ciudad,
+      provincia: direccionData.provincia,
     })
 
     setLoading(false)

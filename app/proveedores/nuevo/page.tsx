@@ -38,14 +38,22 @@ export default function NuevoProveedorPage() {
     e.preventDefault()
     setLoading(true)
 
-    // Concatenar dirección completa
-    const direccionCompleta = `${direccionData.calle} ${direccionData.numero}, ${direccionData.codigoPostal} ${direccionData.ciudad}, ${direccionData.provincia}`.trim()
-
-    console.log("[v0] Enviando datos del proveedor:", { ...formData, direccion: direccionCompleta })
+    console.log("[v0] Enviando datos del proveedor:", { 
+      ...formData, 
+      calle: direccionData.calle,
+      numero: direccionData.numero,
+      codigo_postal: direccionData.codigoPostal,
+      ciudad: direccionData.ciudad,
+      provincia: direccionData.provincia,
+    })
     
     const result = await createProveedor({
       ...formData,
-      direccion: direccionCompleta
+      calle: direccionData.calle,
+      numero: direccionData.numero,
+      codigo_postal: direccionData.codigoPostal,
+      ciudad: direccionData.ciudad,
+      provincia: direccionData.provincia,
     })
 
     console.log("[v0] Resultado de createProveedor:", result)

@@ -83,6 +83,11 @@ export async function createProveedor(formData: {
   telefono?: string
   email?: string
   direccion?: string
+  calle?: string
+  numero?: string
+  codigo_postal?: string
+  ciudad?: string
+  provincia?: string
   cif?: string
   notas?: string
 }) {
@@ -96,6 +101,8 @@ export async function createProveedor(formData: {
   }
 
   try {
+    console.log("[v0] createProveedor - Datos a insertar:", formData)
+    
     const { data, error } = await supabase
       .from("proveedores")
       .insert([{ ...formData, activo: true }])
@@ -104,7 +111,8 @@ export async function createProveedor(formData: {
 
     if (error) throw error
 
-    revalidatePath("/articulos")
+    console.log("[v0] createProveedor - Proveedor creado:", data)
+    revalidatePath("/proveedores")
     return { success: true, data }
   } catch (error: any) {
     console.error("[v0] Error creando proveedor:", error)
@@ -165,6 +173,7 @@ export async function getProveedorById(id: string) {
     }
 
     console.log("[v0] getProveedorById - Proveedor encontrado:", data)
+    console.log("[v0] getProveedorById - Campos del proveedor:", Object.keys(data))
     return { success: true, data }
   } catch (error) {
     console.error("[v0] Error obteniendo proveedor:", error)
@@ -180,6 +189,11 @@ export async function updateProveedor(
     telefono?: string
     email?: string
     direccion?: string
+    calle?: string
+    numero?: string
+    codigo_postal?: string
+    ciudad?: string
+    provincia?: string
     cif?: string
     notas?: string
     activo?: boolean
@@ -195,6 +209,8 @@ export async function updateProveedor(
   }
 
   try {
+    console.log("[v0] updateProveedor - Datos a actualizar:", formData)
+    
     const { data, error } = await supabase
       .from("proveedores")
       .update(formData)
@@ -206,6 +222,7 @@ export async function updateProveedor(
 
     revalidatePath("/proveedores")
     revalidatePath(`/proveedores/${id}`)
+    console.log("[v0] updateProveedor - Proveedor actualizado:", data)
     return { success: true, data }
   } catch (error: any) {
     console.error("[v0] Error actualizando proveedor:", error)
