@@ -148,17 +148,23 @@ export async function getProveedorById(id: string) {
   }
 
   try {
+    console.log("[v0] getProveedorById - Buscando proveedor:", id)
     const { data, error } = await supabase
       .from("proveedores")
       .select("*")
       .eq("id", id)
       .maybeSingle()
 
-    if (error) throw error
+    if (error) {
+      console.error("[v0] getProveedorById - Error de Supabase:", error)
+      throw error
+    }
     if (!data) {
+      console.log("[v0] getProveedorById - Proveedor no encontrado")
       return { success: false, error: "Proveedor no encontrado" }
     }
 
+    console.log("[v0] getProveedorById - Proveedor encontrado:", data)
     return { success: true, data }
   } catch (error) {
     console.error("[v0] Error obteniendo proveedor:", error)

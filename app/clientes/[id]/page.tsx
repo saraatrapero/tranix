@@ -17,9 +17,13 @@ export default function ClienteDetailPage({ params }: { params: { id: string } }
   useEffect(() => {
     const cargarCliente = async () => {
       setLoading(true)
+      console.log("[ClienteDetail] Cargando cliente:", params.id)
       const result = await getClienteById(params.id)
+      console.log("[ClienteDetail] Resultado:", result)
       if (result.success && result.data) {
         setCliente(result.data)
+      } else {
+        console.error("[ClienteDetail] Error o sin datos:", result.error)
       }
       setLoading(false)
     }

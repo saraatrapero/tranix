@@ -159,7 +159,42 @@ export async function deleteCliente(id: string) {
 
 export async function getClienteById(id: string) {
   if (!shouldUseSupabase()) {
-    return { success: true, data: null }
+    // Mock data para desarrollo
+    const mockClientes = [
+      {
+        id: "1",
+        nombre: "Juan Pérez",
+        email: "juan@example.com",
+        telefono: "600123456",
+        empresa: "Eventos S.L.",
+        nif: "12345678A",
+        calle: "Calle Mayor 123",
+        codigo_postal: "28001",
+        ciudad: "Madrid",
+        provincia: "Madrid",
+        tipo_cliente: "empresa",
+        notas: "Cliente preferente",
+      },
+      {
+        id: "2",
+        nombre: "María García",
+        email: "maria@example.com",
+        telefono: "600987654",
+        empresa: null,
+        nif: "87654321B",
+        calle: "Avenida Principal 45",
+        codigo_postal: "28002",
+        ciudad: "Madrid",
+        provincia: "Madrid",
+        tipo_cliente: "particular",
+        notas: "",
+      },
+    ]
+    const cliente = mockClientes.find((c) => c.id === id)
+    if (cliente) {
+      return { success: true, data: cliente }
+    }
+    return { success: false, error: "Cliente no encontrado" }
   }
 
   const supabase = createServerClient()
@@ -168,10 +203,20 @@ export async function getClienteById(id: string) {
   }
 
   try {
+    console.log("[v0] getClienteById - Buscando cliente:", id)
     const { data, error } = await supabase.from("clientes").select("*").eq("id", id).maybeSingle()
 
-    if (error) throw error
+    if (error) {
+      console.error("[v0] getClienteById - Error de Supabase:", error)
+      throw error
+    }
+    
+    if (!data) {
+      console.log("[v0] getClienteById - Cliente no encontrado")
+      return { success: false, error: "Cliente no encontrado" }
+    }
 
+    console.log("[v0] getClienteById - Cliente encontrado:", data)
     return { success: true, data }
   } catch (error) {
     console.error("[v0] Error obteniendo cliente:", error)

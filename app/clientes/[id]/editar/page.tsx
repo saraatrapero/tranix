@@ -41,9 +41,12 @@ export default function EditarClientePage({ params }: { params: { id: string } }
   useEffect(() => {
     const cargarCliente = async () => {
       setLoadingData(true)
+      console.log("[ClienteEditar] Cargando cliente:", params.id)
       const result = await getClienteById(params.id)
+      console.log("[ClienteEditar] Resultado:", result)
       if (result.success && result.data) {
         const cliente = result.data
+        console.log("[ClienteEditar] Cliente cargado:", cliente)
         setFormData({
           nombre: cliente.nombre || "",
           apellidos: cliente.apellidos || "",
@@ -61,6 +64,9 @@ export default function EditarClientePage({ params }: { params: { id: string } }
           ciudad: cliente.ciudad || "",
           provincia: cliente.provincia || "",
         })
+      } else {
+        console.error("[ClienteEditar] Error o sin datos:", result.error)
+        alert("Error al cargar cliente: " + (result.error || "desconocido"))
       }
       setLoadingData(false)
     }
