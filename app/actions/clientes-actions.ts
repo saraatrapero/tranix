@@ -41,7 +41,14 @@ export async function getClientes(filters?: { search?: string; tipo?: string }) 
     if (error) throw error
 
     console.log("[v0] Clientes obtenidos:", data?.length || 0)
-    return { success: true, data: data || [] }
+    
+    // Mapear observaciones → notas para todos los clientes
+    const clientesConNotas = data?.map(cliente => ({
+      ...cliente,
+      notas: cliente.observaciones || ""
+    })) || []
+    
+    return { success: true, data: clientesConNotas }
   } catch (error) {
     console.error("[v0] Error obteniendo clientes:", error)
     return { success: false, data: [], error: "Error al obtener clientes" }
@@ -81,6 +88,7 @@ export async function createCliente(formData: {
     console.log("[v0] Creating cliente with data:", formData)
 
     // Mapear al esquema real de "usuarios" (usa "apellidos" plural y "nif")
+    // Mapear notas → observaciones
     const insertData = {
       nombre: formData.nombre,
       apellidos: formData.apellidos || "",
@@ -92,6 +100,7 @@ export async function createCliente(formData: {
       ciudad: formData.ciudad || null,
       codigo_postal: formData.codigo_postal || null,
       pais: formData.pais || "España",
+      observaciones: formData.notas || null,
     }
 
     const { data, error } = await supabase.from("clientes").insert([insertData]).select().single()
@@ -103,7 +112,10 @@ export async function createCliente(formData: {
 
     console.log("[v0] Cliente created successfully:", data)
     revalidatePath("/clientes")
-    return { success: true, data }
+    
+    // Mapear observaciones → notas para el frontend
+    const dataConNotas = data ? { ...data, notas: data.observaciones || "" } : data
+    return { success: true, data: dataConNotas }
   } catch (error) {
     console.error("[v0] Error creando cliente:", error)
     return { success: false, error: "Error al crear cliente" }
@@ -121,12 +133,22 @@ export async function updateCliente(id: string, formData: any) {
   }
 
   try {
-    const { data, error } = await supabase.from("clientes").update(formData).eq("id", id).select().single()
+    // Mapear notas → observaciones para la base de datos
+    const datosParaDB = { ...formData }
+    if ('notas' in datosParaDB) {
+      datosParaDB.observaciones = datosParaDB.notas
+      delete datosParaDB.notas
+    }
+    
+    const { data, error } = await supabase.from("clientes").update(datosParaDB).eq("id", id).select().single()
 
     if (error) throw error
 
     revalidatePath("/clientes")
-    return { success: true, data }
+    
+    // Mapear de vuelta observaciones → notas para el frontend
+    const dataConNotas = data ? { ...data, notas: data.observaciones || "" } : data
+    return { success: true, data: dataConNotas }
   } catch (error) {
     console.error("[v0] Error actualizando cliente:", error)
     return { success: false, error: "Error al actualizar cliente" }
@@ -260,8 +282,15 @@ export async function getClienteById(id: string) {
     console.log("[v0] getClienteById - Cliente encontrado:", data)
     console.log("[v0] getClienteById - Campos del cliente:", Object.keys(data))
     console.log("[v0] getClienteById - Tiene calle?:", !!data.calle, "- Valor:", data.calle)
-    console.log("[v0] getClienteById - Tiene notas?:", !!data.notas, "- Valor:", data.notas)
-    return { success: true, data }
+    console.log("[v0] getClienteById - Tiene observaciones?:", !!data.observaciones, "- Valor:", data.observaciones)
+    
+    // Mapear observaciones → notas para compatibilidad con el frontend
+    const clienteConNotas = {
+      ...data,
+      notas: data.observaciones || "",
+    }
+    
+    return { success: true, data: clienteConNotas }
   } catch (error) {
     console.error("[v0] Error obteniendo cliente:", error)
     return { success: false, error: "Error al obtener cliente" }
