@@ -168,7 +168,7 @@ export async function getClienteById(id: string) {
   }
 
   try {
-    const { data, error } = await supabase.from("clientes").select("*").eq("id", id).single()
+    const { data, error } = await supabase.from("clientes").select("*").eq("id", id).maybeSingle()
 
     if (error) throw error
 
