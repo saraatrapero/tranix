@@ -185,24 +185,37 @@ export function DireccionSearch({ value, onChange, disabled }: DireccionSearchPr
             onChange={(e) => setBusqueda(e.target.value)}
             disabled={disabled}
             className="pl-9"
+            autoComplete="off"
           />
           {loading && (
             <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-muted-foreground" />
           )}
         </div>
+        
+        {/* Mensaje de ayuda */}
+        {busqueda.length > 0 && busqueda.length < 3 && (
+          <p className="text-xs text-muted-foreground">Escribe al menos 3 caracteres para buscar...</p>
+        )}
+        
+        {/* Sin resultados */}
+        {busqueda.length >= 3 && !loading && sugerencias.length === 0 && !mostrarSugerencias && (
+          <p className="text-xs text-amber-600 dark:text-amber-400">
+            No se encontraron direcciones. Intenta con otra búsqueda o completa los campos manualmente.
+          </p>
+        )}
 
         {/* Sugerencias */}
         {mostrarSugerencias && sugerencias.length > 0 && (
-          <div className="relative">
-            <div className="absolute z-50 w-full mt-1 bg-white border rounded-md shadow-lg max-h-[300px] overflow-auto">
+          <div className="relative z-50">
+            <div className="absolute w-full mt-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-md shadow-lg max-h-[300px] overflow-auto">
               {sugerencias.map((resultado, index) => (
                 <button
                   key={index}
                   type="button"
                   onClick={() => seleccionarDireccion(resultado)}
-                  className="w-full text-left px-3 py-2 hover:bg-gray-100 flex items-start gap-2 border-b last:border-b-0"
+                  className="w-full text-left px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-start gap-2 border-b last:border-b-0 transition-colors"
                 >
-                  <MapPin className="h-4 w-4 mt-1 flex-shrink-0 text-blue-600" />
+                  <MapPin className="h-4 w-4 mt-1 flex-shrink-0 text-blue-600 dark:text-blue-400" />
                   <div className="flex-1 min-w-0">
                     <div className="text-sm font-medium truncate">
                       {[

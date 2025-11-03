@@ -410,7 +410,15 @@ function PasoPrincipal({
                 id="fecha-inicio"
                 type="date"
                 value={formData.fechaInicio}
-                onChange={(e) => setFormData({ ...formData, fechaInicio: e.target.value })}
+                onChange={(e) => {
+                  const nuevaFechaInicio = e.target.value
+                  setFormData({ ...formData, fechaInicio: nuevaFechaInicio })
+                  
+                  // Si fecha fin es anterior a la nueva fecha inicio, ajustarla
+                  if (formData.fechaFin && formData.fechaFin < nuevaFechaInicio) {
+                    setFormData({ ...formData, fechaInicio: nuevaFechaInicio, fechaFin: nuevaFechaInicio })
+                  }
+                }}
               />
             </div>
             <div className="space-y-2">
@@ -419,6 +427,7 @@ function PasoPrincipal({
                 id="fecha-fin"
                 type="date"
                 value={formData.fechaFin}
+                min={formData.fechaInicio || undefined}
                 onChange={(e) => setFormData({ ...formData, fechaFin: e.target.value })}
               />
             </div>
