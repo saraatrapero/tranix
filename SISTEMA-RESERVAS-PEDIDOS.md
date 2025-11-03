@@ -1,6 +1,6 @@
 # Sistema de Reservas y Pedidos
 
-## 📋 Conceptos 
+## 📋 Conceptos
 
 ### RESERVA
 - **Estado**: Provisional, no confirmado
