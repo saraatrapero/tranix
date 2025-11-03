@@ -237,6 +237,10 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
           setCantidadTemp={setCantidadTemp}
           direccionEvento={direccionEvento}
           setDireccionEvento={setDireccionEvento}
+          entidadesPorArticulo={entidadesPorArticulo}
+          setEntidadesPorArticulo={setEntidadesPorArticulo}
+          setArticuloParaSelector={setArticuloParaSelector}
+          setModalSelectorOpen={setModalSelectorOpen}
         />
       )}
       {pasoActual === 2 && <PasoExtras />}
@@ -295,15 +299,23 @@ function PasoPrincipal({
   setCantidadTemp,
   direccionEvento,
   setDireccionEvento,
+  entidadesPorArticulo,
+  setEntidadesPorArticulo,
+  setArticuloParaSelector,
+  setModalSelectorOpen,
 }: {
   formData: any
   setFormData: any
-  articulosSeleccionados: Array<{ id: string; nombre: string; codigo: string; cantidad: number; precio_unitario: number }>
+  articulosSeleccionados: Array<{ id: string; nombre: string; codigo: string; cantidad: number; precio_unitario: number; entidades_ids?: string[] }>
   setArticulosSeleccionados: any
   cantidadTemp: any
   setCantidadTemp: any
   direccionEvento: any
   setDireccionEvento: any
+  entidadesPorArticulo: { [key: string]: any[] }
+  setEntidadesPorArticulo: any
+  setArticuloParaSelector: any
+  setModalSelectorOpen: any
 }) {
   const [articulos, setArticulos] = useState<any[]>([])
   const [articulosFiltrados, setArticulosFiltrados] = useState<any[]>([])
@@ -352,7 +364,7 @@ function PasoPrincipal({
         const response = await fetch(`/api/articulos/${articulo.id}/entidades`)
         if (response.ok) {
           const { data } = await response.json()
-          setEntidadesPorArticulo(prev => ({ ...prev, [articulo.id]: data || [] }))
+          setEntidadesPorArticulo((prev: any) => ({ ...prev, [articulo.id]: data || [] }))
         }
       } catch (error) {
         console.error("Error cargando entidades:", error)
@@ -362,41 +374,6 @@ function PasoPrincipal({
     // Abrir modal para seleccionar entidades específicas
     setArticuloParaSelector({ ...articulo, cantidadSolicitada: cantidad })
     setModalSelectorOpen(true)
-  }
-
-  const confirmarSeleccionEntidades = (entidadesIds: string[]) => {
-    if (!articuloParaSelector) return
-
-    const existe = articulosSeleccionados.find((a) => a.id === articuloParaSelector.id)
-    if (existe) {
-      // Agregar más entidades al artículo existente
-      setArticulosSeleccionados(
-        articulosSeleccionados.map((a) =>
-          a.id === articuloParaSelector.id
-            ? {
-                ...a,
-                cantidad: a.cantidad + entidadesIds.length,
-                entidades_ids: [...(a.entidades_ids || []), ...entidadesIds],
-              }
-            : a
-        )
-      )
-    } else {
-      // Agregar nuevo artículo con entidades seleccionadas
-      setArticulosSeleccionados([
-        ...articulosSeleccionados,
-        {
-          id: articuloParaSelector.id,
-          nombre: articuloParaSelector.nombre,
-          codigo: articuloParaSelector.codigo || "N/A",
-          cantidad: entidadesIds.length,
-          precio_unitario: articuloParaSelector.precio_dia || articuloParaSelector.precio_por_dia || 0,
-          entidades_ids: entidadesIds,
-        },
-      ])
-    }
-
-    setArticuloParaSelector(null)
   }
 
   const quitarArticulo = (articuloId: string) => {
