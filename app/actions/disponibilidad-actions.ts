@@ -62,7 +62,6 @@ export async function getDisponibilidadArticulos(params: {
         id,
         cantidad,
         articulo_id,
-        entidad_id,
         reservas (
           id,
           fecha_inicio,
@@ -83,44 +82,47 @@ export async function getDisponibilidadArticulos(params: {
       console.error("[getDisponibilidadArticulos] Error obteniendo reservas:", reservasError)
     }
 
-    // 3. Calcular disponibilidad por artículo y entidad
+    // 3. Calcular disponibilidad por artículo
     const articulosConDisponibilidad = articulos.map((articulo: any) => {
       const entidades = articulo.entidades_articulos || []
       const totalEntidades = entidades.length
 
-      // Obtener entidades ocupadas
+      // Obtener reservas del artículo
       const reservasArticulo = (reservasActivas || []).filter(
         (item: any) => item.articulo_id === articulo.id
       )
 
-      const entidadesOcupadas = new Set(
-        reservasArticulo.map((item: any) => item.entidad_id).filter(Boolean)
+      // Calcular cantidad total reservada
+      const cantidadReservada = reservasArticulo.reduce(
+        (sum: number, item: any) => sum + (item.cantidad || 0),
+        0
       )
 
-      const entidadesConEstado = entidades.map((entidad: any) => {
-        const estaOcupada = entidadesOcupadas.has(entidad.id)
-        const reservasEntidad = reservasArticulo.filter(
-          (item: any) => item.entidad_id === entidad.id
-        )
+      const disponibles = Math.max(0, totalEntidades - cantidadReservada)
 
+      // Mapear entidades con información de disponibilidad
+      const entidadesConEstado = entidades.map((entidad: any, index: number) => {
+        // Asignar reservas a las primeras N entidades (simplificado)
+        const estaOcupada = index < cantidadReservada
+        
         return {
           id: entidad.id,
           codigo: entidad.codigo_unico,
           estado: entidad.estado,
           disponible: !estaOcupada && entidad.estado === "disponible",
-          reservas: reservasEntidad.map((item: any) => ({
-            id: item.reservas.id,
-            fechaInicio: item.reservas.fecha_inicio,
-            fechaFin: item.reservas.fecha_fin,
-            estado: item.reservas.estado,
-            cliente: item.reservas.clientes
-              ? `${item.reservas.clientes.nombre} ${item.reservas.clientes.apellidos || ""}`
-              : "Cliente desconocido",
-          })),
+          reservas: estaOcupada && reservasArticulo.length > 0 
+            ? reservasArticulo.slice(0, 1).map((item: any) => ({
+                id: item.reservas?.id || "",
+                fechaInicio: item.reservas?.fecha_inicio || "",
+                fechaFin: item.reservas?.fecha_fin || "",
+                estado: item.reservas?.estado || "",
+                cliente: item.reservas?.clientes
+                  ? `${item.reservas.clientes.nombre} ${item.reservas.clientes.apellidos || ""}`.trim()
+                  : "Cliente desconocido",
+              }))
+            : [],
         }
       })
-
-      const disponibles = entidadesConEstado.filter((e) => e.disponible).length
 
       return {
         id: articulo.id,
