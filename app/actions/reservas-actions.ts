@@ -268,6 +268,21 @@ export async function convertirReservaAPedido(reservaId: string) {
     const random = Math.floor(Math.random() * 10000).toString().padStart(4, '0')
     const numero_pedido = `PED-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${random}`
 
+    // Calcular días de alquiler
+    const dias = Math.ceil(
+      (new Date(reserva.fecha_fin).getTime() - new Date(reserva.fecha_inicio).getTime()) 
+      / (1000 * 60 * 60 * 24)
+    )
+
+    // Calcular el total correcto multiplicando por días
+    const totalConDias = reserva.items_reserva.reduce((sum: number, item: any) => {
+      return sum + (item.cantidad * item.precio_unitario * dias)
+    }, 0)
+
+    // Calcular IVA (21%)
+    const subtotal = totalConDias / 1.21
+    const iva = totalConDias - subtotal
+
     // Crear el pedido desde la reserva
     const { data: pedido, error: pedidoError } = await adminClient
       .from("pedidos")
@@ -285,9 +300,9 @@ export async function convertirReservaAPedido(reservaId: string) {
         codigo_postal: reserva.codigo_postal,
         ciudad: reserva.ciudad,
         estado: 'confirmado',
-        subtotal: reserva.subtotal,
-        iva: reserva.iva,
-        total: reserva.total,
+        subtotal: subtotal,
+        iva: iva,
+        total: totalConDias,
         notas: reserva.notas,
         reserva_origen_id: reserva.id,
         tipo_origen: 'desde_reserva',
@@ -297,7 +312,7 @@ export async function convertirReservaAPedido(reservaId: string) {
 
     if (pedidoError) throw pedidoError
 
-    // Copiar items de la reserva al pedido
+    // Copiar items de la reserva al pedido con subtotal correcto (cantidad × precio × días)
     const itemsPedido = reserva.items_reserva.map((item: any) => ({
       pedido_id: pedido.id,
       articulo_id: item.articulo_id,
@@ -305,7 +320,7 @@ export async function convertirReservaAPedido(reservaId: string) {
       articulo_nombre: item.articulo_nombre,
       cantidad: item.cantidad,
       precio_unitario: item.precio_unitario,
-      subtotal: item.subtotal,
+      subtotal: item.cantidad * item.precio_unitario * dias,
     }))
 
     const { error: itemsError } = await adminClient

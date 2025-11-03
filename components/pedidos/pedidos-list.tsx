@@ -57,6 +57,35 @@ export function PedidosList() {
     cargarPedidos()
   }, [])
 
+  // Calcular total de un pedido multiplicando por días
+  const calcularTotalPedido = (pedido: any) => {
+    // Si no hay items_pedido, usar el total guardado
+    if (!pedido.items_pedido || pedido.items_pedido.length === 0) {
+      return pedido.total || 0
+    }
+    
+    // Calcular días de alquiler
+    const fechaInicio = pedido.fecha_inicio || pedido.fechaRecogida || pedido.fecha_pedido
+    const fechaFin = pedido.fecha_fin || pedido.fechaDevolucion
+    
+    // Si no hay fechas, es un pedido simple (no alquiler), no multiplicar por días
+    if (!fechaInicio || !fechaFin) {
+      return pedido.items_pedido.reduce((sum: number, item: any) => {
+        return sum + (item.cantidad * item.precio_unitario)
+      }, 0)
+    }
+    
+    const dias = Math.ceil(
+      (new Date(fechaFin).getTime() - new Date(fechaInicio).getTime()) 
+      / (1000 * 60 * 60 * 24)
+    )
+    
+    // Sumar: cantidad × precio_unitario × días para cada artículo
+    return pedido.items_pedido.reduce((sum: number, item: any) => {
+      return sum + (item.cantidad * item.precio_unitario * dias)
+    }, 0)
+  }
+
   const pedidosFiltrados = pedidos.filter((pedido) => {
     // Filtro por búsqueda general
     if (filtros.busqueda) {
@@ -136,7 +165,12 @@ export function PedidosList() {
   }
 
   const totalPagado = pedidosFiltrados.reduce((sum, p) => sum + (p.pagado || 0), 0)
-  const totalPendiente = pedidosFiltrados.reduce((sum, p) => sum + (p.pendiente || 0), 0)
+  const totalPendiente = pedidosFiltrados.reduce((sum, p) => {
+    const totalPedido = calcularTotalPedido(p)
+    const pagado = p.pagado || 0
+    const pendiente = p.pendiente || (totalPedido - pagado)
+    return sum + pendiente
+  }, 0)
 
   return (
     <div className="space-y-4">
@@ -254,7 +288,7 @@ export function PedidosList() {
             const fechaInicio = pedido.fecha_inicio || pedido.fechaRecogida || pedido.fecha_pedido
             const fechaFin = pedido.fecha_fin || pedido.fechaDevolucion
             const ubicacion = pedido.ubicacion_entrega || pedido.ubicacion || pedido.calle || ''
-            const total = pedido.total || 0
+            const total = calcularTotalPedido(pedido)
             const pagado = pedido.pagado || 0
             const pendiente = pedido.pendiente || (total - pagado)
 
@@ -312,8 +346,20 @@ export function PedidosList() {
                       <Calendar className="w-4 h-4 text-muted-foreground" />
                       <span className="font-medium">Fechas:</span>
                     </div>
-                    <p className="text-sm text-muted-foreground ml-6">Desde: {fechaInicio}</p>
-                    <p className="text-sm text-muted-foreground ml-6">Hasta: {fechaFin}</p>
+                    {fechaInicio && fechaFin ? (
+                      <>
+                        <p className="text-sm text-muted-foreground ml-6">
+                          Desde: {new Date(fechaInicio).toLocaleDateString('es-ES')}
+                        </p>
+                        <p className="text-sm text-muted-foreground ml-6">
+                          Hasta: {new Date(fechaFin).toLocaleDateString('es-ES')}
+                        </p>
+                      </>
+                    ) : (
+                      <p className="text-sm text-muted-foreground ml-6">
+                        {fechaInicio ? new Date(fechaInicio).toLocaleDateString('es-ES') : 'No especificada'}
+                      </p>
+                    )}
                   </div>
                   <div className="space-y-1">
                     <div className="flex items-center gap-2 text-sm">
