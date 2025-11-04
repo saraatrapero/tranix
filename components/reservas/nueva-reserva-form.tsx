@@ -281,6 +281,7 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
           setEntidadesPorArticulo={setEntidadesPorArticulo}
           setArticuloParaSelector={setArticuloParaSelector}
           setModalSelectorOpen={setModalSelectorOpen}
+          setTodosDisponibles={setTodosDisponibles}
         />
       )}
       {pasoActual === 2 && <PasoExtras />}
@@ -349,6 +350,7 @@ function PasoPrincipal({
   setEntidadesPorArticulo,
   setArticuloParaSelector,
   setModalSelectorOpen,
+  setTodosDisponibles,
 }: {
   formData: any
   setFormData: any
@@ -362,6 +364,7 @@ function PasoPrincipal({
   setEntidadesPorArticulo: any
   setArticuloParaSelector: any
   setModalSelectorOpen: any
+  setTodosDisponibles: any
 }) {
   const [articulos, setArticulos] = useState<any[]>([])
   const [articulosFiltrados, setArticulosFiltrados] = useState<any[]>([])
