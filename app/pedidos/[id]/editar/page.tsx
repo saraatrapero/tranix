@@ -325,6 +325,95 @@ export default function EditarPedidoPage() {
               </CardContent>
             </Card>
 
+            <Separator className="my-4" />
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Artículos del Pedido</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex items-center justify-between mb-4">
+                  <Badge variant="secondary">
+                    {articulosPedido.length} artículo(s)
+                  </Badge>
+                </div>
+
+                {articulosPedido.length > 0 ? (
+                  <div className="space-y-3">
+                    {articulosPedido.map((item: any) => (
+                      <Card key={item.id} className="p-4">
+                        <div className="flex items-center justify-between gap-4">
+                          <div className="flex-1">
+                            <p className="font-medium">{item.articulo_nombre || item.nombre}</p>
+                            <p className="text-sm text-muted-foreground">
+                              {item.articulo_codigo && `Código: ${item.articulo_codigo}`}
+                            </p>
+                            <p className="text-sm text-muted-foreground">
+                              €{item.precio_unitario || 0}/día
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="h-8 w-8 p-0"
+                              onClick={() => actualizarCantidad(item.id, item.cantidad - 1)}
+                              disabled={item.cantidad <= 1 || tieneAlbaranes}
+                            >
+                              <Minus className="h-4 w-4" />
+                            </Button>
+                            <span className="w-12 text-center font-medium">
+                              {item.cantidad}
+                            </span>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="h-8 w-8 p-0"
+                              onClick={() => actualizarCantidad(item.id, item.cantidad + 1)}
+                              disabled={tieneAlbaranes}
+                            >
+                              <Plus className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              className="h-8 w-8 p-0 text-destructive ml-2"
+                              onClick={() => eliminarArticulo(item.id)}
+                              disabled={articulosPedido.length === 1 || tieneAlbaranes}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      </Card>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground text-center py-4">
+                    No hay artículos en este pedido
+                  </p>
+                )}
+
+                {!tieneAlbaranes && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full mt-4"
+                    onClick={() => {
+                      setMostrarSelectorArticulos(true)
+                      cargarArticulosDisponibles()
+                    }}
+                  >
+                    <Plus className="w-4 h-4 mr-2" />
+                    Agregar Artículo
+                  </Button>
+                )}
+              </CardContent>
+            </Card>
+
             <Card>
               <CardHeader>
                 <CardTitle>Información del Cliente</CardTitle>
@@ -352,11 +441,14 @@ export default function EditarPedidoPage() {
             </Card>
 
             <div className="flex justify-end gap-4">
-              <Link href={`/pedidos/${id}`}>
-                <Button type="button" variant="outline">
-                  Cancelar
-                </Button>
-              </Link>
+              <Button 
+                type="button" 
+                variant="outline"
+                onClick={() => router.push(`/pedidos/${id}`)}
+                disabled={saving}
+              >
+                Cancelar
+              </Button>
               <Button type="submit" disabled={saving}>
                 {saving ? (
                   <>
@@ -369,6 +461,57 @@ export default function EditarPedidoPage() {
               </Button>
             </div>
           </form>
+
+          {/* Modal para agregar artículos */}
+          <Dialog open={mostrarSelectorArticulos} onOpenChange={setMostrarSelectorArticulos}>
+            <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle>Agregar Artículos al Pedido</DialogTitle>
+                <DialogDescription>
+                  Selecciona los artículos que deseas agregar. Se verificará su disponibilidad.
+                </DialogDescription>
+              </DialogHeader>
+
+              {cargandoArticulos ? (
+                <div className="flex justify-center py-8">
+                  <Loader2 className="w-8 h-8 animate-spin text-primary" />
+                </div>
+              ) : articulosDisponibles.length === 0 ? (
+                <p className="text-center text-muted-foreground py-8">
+                  No hay más artículos disponibles para agregar
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {articulosDisponibles.map((articulo) => (
+                    <Card key={articulo.id} className="p-4">
+                      <div className="flex items-center justify-between gap-4">
+                        <div className="flex-1">
+                          <p className="font-medium">{articulo.nombre}</p>
+                          <p className="text-sm text-muted-foreground">
+                            Código: {articulo.codigo || 'N/A'}
+                          </p>
+                          <p className="text-sm text-muted-foreground">
+                            €{articulo.precio_por_dia || articulo.precio_dia || 0}/día
+                          </p>
+                          <p className="text-xs text-muted-foreground mt-1">
+                            {articulo.categoria_string || articulo.categoria || 'Sin categoría'}
+                          </p>
+                        </div>
+                        <Button
+                          onClick={() => agregarArticuloAPedido(articulo, 1)}
+                          size="sm"
+                        >
+                          <Plus className="w-4 h-4 mr-2" />
+                          Agregar
+                        </Button>
+                      </div>
+                    </Card>
+                  ))}
+                </div>
+              )}
+            </DialogContent>
+          </Dialog>
+          </div>
         </main>
       </div>
     </div>
