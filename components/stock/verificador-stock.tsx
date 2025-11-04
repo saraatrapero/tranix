@@ -35,16 +35,27 @@ export function VerificadorStock({
 
   const verificarStock = async () => {
     setVerificando(true)
+    console.log("[VerificadorStock] Verificando:", {
+      articuloId,
+      articuloNombre,
+      cantidadSolicitada,
+      fechaInicio,
+      fechaFin
+    })
+    
     const res = await verificarDisponibilidad({
       articulo_id: articuloId,
       cantidad_solicitada: cantidadSolicitada,
       fecha_inicio: fechaInicio,
       fecha_fin: fechaFin,
     })
+    
+    console.log("[VerificadorStock] Resultado:", res)
     setResultado(res)
     setVerificando(false)
 
     if (onDisponibilidadChange) {
+      console.log("[VerificadorStock] Notificando disponibilidad:", res.hayDisponibilidad)
       onDisponibilidadChange(res.hayDisponibilidad || false)
     }
   }
@@ -122,13 +133,17 @@ export function VerificadorStockMultiple({
 
   useEffect(() => {
     // Verificar si todos los artículos están disponibles
-    const todosDisponibles = items.every(item => disponibilidades[item.articulo_id] !== false)
+    // Solo considera disponible si TODOS tienen disponibilidad === true
+    const todosDisponibles = items.length > 0 && items.every(item => disponibilidades[item.articulo_id] === true)
+    console.log("[VerificadorStockMultiple] Disponibilidades:", disponibilidades, "Todos disponibles:", todosDisponibles)
+    
     if (onDisponibilidadChange) {
       onDisponibilidadChange(todosDisponibles)
     }
   }, [disponibilidades, items, onDisponibilidadChange])
 
   const handleDisponibilidadChange = (articuloId: string, disponible: boolean) => {
+    console.log("[VerificadorStockMultiple] Artículo", articuloId, "disponible:", disponible)
     setDisponibilidades(prev => ({
       ...prev,
       [articuloId]: disponible

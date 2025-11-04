@@ -92,9 +92,10 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
   const [modalSelectorOpen, setModalSelectorOpen] = useState(false)
   const [articuloParaSelector, setArticuloParaSelector] = useState<any>(null)
   const [entidadesPorArticulo, setEntidadesPorArticulo] = useState<{ [key: string]: any[] }>({})
-  const [todosDisponibles, setTodosDisponibles] = useState(true) // Control de disponibilidad
+  const [todosDisponibles, setTodosDisponibles] = useState(false) // Empieza en false hasta verificar
 
   const siguientePaso = () => {
+    console.log("[NuevaReservaForm] Intentando siguiente paso. todosDisponibles:", todosDisponibles, "artículos:", articulosSeleccionados.length)
     if (pasoActual < pasos.length) {
       setPasoActual(pasoActual + 1)
     }
@@ -306,7 +307,13 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
           {pasoActual < pasos.length ? (
             <Button 
               onClick={siguientePaso}
-              disabled={pasoActual === 1 && (!todosDisponibles || articulosSeleccionados.length === 0)}
+              disabled={
+                pasoActual === 1 && (
+                  articulosSeleccionados.length === 0 ||
+                  (formData.fechaInicio && formData.fechaFin && !todosDisponibles)
+                )
+              }
+              title={pasoActual === 1 ? `Disponibilidad: ${todosDisponibles}, Artículos: ${articulosSeleccionados.length}` : ''}
             >
               Siguiente
               <ArrowRight className="w-4 h-4 ml-2" />
@@ -314,7 +321,10 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
           ) : (
             <Button 
               onClick={crearReserva}
-              disabled={!todosDisponibles || articulosSeleccionados.length === 0}
+              disabled={
+                articulosSeleccionados.length === 0 ||
+                (formData.fechaInicio && formData.fechaFin && !todosDisponibles)
+              }
             >
               {tipo === 'reserva' ? 'Crear Reserva' : 'Crear Pedido'}
             </Button>
