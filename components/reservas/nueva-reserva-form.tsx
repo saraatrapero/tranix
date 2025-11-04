@@ -150,8 +150,11 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
         : ''
       const nombreCompleto = `${formData.nombre} ${formData.apellido}`.trim()
 
-      const dias = Math.ceil(
-        (new Date(formData.fechaFin).getTime() - new Date(formData.fechaInicio).getTime()) / (1000 * 60 * 60 * 24),
+      const dias = Math.max(
+        1,
+        Math.ceil(
+          (new Date(formData.fechaFin).getTime() - new Date(formData.fechaInicio).getTime()) / (1000 * 60 * 60 * 24)
+        )
       )
       // Para pedidos no se multiplica por días, solo para reservas
       const multiplicador = tipo === 'pedido' ? 1 : dias
