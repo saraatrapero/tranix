@@ -53,27 +53,30 @@ export async function verificarDisponibilidad(params: {
     const totalEntidades = articulo.entidades_articulos?.length || articulo.cantidad_total || 0
 
     // 2. Buscar reservas que se solapen con el rango de fechas
+    // Una reserva se solapa si: fecha_inicio_reserva <= fecha_fin_solicitada Y fecha_fin_reserva >= fecha_inicio_solicitada
     let queryReservas = supabase
-      .from("items_reserva")
+      .from("reservas")
       .select(`
         id,
-        cantidad,
-        articulo_id,
-        reservas (
+        estado,
+        fecha_inicio,
+        fecha_fin,
+        items_reserva!inner (
           id,
-          estado,
-          fecha_inicio,
-          fecha_fin
+          cantidad,
+          articulo_id
         )
       `)
-      .eq("articulo_id", articulo_id)
-      .in("reservas.estado", ["confirmada", "pendiente", "en_proceso"])
+      .eq("items_reserva.articulo_id", articulo_id)
+      .lte("fecha_inicio", fecha_fin)
+      .gte("fecha_fin", fecha_inicio)
+      .in("estado", ["confirmada", "pendiente", "en_proceso"])
 
     if (excluir_reserva_id) {
-      queryReservas = queryReservas.neq("reservas.id", excluir_reserva_id)
+      queryReservas = queryReservas.neq("id", excluir_reserva_id)
     }
 
-    const { data: reservasItems, error: reservasError } = await queryReservas
+    const { data: reservasData, error: reservasError } = await queryReservas
 
     if (reservasError) {
       console.error("[verificarDisponibilidad] Error obteniendo reservas:", reservasError)
@@ -81,83 +84,59 @@ export async function verificarDisponibilidad(params: {
 
     // 3. Buscar pedidos que se solapen
     let queryPedidos = supabase
-      .from("items_pedido")
+      .from("pedidos")
       .select(`
         id,
-        cantidad,
-        articulo_id,
-        pedidos (
+        estado,
+        fecha_inicio,
+        fecha_fin,
+        items_pedido!inner (
           id,
-          estado,
-          fecha_inicio,
-          fecha_fin
+          cantidad,
+          articulo_id
         )
       `)
-      .eq("articulo_id", articulo_id)
-      .in("pedidos.estado", ["confirmado", "en_proceso", "preparando"])
+      .eq("items_pedido.articulo_id", articulo_id)
+      .lte("fecha_inicio", fecha_fin)
+      .gte("fecha_fin", fecha_inicio)
+      .in("estado", ["confirmado", "en_proceso", "preparando"])
 
     if (excluir_pedido_id) {
-      queryPedidos = queryPedidos.neq("pedidos.id", excluir_pedido_id)
+      queryPedidos = queryPedidos.neq("id", excluir_pedido_id)
     }
 
-    const { data: pedidosItems, error: pedidosError } = await queryPedidos
+    const { data: pedidosData, error: pedidosError } = await queryPedidos
 
     if (pedidosError) {
       console.error("[verificarDisponibilidad] Error obteniendo pedidos:", pedidosError)
     }
 
-    // 4. Calcular máximo ocupado en cualquier momento del rango
-    const ocupaciones: { [fecha: string]: number } = {}
-
-    // Función para verificar si dos rangos de fechas se solapan
-    const haySolapamiento = (
-      inicio1: string,
-      fin1: string,
-      inicio2: string,
-      fin2: string
-    ): boolean => {
-      const i1 = new Date(inicio1).getTime()
-      const f1 = new Date(fin1).getTime()
-      const i2 = new Date(inicio2).getTime()
-      const f2 = new Date(fin2).getTime()
-
-      return i1 <= f2 && i2 <= f1
-    }
-
+    // 4. Calcular cantidad ocupada
+    // Las queries ya traen solo las reservas/pedidos que se solapan gracias a los filtros de fecha
     let cantidadOcupada = 0
 
-    // Contar reservas que se solapan
-    if (reservasItems) {
-      for (const item of reservasItems) {
-        if (
-          item.reservas &&
-          haySolapamiento(
-            fecha_inicio,
-            fecha_fin,
-            item.reservas.fecha_inicio,
-            item.reservas.fecha_fin
-          )
-        ) {
-          cantidadOcupada += item.cantidad || 0
+    // Sumar cantidades de reservas que se solapan
+    if (reservasData && Array.isArray(reservasData)) {
+      for (const reserva of reservasData) {
+        if (reserva.items_reserva && Array.isArray(reserva.items_reserva)) {
+          for (const item of reserva.items_reserva) {
+            if (item.articulo_id === articulo_id) {
+              cantidadOcupada += item.cantidad || 0
+            }
+          }
         }
       }
     }
 
-    // Contar pedidos que se solapan
-    if (pedidosItems) {
-      for (const item of pedidosItems) {
-        if (
-          item.pedidos &&
-          item.pedidos.fecha_inicio &&
-          item.pedidos.fecha_fin &&
-          haySolapamiento(
-            fecha_inicio,
-            fecha_fin,
-            item.pedidos.fecha_inicio,
-            item.pedidos.fecha_fin
-          )
-        ) {
-          cantidadOcupada += item.cantidad || 0
+    // Sumar cantidades de pedidos que se solapan
+    if (pedidosData && Array.isArray(pedidosData)) {
+      for (const pedido of pedidosData) {
+        if (pedido.items_pedido && Array.isArray(pedido.items_pedido)) {
+          for (const item of pedido.items_pedido) {
+            if (item.articulo_id === articulo_id) {
+              cantidadOcupada += item.cantidad || 0
+            }
+          }
         }
       }
     }

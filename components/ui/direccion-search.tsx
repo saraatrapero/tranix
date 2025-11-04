@@ -100,7 +100,7 @@ export function DireccionSearch({ value, onChange, disabled }: DireccionSearchPr
       })
 
       if (!response.ok) {
-        console.error("Error HTTP:", response.status)
+        console.warn("Servicio de direcciones no disponible (HTTP", response.status, "). Puedes escribir la dirección manualmente.")
         setSugerencias([])
         setMostrarSugerencias(false)
         return
@@ -109,7 +109,7 @@ export function DireccionSearch({ value, onChange, disabled }: DireccionSearchPr
       const data = await response.json()
 
       if (!Array.isArray(data)) {
-        console.warn("La respuesta no es un array")
+        console.warn("Respuesta inválida del servicio de direcciones")
         setSugerencias([])
         setMostrarSugerencias(false)
         return
@@ -126,7 +126,7 @@ export function DireccionSearch({ value, onChange, disabled }: DireccionSearchPr
       setSugerencias(data)
       setMostrarSugerencias(true)
     } catch (error) {
-      console.error("Error al buscar direcciones:", error)
+      console.warn("El servicio de búsqueda de direcciones no está disponible. Puedes escribir manualmente.", error)
       setSugerencias([])
       setMostrarSugerencias(false)
     } finally {
