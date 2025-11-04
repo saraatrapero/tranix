@@ -49,8 +49,11 @@ export default function EditarReservaPage() {
   })
 
   useEffect(() => {
-    if (id) {
+    // Validar que el ID sea válido (no sea el template string literal)
+    if (id && id !== '[id]' && !id.includes('[')) {
       cargarReserva()
+    } else if (id === '[id]' || id?.includes('[')) {
+      console.warn('⚠️ ID inválido detectado durante hot reload:', id)
     }
   }, [id])
 

@@ -50,8 +50,11 @@ export default function EditarPedidoPage() {
   })
 
   useEffect(() => {
-    if (id) {
+    // Validar que el ID sea válido (no sea el template string literal)
+    if (id && id !== '[id]' && !id.includes('[')) {
       cargarPedido()
+    } else if (id === '[id]' || id?.includes('[')) {
+      console.warn('⚠️ ID inválido detectado durante hot reload:', id)
     }
   }, [id])
 
