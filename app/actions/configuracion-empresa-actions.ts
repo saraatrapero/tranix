@@ -41,16 +41,26 @@ export async function getConfiguracionEmpresa() {
       .from("configuracion_empresa")
       .select("*")
       .limit(1)
-      .single()
+      .maybeSingle()
 
     if (error) {
       console.error("[ConfigEmpresa] Error al obtener configuración:", error)
       return { success: true, data: mockConfig }
     }
 
+    // Si no hay datos, devolver mock
+    if (!data) {
+      console.log("[ConfigEmpresa] No se encontró configuración, usando mock")
+      return { success: true, data: mockConfig }
+    }
+
     return { success: true, data: data as ConfiguracionEmpresa }
-  } catch (error) {
-    console.error("[ConfigEmpresa] Error:", error)
+  } catch (error: any) {
+    console.error("[ConfigEmpresa] Error al obtener configuración:", error)
+    console.error("[ConfigEmpresa] Tipo de error:", error.name)
+    console.error("[ConfigEmpresa] Mensaje:", error.message)
+    
+    // En caso de cualquier error (incluido NetworkError), devolver mock
     return { success: true, data: mockConfig }
   }
 }
@@ -68,11 +78,16 @@ export async function updateConfiguracionEmpresa(config: Partial<ConfiguracionEm
 
   try {
     // Obtener el ID de la configuración actual
-    const { data: current } = await supabase
+    const { data: current, error: selectError } = await supabase
       .from("configuracion_empresa")
       .select("id")
       .limit(1)
-      .single()
+      .maybeSingle()
+
+    if (selectError) {
+      console.error("[ConfigEmpresa] Error al buscar config:", selectError)
+      throw selectError
+    }
 
     if (!current) {
       // Crear nueva configuración
@@ -104,6 +119,8 @@ export async function updateConfiguracionEmpresa(config: Partial<ConfiguracionEm
     return { success: true, data: data as ConfiguracionEmpresa }
   } catch (error: any) {
     console.error("[ConfigEmpresa] Error al actualizar:", error)
+    console.error("[ConfigEmpresa] Tipo de error:", error.name)
+    console.error("[ConfigEmpresa] Mensaje:", error.message)
     return { success: false, error: error.message }
   }
 }
