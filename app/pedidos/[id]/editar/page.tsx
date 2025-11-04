@@ -229,7 +229,12 @@ export default function EditarPedidoPage() {
   }
 
   // Verificar si el pedido tiene albaranes
+  console.log('🔍 [EditarPedido] Pedido completo:', pedido)
+  console.log('🔍 [EditarPedido] tiene_albaranes:', pedido.tiene_albaranes)
+  console.log('🔍 [EditarPedido] albaranes:', pedido.albaranes)
+  
   const tieneAlbaranes = pedido.tiene_albaranes || (pedido.albaranes && pedido.albaranes.length > 0)
+  console.log('🔍 [EditarPedido] Resultado tieneAlbaranes:', tieneAlbaranes)
 
   return (
     <div className="flex min-h-screen bg-background">

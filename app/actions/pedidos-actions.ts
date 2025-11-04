@@ -507,7 +507,15 @@ export async function getPedidoById(id: string) {
       .select("id, numero_albaran, tipo, estado, fecha_emision")
       .eq("pedido_id", id)
 
-    console.log("[v0] Albaranes obtenidos:", { count: albaranes?.length || 0, error: albaranesError })
+    console.log("[v0] Albaranes obtenidos:", { 
+      count: albaranes?.length || 0, 
+      error: albaranesError,
+      albaranes: albaranes 
+    })
+
+    if (albaranesError) {
+      console.error("[v0] Error obteniendo albaranes:", albaranesError)
+    }
 
     // Mapear los items para que coincidan con el formato esperado
     const articulos = (items || []).map((item: any) => ({
@@ -523,6 +531,9 @@ export async function getPedidoById(id: string) {
 
     console.log("[v0] Pedido con artículos:", { pedidoId: id, articulosCount: articulos.length })
 
+    const tieneAlbaranes = (albaranes && albaranes.length > 0)
+    console.log("[v0] Pedido tiene albaranes:", tieneAlbaranes)
+
     return { 
       success: true, 
       data: { 
@@ -530,7 +541,7 @@ export async function getPedidoById(id: string) {
         articulos,
         items: articulos, // Alias para compatibilidad
         albaranes: albaranes || [],
-        tiene_albaranes: (albaranes && albaranes.length > 0) || false
+        tiene_albaranes: tieneAlbaranes
       } 
     }
   } catch (error) {
