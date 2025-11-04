@@ -103,10 +103,12 @@ export async function updateReserva(id: string, datos: {
   notas?: string
   fecha_inicio?: string
   fecha_fin?: string
-  direccion_entrega?: string
   cliente_nombre?: string
   cliente_email?: string
   cliente_telefono?: string
+  calle?: string
+  codigo_postal?: string
+  ciudad?: string
   items?: Array<{
     id: string
     cantidad: number
@@ -222,6 +224,52 @@ export async function eliminarItemReserva(itemId: string, reservaId: string) {
     return { success: true }
   } catch (error: any) {
     console.error("[Reservas] Error eliminando item:", error)
+    return { success: false, error: error.message }
+  }
+}
+
+/**
+ * Agregar un item a una reserva existente
+ */
+export async function agregarItemReserva(reservaId: string, item: {
+  articulo_id: string
+  articulo_codigo: string
+  articulo_nombre: string
+  cantidad: number
+  precio_unitario: number
+}) {
+  if (!shouldUseSupabase()) {
+    return { success: false, error: "Supabase no configurado" }
+  }
+
+  const adminClient = createAdminClient()
+  if (!adminClient) {
+    return { success: false, error: "No se pudo crear cliente admin" }
+  }
+
+  try {
+    const { data, error } = await adminClient
+      .from("items_reserva")
+      .insert({
+        reserva_id: reservaId,
+        articulo_id: item.articulo_id,
+        articulo_codigo: item.articulo_codigo,
+        articulo_nombre: item.articulo_nombre,
+        cantidad: item.cantidad,
+        precio_unitario: item.precio_unitario,
+        subtotal: item.cantidad * item.precio_unitario
+      })
+      .select()
+      .single()
+
+    if (error) throw error
+
+    revalidatePath("/reservas")
+    revalidatePath(`/reservas/${reservaId}`)
+    
+    return { success: true, data }
+  } catch (error: any) {
+    console.error("[Reservas] Error agregando item:", error)
     return { success: false, error: error.message }
   }
 }

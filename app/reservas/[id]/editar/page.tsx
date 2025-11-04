@@ -13,7 +13,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator"
 import { ArrowLeft, Loader2, Plus, Minus, Trash2 } from "lucide-react"
 import Link from "next/link"
-import { getReservaById, updateReserva, eliminarItemReserva } from "@/app/actions/reservas-actions"
+import { getReservaById, updateReserva, eliminarItemReserva, agregarItemReserva } from "@/app/actions/reservas-actions"
+import { verificarDisponibilidad } from "@/app/actions/stock-actions"
+import { getArticulos } from "@/app/actions/articulos-actions"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 
 export default function EditarReservaPage() {
   const router = useRouter()
@@ -24,12 +33,17 @@ export default function EditarReservaPage() {
   const [saving, setSaving] = useState(false)
   const [reserva, setReserva] = useState<any>(null)
   const [articulosReserva, setArticulosReserva] = useState<any[]>([])
+  const [mostrarSelectorArticulos, setMostrarSelectorArticulos] = useState(false)
+  const [articulosDisponibles, setArticulosDisponibles] = useState<any[]>([])
+  const [cargandoArticulos, setCargandoArticulos] = useState(false)
   const [formData, setFormData] = useState({
     estado: "",
     notas: "",
     fecha_inicio: "",
     fecha_fin: "",
-    direccion_entrega: "",
+    calle: "",
+    codigo_postal: "",
+    ciudad: "",
     cliente_nombre: "",
     cliente_email: "",
     cliente_telefono: "",
@@ -52,13 +66,62 @@ export default function EditarReservaPage() {
         notas: resultado.data.notas || "",
         fecha_inicio: resultado.data.fecha_inicio?.split('T')[0] || "",
         fecha_fin: resultado.data.fecha_fin?.split('T')[0] || "",
-        direccion_entrega: resultado.data.direccion_entrega || "",
+        calle: resultado.data.calle || "",
+        codigo_postal: resultado.data.codigo_postal || "",
+        ciudad: resultado.data.ciudad || "",
         cliente_nombre: resultado.data.cliente_nombre || "",
         cliente_email: resultado.data.cliente_email || "",
         cliente_telefono: resultado.data.cliente_telefono || "",
       })
     }
     setLoading(false)
+  }
+
+  const cargarArticulosDisponibles = async () => {
+    setCargandoArticulos(true)
+    const resultado = await getArticulos({})
+    if (resultado.success) {
+      // Filtrar artículos que ya están en la reserva
+      const idsExistentes = new Set(articulosReserva.map(item => item.articulo_id))
+      setArticulosDisponibles(
+        resultado.data.filter((art: any) => !idsExistentes.has(art.id))
+      )
+    }
+    setCargandoArticulos(false)
+  }
+
+  const agregarArticuloAReserva = async (articulo: any, cantidad: number) => {
+    // Verificar disponibilidad
+    const verificacion = await verificarDisponibilidad({
+      articulo_id: articulo.id,
+      cantidad_solicitada: cantidad,
+      fecha_inicio: formData.fecha_inicio,
+      fecha_fin: formData.fecha_fin,
+      excluir_reserva_id: id,
+    })
+
+    if (!verificacion.hayDisponibilidad) {
+      alert(`❌ ${verificacion.mensaje}`)
+      return
+    }
+
+    // Agregar a la base de datos
+    const resultado = await agregarItemReserva(id, {
+      articulo_id: articulo.id,
+      articulo_codigo: articulo.codigo || 'N/A',
+      articulo_nombre: articulo.nombre,
+      cantidad,
+      precio_unitario: articulo.precio_por_dia || articulo.precio_dia || 0
+    })
+
+    if (resultado.success) {
+      // Recargar la reserva para obtener los datos actualizados
+      await cargarReserva()
+      setMostrarSelectorArticulos(false)
+      alert("✅ Artículo agregado correctamente")
+    } else {
+      alert(`❌ Error al agregar: ${resultado.error}`)
+    }
   }
 
   const actualizarCantidad = (itemId: string, nuevaCantidad: number) => {
@@ -88,6 +151,25 @@ export default function EditarReservaPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setSaving(true)
+
+    // Verificar disponibilidad de stock si se cambiaron las fechas o cantidades
+    if (formData.fecha_inicio && formData.fecha_fin) {
+      for (const item of articulosReserva) {
+        const verificacion = await verificarDisponibilidad({
+          articulo_id: item.articulo_id,
+          cantidad_solicitada: item.cantidad,
+          fecha_inicio: formData.fecha_inicio,
+          fecha_fin: formData.fecha_fin,
+          excluir_reserva_id: id, // Excluir esta reserva del cálculo
+        })
+
+        if (!verificacion.hayDisponibilidad) {
+          alert(`❌ ${verificacion.mensaje}\n\nArtículo: ${item.articulo_nombre}`)
+          setSaving(false)
+          return
+        }
+      }
+    }
 
     // Preparar items actualizados
     const itemsActualizados = articulosReserva.map(item => ({
@@ -241,15 +323,43 @@ export default function EditarReservaPage() {
                       />
                     </div>
 
-                    <div className="space-y-2">
-                      <Label htmlFor="direccion_entrega">Dirección de Entrega</Label>
-                      <Textarea
-                        id="direccion_entrega"
-                        rows={3}
-                        value={formData.direccion_entrega}
-                        onChange={(e) => setFormData({ ...formData, direccion_entrega: e.target.value })}
-                        placeholder="Dirección completa donde se entregará el pedido"
-                      />
+                    <div className="space-y-4">
+                      <h4 className="font-medium">Dirección de Entrega</h4>
+                      
+                      <div className="space-y-2">
+                        <Label htmlFor="calle">Calle y Número</Label>
+                        <Input
+                          id="calle"
+                          type="text"
+                          value={formData.calle}
+                          onChange={(e) => setFormData({ ...formData, calle: e.target.value })}
+                          placeholder="Calle Principal, 123"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="codigo_postal">Código Postal</Label>
+                          <Input
+                            id="codigo_postal"
+                            type="text"
+                            value={formData.codigo_postal}
+                            onChange={(e) => setFormData({ ...formData, codigo_postal: e.target.value })}
+                            placeholder="28001"
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="ciudad">Ciudad</Label>
+                          <Input
+                            id="ciudad"
+                            type="text"
+                            value={formData.ciudad}
+                            onChange={(e) => setFormData({ ...formData, ciudad: e.target.value })}
+                            placeholder="Madrid"
+                          />
+                        </div>
+                      </div>
                     </div>
                   </div>
 
@@ -333,6 +443,19 @@ export default function EditarReservaPage() {
                         No hay artículos en esta reserva
                       </p>
                     )}
+                    
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="w-full"
+                      onClick={() => {
+                        setMostrarSelectorArticulos(true)
+                        cargarArticulosDisponibles()
+                      }}
+                    >
+                      <Plus className="w-4 h-4 mr-2" />
+                      Agregar Artículo
+                    </Button>
                   </div>
 
                   <div className="flex justify-end gap-2 pt-4">
@@ -355,6 +478,56 @@ export default function EditarReservaPage() {
                 </CardContent>
               </Card>
             </form>
+
+            {/* Modal para agregar artículos */}
+            <Dialog open={mostrarSelectorArticulos} onOpenChange={setMostrarSelectorArticulos}>
+              <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle>Agregar Artículos a la Reserva</DialogTitle>
+                  <DialogDescription>
+                    Selecciona los artículos que deseas agregar. Se verificará su disponibilidad.
+                  </DialogDescription>
+                </DialogHeader>
+
+                {cargandoArticulos ? (
+                  <div className="flex justify-center py-8">
+                    <Loader2 className="w-8 h-8 animate-spin text-primary" />
+                  </div>
+                ) : articulosDisponibles.length === 0 ? (
+                  <p className="text-center text-muted-foreground py-8">
+                    No hay más artículos disponibles para agregar
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {articulosDisponibles.map((articulo) => (
+                      <Card key={articulo.id} className="p-4">
+                        <div className="flex items-center justify-between gap-4">
+                          <div className="flex-1">
+                            <p className="font-medium">{articulo.nombre}</p>
+                            <p className="text-sm text-muted-foreground">
+                              Código: {articulo.codigo || 'N/A'}
+                            </p>
+                            <p className="text-sm text-muted-foreground">
+                              €{articulo.precio_por_dia || articulo.precio_dia || 0}/día
+                            </p>
+                            <p className="text-xs text-muted-foreground mt-1">
+                              {articulo.categoria_string || articulo.categoria || 'Sin categoría'}
+                            </p>
+                          </div>
+                          <Button
+                            onClick={() => agregarArticuloAReserva(articulo, 1)}
+                            size="sm"
+                          >
+                            <Plus className="w-4 h-4 mr-2" />
+                            Agregar
+                          </Button>
+                        </div>
+                      </Card>
+                    ))}
+                  </div>
+                )}
+              </DialogContent>
+            </Dialog>
           </div>
         </main>
       </div>
