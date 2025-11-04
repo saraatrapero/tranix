@@ -238,44 +238,31 @@ export async function agregarItemReserva(reservaId: string, item: {
   cantidad: number
   precio_unitario: number
 }) {
-  console.log('🔍 [agregarItemReserva] Iniciando con:', { reservaId, item })
-
   if (!shouldUseSupabase()) {
-    console.error('❌ [agregarItemReserva] Supabase no configurado')
     return { success: false, error: "Supabase no configurado" }
   }
 
   const adminClient = createAdminClient()
   if (!adminClient) {
-    console.error('❌ [agregarItemReserva] No se pudo crear cliente admin')
     return { success: false, error: "No se pudo crear cliente admin" }
   }
 
   try {
-    const itemData = {
-      reserva_id: reservaId,
-      articulo_id: item.articulo_id,
-      articulo_codigo: item.articulo_codigo,
-      articulo_nombre: item.articulo_nombre,
-      cantidad: item.cantidad,
-      precio_unitario: item.precio_unitario,
-      subtotal: item.cantidad * item.precio_unitario
-    }
-
-    console.log('🔍 [agregarItemReserva] Insertando en items_reserva:', itemData)
-
     const { data, error } = await adminClient
       .from("items_reserva")
-      .insert(itemData)
+      .insert({
+        reserva_id: reservaId,
+        articulo_id: item.articulo_id,
+        articulo_codigo: item.articulo_codigo,
+        articulo_nombre: item.articulo_nombre,
+        cantidad: item.cantidad,
+        precio_unitario: item.precio_unitario,
+        subtotal: item.cantidad * item.precio_unitario
+      })
       .select()
       .single()
 
-    if (error) {
-      console.error('❌ [agregarItemReserva] Error de Supabase:', error)
-      throw error
-    }
-
-    console.log('✅ [agregarItemReserva] Item insertado correctamente:', data)
+    if (error) throw error
 
     revalidatePath("/reservas")
     revalidatePath(`/reservas/${reservaId}`)

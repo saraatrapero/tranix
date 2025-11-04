@@ -91,14 +91,6 @@ export default function EditarReservaPage() {
   }
 
   const agregarArticuloAReserva = async (articulo: any, cantidad: number) => {
-    console.log('🔍 [agregarArticuloAReserva] Artículo recibido:', articulo)
-    console.log('🔍 [agregarArticuloAReserva] ID del artículo:', articulo.id)
-    console.log('🔍 [agregarArticuloAReserva] Fechas:', {
-      fecha_inicio: formData.fecha_inicio,
-      fecha_fin: formData.fecha_fin,
-      reserva_id: id
-    })
-
     // Verificar que tenemos fechas
     if (!formData.fecha_inicio || !formData.fecha_fin) {
       alert('⚠️ Debes tener fechas de inicio y fin para agregar artículos')
@@ -114,28 +106,19 @@ export default function EditarReservaPage() {
       excluir_reserva_id: id,
     })
 
-    console.log('🔍 [agregarArticuloAReserva] Verificación de stock:', verificacion)
-
     if (!verificacion.hayDisponibilidad) {
       alert(`❌ ${verificacion.mensaje}`)
       return
     }
 
-    // Preparar datos del item
-    const itemData = {
+    // Agregar a la base de datos
+    const resultado = await agregarItemReserva(id, {
       articulo_id: articulo.id,
       articulo_codigo: articulo.codigo || 'N/A',
       articulo_nombre: articulo.nombre,
       cantidad,
       precio_unitario: articulo.precio_por_dia || articulo.precio_dia || 0
-    }
-
-    console.log('🔍 [agregarArticuloAReserva] Datos a insertar:', itemData)
-
-    // Agregar a la base de datos
-    const resultado = await agregarItemReserva(id, itemData)
-
-    console.log('🔍 [agregarArticuloAReserva] Resultado:', resultado)
+    })
 
     if (resultado.success) {
       // Recargar la reserva para obtener los datos actualizados
