@@ -18,6 +18,7 @@ import { getAdminUsuarios } from "@/app/actions/admin-usuarios-actions"
 import { useRouter } from "next/navigation"
 import { DireccionSearch } from "@/components/ui/direccion-search"
 import { SelectorEntidadesModal } from "@/components/reservas/selector-entidades-modal"
+import { VerificadorStockMultiple } from "@/components/stock/verificador-stock"
 
 const pasos = [
   { id: 1, nombre: "Paso principal", descripcion: "Selección de artículos y fechas", icono: Package },
@@ -91,6 +92,7 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
   const [modalSelectorOpen, setModalSelectorOpen] = useState(false)
   const [articuloParaSelector, setArticuloParaSelector] = useState<any>(null)
   const [entidadesPorArticulo, setEntidadesPorArticulo] = useState<{ [key: string]: any[] }>({})
+  const [todosDisponibles, setTodosDisponibles] = useState(true) // Control de disponibilidad
 
   const siguientePaso = () => {
     if (pasoActual < pasos.length) {
@@ -301,12 +303,18 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
         <div className="flex gap-2">
           <Button variant="outline">Guardar Borrador</Button>
           {pasoActual < pasos.length ? (
-            <Button onClick={siguientePaso}>
+            <Button 
+              onClick={siguientePaso}
+              disabled={pasoActual === 1 && (!todosDisponibles || articulosSeleccionados.length === 0)}
+            >
               Siguiente
               <ArrowRight className="w-4 h-4 ml-2" />
             </Button>
           ) : (
-            <Button onClick={crearReserva}>
+            <Button 
+              onClick={crearReserva}
+              disabled={!todosDisponibles || articulosSeleccionados.length === 0}
+            >
               {tipo === 'reserva' ? 'Crear Reserva' : 'Crear Pedido'}
             </Button>
           )}
@@ -566,6 +574,22 @@ function PasoPrincipal({
                     </div>
                   </div>
                 ))}
+              </div>
+            )}
+
+            {/* Verificador de disponibilidad en tiempo real */}
+            {formData.fechaInicio && formData.fechaFin && articulosSeleccionados.length > 0 && (
+              <div className="space-y-2">
+                <VerificadorStockMultiple
+                  items={articulosSeleccionados.map(art => ({
+                    articulo_id: art.id,
+                    articulo_nombre: art.nombre,
+                    cantidad: art.cantidad
+                  }))}
+                  fechaInicio={formData.fechaInicio}
+                  fechaFin={formData.fechaFin}
+                  onDisponibilidadChange={setTodosDisponibles}
+                />
               </div>
             )}
 
