@@ -4,14 +4,25 @@ import { useEffect, useState } from "react"
 import { useRouter, useParams } from "next/navigation"
 import { Sidebar } from "@/components/sidebar"
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { ArrowLeft, Loader2 } from "lucide-react"
-import Link from "next/link"
-import { getPedidoById, updatePedido } from "@/app/actions/pedidos-actions"
+import { Separator } from "@/components/ui/separator"
+import { ArrowLeft, Loader2, Plus, Minus, Trash2, AlertTriangle } from "lucide-react"
+import { getPedidoById, updatePedido, eliminarItemPedido, agregarItemPedido } from "@/app/actions/pedidos-actions"
+import { verificarDisponibilidad } from "@/app/actions/stock-actions"
+import { getArticulos } from "@/app/actions/articulos-actions"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 
 export default function EditarPedidoPage() {
   const router = useRouter()
@@ -21,11 +32,21 @@ export default function EditarPedidoPage() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [pedido, setPedido] = useState<any>(null)
+  const [articulosPedido, setArticulosPedido] = useState<any[]>([])
+  const [mostrarSelectorArticulos, setMostrarSelectorArticulos] = useState(false)
+  const [articulosDisponibles, setArticulosDisponibles] = useState<any[]>([])
+  const [cargandoArticulos, setCargandoArticulos] = useState(false)
   const [formData, setFormData] = useState({
     estado: "",
     notas: "",
     fecha_inicio: "",
     fecha_fin: "",
+    calle: "",
+    codigo_postal: "",
+    ciudad: "",
+    cliente_nombre: "",
+    cliente_email: "",
+    cliente_telefono: "",
   })
 
   useEffect(() => {
@@ -35,31 +56,151 @@ export default function EditarPedidoPage() {
   }, [id])
 
   const cargarPedido = async () => {
-    setLoading(true)
-    const resultado = await getPedidoById(id)
-    if (resultado.success && resultado.data) {
-      setPedido(resultado.data)
-      setFormData({
-        estado: resultado.data.estado || "",
-        notas: resultado.data.notas || "",
-        fecha_inicio: resultado.data.fecha_inicio?.split('T')[0] || "",
-        fecha_fin: resultado.data.fecha_fin?.split('T')[0] || "",
+    try {
+      setLoading(true)
+      const resultado = await getPedidoById(id)
+      if (resultado.success && resultado.data) {
+        setPedido(resultado.data)
+        setArticulosPedido(resultado.data.items || resultado.data.articulos || [])
+        setFormData({
+          estado: resultado.data.estado || "",
+          notas: resultado.data.notas || "",
+          fecha_inicio: resultado.data.fecha_inicio?.split('T')[0] || "",
+          fecha_fin: resultado.data.fecha_fin?.split('T')[0] || "",
+          calle: resultado.data.calle || "",
+          codigo_postal: resultado.data.codigo_postal || "",
+          ciudad: resultado.data.ciudad || "",
+          cliente_nombre: resultado.data.cliente_nombre || "",
+          cliente_email: resultado.data.cliente_email || "",
+          cliente_telefono: resultado.data.cliente_telefono || "",
+        })
+      } else {
+        console.error('Error al cargar pedido:', resultado.error)
+        alert(`❌ Error al cargar el pedido: ${resultado.error || 'Error desconocido'}`)
+      }
+    } catch (error) {
+      console.error('Error inesperado al cargar pedido:', error)
+      alert('❌ Error inesperado al cargar el pedido')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const cargarArticulosDisponibles = async () => {
+    setCargandoArticulos(true)
+    const resultado = await getArticulos({})
+    if (resultado.success) {
+      const idsExistentes = new Set(articulosPedido.map(item => item.articulo_id))
+      setArticulosDisponibles(
+        resultado.data.filter((art: any) => !idsExistentes.has(art.id))
+      )
+    }
+    setCargandoArticulos(false)
+  }
+
+  const agregarArticuloAPedido = async (articulo: any, cantidad: number) => {
+    try {
+      if (!formData.fecha_inicio || !formData.fecha_fin) {
+        alert('⚠️ Debes tener fechas de inicio y fin para agregar artículos')
+        return
+      }
+
+      const verificacion = await verificarDisponibilidad({
+        articulo_id: articulo.id,
+        cantidad_solicitada: cantidad,
+        fecha_inicio: formData.fecha_inicio,
+        fecha_fin: formData.fecha_fin,
+        excluir_reserva_id: id,
+      })
+
+      if (!verificacion.hayDisponibilidad) {
+        alert(`❌ ${verificacion.mensaje}`)
+        return
+      }
+
+      const resultado = await agregarItemPedido(id, {
+        articulo_id: articulo.id,
+        articulo_codigo: articulo.codigo || 'N/A',
+        articulo_nombre: articulo.nombre,
+        cantidad,
+        precio_unitario: articulo.precio_por_dia || articulo.precio_dia || 0
+      })
+
+      if (resultado.success) {
+        setMostrarSelectorArticulos(false)
+        await cargarPedido()
+        alert("✅ Artículo agregado correctamente")
+      } else {
+        alert(`❌ Error al agregar: ${resultado.error || 'Error desconocido'}`)
+      }
+    } catch (error) {
+      console.error('Error al agregar artículo:', error)
+      alert(`❌ Error inesperado al agregar artículo`)
+    }
+  }
+
+  const actualizarCantidad = (itemId: string, nuevaCantidad: number) => {
+    if (nuevaCantidad < 1) return
+    setArticulosPedido(articulosPedido.map(item => 
+      item.id === itemId ? { ...item, cantidad: nuevaCantidad } : item
+    ))
+  }
+
+  const eliminarArticulo = (itemId: string) => {
+    if (articulosPedido.length === 1) {
+      alert("⚠️ No puedes eliminar el último artículo. El pedido debe tener al menos un artículo.")
+      return
+    }
+    if (confirm("¿Estás seguro de eliminar este artículo?")) {
+      eliminarItemPedido(itemId, id).then((resultado) => {
+        if (resultado.success) {
+          setArticulosPedido(articulosPedido.filter(item => item.id !== itemId))
+        } else {
+          alert(`❌ Error al eliminar: ${resultado.error}`)
+        }
       })
     }
-    setLoading(false)
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setSaving(true)
 
-    const resultado = await updatePedido(id, formData)
+    // Verificar disponibilidad de stock si se cambiaron las fechas o cantidades
+    if (formData.fecha_inicio && formData.fecha_fin) {
+      for (const item of articulosPedido) {
+        const verificacion = await verificarDisponibilidad({
+          articulo_id: item.articulo_id,
+          cantidad_solicitada: item.cantidad,
+          fecha_inicio: formData.fecha_inicio,
+          fecha_fin: formData.fecha_fin,
+          excluir_reserva_id: id,
+        })
+
+        if (!verificacion.hayDisponibilidad) {
+          alert(`❌ ${verificacion.mensaje}\n\nArtículo: ${item.articulo_nombre || item.nombre}`)
+          setSaving(false)
+          return
+        }
+      }
+    }
+
+    // Preparar items actualizados
+    const itemsActualizados = articulosPedido.map(item => ({
+      id: item.id,
+      cantidad: item.cantidad
+    }))
+
+    const resultado = await updatePedido(id, {
+      ...formData,
+      items: itemsActualizados
+    })
 
     if (resultado.success) {
+      alert("✅ Pedido actualizado correctamente")
       router.push(`/pedidos/${id}`)
-      router.refresh()
     } else {
-      alert("Error al actualizar pedido: " + resultado.error)
+      alert(`❌ Error al actualizar: ${resultado.error}`)
     }
 
     setSaving(false)
@@ -80,43 +221,50 @@ export default function EditarPedidoPage() {
     return (
       <div className="flex min-h-screen bg-background">
         <Sidebar />
-        <div className="flex-1 flex flex-col">
-          <main className="flex-1 p-6">
-            <div className="text-center py-12">
-              <p className="text-muted-foreground">Pedido no encontrado</p>
-              <Link href="/pedidos">
-                <Button variant="outline" className="mt-4">
-                  Volver a pedidos
-                </Button>
-              </Link>
-            </div>
-          </main>
+        <div className="flex-1 flex items-center justify-center">
+          <p>Pedido no encontrado</p>
         </div>
       </div>
     )
   }
 
+  // Verificar si el pedido tiene albaranes
+  const tieneAlbaranes = pedido.tiene_albaranes || (pedido.albaranes && pedido.albaranes.length > 0)
+
   return (
     <div className="flex min-h-screen bg-background">
       <Sidebar />
       <div className="flex-1 flex flex-col">
-        <main className="flex-1 p-6 space-y-6">
-          <div className="flex items-center gap-4">
-            <Link href={`/pedidos/${id}`}>
-              <Button variant="ghost" size="sm">
-                <ArrowLeft className="w-4 h-4 mr-2" />
-                Volver
+        <main className="flex-1 p-6">
+          <div className="max-w-4xl mx-auto space-y-6">
+            <div className="flex items-center gap-4">
+              <Button 
+                variant="ghost" 
+                size="icon"
+                onClick={() => router.push(`/pedidos/${id}`)}
+              >
+                <ArrowLeft className="w-5 h-5" />
               </Button>
-            </Link>
-            <div>
-              <h1 className="text-3xl font-bold">Editar Pedido</h1>
-              <p className="text-muted-foreground">
-                {pedido.numero_pedido || `Pedido ${id.slice(0, 8)}`}
-              </p>
+              <div>
+                <h1 className="text-3xl font-bold">Editar Pedido</h1>
+                <p className="text-muted-foreground">
+                  {pedido.numero_pedido} - {pedido.cliente_nombre}
+                </p>
+              </div>
             </div>
-          </div>
 
-          <form onSubmit={handleSubmit} className="max-w-2xl space-y-6">
+            {tieneAlbaranes && (
+              <Alert variant="destructive">
+                <AlertTriangle className="h-4 w-4" />
+                <AlertTitle>⚠️ Pedido con Albaranes</AlertTitle>
+                <AlertDescription>
+                  Este pedido ya tiene albaranes creados. No se pueden editar artículos ni cantidades.
+                  Solo puedes modificar el estado, fechas y notas.
+                </AlertDescription>
+              </Alert>
+            )}
+
+            <form onSubmit={handleSubmit}>
             <Card>
               <CardHeader>
                 <CardTitle>Información del Pedido</CardTitle>

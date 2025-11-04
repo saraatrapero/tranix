@@ -346,27 +346,74 @@ export async function createPedido(formData: {
   }
 }
 
-export async function updatePedido(id: string, formData: any) {
+export async function updatePedido(id: string, datos: {
+  estado?: string
+  notas?: string
+  fecha_inicio?: string
+  fecha_fin?: string
+  cliente_nombre?: string
+  cliente_email?: string
+  cliente_telefono?: string
+  calle?: string
+  codigo_postal?: string
+  ciudad?: string
+  items?: Array<{
+    id: string
+    cantidad: number
+  }>
+}) {
   if (!shouldUseSupabase()) {
-    const updated = mockStore.updateReserva(id, formData)
+    const updated = mockStore.updateReserva(id, datos)
     revalidatePath("/pedidos")
     return { success: true, data: updated }
   }
 
-  const supabase = createServerClient()
-  if (!supabase) {
-    return { success: false, error: "Supabase no configurado" }
+  const adminClient = createAdminClient()
+  if (!adminClient) {
+    return { success: false, error: "No se pudo crear cliente admin" }
   }
 
   try {
-    const { data, error } = await supabase.from("pedidos").update(formData).eq("id", id).select().single()
+    // Separar items del resto de datos
+    const { items, ...datosPedido } = datos
+
+    // Actualizar datos del pedido
+    const { data, error } = await adminClient
+      .from("pedidos")
+      .update({ ...datosPedido, updated_at: new Date().toISOString() })
+      .eq("id", id)
+      .select()
+      .single()
 
     if (error) throw error
 
+    // Actualizar cantidades de items si se proporcionaron
+    if (items && items.length > 0) {
+      for (const item of items) {
+        // Obtener precio unitario del item
+        const { data: itemData } = await adminClient
+          .from("items_pedido")
+          .select("precio_unitario")
+          .eq("id", item.id)
+          .single()
+
+        const precio_unitario = itemData?.precio_unitario || 0
+
+        await adminClient
+          .from("items_pedido")
+          .update({ 
+            cantidad: item.cantidad,
+            subtotal: item.cantidad * precio_unitario
+          })
+          .eq("id", item.id)
+      }
+    }
+
     revalidatePath("/pedidos")
+    revalidatePath(`/pedidos/${id}`)
     return { success: true, data }
   } catch (error) {
-    console.error("[v0] Error actualizando pedido:", error)
+    console.error("[Pedidos] Error actualizando pedido:", error)
     return { success: false, error: "Error al actualizar pedido" }
   }
 }
@@ -435,7 +482,7 @@ export async function getPedidoById(id: string) {
       return { success: true, data: null }
     }
 
-    console.log("[v0] Pedido encontrado, obteniendo items...")
+    console.log("[v0] Pedido encontrado, obteniendo items y albaranes...")
 
     // Obtener los artículos del pedido desde items_pedido
     const { data: items, error: itemsError } = await supabase
@@ -454,11 +501,21 @@ export async function getPedidoById(id: string) {
       console.error("[v0] Error obteniendo items del pedido:", itemsError)
     }
 
+    // Obtener albaranes del pedido
+    const { data: albaranes, error: albaranesError } = await supabase
+      .from("albaranes")
+      .select("id, numero_albaran, tipo, estado, fecha_emision")
+      .eq("pedido_id", id)
+
+    console.log("[v0] Albaranes obtenidos:", { count: albaranes?.length || 0, error: albaranesError })
+
     // Mapear los items para que coincidan con el formato esperado
     const articulos = (items || []).map((item: any) => ({
       id: item.id,
       articulo_id: item.articulo_id,
-      nombre: item.articulos?.nombre || "Artículo",
+      articulo_codigo: item.articulo_codigo,
+      articulo_nombre: item.articulo_nombre,
+      nombre: item.articulos?.nombre || item.articulo_nombre || "Artículo",
       cantidad: item.cantidad,
       precio_unitario: item.precio_unitario,
       subtotal: item.subtotal,
@@ -466,7 +523,16 @@ export async function getPedidoById(id: string) {
 
     console.log("[v0] Pedido con artículos:", { pedidoId: id, articulosCount: articulos.length })
 
-    return { success: true, data: { ...pedido, articulos } }
+    return { 
+      success: true, 
+      data: { 
+        ...pedido, 
+        articulos,
+        items: articulos, // Alias para compatibilidad
+        albaranes: albaranes || [],
+        tiene_albaranes: (albaranes && albaranes.length > 0) || false
+      } 
+    }
   } catch (error) {
     console.error("[v0] Error obteniendo pedido, buscando en mock:", error)
     const reserva = mockStore.getReservas().find((r) => r.id === id)
@@ -556,5 +622,98 @@ export async function getItemsPedido(pedidoId: string) {
   } catch (error) {
     console.error("[Pedidos] Error obteniendo items:", error)
     return { success: false, error: "Error al obtener items del pedido", data: [] }
+  }
+}
+
+/**
+ * Eliminar un item de un pedido existente
+ */
+export async function eliminarItemPedido(itemId: string, pedidoId: string) {
+  if (!shouldUseSupabase()) {
+    return { success: false, error: "Supabase no configurado" }
+  }
+
+  const adminClient = createAdminClient()
+  if (!adminClient) {
+    return { success: false, error: "No se pudo crear cliente admin" }
+  }
+
+  try {
+    // Verificar que el pedido tenga más de 1 item
+    const { data: items, error: itemsError } = await adminClient
+      .from("items_pedido")
+      .select("id")
+      .eq("pedido_id", pedidoId)
+
+    if (itemsError) throw itemsError
+
+    if (items && items.length <= 1) {
+      return { 
+        success: false, 
+        error: "No se puede eliminar el último artículo del pedido" 
+      }
+    }
+
+    // Eliminar el item
+    const { error } = await adminClient
+      .from("items_pedido")
+      .delete()
+      .eq("id", itemId)
+
+    if (error) throw error
+
+    revalidatePath("/pedidos")
+    revalidatePath(`/pedidos/${pedidoId}`)
+    
+    return { success: true }
+  } catch (error: any) {
+    console.error("[Pedidos] Error eliminando item:", error)
+    return { success: false, error: error.message }
+  }
+}
+
+/**
+ * Agregar un item a un pedido existente
+ */
+export async function agregarItemPedido(pedidoId: string, item: {
+  articulo_id: string
+  articulo_codigo: string
+  articulo_nombre: string
+  cantidad: number
+  precio_unitario: number
+}) {
+  if (!shouldUseSupabase()) {
+    return { success: false, error: "Supabase no configurado" }
+  }
+
+  const adminClient = createAdminClient()
+  if (!adminClient) {
+    return { success: false, error: "No se pudo crear cliente admin" }
+  }
+
+  try {
+    const { data, error } = await adminClient
+      .from("items_pedido")
+      .insert({
+        pedido_id: pedidoId,
+        articulo_id: item.articulo_id,
+        articulo_codigo: item.articulo_codigo,
+        articulo_nombre: item.articulo_nombre,
+        cantidad: item.cantidad,
+        precio_unitario: item.precio_unitario,
+        subtotal: item.cantidad * item.precio_unitario
+      })
+      .select()
+      .single()
+
+    if (error) throw error
+
+    revalidatePath("/pedidos")
+    revalidatePath(`/pedidos/${pedidoId}`)
+    
+    return { success: true, data }
+  } catch (error: any) {
+    console.error("[Pedidos] Error agregando item:", error)
+    return { success: false, error: error.message }
   }
 }
