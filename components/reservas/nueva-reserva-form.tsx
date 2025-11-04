@@ -104,6 +104,41 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
     }
   }
 
+  const confirmarSeleccionEntidades = (entidadesIds: string[]) => {
+    if (!articuloParaSelector) return
+
+    const existe = articulosSeleccionados.find((a) => a.id === articuloParaSelector.id)
+    if (existe) {
+      // Agregar más entidades al artículo existente
+      setArticulosSeleccionados(
+        articulosSeleccionados.map((a) =>
+          a.id === articuloParaSelector.id
+            ? {
+                ...a,
+                cantidad: a.cantidad + entidadesIds.length,
+                entidades_ids: [...(a.entidades_ids || []), ...entidadesIds],
+              }
+            : a
+        )
+      )
+    } else {
+      // Agregar nuevo artículo con entidades seleccionadas
+      setArticulosSeleccionados([
+        ...articulosSeleccionados,
+        {
+          id: articuloParaSelector.id,
+          nombre: articuloParaSelector.nombre,
+          codigo: articuloParaSelector.codigo || "N/A",
+          cantidad: entidadesIds.length,
+          precio_unitario: articuloParaSelector.precio_dia || articuloParaSelector.precio_por_dia || 0,
+          entidades_ids: entidadesIds,
+        },
+      ])
+    }
+
+    setArticuloParaSelector(null)
+  }
+
   const crearReserva = async () => {
     try {
       console.log(`[DEBUG] Iniciando creación de ${tipo}...`)
@@ -365,7 +400,6 @@ function PasoPrincipal({
         if (response.ok) {
           const { data } = await response.json()
           setEntidadesPorArticulo((prev: any) => ({ ...prev, [articulo.id]: data || [] }))
->>>>>>> 2e1a0ec0dc1888f7a9d7646d4c71a91eb3c3dce4
         }
       } catch (error) {
         console.error("Error cargando entidades:", error)
