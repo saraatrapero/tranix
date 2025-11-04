@@ -96,6 +96,55 @@ export async function getReservaById(id: string) {
 }
 
 /**
+ * Actualizar una reserva existente
+ */
+export async function updateReserva(id: string, datos: {
+  estado?: string
+  notas?: string
+  fecha_inicio?: string
+  fecha_fin?: string
+  direccion_entrega?: string
+  cliente_nombre?: string
+  cliente_email?: string
+  cliente_telefono?: string
+}) {
+  if (!shouldUseSupabase()) {
+    return { success: false, error: "Supabase no configurado" }
+  }
+
+  const adminClient = createAdminClient()
+  if (!adminClient) {
+    return { success: false, error: "No se pudo crear cliente admin" }
+  }
+
+  try {
+    const { data, error } = await adminClient
+      .from("reservas")
+      .update({
+        ...datos,
+        updated_at: new Date().toISOString()
+      })
+      .eq("id", id)
+      .select()
+      .single()
+
+    if (error) {
+      console.error("[Reservas] Error actualizando reserva:", error)
+      throw error
+    }
+
+    console.log("[Reservas] Reserva actualizada exitosamente:", id)
+    revalidatePath("/reservas")
+    revalidatePath(`/reservas/${id}`)
+    
+    return { success: true, data }
+  } catch (error: any) {
+    console.error("[Reservas] Error actualizando reserva:", error)
+    return { success: false, error: error.message || "Error al actualizar reserva" }
+  }
+}
+
+/**
  * Crear una nueva reserva
  */
 export async function createReserva(formData: {
