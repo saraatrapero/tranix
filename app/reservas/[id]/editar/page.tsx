@@ -12,7 +12,6 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { ArrowLeft, Loader2, Plus, Minus, Trash2 } from "lucide-react"
-import Link from "next/link"
 import { getReservaById, updateReserva, eliminarItemReserva, agregarItemReserva } from "@/app/actions/reservas-actions"
 import { verificarDisponibilidad } from "@/app/actions/stock-actions"
 import { getArticulos } from "@/app/actions/articulos-actions"
@@ -56,25 +55,34 @@ export default function EditarReservaPage() {
   }, [id])
 
   const cargarReserva = async () => {
-    setLoading(true)
-    const resultado = await getReservaById(id)
-    if (resultado.success && resultado.data) {
-      setReserva(resultado.data)
-      setArticulosReserva(resultado.data.items || [])
-      setFormData({
-        estado: resultado.data.estado || "",
-        notas: resultado.data.notas || "",
-        fecha_inicio: resultado.data.fecha_inicio?.split('T')[0] || "",
-        fecha_fin: resultado.data.fecha_fin?.split('T')[0] || "",
-        calle: resultado.data.calle || "",
-        codigo_postal: resultado.data.codigo_postal || "",
-        ciudad: resultado.data.ciudad || "",
-        cliente_nombre: resultado.data.cliente_nombre || "",
-        cliente_email: resultado.data.cliente_email || "",
-        cliente_telefono: resultado.data.cliente_telefono || "",
-      })
+    try {
+      setLoading(true)
+      const resultado = await getReservaById(id)
+      if (resultado.success && resultado.data) {
+        setReserva(resultado.data)
+        setArticulosReserva(resultado.data.items || [])
+        setFormData({
+          estado: resultado.data.estado || "",
+          notas: resultado.data.notas || "",
+          fecha_inicio: resultado.data.fecha_inicio?.split('T')[0] || "",
+          fecha_fin: resultado.data.fecha_fin?.split('T')[0] || "",
+          calle: resultado.data.calle || "",
+          codigo_postal: resultado.data.codigo_postal || "",
+          ciudad: resultado.data.ciudad || "",
+          cliente_nombre: resultado.data.cliente_nombre || "",
+          cliente_email: resultado.data.cliente_email || "",
+          cliente_telefono: resultado.data.cliente_telefono || "",
+        })
+      } else {
+        console.error('Error al cargar reserva:', resultado.error)
+        alert(`❌ Error al cargar la reserva: ${resultado.error || 'Error desconocido'}`)
+      }
+    } catch (error) {
+      console.error('Error inesperado al cargar reserva:', error)
+      alert('❌ Error inesperado al cargar la reserva')
+    } finally {
+      setLoading(false)
     }
-    setLoading(false)
   }
 
   const cargarArticulosDisponibles = async () => {
@@ -91,42 +99,51 @@ export default function EditarReservaPage() {
   }
 
   const agregarArticuloAReserva = async (articulo: any, cantidad: number) => {
-    // Verificar que tenemos fechas
-    if (!formData.fecha_inicio || !formData.fecha_fin) {
-      alert('⚠️ Debes tener fechas de inicio y fin para agregar artículos')
-      return
-    }
+    try {
+      // Verificar que tenemos fechas
+      if (!formData.fecha_inicio || !formData.fecha_fin) {
+        alert('⚠️ Debes tener fechas de inicio y fin para agregar artículos')
+        return
+      }
 
-    // Verificar disponibilidad
-    const verificacion = await verificarDisponibilidad({
-      articulo_id: articulo.id,
-      cantidad_solicitada: cantidad,
-      fecha_inicio: formData.fecha_inicio,
-      fecha_fin: formData.fecha_fin,
-      excluir_reserva_id: id,
-    })
+      // Verificar disponibilidad
+      const verificacion = await verificarDisponibilidad({
+        articulo_id: articulo.id,
+        cantidad_solicitada: cantidad,
+        fecha_inicio: formData.fecha_inicio,
+        fecha_fin: formData.fecha_fin,
+        excluir_reserva_id: id,
+      })
 
-    if (!verificacion.hayDisponibilidad) {
-      alert(`❌ ${verificacion.mensaje}`)
-      return
-    }
+      if (!verificacion.hayDisponibilidad) {
+        alert(`❌ ${verificacion.mensaje}`)
+        return
+      }
 
-    // Agregar a la base de datos
-    const resultado = await agregarItemReserva(id, {
-      articulo_id: articulo.id,
-      articulo_codigo: articulo.codigo || 'N/A',
-      articulo_nombre: articulo.nombre,
-      cantidad,
-      precio_unitario: articulo.precio_por_dia || articulo.precio_dia || 0
-    })
+      // Agregar a la base de datos
+      const resultado = await agregarItemReserva(id, {
+        articulo_id: articulo.id,
+        articulo_codigo: articulo.codigo || 'N/A',
+        articulo_nombre: articulo.nombre,
+        cantidad,
+        precio_unitario: articulo.precio_por_dia || articulo.precio_dia || 0
+      })
 
-    if (resultado.success) {
-      // Recargar la reserva para obtener los datos actualizados
-      await cargarReserva()
-      setMostrarSelectorArticulos(false)
-      alert("✅ Artículo agregado correctamente")
-    } else {
-      alert(`❌ Error al agregar: ${resultado.error}`)
+      if (resultado.success) {
+        // Cerrar modal primero
+        setMostrarSelectorArticulos(false)
+        
+        // Recargar la reserva para obtener los datos actualizados
+        await cargarReserva()
+        
+        // Mostrar confirmación
+        alert("✅ Artículo agregado correctamente")
+      } else {
+        alert(`❌ Error al agregar: ${resultado.error || 'Error desconocido'}`)
+      }
+    } catch (error) {
+      console.error('Error al agregar artículo:', error)
+      alert(`❌ Error inesperado al agregar artículo`)
     }
   }
 
@@ -227,11 +244,13 @@ export default function EditarReservaPage() {
         <main className="flex-1 p-6">
           <div className="max-w-4xl mx-auto space-y-6">
             <div className="flex items-center gap-4">
-              <Link href={`/reservas/${id}`}>
-                <Button variant="ghost" size="icon">
-                  <ArrowLeft className="w-5 h-5" />
-                </Button>
-              </Link>
+              <Button 
+                variant="ghost" 
+                size="icon"
+                onClick={() => router.push(`/reservas/${id}`)}
+              >
+                <ArrowLeft className="w-5 h-5" />
+              </Button>
               <div>
                 <h1 className="text-3xl font-bold">Editar Reserva</h1>
                 <p className="text-muted-foreground">
@@ -465,11 +484,14 @@ export default function EditarReservaPage() {
                   </div>
 
                   <div className="flex justify-end gap-2 pt-4">
-                    <Link href={`/reservas/${id}`}>
-                      <Button type="button" variant="outline">
-                        Cancelar
-                      </Button>
-                    </Link>
+                    <Button 
+                      type="button" 
+                      variant="outline"
+                      onClick={() => router.push(`/reservas/${id}`)}
+                      disabled={saving}
+                    >
+                      Cancelar
+                    </Button>
                     <Button type="submit" disabled={saving}>
                       {saving ? (
                         <>
