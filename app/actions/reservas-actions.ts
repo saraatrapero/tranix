@@ -107,6 +107,10 @@ export async function updateReserva(id: string, datos: {
   cliente_nombre?: string
   cliente_email?: string
   cliente_telefono?: string
+  items?: Array<{
+    id: string
+    cantidad: number
+  }>
 }) {
   if (!shouldUseSupabase()) {
     return { success: false, error: "Supabase no configurado" }
@@ -118,10 +122,13 @@ export async function updateReserva(id: string, datos: {
   }
 
   try {
+    // 1. Actualizar datos de la reserva
+    const { items, ...datosReserva } = datos
+    
     const { data, error } = await adminClient
       .from("reservas")
       .update({
-        ...datos,
+        ...datosReserva,
         updated_at: new Date().toISOString()
       })
       .eq("id", id)
@@ -133,6 +140,24 @@ export async function updateReserva(id: string, datos: {
       throw error
     }
 
+    // 2. Si se proporcionaron items, actualizar sus cantidades
+    if (items && items.length > 0) {
+      for (const item of items) {
+        const { error: itemError } = await adminClient
+          .from("items_reserva")
+          .update({ 
+            cantidad: item.cantidad,
+            subtotal: item.cantidad * (await getItemPrecio(item.id, adminClient))
+          })
+          .eq("id", item.id)
+
+        if (itemError) {
+          console.error("[Reservas] Error actualizando item:", itemError)
+          throw itemError
+        }
+      }
+    }
+
     console.log("[Reservas] Reserva actualizada exitosamente:", id)
     revalidatePath("/reservas")
     revalidatePath(`/reservas/${id}`)
@@ -141,6 +166,63 @@ export async function updateReserva(id: string, datos: {
   } catch (error: any) {
     console.error("[Reservas] Error actualizando reserva:", error)
     return { success: false, error: error.message || "Error al actualizar reserva" }
+  }
+}
+
+/**
+ * Helper para obtener el precio de un item
+ */
+async function getItemPrecio(itemId: string, supabase: any): Promise<number> {
+  const { data } = await supabase
+    .from("items_reserva")
+    .select("precio_unitario")
+    .eq("id", itemId)
+    .single()
+  
+  return data?.precio_unitario || 0
+}
+
+/**
+ * Eliminar un item de una reserva
+ */
+export async function eliminarItemReserva(itemId: string, reservaId: string) {
+  if (!shouldUseSupabase()) {
+    return { success: false, error: "Supabase no configurado" }
+  }
+
+  const adminClient = createAdminClient()
+  if (!adminClient) {
+    return { success: false, error: "No se pudo crear cliente admin" }
+  }
+
+  try {
+    // Verificar que la reserva tenga más de un item
+    const { data: items } = await adminClient
+      .from("items_reserva")
+      .select("id")
+      .eq("reserva_id", reservaId)
+
+    if (items && items.length <= 1) {
+      return { 
+        success: false, 
+        error: "No se puede eliminar el último artículo de la reserva" 
+      }
+    }
+
+    const { error } = await adminClient
+      .from("items_reserva")
+      .delete()
+      .eq("id", itemId)
+
+    if (error) throw error
+
+    revalidatePath("/reservas")
+    revalidatePath(`/reservas/${reservaId}`)
+    
+    return { success: true }
+  } catch (error: any) {
+    console.error("[Reservas] Error eliminando item:", error)
+    return { success: false, error: error.message }
   }
 }
 
