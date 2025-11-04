@@ -168,7 +168,16 @@ export function ReservaDetalles({ reservaId }: ReservaDetallesProps) {
             </p>
           </div>
         </div>
-        {getEstadoBadge(reserva.estado)}
+        <div className="flex items-center gap-2">
+          {getEstadoBadge(reserva.estado)}
+          <Button 
+            variant="default"
+            onClick={() => router.push(`/reservas/${reservaId}/editar`)}
+          >
+            <FileText className="h-4 w-4 mr-2" />
+            Editar
+          </Button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
