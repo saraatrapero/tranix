@@ -36,5 +36,5 @@ export async function loginAction(username: string, password: string) {
  */
 export async function logoutAction() {
   cerrarSesion()
-  redirect("/login")
+  return { success: true }
 }

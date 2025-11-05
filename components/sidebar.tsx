@@ -95,7 +95,14 @@ export function Sidebar() {
 
   const handleSignOut = async () => {
     setIsLoggingOut(true)
-    await logoutAction()
+    try {
+      await logoutAction()
+      // Redirigir al login simple desde el cliente
+      router.push('/login-simple')
+    } catch (error) {
+      console.error('[Sidebar] Error al cerrar sesión:', error)
+      setIsLoggingOut(false)
+    }
   }
 
   // Filtrar navegación según permisos
