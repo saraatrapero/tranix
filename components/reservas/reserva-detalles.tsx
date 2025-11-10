@@ -22,6 +22,7 @@ import {
 } from "lucide-react"
 import { getReservaById } from "@/app/actions/reservas-actions"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { ExtrasReservaManager } from "@/components/reservas/extras-reserva-manager"
 
 interface ReservaDetallesProps {
   reservaId: string
@@ -360,6 +361,14 @@ export function ReservaDetalles({ reservaId }: ReservaDetallesProps) {
           )}
         </CardContent>
       </Card>
+
+      {/* Extras y servicios adicionales */}
+      <ExtrasReservaManager
+        reservaId={reservaId}
+        fechaInicio={reserva.fecha_inicio}
+        fechaFin={reserva.fecha_fin}
+        onUpdate={cargarReserva}
+      />
     </div>
   )
 }
