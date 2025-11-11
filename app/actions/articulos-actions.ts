@@ -266,6 +266,7 @@ export async function updateArticulo(
     }
 
     revalidatePath("/articulos")
+    revalidatePath(`/articulos/${id}`)
     return { success: true, data }
   } catch (error: any) {
     console.error("[v0] Error actualizando artículo:", error)
@@ -291,6 +292,7 @@ export async function deleteArticulo(id: string) {
     if (error) throw error
 
     revalidatePath("/articulos")
+    revalidatePath(`/articulos/${id}`)
     return { success: true }
   } catch (error) {
     console.error("[v0] Error eliminando artículo:", error)

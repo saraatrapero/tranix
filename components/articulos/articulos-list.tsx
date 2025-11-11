@@ -78,26 +78,42 @@ export function ArticulosList({ searchQuery = "" }: ArticulosListProps) {
   const [articulos, setArticulos] = useState<Articulo[]>([])
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
-    const cargarArticulos = async () => {
-      setLoading(true)
-      const result = await getArticulos()
-      if (result.success) {
-        setArticulos(result.data)
-      }
-      setLoading(false)
+  const cargarArticulos = useCallback(async () => {
+    setLoading(true)
+    const result = await getArticulos()
+    if (result.success) {
+      setArticulos(result.data)
     }
-    cargarArticulos()
+    setLoading(false)
   }, [])
+
+  useEffect(() => {
+    cargarArticulos()
+  }, [cargarArticulos])
+
+  // Recargar cuando la página vuelve a estar visible (después de editar en otra pestaña o volver de editar)
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        cargarArticulos()
+      }
+    }
+    
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange)
+  }, [cargarArticulos])
 
   const handleEliminar = useCallback(async (id: string) => {
     if (confirm("¿Está seguro de eliminar este artículo?")) {
       const result = await deleteArticulo(id)
       if (result.success) {
-        setArticulos((prev) => prev.filter((a) => a.id !== id))
+        // Recargar toda la lista después de eliminar
+        cargarArticulos()
+      } else {
+        alert("Error al eliminar el artículo")
       }
     }
-  }, [])
+  }, [cargarArticulos])
 
   const handleDuplicar = useCallback((articulo: Articulo) => {
     const params = new URLSearchParams({
