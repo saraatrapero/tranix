@@ -91,6 +91,13 @@ export function ExtrasPedidoManager({
 
   const handleSeleccionTipo = (tipoId: string) => {
     setTipoSeleccionado(tipoId)
+    
+    // Si es personalizado, no prellenar campos
+    if (tipoId === "__personalizado__") {
+      setTipoSeleccionado("")
+      return
+    }
+    
     const tipo = tiposExtras.find((t) => t.id === tipoId)
     if (tipo) {
       setNombre(tipo.nombre)
@@ -253,7 +260,7 @@ export function ExtrasPedidoManager({
                       <SelectValue placeholder="Selecciona un tipo predefinido" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="">Personalizado</SelectItem>
+                      <SelectItem value="__personalizado__">Personalizado</SelectItem>
                       {tiposExtras.map((tipo) => (
                         <SelectItem key={tipo.id} value={tipo.id}>
                           {tipo.nombre} - {formatearMoneda(tipo.precio_base)}
