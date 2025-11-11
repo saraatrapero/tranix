@@ -105,12 +105,16 @@ export function ArticulosList({ searchQuery = "" }: ArticulosListProps) {
 
   const handleEliminar = useCallback(async (id: string) => {
     if (confirm("¿Está seguro de eliminar este artículo?")) {
+      console.log("[ArticulosList] Intentando eliminar artículo:", id)
       const result = await deleteArticulo(id)
+      console.log("[ArticulosList] Resultado de eliminación:", result)
+      
       if (result.success) {
+        alert("✅ Artículo eliminado correctamente")
         // Recargar toda la lista después de eliminar
         cargarArticulos()
       } else {
-        alert("Error al eliminar el artículo")
+        alert(`❌ Error al eliminar el artículo: ${result.error || 'Error desconocido'}`)
       }
     }
   }, [cargarArticulos])

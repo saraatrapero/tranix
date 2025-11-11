@@ -281,22 +281,28 @@ export async function deleteArticulo(id: string) {
     return { success: true }
   }
 
-  const supabase = createServerClient()
-  if (!supabase) {
+  const adminClient = createAdminClient()
+  if (!adminClient) {
     return { success: false, error: "Supabase no configurado" }
   }
 
   try {
-    const { error } = await supabase.from("articulos").delete().eq("id", id)
+    console.log("[deleteArticulo] Intentando eliminar artículo:", id)
+    
+    const { error } = await adminClient.from("articulos").delete().eq("id", id)
 
-    if (error) throw error
+    if (error) {
+      console.error("[deleteArticulo] Error de Supabase:", error)
+      throw error
+    }
 
+    console.log("[deleteArticulo] Artículo eliminado exitosamente:", id)
     revalidatePath("/articulos")
     revalidatePath(`/articulos/${id}`)
     return { success: true }
-  } catch (error) {
-    console.error("[v0] Error eliminando artículo:", error)
-    return { success: false, error: "Error al eliminar artículo" }
+  } catch (error: any) {
+    console.error("[deleteArticulo] Error eliminando artículo:", error)
+    return { success: false, error: error.message || "Error al eliminar artículo" }
   }
 }
 
