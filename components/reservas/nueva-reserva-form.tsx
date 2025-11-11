@@ -15,6 +15,7 @@ import { getClientes, createCliente } from "@/app/actions/clientes-actions"
 import { createReserva } from "@/app/actions/reservas-actions"
 import { createPedido } from "@/app/actions/pedidos-actions"
 import { getAdminUsuarios } from "@/app/actions/admin-usuarios-actions"
+import { agregarExtraReserva, agregarExtraPedido } from "@/app/actions/extras-actions"
 import { useRouter } from "next/navigation"
 import { DireccionSearch } from "@/components/ui/direccion-search"
 import { SelectorEntidadesModal } from "@/components/reservas/selector-entidades-modal"
@@ -93,6 +94,13 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
   const [articuloParaSelector, setArticuloParaSelector] = useState<any>(null)
   const [entidadesPorArticulo, setEntidadesPorArticulo] = useState<{ [key: string]: any[] }>({})
   const [todosDisponibles, setTodosDisponibles] = useState(false) // Empieza en false hasta verificar
+  
+  // Estado para los extras
+  const [extras, setExtras] = useState({
+    limpieza: { activo: false, cantidad: 1, precio: 0 },
+    transporteIda: { activo: false, precio: 0 },
+    transporteVuelta: { activo: false, precio: 0 },
+  })
 
   const siguientePaso = () => {
     console.log("[NuevaReservaForm] Intentando siguiente paso. todosDisponibles:", todosDisponibles, "artículos:", articulosSeleccionados.length)
@@ -212,6 +220,70 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
 
       if (resultado.success) {
         console.log(`[v0] ${tipo} creado exitosamente:`, resultado.data)
+        
+        // Agregar extras si están activos
+        const idCreado = resultado.data.id
+        const extrasPromesas = []
+        
+        // IDs fijos de los tipos de extras (del script SQL 24-simplificar-extras.sql)
+        const TIPO_LIMPIEZA_ID = '11111111-1111-1111-1111-111111111111'
+        const TIPO_TRANSPORTE_IDA_ID = '22222222-2222-2222-2222-222222222222'
+        const TIPO_TRANSPORTE_VUELTA_ID = '33333333-3333-3333-3333-333333333333'
+        
+        if (extras.limpieza.activo && extras.limpieza.precio > 0) {
+          const funcionAgregar = tipo === 'reserva' ? agregarExtraReserva : agregarExtraPedido
+          extrasPromesas.push(
+            funcionAgregar({
+              [`${tipo}_id`]: idCreado,
+              tipo_extra_id: TIPO_LIMPIEZA_ID,
+              nombre: 'Limpieza',
+              descripcion: 'Servicio de limpieza',
+              tipo_calculo: 'fijo',
+              precio_unitario: extras.limpieza.precio,
+              cantidad: extras.limpieza.cantidad,
+            })
+          )
+        }
+        
+        if (extras.transporteIda.activo && extras.transporteIda.precio > 0) {
+          const funcionAgregar = tipo === 'reserva' ? agregarExtraReserva : agregarExtraPedido
+          extrasPromesas.push(
+            funcionAgregar({
+              [`${tipo}_id`]: idCreado,
+              tipo_extra_id: TIPO_TRANSPORTE_IDA_ID,
+              nombre: 'Transporte de ida',
+              descripcion: 'Servicio de transporte al lugar del evento',
+              tipo_calculo: 'fijo',
+              precio_unitario: extras.transporteIda.precio,
+              cantidad: 1,
+            })
+          )
+        }
+        
+        if (extras.transporteVuelta.activo && extras.transporteVuelta.precio > 0) {
+          const funcionAgregar = tipo === 'reserva' ? agregarExtraReserva : agregarExtraPedido
+          extrasPromesas.push(
+            funcionAgregar({
+              [`${tipo}_id`]: idCreado,
+              tipo_extra_id: TIPO_TRANSPORTE_VUELTA_ID,
+              nombre: 'Transporte de vuelta',
+              descripcion: 'Servicio de recogida después del evento',
+              tipo_calculo: 'fijo',
+              precio_unitario: extras.transporteVuelta.precio,
+              cantidad: 1,
+            })
+          )
+        }
+        
+        // Esperar a que se agreguen todos los extras
+        if (extrasPromesas.length > 0) {
+          const resultadosExtras = await Promise.all(extrasPromesas)
+          const erroresExtras = resultadosExtras.filter(r => !r.success)
+          if (erroresExtras.length > 0) {
+            console.error('Errores al agregar extras:', erroresExtras)
+          }
+        }
+        
         if (tipo === 'reserva') {
           alert("✅ Reserva creada exitosamente. El cliente tiene 7 días para confirmarla.")
           router.push("/reservas")
@@ -285,7 +357,7 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
           setTodosDisponibles={setTodosDisponibles}
         />
       )}
-      {pasoActual === 2 && <PasoExtras />}
+      {pasoActual === 2 && <PasoExtras extras={extras} setExtras={setExtras} />}
       {pasoActual === 3 && <PasoEnvioEntrega formData={formData} setFormData={setFormData} direccionEvento={direccionEvento} setDireccionEvento={setDireccionEvento} />}
       {pasoActual === 4 && <PasoDatosContacto formData={formData} setFormData={setFormData} />}
       {pasoActual === 5 && (
@@ -678,29 +750,206 @@ function PasoPrincipal({
   )
 }
 
-function PasoExtras() {
+function PasoExtras({ extras, setExtras }: { extras: any; setExtras: any }) {
   return (
     <Card>
       <CardHeader>
         <CardTitle>Servicios Adicionales</CardTitle>
       </CardHeader>
-      <CardContent>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {[
-            { nombre: "Montaje y Desmontaje", precio: 150, descripcion: "Servicio completo de instalación" },
-            { nombre: "Limpieza Post-Evento", precio: 80, descripcion: "Limpieza después del evento" },
-            { nombre: "Coordinador de Evento", precio: 200, descripcion: "Coordinador profesional durante el evento" },
-            { nombre: "Seguro Premium", precio: 50, descripcion: "Cobertura adicional para el evento" },
-          ].map((extra, index) => (
-            <div key={index} className="flex items-center justify-between p-4 border rounded-lg">
-              <div>
-                <p className="font-medium">{extra.nombre}</p>
-                <p className="text-sm text-muted-foreground">{extra.descripcion}</p>
-                <p className="text-sm font-medium text-primary">€{extra.precio}</p>
+      <CardContent className="space-y-6">
+        {/* 1. Limpieza */}
+        <div className="p-4 border rounded-lg space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex-1">
+              <div className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  className="w-5 h-5"
+                  checked={extras.limpieza.activo}
+                  onChange={(e) =>
+                    setExtras({
+                      ...extras,
+                      limpieza: { ...extras.limpieza, activo: e.target.checked },
+                    })
+                  }
+                />
+                <div>
+                  <p className="font-medium">Limpieza</p>
+                  <p className="text-sm text-muted-foreground">
+                    Servicio de limpieza (precio y cantidad manual)
+                  </p>
+                </div>
               </div>
-              <input type="checkbox" className="w-5 h-5" />
             </div>
-          ))}
+          </div>
+
+          {extras.limpieza.activo && (
+            <div className="grid grid-cols-2 gap-4 pl-8">
+              <div className="space-y-2">
+                <Label>Número de limpiezas</Label>
+                <Input
+                  type="number"
+                  min="1"
+                  value={extras.limpieza.cantidad}
+                  onChange={(e) =>
+                    setExtras({
+                      ...extras,
+                      limpieza: {
+                        ...extras.limpieza,
+                        cantidad: parseInt(e.target.value) || 1,
+                      },
+                    })
+                  }
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Precio por limpieza (€)</Label>
+                <Input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="0.00"
+                  value={extras.limpieza.precio || ""}
+                  onChange={(e) =>
+                    setExtras({
+                      ...extras,
+                      limpieza: {
+                        ...extras.limpieza,
+                        precio: parseFloat(e.target.value) || 0,
+                      },
+                    })
+                  }
+                />
+              </div>
+              <div className="col-span-2 text-right">
+                <p className="text-sm text-muted-foreground">
+                  Subtotal:{" "}
+                  <span className="font-medium text-primary">
+                    €{((extras.limpieza.cantidad || 0) * (extras.limpieza.precio || 0)).toFixed(2)}
+                  </span>
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* 2. Transporte de ida */}
+        <div className="p-4 border rounded-lg space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex-1">
+              <div className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  className="w-5 h-5"
+                  checked={extras.transporteIda.activo}
+                  onChange={(e) =>
+                    setExtras({
+                      ...extras,
+                      transporteIda: { ...extras.transporteIda, activo: e.target.checked },
+                    })
+                  }
+                />
+                <div>
+                  <p className="font-medium">Transporte de ida</p>
+                  <p className="text-sm text-muted-foreground">
+                    Servicio de transporte al lugar del evento
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {extras.transporteIda.activo && (
+            <div className="pl-8">
+              <div className="space-y-2 max-w-xs">
+                <Label>Precio del transporte (€)</Label>
+                <Input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="0.00"
+                  value={extras.transporteIda.precio || ""}
+                  onChange={(e) =>
+                    setExtras({
+                      ...extras,
+                      transporteIda: {
+                        ...extras.transporteIda,
+                        precio: parseFloat(e.target.value) || 0,
+                      },
+                    })
+                  }
+                />
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* 3. Transporte de vuelta */}
+        <div className="p-4 border rounded-lg space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex-1">
+              <div className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  className="w-5 h-5"
+                  checked={extras.transporteVuelta.activo}
+                  onChange={(e) =>
+                    setExtras({
+                      ...extras,
+                      transporteVuelta: { ...extras.transporteVuelta, activo: e.target.checked },
+                    })
+                  }
+                />
+                <div>
+                  <p className="font-medium">Transporte de vuelta</p>
+                  <p className="text-sm text-muted-foreground">
+                    Servicio de recogida después del evento
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {extras.transporteVuelta.activo && (
+            <div className="pl-8">
+              <div className="space-y-2 max-w-xs">
+                <Label>Precio del transporte (€)</Label>
+                <Input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="0.00"
+                  value={extras.transporteVuelta.precio || ""}
+                  onChange={(e) =>
+                    setExtras({
+                      ...extras,
+                      transporteVuelta: {
+                        ...extras.transporteVuelta,
+                        precio: parseFloat(e.target.value) || 0,
+                      },
+                    })
+                  }
+                />
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Resumen total de extras */}
+        <div className="p-4 bg-muted rounded-lg">
+          <div className="flex justify-between items-center">
+            <p className="font-medium">Total extras:</p>
+            <p className="text-lg font-bold text-primary">
+              €
+              {(
+                (extras.limpieza.activo
+                  ? extras.limpieza.cantidad * extras.limpieza.precio
+                  : 0) +
+                (extras.transporteIda.activo ? extras.transporteIda.precio : 0) +
+                (extras.transporteVuelta.activo ? extras.transporteVuelta.precio : 0)
+              ).toFixed(2)}
+            </p>
+          </div>
         </div>
       </CardContent>
     </Card>
