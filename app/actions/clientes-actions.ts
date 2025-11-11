@@ -182,15 +182,31 @@ export async function deleteCliente(id: string) {
   }
 
   try {
+    console.log("[deleteCliente] Intentando eliminar cliente:", id)
+    
     const { error } = await supabase.from("clientes").delete().eq("id", id)
 
-    if (error) throw error
+    if (error) {
+      console.error("[deleteCliente] Error de Supabase:", error)
+      
+      // Detectar si es un error de foreign key
+      if (error.code === '23503') {
+        return { 
+          success: false, 
+          error: "No se puede eliminar el cliente porque tiene pedidos, reservas o facturas asociadas. Primero ejecuta el script SQL 26-fix-clientes-delete-cascade.sql en Supabase." 
+        }
+      }
+      
+      throw error
+    }
 
+    console.log("[deleteCliente] Cliente eliminado exitosamente:", id)
     revalidatePath("/clientes")
+    revalidatePath(`/clientes/${id}`)
     return { success: true }
-  } catch (error) {
-    console.error("[v0] Error eliminando cliente:", error)
-    return { success: false, error: "Error al eliminar cliente" }
+  } catch (error: any) {
+    console.error("[deleteCliente] Error eliminando cliente:", error)
+    return { success: false, error: error.message || "Error al eliminar cliente" }
   }
 }
 
