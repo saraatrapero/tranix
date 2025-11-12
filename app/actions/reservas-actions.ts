@@ -88,7 +88,23 @@ export async function getReservaById(id: string) {
       throw error
     }
 
-    return { success: true, data }
+    // Obtener extras de la reserva
+    const { data: extras, error: extrasError } = await supabase
+      .from("extras_reserva")
+      .select("*")
+      .eq("reserva_id", id)
+
+    if (extrasError) {
+      console.error("[Reservas] Error obteniendo extras:", extrasError)
+    }
+
+    return { 
+      success: true, 
+      data: {
+        ...data,
+        extras: extras || []
+      }
+    }
   } catch (error: any) {
     console.error("[Reservas] Error obteniendo reserva por ID:", error)
     return { success: false, error: error.message || "Error al obtener reserva" }

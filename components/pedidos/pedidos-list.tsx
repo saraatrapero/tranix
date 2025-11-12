@@ -7,9 +7,10 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { MoreHorizontal, Edit, Trash2, Eye, Calendar, MapPin, User, Euro, Phone, Search, Filter, X } from "lucide-react"
+import { MoreHorizontal, Edit, Trash2, Eye, Calendar, MapPin, User, Euro, Phone, Search, Filter, X, FileText } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { getPedidos } from "@/app/actions/pedidos-actions"
+import { formatCurrency } from "@/lib/utils"
 
 const statusColors = {
   pendiente: "bg-yellow-100 text-yellow-800",
@@ -263,9 +264,9 @@ export function PedidosList() {
         </p>
         <div className="flex items-center gap-2">
           <span className="text-sm text-muted-foreground">Total pagado:</span>
-          <span className="font-medium text-green-600">€{totalPagado.toFixed(2)}</span>
+          <span className="font-medium text-green-600">{formatCurrency(totalPagado)}</span>
           <span className="text-sm text-muted-foreground ml-4">Total pendiente:</span>
-          <span className="font-medium text-red-600">€{totalPendiente.toFixed(2)}</span>
+          <span className="font-medium text-red-600">{formatCurrency(totalPendiente)}</span>
         </div>
       </div>
 
@@ -336,6 +337,10 @@ export function PedidosList() {
                           <Edit className="mr-2 h-4 w-4" />
                           Editar
                         </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => window.open(`/api/pedidos/${pedido.id}/presupuesto`, '_blank')}>
+                          <FileText className="mr-2 h-4 w-4" />
+                          PDF Presupuesto
+                        </DropdownMenuItem>
                         {telefono && (
                           <DropdownMenuItem onClick={() => handleContactar(telefono, nombreCliente)}>
                             <Phone className="mr-2 h-4 w-4" />
@@ -394,7 +399,7 @@ export function PedidosList() {
                       <Euro className="w-4 h-4 text-muted-foreground" />
                       <span className="font-medium">Total:</span>
                     </div>
-                    <p className="text-lg font-bold text-primary ml-6">€{Number(total).toFixed(2)}</p>
+                    <p className="text-lg font-bold text-primary ml-6">{formatCurrency(total)}</p>
                   </div>
                 </div>
 
@@ -402,8 +407,8 @@ export function PedidosList() {
                   <div className="flex items-center gap-4 text-sm">
                     {telefono && <span className="text-muted-foreground">Contacto: {telefono}</span>}
                     <div className="flex items-center gap-2">
-                      <span className="text-green-600">Pagado: €{Number(pagado).toFixed(2)}</span>
-                      <span className="text-red-600">Pendiente: €{Number(pendiente).toFixed(2)}</span>
+                      <span className="text-green-600">Pagado: {formatCurrency(pagado)}</span>
+                      <span className="text-red-600">Pendiente: {formatCurrency(pendiente)}</span>
                     </div>
                   </div>
                   <div className="flex gap-2">

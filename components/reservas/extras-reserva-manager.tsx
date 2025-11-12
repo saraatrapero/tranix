@@ -22,6 +22,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { Plus, Trash2, Edit, DollarSign } from "lucide-react"
+import { formatCurrency } from "@/lib/utils"
 import {
   getExtrasReserva,
   agregarExtraReserva,
@@ -214,13 +215,6 @@ export function ExtrasReservaManager({
     return extras.reduce((sum, extra) => sum + extra.subtotal, 0)
   }
 
-  const formatearMoneda = (valor: number) => {
-    return new Intl.NumberFormat("es-ES", {
-      style: "currency",
-      currency: "EUR",
-    }).format(valor)
-  }
-
   if (loading) {
     return <div>Cargando extras...</div>
   }
@@ -266,7 +260,7 @@ export function ExtrasReservaManager({
                       <SelectItem value="__personalizado__">Personalizado</SelectItem>
                       {tiposExtras.map((tipo) => (
                         <SelectItem key={tipo.id} value={tipo.id}>
-                          {tipo.nombre} - {formatearMoneda(tipo.precio_base)}
+                          {tipo.nombre} - {formatCurrency(tipo.precio_base)}
                           {tipo.tipo_calculo === "por_dia" && " /día"}
                         </SelectItem>
                       ))}
@@ -324,7 +318,7 @@ export function ExtrasReservaManager({
               {precioUnitario && cantidad && (
                 <div className="p-3 bg-muted rounded-md">
                   <p className="text-sm font-medium">
-                    Subtotal: {formatearMoneda(parseFloat(precioUnitario) * parseInt(cantidad))}
+                    Subtotal: {formatCurrency(parseFloat(precioUnitario) * parseInt(cantidad))}
                   </p>
                 </div>
               )}
@@ -369,7 +363,7 @@ export function ExtrasReservaManager({
                     </p>
                   )}
                   <p className="text-sm mt-1">
-                    {formatearMoneda(extra.precio_unitario)} x {extra.cantidad}
+                    {formatCurrency(extra.precio_unitario)} x {extra.cantidad}
                     {extra.tipo_calculo === "por_dia" && " días"}
                     {extra.tipo_calculo === "por_articulo" && " artículos"}
                   </p>
@@ -377,7 +371,7 @@ export function ExtrasReservaManager({
 
                 <div className="flex items-center gap-3">
                   <p className="font-bold text-lg">
-                    {formatearMoneda(extra.subtotal)}
+                    {formatCurrency(extra.subtotal)}
                   </p>
                   <div className="flex gap-1">
                     <Button
@@ -402,7 +396,7 @@ export function ExtrasReservaManager({
             <div className="pt-3 border-t">
               <div className="flex justify-between items-center font-bold text-lg">
                 <span>Total Extras:</span>
-                <span className="text-primary">{formatearMoneda(calcularTotal())}</span>
+                <span className="text-primary">{formatCurrency(calcularTotal())}</span>
               </div>
             </div>
           </div>

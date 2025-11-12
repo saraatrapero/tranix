@@ -23,6 +23,7 @@ import {
 import { getReservaById } from "@/app/actions/reservas-actions"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { ExtrasReservaManager } from "@/components/reservas/extras-reserva-manager"
+import { formatCurrency } from "@/lib/utils"
 
 interface ReservaDetallesProps {
   reservaId: string
@@ -310,7 +311,7 @@ export function ReservaDetalles({ reservaId }: ReservaDetallesProps) {
             
             <div>
               <div className="text-sm text-muted-foreground">Total</div>
-              <div className="text-2xl font-bold">€{calcularTotal().toFixed(2)}</div>
+              <div className="text-2xl font-bold">{formatCurrency(calcularTotal())}</div>
             </div>
           </CardContent>
         </Card>
@@ -344,10 +345,10 @@ export function ReservaDetalles({ reservaId }: ReservaDetallesProps) {
                     </div>
                     <div className="text-right">
                       <div className="font-medium">
-                        {item.cantidad} x €{item.precio_unitario.toFixed(2)}/día x {dias} {dias === 1 ? 'día' : 'días'}
-                      </div>
-                      <div className="text-sm text-muted-foreground">
-                        Subtotal: €{subtotalItem.toFixed(2)}
+                        {item.cantidad} x {formatCurrency(item.precio_unitario)}/día x {dias} {dias === 1 ? 'día' : 'días'}
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        Subtotal: {formatCurrency(subtotalItem)}
                       </div>
                     </div>
                   </div>

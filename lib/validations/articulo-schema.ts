@@ -31,6 +31,14 @@ export const articuloSchema = z.object({
         activo: z.boolean(),
         valor: z.number().min(0, "El precio no puede ser negativo"),
       }),
+      evento: z.object({
+        activo: z.boolean(),
+        valor: z.number().min(0, "El precio no puede ser negativo"),
+      }),
+      mes: z.object({
+        activo: z.boolean(),
+        valor: z.number().min(0, "El precio no puede ser negativo"),
+      }),
     })
     .refine(
       (precios) => {

@@ -9,6 +9,7 @@ import { MoreHorizontal, Edit, Trash2, Copy, Eye } from "lucide-react"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { getArticulos, deleteArticulo } from "@/app/actions/articulos-actions"
+import { formatCurrency } from "@/lib/utils"
 
 interface ArticulosListProps {
   searchQuery?: string
@@ -205,7 +206,7 @@ function ArticuloGridItem({ articulo, onEliminar, onDuplicar }: { articulo: Arti
           </div>
           <p className="text-xs text-muted-foreground line-clamp-2">{articulo.descripcion}</p>
           <div className="flex items-center justify-between text-sm">
-            <span className="font-medium">€{articulo.precio_dia}/día</span>
+            <span className="font-medium">{formatCurrency(articulo.precio_dia)}/día</span>
             <span className="text-muted-foreground">
               {articulo.stock_disponible}/{articulo.stock_total} disponibles
             </span>
@@ -247,7 +248,7 @@ function ArticuloListItem({ articulo, onEliminar, onDuplicar }: { articulo: Arti
             </div>
             <div className="flex items-center gap-4 mt-2">
               <Badge variant="secondary">{articulo.categoria}</Badge>
-              <span className="text-sm font-medium">€{articulo.precio_dia}/día</span>
+              <span className="text-sm font-medium">{formatCurrency(articulo.precio_dia)}/día</span>
               <span className="text-sm text-muted-foreground">
                 {articulo.stock_disponible}/{articulo.stock_total} disponibles
               </span>

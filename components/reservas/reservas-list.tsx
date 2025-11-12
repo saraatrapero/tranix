@@ -5,9 +5,10 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { MoreHorizontal, Edit, Trash2, Eye, Calendar, MapPin, User, CheckCircle } from "lucide-react"
+import { MoreHorizontal, Edit, Trash2, Eye, Calendar, MapPin, User, CheckCircle, FileText } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { getReservas, convertirReservaAPedido, cancelarReserva } from "@/app/actions/reservas-actions"
+import { formatCurrency } from "@/lib/utils"
 
 const statusColors = {
   provisional: "bg-yellow-100 text-yellow-800",
@@ -162,6 +163,10 @@ export function ReservasList() {
                             <Edit className="mr-2 h-4 w-4" />
                             Editar
                           </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => window.open(`/api/reservas/${reserva.id}/presupuesto`, '_blank')}>
+                            <FileText className="mr-2 h-4 w-4" />
+                            PDF Presupuesto
+                          </DropdownMenuItem>
                           {reserva.estado === "provisional" && (
                             <>
                               <DropdownMenuItem 
@@ -211,7 +216,7 @@ export function ReservasList() {
                       <div className="flex items-center gap-2 text-sm">
                         <span className="font-medium">Total:</span>
                       </div>
-                      <p className="text-lg font-bold text-primary ml-6">€{calcularTotalReserva(reserva).toFixed(2)}</p>
+                      <p className="text-lg font-bold text-primary ml-6">{formatCurrency(calcularTotalReserva(reserva))}</p>
                       <p className="text-xs text-muted-foreground ml-6">{itemsCount} artículos</p>
                     </div>
                   </div>

@@ -517,6 +517,21 @@ export async function getPedidoById(id: string) {
       console.error("[v0] Error obteniendo albaranes:", albaranesError)
     }
 
+    // Obtener extras del pedido
+    const { data: extras, error: extrasError } = await supabase
+      .from("extras_pedido")
+      .select("*")
+      .eq("pedido_id", id)
+
+    console.log("[v0] Extras obtenidos:", { 
+      count: extras?.length || 0, 
+      error: extrasError 
+    })
+
+    if (extrasError) {
+      console.error("[v0] Error obteniendo extras:", extrasError)
+    }
+
     // Mapear los items para que coincidan con el formato esperado
     const articulos = (items || []).map((item: any) => ({
       id: item.id,
@@ -541,7 +556,8 @@ export async function getPedidoById(id: string) {
         articulos,
         items: articulos, // Alias para compatibilidad
         albaranes: albaranes || [],
-        tiene_albaranes: tieneAlbaranes
+        tiene_albaranes: tieneAlbaranes,
+        extras: extras || []
       } 
     }
   } catch (error) {

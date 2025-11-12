@@ -14,7 +14,7 @@ import { X, Plus, Minus, Camera, Eye, Star, Upload, AlertCircle } from "lucide-r
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { cn } from "@/lib/utils"
+import { cn, formatCurrency } from "@/lib/utils"
 import { createArticulo, updateArticulo } from "@/app/actions/articulos-actions"
 import { uploadImage } from "@/app/actions/upload-actions"
 import { getCategorias } from "@/app/actions/configuracion-actions"
@@ -89,6 +89,8 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
     dia: { activo: true, valor: articulo?.precio_dia || 0 },
     diaCalendario: { activo: false, valor: 0 },
     noche: { activo: false, valor: 0 },
+    evento: { activo: false, valor: 0 },
+    mes: { activo: false, valor: 0 },
   })
 
     // Cargar imágenes existentes cuando se está editando
@@ -713,7 +715,7 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
                 <div className="flex justify-between items-center">
                   <span className="text-sm font-medium text-blue-900 dark:text-blue-100">Coste Total de Compra</span>
                   <span className="text-2xl font-bold text-blue-600 dark:text-blue-400">
-                    €{calcularCostoTotal().toFixed(2)}
+                    {formatCurrency(calcularCostoTotal())}
                   </span>
                 </div>
               </div>
@@ -798,7 +800,7 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
                     <div className="flex justify-end items-center gap-2 pt-2 text-sm font-medium">
                       <span className="text-muted-foreground">Subtotal conceptos:</span>
                       <span className="text-blue-600 dark:text-blue-400">
-                        €{conceptosCompra.reduce((sum, c) => sum + (c.coste || 0), 0).toFixed(2)}
+                        {formatCurrency(conceptosCompra.reduce((sum, c) => sum + (c.coste || 0), 0))}
                       </span>
                     </div>
                   </div>
@@ -857,7 +859,7 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
                     />
                     <div>
                       <Label className="text-sm font-medium">
-                        Por {tipo === "diaCalendario" ? "Día Calendario" : tipo}
+                        Por {tipo === "diaCalendario" ? "Día Calendario" : tipo === "evento" ? "Evento" : tipo === "mes" ? "Mes" : tipo}
                       </Label>
                       <p className="text-xs text-muted-foreground">
                         {tipo === "metro" && "Precio por metro lineal o cuadrado"}
@@ -865,6 +867,8 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
                         {tipo === "dia" && "Precio por día (24 horas)"}
                         {tipo === "diaCalendario" && "Precio por día calendario"}
                         {tipo === "noche" && "Precio por noche"}
+                        {tipo === "evento" && "Precio por evento o alquiler único"}
+                        {tipo === "mes" && "Precio por mes (30 días)"}
                       </p>
                     </div>
                   </div>

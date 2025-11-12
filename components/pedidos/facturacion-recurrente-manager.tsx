@@ -16,6 +16,7 @@ import {
   RefreshCw,
   FileText
 } from "lucide-react"
+import { formatCurrency } from "@/lib/utils"
 import {
   verificarRequiereFacturacionRecurrente,
   activarFacturacionRecurrente,
@@ -145,13 +146,6 @@ export function FacturacionRecurrenteManager({
     }
   }
 
-  const formatearMoneda = (valor: number) => {
-    return new Intl.NumberFormat("es-ES", {
-      style: "currency",
-      currency: "EUR",
-    }).format(valor)
-  }
-
   const formatearFecha = (fecha: string) => {
     return new Date(fecha).toLocaleDateString("es-ES", {
       day: "2-digit",
@@ -218,7 +212,7 @@ export function FacturacionRecurrenteManager({
               <AlertCircle className="h-4 w-4" />
               <AlertDescription>
                 Se recomienda facturación mensual automática para este pedido largo. El total de{" "}
-                <strong>{formatearMoneda(total)}</strong> se prorrateará por períodos.
+                <strong>{formatCurrency(total)}</strong> se prorrateará por períodos.
               </AlertDescription>
             </Alert>
 
@@ -330,7 +324,7 @@ export function FacturacionRecurrenteManager({
                         </div>
                       </div>
                       <div className="text-right">
-                        <p className="font-medium">{formatearMoneda(factura.total || 0)}</p>
+                        <p className="font-medium">{formatCurrency(factura.total || 0)}</p>
                         <p className="text-xs text-muted-foreground">IVA incl.</p>
                       </div>
                     </div>

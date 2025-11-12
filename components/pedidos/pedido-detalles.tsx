@@ -20,6 +20,7 @@ import { getPedidoById } from "@/app/actions/pedidos-actions"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { ExtrasPedidoManager } from "@/components/pedidos/extras-pedido-manager"
 import { FacturacionRecurrenteManager } from "@/components/pedidos/facturacion-recurrente-manager"
+import { formatCurrency } from "@/lib/utils"
 
 const estadoColors = {
   pendiente: "bg-yellow-500",
@@ -79,23 +80,30 @@ export function PedidoDetalles({ pedidoId }: PedidoDetallesProps) {
   }
 
   const calcularTotal = () => {
+    let totalArticulos = 0
+    
     if (!pedido?.articulos || pedido.articulos.length === 0) {
-      return pedido?.total || 0
+      totalArticulos = pedido?.total || 0
+    } else {
+      const dias = calcularDias()
+      
+      // Si no hay días (pedido sin alquiler), usar precio simple
+      if (dias === 0) {
+        totalArticulos = pedido.articulos.reduce((sum: number, art: any) => {
+          return sum + (art.cantidad * art.precio_unitario)
+        }, 0)
+      } else {
+        // Si hay días, multiplicar por días
+        totalArticulos = pedido.articulos.reduce((sum: number, art: any) => {
+          return sum + (art.cantidad * art.precio_unitario * dias)
+        }, 0)
+      }
     }
     
-    const dias = calcularDias()
+    // Sumar extras si existen
+    const totalExtras = pedido?.extras_total || 0
     
-    // Si no hay días (pedido sin alquiler), usar precio simple
-    if (dias === 0) {
-      return pedido.articulos.reduce((sum: number, art: any) => {
-        return sum + (art.cantidad * art.precio_unitario)
-      }, 0)
-    }
-    
-    // Si hay días, multiplicar por días
-    return pedido.articulos.reduce((sum: number, art: any) => {
-      return sum + (art.cantidad * art.precio_unitario * dias)
-    }, 0)
+    return totalArticulos + totalExtras
   }
 
   const formatearFecha = (fecha: string) => {
@@ -288,13 +296,13 @@ export function PedidoDetalles({ pedidoId }: PedidoDetallesProps) {
                           <p className="font-medium">{articulo.nombre || articulo.articulo_nombre}</p>
                           <p className="text-sm text-muted-foreground">
                             {dias > 0 ? (
-                              <>Cantidad: {articulo.cantidad} × €{articulo.precio_unitario.toFixed(2)}/día × {dias} {dias === 1 ? 'día' : 'días'}</>
+                              <>Cantidad: {articulo.cantidad} × {formatCurrency(articulo.precio_unitario)}/día × {dias} {dias === 1 ? 'día' : 'días'}</>
                             ) : (
-                              <>Cantidad: {articulo.cantidad} × €{articulo.precio_unitario.toFixed(2)}</>
+                              <>Cantidad: {articulo.cantidad} × {formatCurrency(articulo.precio_unitario)}</>
                             )}
                           </p>
                         </div>
-                        <p className="font-semibold">€{subtotalArticulo.toFixed(2)}</p>
+                        <p className="font-semibold">{formatCurrency(subtotalArticulo)}</p>
                       </div>
                       {index < pedido.articulos.length - 1 && <Separator />}
                     </div>
@@ -306,16 +314,16 @@ export function PedidoDetalles({ pedidoId }: PedidoDetallesProps) {
                 <div className="space-y-2">
                   <div className="flex justify-between text-sm">
                     <span>Subtotal</span>
-                    <span>€{subtotal.toFixed(2)}</span>
+                    <span>{formatCurrency(subtotal)}</span>
                   </div>
                   <div className="flex justify-between text-sm">
                     <span>IVA (21%)</span>
-                    <span>€{iva.toFixed(2)}</span>
+                    <span>{formatCurrency(iva)}</span>
                   </div>
                   <Separator />
                   <div className="flex justify-between font-bold text-lg">
                     <span>Total</span>
-                    <span>€{totalConDias.toFixed(2)}</span>
+                    <span>{formatCurrency(totalConDias)}</span>
                   </div>
                 </div>
               </>
