@@ -19,6 +19,7 @@ import {
 import { getPedidoById } from "@/app/actions/pedidos-actions"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { ExtrasPedidoManager } from "@/components/pedidos/extras-pedido-manager"
+import { FacturacionRecurrenteManager } from "@/components/pedidos/facturacion-recurrente-manager"
 
 const estadoColors = {
   pendiente: "bg-yellow-500",
@@ -331,6 +332,14 @@ export function PedidoDetalles({ pedidoId }: PedidoDetallesProps) {
         fechaInicio={pedido.fecha_inicio}
         fechaFin={pedido.fecha_fin}
         onUpdate={cargarPedido}
+      />
+
+      {/* Facturación Recurrente */}
+      <FacturacionRecurrenteManager
+        pedidoId={pedidoId}
+        fechaInicio={pedido.fecha_inicio}
+        fechaFin={pedido.fecha_fin}
+        total={totalConDias}
       />
 
       {/* Notas */}

@@ -117,6 +117,111 @@ export async function getAlbaranes(filtros?: { conductorId?: string }): Promise<
   return albaranes
 }
 
+/**
+ * Obtiene albaranes con su jerarquía (incluyendo subalbaranes)
+ * Filtra para mostrar solo los albaranes principales (padres) y sus hijos
+ */
+export async function getAlbaranesConJerarquia(filtros?: { conductorId?: string }): Promise<any[]> {
+  const supabase = createAdminClient()
+  if (!supabase) {
+    return []
+  }
+
+  // Verificar permisos del usuario actual
+  const usuario = await getUsuarioActual()
+  let conductorIdFinal = filtros?.conductorId
+
+  if (usuario?.permisos?.facturacion?.solo_asignados) {
+    conductorIdFinal = usuario.id
+  }
+
+  // Obtener solo albaranes principales (no subalbaranes)
+  let query = supabase
+    .from("albaranes")
+    .select(`
+      *,
+      pedido:pedidos (
+        id,
+        cliente_id,
+        numero_pedido,
+        fecha_inicio,
+        fecha_fin
+      ),
+      subalbaranes:albaranes!albaran_padre_id (
+        id,
+        numero_albaran,
+        tipo,
+        fecha_entrega,
+        estado,
+        firma_cliente,
+        es_subalbaran,
+        numero_limpieza,
+        observaciones
+      )
+    `)
+    .eq("es_subalbaran", false) // Solo padres
+    .order("fecha_emision", { ascending: false })
+
+  if (conductorIdFinal) {
+    query = query.eq("responsable_entrega", conductorIdFinal)
+  }
+
+  const { data: albaranesData, error: albaranesError } = await query
+
+  if (albaranesError) {
+    console.error("[getAlbaranesConJerarquia] Error:", albaranesError)
+    return []
+  }
+
+  if (!albaranesData || albaranesData.length === 0) {
+    return []
+  }
+
+  // Obtener clientes
+  const clienteIds = albaranesData
+    .map((a: any) => a.pedido?.cliente_id)
+    .filter((id): id is string => Boolean(id))
+    .filter((id, index, self) => self.indexOf(id) === index)
+
+  let clientesData: any[] = []
+  if (clienteIds.length > 0) {
+    const { data, error: clientesError } = await supabase
+      .from("clientes")
+      .select("id, nombre, apellidos, email, empresa, nif")
+      .in("id", clienteIds)
+
+    if (!clientesError) {
+      clientesData = data || []
+    }
+  }
+
+  // Mapear albaranes con clientes y subalbaranes
+  const albaranes = albaranesData.map((albaran: any) => {
+    const cliente = clientesData.find((c: any) => c.id === albaran.pedido?.cliente_id)
+
+    return {
+      ...albaran,
+      cliente: cliente ? {
+        id: cliente.id,
+        nombre: cliente.nombre || "Cliente desconocido",
+        apellidos: cliente.apellidos,
+        email: cliente.email || "",
+        empresa: cliente.empresa,
+        nif: cliente.nif,
+      } : {
+        id: "",
+        nombre: "Sin cliente",
+        email: "",
+      },
+      // Los subalbaranes vienen en la relación
+      subalbaranes: albaran.subalbaranes || []
+    }
+  })
+
+  console.log("[getAlbaranesConJerarquia] Albaranes cargados:", albaranes.length)
+  return albaranes
+}
+
 export async function updateAlbaranFirma(
   albaranId: string,
   firmaData: {
@@ -289,77 +394,27 @@ export async function crearAlbaranesPedido(pedidoId: string, pedidoData: any) {
       console.warn("[Albaranes] ⚠️ ADVERTENCIA: El pedido no tiene items en items_pedido")
     }
 
-    // Obtener contador para generar números consecutivos
-    const { count } = await supabase.from("albaranes").select("*", { count: "exact", head: true })
-    const baseContador = (count || 0) + 1
+    // Usar la función SQL que crea albaranes + subalbaranes de limpieza
+    console.log("[Albaranes] Llamando a crear_albaranes_con_limpiezas()...")
+    const { data: resultado, error: rpcError } = await supabase
+      .rpc('crear_albaranes_con_limpiezas', { pedido_uuid: pedidoId })
 
-    const year = new Date().getFullYear()
-    const numeroEntrega = `ALB-${year}-${String(baseContador).padStart(4, "0")}`
-    const numeroRecogida = `ALB-${year}-${String(baseContador + 1).padStart(4, "0")}`
-
-    const direccion = `${pedidoData.calle || ""}, ${pedidoData.codigo_postal || ""} ${pedidoData.ciudad || ""}`.trim()
-
-    console.log("[Albaranes] Creando albarán de entrega:", {
-      numero: numeroEntrega,
-      pedido_id: pedidoId,
-      fecha_entrega: pedidoData.fecha_inicio || pedidoData.fecha_entrega
-    })
-
-    // Crear albarán de entrega
-    const { data: albaranEntrega, error: errorEntrega } = await supabase
-      .from("albaranes")
-      .insert([
-        {
-          numero_albaran: numeroEntrega,
-          pedido_id: pedidoId,
-          tipo: "entrega",
-          fecha_emision: new Date().toISOString().split("T")[0],
-          fecha_entrega: pedidoData.fecha_inicio || pedidoData.fecha_entrega,
-          direccion_entrega: direccion,
-          estado: "pendiente",
-        },
-      ])
-      .select()
-      .single()
-
-    if (errorEntrega) {
-      console.error("[Albaranes] ❌ Error creando albarán de entrega:", errorEntrega)
-      throw errorEntrega
+    if (rpcError) {
+      console.error("[Albaranes] ❌ Error llamando a crear_albaranes_con_limpiezas:", rpcError)
+      throw rpcError
     }
-    
-    console.log("[Albaranes] ✅ Albarán de entrega creado:", albaranEntrega.id)
 
-    console.log("[Albaranes] Creando albarán de recogida:", {
-      numero: numeroRecogida,
-      pedido_id: pedidoId,
-      fecha_entrega: pedidoData.fecha_fin
+    console.log("[Albaranes] ✅ Albaranes creados:", resultado)
+
+    // El resultado tiene: albaran_entrega_id, albaran_recogida_id, subalbaranes_limpieza_ids
+    const albaranesCreados = resultado[0]
+    
+    console.log("[Albaranes] Desglose de albaranes creados:", {
+      entrega_id: albaranesCreados.albaran_entrega_id,
+      recogida_id: albaranesCreados.albaran_recogida_id,
+      subalbaranes_limpieza: albaranesCreados.subalbaranes_limpieza_ids,
+      total_subalbaranes: albaranesCreados.subalbaranes_limpieza_ids?.length || 0
     })
-
-    // Crear albarán de recogida
-    const { data: albaranRecogida, error: errorRecogida } = await supabase
-      .from("albaranes")
-      .insert([
-        {
-          numero_albaran: numeroRecogida,
-          pedido_id: pedidoId,
-          tipo: "recogida",
-          fecha_emision: new Date().toISOString().split("T")[0],
-          fecha_entrega: pedidoData.fecha_fin,
-          direccion_entrega: direccion,
-          estado: "pendiente",
-        },
-      ])
-      .select()
-      .single()
-
-    if (errorRecogida) {
-      console.error("[Albaranes] ❌ Error creando albarán de recogida:", errorRecogida)
-      // Intentar eliminar el de entrega para mantener consistencia
-      await supabase.from("albaranes").delete().eq("id", albaranEntrega.id)
-      throw errorRecogida
-    }
-    
-    console.log("[Albaranes] ✅ Albarán de recogida creado:", albaranRecogida.id)
 
     // Actualizar el estado del pedido para evitar duplicados
     console.log("[Albaranes] Actualizando estado del pedido a 'confirmado'...")
@@ -370,14 +425,32 @@ export async function crearAlbaranesPedido(pedidoId: string, pedidoData: any) {
 
     if (updateError) {
       console.error("[Albaranes] ⚠️ Error actualizando estado del pedido:", updateError)
-      // No falla toda la operación, los albaranes ya están creados
     } else {
       console.log("[Albaranes] ✅ Estado del pedido actualizado a 'confirmado'")
     }
 
-    console.log("[Albaranes] ✅ AMBOS ALBARANES CREADOS EXITOSAMENTE", {
-      entrega_id: albaranEntrega.id,
-      recogida_id: albaranRecogida.id,
+    // Obtener los albaranes completos para retornarlos
+    const { data: albaranEntrega } = await supabase
+      .from("albaranes")
+      .select("*")
+      .eq("id", albaranesCreados.albaran_entrega_id)
+      .single()
+
+    const { data: albaranRecogida } = await supabase
+      .from("albaranes")
+      .select("*")
+      .eq("id", albaranesCreados.albaran_recogida_id)
+      .single()
+
+    const { data: subalbaranesLimpieza } = await supabase
+      .from("albaranes")
+      .select("*")
+      .in("id", albaranesCreados.subalbaranes_limpieza_ids || [])
+
+    console.log("[Albaranes] ✅ TODOS LOS ALBARANES CREADOS EXITOSAMENTE", {
+      entrega_id: albaranesCreados.albaran_entrega_id,
+      recogida_id: albaranesCreados.albaran_recogida_id,
+      subalbaranes_limpieza_count: subalbaranesLimpieza?.length || 0,
       pedido_id: pedidoId
     })
     
@@ -385,12 +458,14 @@ export async function crearAlbaranesPedido(pedidoId: string, pedidoData: any) {
     revalidatePath('/facturacion')
     revalidatePath('/facturacion/albaranes')
     revalidatePath('/facturacion/nueva-factura')
+    revalidatePath(`/pedidos/${pedidoId}`)
     
     return {
       success: true,
       data: {
         entrega: albaranEntrega,
         recogida: albaranRecogida,
+        subalbaranesLimpieza: subalbaranesLimpieza || [],
       },
     }
   } catch (error: any) {
