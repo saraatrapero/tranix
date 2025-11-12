@@ -123,10 +123,23 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
     if (!articuloParaSelector) return
 
     // Obtener el precio por defecto (el primero activo)
-    const precios = articuloParaSelector.precios || {}
+    let precios = articuloParaSelector.precios || {}
+    
+    // Si precios viene como string, parsearlo
+    if (typeof precios === 'string') {
+      try {
+        precios = JSON.parse(precios)
+      } catch (e) {
+        console.error('[Reservas] Error parseando precios:', e)
+        precios = {}
+      }
+    }
+    
+    console.log('[Reservas] Precios del artículo:', precios)
+    
     const precioActivo = Object.entries(precios).find(([_, config]: any) => config.activo && config.valor > 0)
     const tipoFacturacion = precioActivo ? precioActivo[0] : 'dia'
-    const precioUnitario = precioActivo ? precioActivo[1].valor : (articuloParaSelector.precio_dia || articuloParaSelector.precio_por_dia || 0)
+    const precioUnitario = precioActivo ? precioActivo[1].valor : (articuloParaSelector.precio_dia || articuloParaSelector.precio_por_dia || articuloParaSelector.precio_alquiler || 0)
     
     const unidadTexto = {
       metro: 'por metro',

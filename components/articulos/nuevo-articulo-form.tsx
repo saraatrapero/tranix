@@ -418,6 +418,8 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
         descripcion: descripcion.trim() || subtitulo.trim(),
         categoria,
         precio_alquiler: precioDia,
+        precio_dia: precioDia, // Mantener compatibilidad
+        precios: precios, // NUEVO: Guardar objeto completo de precios
         cantidad_total: cantidad,
         estado: "disponible",
         imagen_url: urlsImagenes.length > 0 ? urlsImagenes[0] : (articulo?.imagen_url || ''),
