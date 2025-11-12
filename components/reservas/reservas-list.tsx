@@ -48,7 +48,7 @@ export function ReservasList() {
     setCargando(false)
   }
 
-  // Calcular total de una reserva multiplicando por días
+  // Calcular total de una reserva multiplicando por días e incluyendo extras
   const calcularTotalReserva = (reserva: any) => {
     if (!reserva.items_reserva || reserva.items_reserva.length === 0) return 0
     
@@ -59,9 +59,16 @@ export function ReservasList() {
     )
     
     // Sumar: cantidad × precio_unitario × días para cada artículo
-    return reserva.items_reserva.reduce((sum: number, item: any) => {
+    const totalItems = reserva.items_reserva.reduce((sum: number, item: any) => {
       return sum + (item.cantidad * item.precio_unitario * dias)
     }, 0)
+    
+    // Sumar extras si existen
+    const totalExtras = (reserva.extras_reserva || []).reduce((sum: number, extra: any) => {
+      return sum + (extra.precio_total || 0)
+    }, 0)
+    
+    return totalItems + totalExtras
   }
 
   const handleContactar = (telefono: string, cliente: string) => {

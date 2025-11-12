@@ -15,11 +15,23 @@ interface Subalbaran {
   id: string
   numero_albaran: string
   tipo: string
+  tipo_servicio: string
   fecha_entrega: string | null
   estado: string
   firma_cliente: string | null
   numero_limpieza?: number
   observaciones?: string | null
+}
+
+// Mapeo de iconos y textos para cada tipo de servicio
+const servicioInfo: Record<string, { icon: string; label: string; color: string }> = {
+  limpieza: { icon: "🧹", label: "Limpieza", color: "bg-blue-50 text-blue-700 border-blue-200" },
+  transporte_ida: { icon: "🚚", label: "Transporte Ida", color: "bg-purple-50 text-purple-700 border-purple-200" },
+  transporte_vuelta: { icon: "🚚", label: "Transporte Vuelta", color: "bg-purple-50 text-purple-700 border-purple-200" },
+  montaje: { icon: "🔧", label: "Montaje", color: "bg-green-50 text-green-700 border-green-200" },
+  desmontaje: { icon: "🔧", label: "Desmontaje", color: "bg-orange-50 text-orange-700 border-orange-200" },
+  personal: { icon: "👷", label: "Personal", color: "bg-yellow-50 text-yellow-700 border-yellow-200" },
+  seguro: { icon: "🛡️", label: "Seguro", color: "bg-indigo-50 text-indigo-700 border-indigo-200" },
 }
 
 interface AlbaranConSubalbaranesProps {
@@ -104,7 +116,14 @@ export function AlbaranConSubalbaranes({
       {/* Subalbaranes (hijos) */}
       {expanded && hasSubalbaranes && (
         <>
-          {subalbaranes.map((sub, index) => (
+          {subalbaranes.map((sub, index) => {
+            const info = servicioInfo[sub.tipo_servicio] || { 
+              icon: "📋", 
+              label: sub.tipo_servicio || "Servicio", 
+              color: "bg-gray-50 text-gray-700 border-gray-200" 
+            }
+            
+            return (
             <tr
               key={sub.id}
               className="bg-muted/20 hover:bg-muted/30 transition-colors border-l-4 border-primary/30"
@@ -121,7 +140,7 @@ export function AlbaranConSubalbaranes({
                   </span>
                   {sub.numero_limpieza && (
                     <Badge variant="outline" className="text-xs bg-blue-50 border-blue-200">
-                      Limpieza #{sub.numero_limpieza}
+                      #{sub.numero_limpieza}
                     </Badge>
                   )}
                 </div>
@@ -129,9 +148,9 @@ export function AlbaranConSubalbaranes({
               <td className="px-6 py-3 whitespace-nowrap">
                 <Badge
                   variant="outline"
-                  className="text-xs bg-purple-50 text-purple-700 border-purple-200"
+                  className={`text-xs ${info.color}`}
                 >
-                  🧹 Limpieza
+                  {info.icon} {info.label}
                 </Badge>
               </td>
               <td className="px-6 py-3 whitespace-nowrap text-sm text-muted-foreground">
@@ -139,7 +158,7 @@ export function AlbaranConSubalbaranes({
                 <span className="text-xs">↑ Mismo cliente</span>
               </td>
               <td className="px-6 py-3 whitespace-nowrap text-sm text-muted-foreground">
-                {sub.fecha_entrega || "Sin fecha"}
+                {sub.fecha_entrega ? new Date(sub.fecha_entrega).toLocaleDateString('es-ES') : "Sin fecha"}
               </td>
               <td className="px-6 py-3 whitespace-nowrap">
                 <Badge variant={statusColors[sub.estado] || "outline"} className="text-xs">
@@ -155,7 +174,7 @@ export function AlbaranConSubalbaranes({
                       : "bg-red-500 hover:bg-red-600 text-xs"
                   }
                 >
-                  {sub.firma_cliente ? "Firmado" : "Pendiente"}
+                  {sub.firma_cliente ? "✓ Firmado" : "Pendiente"}
                 </Badge>
               </td>
               <td className="px-6 py-3 text-right">
@@ -185,13 +204,14 @@ export function AlbaranConSubalbaranes({
                       disabled={!!sub.firma_cliente}
                     >
                       <Signature className="mr-2 h-3.5 w-3.5" />
-                      {sub.firma_cliente ? "Firmado ✓" : "Firmar Limpieza"}
+                      {sub.firma_cliente ? "Firmado ✓" : `Firmar ${info.label}`}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </td>
             </tr>
-          ))}
+            )
+          })}
         </>
       )}
     </>

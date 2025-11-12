@@ -394,26 +394,26 @@ export async function crearAlbaranesPedido(pedidoId: string, pedidoData: any) {
       console.warn("[Albaranes] ⚠️ ADVERTENCIA: El pedido no tiene items en items_pedido")
     }
 
-    // Usar la función SQL que crea albaranes + subalbaranes de limpieza
-    console.log("[Albaranes] Llamando a crear_albaranes_con_limpiezas()...")
+    // Usar la función SQL que crea albaranes + subalbaranes para TODOS los extras
+    console.log("[Albaranes] Llamando a crear_albaranes_completos()...")
     const { data: resultado, error: rpcError } = await supabase
-      .rpc('crear_albaranes_con_limpiezas', { pedido_uuid: pedidoId })
+      .rpc('crear_albaranes_completos', { pedido_uuid: pedidoId })
 
     if (rpcError) {
-      console.error("[Albaranes] ❌ Error llamando a crear_albaranes_con_limpiezas:", rpcError)
+      console.error("[Albaranes] ❌ Error llamando a crear_albaranes_completos:", rpcError)
       throw rpcError
     }
 
     console.log("[Albaranes] ✅ Albaranes creados:", resultado)
 
-    // El resultado tiene: albaran_entrega_id, albaran_recogida_id, subalbaranes_limpieza_ids
+    // El resultado tiene: albaran_entrega_id, albaran_recogida_id, subalbaranes_ids, total_subalbaranes
     const albaranesCreados = resultado[0]
     
     console.log("[Albaranes] Desglose de albaranes creados:", {
       entrega_id: albaranesCreados.albaran_entrega_id,
       recogida_id: albaranesCreados.albaran_recogida_id,
-      subalbaranes_limpieza: albaranesCreados.subalbaranes_limpieza_ids,
-      total_subalbaranes: albaranesCreados.subalbaranes_limpieza_ids?.length || 0
+      subalbaranes: albaranesCreados.subalbaranes_ids,
+      total_subalbaranes: albaranesCreados.total_subalbaranes || 0
     })
 
     // Actualizar el estado del pedido para evitar duplicados
@@ -442,15 +442,15 @@ export async function crearAlbaranesPedido(pedidoId: string, pedidoData: any) {
       .eq("id", albaranesCreados.albaran_recogida_id)
       .single()
 
-    const { data: subalbaranesLimpieza } = await supabase
+    const { data: subalbaranes } = await supabase
       .from("albaranes")
       .select("*")
-      .in("id", albaranesCreados.subalbaranes_limpieza_ids || [])
+      .in("id", albaranesCreados.subalbaranes_ids || [])
 
     console.log("[Albaranes] ✅ TODOS LOS ALBARANES CREADOS EXITOSAMENTE", {
       entrega_id: albaranesCreados.albaran_entrega_id,
       recogida_id: albaranesCreados.albaran_recogida_id,
-      subalbaranes_limpieza_count: subalbaranesLimpieza?.length || 0,
+      subalbaranes_count: subalbaranes?.length || 0,
       pedido_id: pedidoId
     })
     
@@ -465,7 +465,7 @@ export async function crearAlbaranesPedido(pedidoId: string, pedidoData: any) {
       data: {
         entrega: albaranEntrega,
         recogida: albaranRecogida,
-        subalbaranesLimpieza: subalbaranesLimpieza || [],
+        subalbaranes: subalbaranes || [],
       },
     }
   } catch (error: any) {

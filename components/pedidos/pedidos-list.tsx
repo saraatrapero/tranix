@@ -58,7 +58,7 @@ export function PedidosList() {
     cargarPedidos()
   }, [])
 
-  // Calcular total de un pedido multiplicando por días
+  // Calcular total de un pedido multiplicando por días e incluyendo extras
   const calcularTotalPedido = (pedido: any) => {
     // Si no hay items_pedido, usar el total guardado
     if (!pedido.items_pedido || pedido.items_pedido.length === 0) {
@@ -71,9 +71,15 @@ export function PedidosList() {
     
     // Si no hay fechas, es un pedido simple (no alquiler), no multiplicar por días
     if (!fechaInicio || !fechaFin) {
-      return pedido.items_pedido.reduce((sum: number, item: any) => {
+      const totalItems = pedido.items_pedido.reduce((sum: number, item: any) => {
         return sum + (item.cantidad * item.precio_unitario)
       }, 0)
+      
+      const totalExtras = (pedido.extras_pedido || []).reduce((sum: number, extra: any) => {
+        return sum + (extra.precio_total || 0)
+      }, 0)
+      
+      return totalItems + totalExtras
     }
     
     const dias = Math.ceil(
@@ -82,9 +88,16 @@ export function PedidosList() {
     )
     
     // Sumar: cantidad × precio_unitario × días para cada artículo
-    return pedido.items_pedido.reduce((sum: number, item: any) => {
+    const totalItems = pedido.items_pedido.reduce((sum: number, item: any) => {
       return sum + (item.cantidad * item.precio_unitario * dias)
     }, 0)
+    
+    // Sumar extras si existen
+    const totalExtras = (pedido.extras_pedido || []).reduce((sum: number, extra: any) => {
+      return sum + (extra.precio_total || 0)
+    }, 0)
+    
+    return totalItems + totalExtras
   }
 
   const pedidosFiltrados = pedidos.filter((pedido) => {

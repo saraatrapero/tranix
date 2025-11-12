@@ -229,19 +229,67 @@ export function AlbaranesList() {
                             {albaran.fecha_entrega || "Sin fecha"}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap">
-                            <Badge variant={statusColors[albaran.estado] || "outline"}>
-                              {statusLabels[albaran.estado] || albaran.estado}
-                            </Badge>
+                            {/* Estado del albarán padre basado en subalbaranes */}
+                            {(() => {
+                              const subalbaranes = albaran.subalbaranes || []
+                              const totalSub = subalbaranes.length
+                              const firmadosSub = subalbaranes.filter((s: any) => s.firma_cliente).length
+                              
+                              // Si no tiene subalbaranes, mostrar estado normal
+                              if (totalSub === 0) {
+                                return (
+                                  <Badge variant={statusColors[albaran.estado] || "outline"}>
+                                    {statusLabels[albaran.estado] || albaran.estado}
+                                  </Badge>
+                                )
+                              }
+                              
+                              // Calcular progreso
+                              const porcentaje = Math.round((firmadosSub / totalSub) * 100)
+                              
+                              // Color según progreso
+                              let badgeClass = ""
+                              let label = ""
+                              if (firmadosSub === 0) {
+                                // 0% - ROJO
+                                badgeClass = "bg-red-500 text-white hover:bg-red-600"
+                                label = "Pendiente"
+                              } else if (firmadosSub < totalSub) {
+                                // 1-99% - AMARILLO
+                                badgeClass = "bg-yellow-500 text-white hover:bg-yellow-600"
+                                label = `Parcial (${porcentaje}%)`
+                              } else {
+                                // 100% - VERDE
+                                badgeClass = "bg-green-500 text-white hover:bg-green-600"
+                                label = "Completado"
+                              }
+                              
+                              return (
+                                <div className="flex flex-col gap-1">
+                                  <Badge className={badgeClass}>
+                                    {label}
+                                  </Badge>
+                                  <span className="text-xs text-muted-foreground">
+                                    {firmadosSub}/{totalSub} servicios
+                                  </span>
+                                </div>
+                              )
+                            })()}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-sm">
-                            <Badge
-                              variant={albaran.firma_cliente ? "default" : "secondary"}
-                              className={
-                                albaran.firma_cliente ? "bg-green-500 hover:bg-green-600" : "bg-red-500 hover:bg-red-600"
-                              }
-                            >
-                              {albaran.firma_cliente ? "Firmado" : "Pendiente"}
-                            </Badge>
+                            {/* Badge de firma del albarán padre (solo si no tiene subalbaranes) */}
+                            {albaran.subalbaranes && albaran.subalbaranes.length > 0 ? (
+                              <span className="text-xs text-muted-foreground italic">Ver subalbaranes ↓</span>
+                            ) : (
+                              <Badge
+                                variant={albaran.firma_cliente ? "default" : "secondary"}
+                                className={
+                                  albaran.firma_cliente ? "bg-green-500 hover:bg-green-600" : "bg-red-500 hover:bg-red-600"
+                                }
+                              >
+                                {albaran.firma_cliente ? "✓ Firmado" : "Pendiente"}
+                              </Badge>
+                            )}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                             <DropdownMenu>

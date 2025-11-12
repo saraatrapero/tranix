@@ -28,7 +28,7 @@ export async function getReservas(filters?: {
   try {
     let query = supabase
       .from("reservas")
-      .select("*, items_reserva(*)")
+      .select("*, items_reserva(*), extras_reserva(*)")
       .order("created_at", { ascending: false })
 
     if (filters?.estado && filters.estado !== "todas") {

@@ -58,6 +58,7 @@ export async function getPedidos(filters?: {
       .select(`
         *,
         items_pedido(*),
+        extras_pedido(*),
         usuarios:cliente_id (
           nombre,
           email,
