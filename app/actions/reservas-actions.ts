@@ -408,6 +408,8 @@ export async function createReserva(formData: {
       cantidad: item.cantidad,
       precio_unitario: item.precio_unitario,
       subtotal: item.precio_unitario * item.cantidad,
+      tipo_facturacion: item.tipo_facturacion || 'dia',
+      unidad_facturacion: item.unidad_facturacion || 'por día',
     }))
 
     console.log("[Reservas] Insertando", itemsData.length, "items...")

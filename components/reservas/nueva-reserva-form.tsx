@@ -65,6 +65,9 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
       codigo: string
       cantidad: number
       precio_unitario: number
+      tipo_facturacion: string  // 'metro', 'hora', 'dia', 'diaCalendario', 'noche', 'evento', 'mes'
+      unidad_facturacion: string  // Texto para mostrar: 'por día', 'por hora', etc.
+      precios_disponibles?: any  // Objeto con todos los precios del artículo
       entidades_ids?: string[]  // IDs de entidades específicas asignadas
     }>
   >([])
@@ -119,6 +122,22 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
   const confirmarSeleccionEntidades = (entidadesIds: string[]) => {
     if (!articuloParaSelector) return
 
+    // Obtener el precio por defecto (el primero activo)
+    const precios = articuloParaSelector.precios || {}
+    const precioActivo = Object.entries(precios).find(([_, config]: any) => config.activo && config.valor > 0)
+    const tipoFacturacion = precioActivo ? precioActivo[0] : 'dia'
+    const precioUnitario = precioActivo ? precioActivo[1].valor : (articuloParaSelector.precio_dia || articuloParaSelector.precio_por_dia || 0)
+    
+    const unidadTexto = {
+      metro: 'por metro',
+      hora: 'por hora',
+      dia: 'por día',
+      diaCalendario: 'por día calendario',
+      noche: 'por noche',
+      evento: 'por evento',
+      mes: 'por mes'
+    }
+
     const existe = articulosSeleccionados.find((a) => a.id === articuloParaSelector.id)
     if (existe) {
       // Agregar más entidades al artículo existente
@@ -142,7 +161,10 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
           nombre: articuloParaSelector.nombre,
           codigo: articuloParaSelector.codigo || "N/A",
           cantidad: entidadesIds.length,
-          precio_unitario: articuloParaSelector.precio_dia || articuloParaSelector.precio_por_dia || 0,
+          precio_unitario: precioUnitario,
+          tipo_facturacion: tipoFacturacion,
+          unidad_facturacion: unidadTexto[tipoFacturacion as keyof typeof unidadTexto] || 'por día',
+          precios_disponibles: precios,
           entidades_ids: entidadesIds,
         },
       ])
@@ -437,7 +459,7 @@ function PasoPrincipal({
 }: {
   formData: any
   setFormData: any
-  articulosSeleccionados: Array<{ id: string; nombre: string; codigo: string; cantidad: number; precio_unitario: number; entidades_ids?: string[] }>
+  articulosSeleccionados: Array<{ id: string; nombre: string; codigo: string; cantidad: number; precio_unitario: number; tipo_facturacion: string; unidad_facturacion: string; precios_disponibles?: any; entidades_ids?: string[] }>
   setArticulosSeleccionados: any
   cantidadTemp: any
   setCantidadTemp: any
@@ -626,26 +648,27 @@ function PasoPrincipal({
                   </Badge>
                 </div>
                 {articulosSeleccionados.map((articulo) => (
-                  <div key={articulo.id} className="flex items-center justify-between p-2 bg-background rounded border">
-                    <div className="flex-1">
-                      <p className="font-medium text-sm">{articulo.nombre}</p>
-                      <p className="text-xs text-muted-foreground">{formatCurrency(articulo.precio_unitario)}/día</p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-7 w-7 p-0 bg-transparent"
-                        onClick={() => actualizarCantidad(articulo.id, articulo.cantidad - 1)}
-                      >
-                        <Minus className="h-3 w-3" />
-                      </Button>
-                      <span className="w-8 text-center font-medium">{articulo.cantidad}</span>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-7 w-7 p-0 bg-transparent"
-                        onClick={() => actualizarCantidad(articulo.id, articulo.cantidad + 1)}
+                  <div key={articulo.id} className="flex flex-col gap-2 p-3 bg-background rounded border">
+                    <div className="flex items-start justify-between">
+                      <div className="flex-1">
+                        <p className="font-medium text-sm">{articulo.nombre}</p>
+                        <p className="text-xs text-muted-foreground">Código: {articulo.codigo}</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 w-7 p-0"
+                          onClick={() => actualizarCantidad(articulo.id, articulo.cantidad - 1)}
+                        >
+                          <Minus className="h-3 w-3" />
+                        </Button>
+                        <span className="w-8 text-center font-medium">{articulo.cantidad}</span>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 w-7 p-0"
+                          onClick={() => actualizarCantidad(articulo.id, articulo.cantidad + 1)}
                       >
                         <Plus className="h-3 w-3" />
                       </Button>
@@ -658,6 +681,71 @@ function PasoPrincipal({
                         <X className="h-4 w-4" />
                       </Button>
                     </div>
+                    </div>
+                    
+                    {/* Selector de tipo de facturación */}
+                    {articulo.precios_disponibles && Object.keys(articulo.precios_disponibles).length > 0 && (
+                      <div className="flex items-center gap-2 text-xs">
+                        <Label htmlFor={`tipo-facturacion-${articulo.id}`} className="text-xs whitespace-nowrap">
+                          Facturar:
+                        </Label>
+                        <Select
+                          value={articulo.tipo_facturacion}
+                          onValueChange={(value) => {
+                            const precioConfig = articulo.precios_disponibles[value]
+                            if (precioConfig && precioConfig.activo) {
+                              const unidadTexto = {
+                                metro: 'por metro',
+                                hora: 'por hora',
+                                dia: 'por día',
+                                diaCalendario: 'por día calendario',
+                                noche: 'por noche',
+                                evento: 'por evento',
+                                mes: 'por mes'
+                              }
+                              setArticulosSeleccionados(
+                                articulosSeleccionados.map((a) =>
+                                  a.id === articulo.id
+                                    ? {
+                                        ...a,
+                                        tipo_facturacion: value,
+                                        precio_unitario: precioConfig.valor,
+                                        unidad_facturacion: unidadTexto[value as keyof typeof unidadTexto] || 'por unidad'
+                                      }
+                                    : a
+                                )
+                              )
+                            }
+                          }}
+                        >
+                          <SelectTrigger id={`tipo-facturacion-${articulo.id}`} className="h-7 text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {Object.entries(articulo.precios_disponibles).map(([tipo, config]: any) => {
+                              if (!config.activo || config.valor <= 0) return null
+                              const etiquetas: Record<string, string> = {
+                                metro: 'Por metro',
+                                hora: 'Por hora',
+                                dia: 'Por día',
+                                diaCalendario: 'Por día calendario',
+                                noche: 'Por noche',
+                                evento: 'Por evento',
+                                mes: 'Por mes'
+                              }
+                              return (
+                                <SelectItem key={tipo} value={tipo}>
+                                  {etiquetas[tipo] || tipo} - {formatCurrency(config.valor)}
+                                </SelectItem>
+                              )
+                            })}
+                          </SelectContent>
+                        </Select>
+                        <span className="text-muted-foreground ml-auto font-medium">
+                          {formatCurrency(articulo.precio_unitario)} {articulo.unidad_facturacion}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -1368,7 +1456,7 @@ function PasoPagos({
 }: {
   formData: any
   setFormData: any
-  articulosSeleccionados: Array<{ id: string; nombre: string; cantidad: number; precio_unitario: number }>
+  articulosSeleccionados: Array<{ id: string; nombre: string; cantidad: number; precio_unitario: number; tipo_facturacion?: string; unidad_facturacion?: string }>
   tipo?: "reserva" | "pedido"
 }) {
   const dias =

@@ -312,6 +312,8 @@ export async function createPedido(formData: {
         cantidad: art.cantidad,
         precio_unitario: art.precio_unitario,
         subtotal: art.cantidad * art.precio_unitario * dias,
+        tipo_facturacion: art.tipo_facturacion || 'dia',
+        unidad_facturacion: art.unidad_facturacion || 'por día',
       }))
 
       console.log("[Pedidos] Items a insertar:", JSON.stringify(itemsPedido, null, 2))
