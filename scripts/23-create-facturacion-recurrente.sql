@@ -1,295 +1,379 @@
 -- ================================================
 -- SISTEMA DE FACTURACIÓN RECURRENTE
 -- ================================================
--- Para pedidos de más de un mes, generar facturas mensuales automáticamente
+-- Permite generar facturas automáticas para pedidos de larga duración (>30 días)
+-- con facturación mensual, quincenal o semanal
 
--- 1. TABLA DE CONFIGURACIÓN DE FACTURACIÓN RECURRENTE
+-- ================================================
+-- PASO 0: LIMPIAR FUNCIONES EXISTENTES (si las hay)
+-- ================================================
+
+DROP FUNCTION IF EXISTS procesar_facturas_recurrentes_pendientes() CASCADE;
+DROP FUNCTION IF EXISTS generar_factura_periodo(UUID) CASCADE;
+DROP FUNCTION IF EXISTS calcular_monto_prorrateado(UUID, DATE, DATE) CASCADE;
+DROP FUNCTION IF EXISTS activar_facturacion_recurrente(UUID, TEXT, INTEGER, TEXT) CASCADE;
+
+-- ================================================
+-- PASO 1: TABLA DE CONFIGURACIÓN DE FACTURACIÓN RECURRENTE
+-- ================================================
+
 CREATE TABLE IF NOT EXISTS facturacion_recurrente (
-  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   pedido_id UUID NOT NULL REFERENCES pedidos(id) ON DELETE CASCADE,
-  activa BOOLEAN DEFAULT true,
-  frecuencia VARCHAR(50) DEFAULT 'mensual', -- 'mensual', 'quincenal', 'semanal'
-  dia_facturacion INTEGER DEFAULT 1, -- Día del mes para facturar (1-28)
+  frecuencia TEXT NOT NULL CHECK (frecuencia IN ('mensual', 'quincenal', 'semanal')),
+  dia_facturacion INTEGER NOT NULL CHECK (dia_facturacion BETWEEN 1 AND 28),
   fecha_inicio DATE NOT NULL,
   fecha_fin DATE NOT NULL,
   fecha_proxima_factura DATE,
   fecha_ultima_factura DATE,
+  activa BOOLEAN DEFAULT true,
   cantidad_facturas_generadas INTEGER DEFAULT 0,
   notas TEXT,
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE(pedido_id)
 );
 
--- 2. TABLA DE FACTURAS RECURRENTES GENERADAS
+-- Índices para mejorar performance
+CREATE INDEX IF NOT EXISTS idx_facturacion_recurrente_pedido ON facturacion_recurrente(pedido_id);
+CREATE INDEX IF NOT EXISTS idx_facturacion_recurrente_proxima_fecha ON facturacion_recurrente(fecha_proxima_factura) WHERE activa = true;
+
+-- ================================================
+-- PASO 2: TABLA DE FACTURAS RECURRENTES GENERADAS
+-- ================================================
+
 CREATE TABLE IF NOT EXISTS facturas_recurrentes (
-  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   facturacion_recurrente_id UUID NOT NULL REFERENCES facturacion_recurrente(id) ON DELETE CASCADE,
-  factura_id UUID REFERENCES facturas(id) ON DELETE SET NULL,
-  pedido_id UUID NOT NULL REFERENCES pedidos(id),
+  pedido_id UUID NOT NULL REFERENCES pedidos(id) ON DELETE CASCADE,
+  numero_factura TEXT,
   periodo_inicio DATE NOT NULL,
   periodo_fin DATE NOT NULL,
-  estado VARCHAR(50) DEFAULT 'pendiente', -- 'pendiente', 'generada', 'error'
-  fecha_generacion TIMESTAMP WITH TIME ZONE,
-  subtotal DECIMAL(10,2),
-  iva DECIMAL(10,2),
-  total DECIMAL(10,2),
-  error_mensaje TEXT,
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+  subtotal DECIMAL(10, 2) DEFAULT 0,
+  iva DECIMAL(10, 2) DEFAULT 0,
+  total DECIMAL(10, 2) DEFAULT 0,
+  estado TEXT DEFAULT 'generada' CHECK (estado IN ('generada', 'enviada', 'pagada', 'cancelada')),
+  fecha_generacion TIMESTAMPTZ DEFAULT NOW(),
+  notas TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
 -- Índices
-CREATE INDEX IF NOT EXISTS idx_facturacion_recurrente_pedido ON facturacion_recurrente(pedido_id);
-CREATE INDEX IF NOT EXISTS idx_facturacion_recurrente_activa ON facturacion_recurrente(activa);
-CREATE INDEX IF NOT EXISTS idx_facturacion_recurrente_proxima ON facturacion_recurrente(fecha_proxima_factura);
 CREATE INDEX IF NOT EXISTS idx_facturas_recurrentes_facturacion ON facturas_recurrentes(facturacion_recurrente_id);
+CREATE INDEX IF NOT EXISTS idx_facturas_recurrentes_pedido ON facturas_recurrentes(pedido_id);
 CREATE INDEX IF NOT EXISTS idx_facturas_recurrentes_estado ON facturas_recurrentes(estado);
 
--- Función para detectar si un pedido necesita facturación recurrente
-CREATE OR REPLACE FUNCTION pedido_requiere_facturacion_recurrente(pedido_uuid UUID)
-RETURNS BOOLEAN AS $$
-DECLARE
-  fecha_inicio_pedido DATE;
-  fecha_fin_pedido DATE;
-  dias_diferencia INTEGER;
-BEGIN
-  -- Obtener fechas del pedido
-  SELECT fecha_inicio, fecha_fin INTO fecha_inicio_pedido, fecha_fin_pedido
-  FROM pedidos
-  WHERE id = pedido_uuid;
+-- ================================================
+-- PASO 3: FUNCIÓN PARA ACTIVAR FACTURACIÓN RECURRENTE
+-- ================================================
 
-  IF fecha_inicio_pedido IS NULL OR fecha_fin_pedido IS NULL THEN
-    RETURN FALSE;
-  END IF;
-
-  -- Calcular días de diferencia
-  dias_diferencia := fecha_fin_pedido - fecha_inicio_pedido;
-
-  -- Si el pedido es de más de 30 días, requiere facturación recurrente
-  RETURN dias_diferencia > 30;
-END;
-$$ LANGUAGE plpgsql;
-
--- Función para activar facturación recurrente en un pedido
 CREATE OR REPLACE FUNCTION activar_facturacion_recurrente(
-  pedido_uuid UUID,
-  frecuencia_param VARCHAR DEFAULT 'mensual',
-  dia_facturacion_param INTEGER DEFAULT 1
+  p_pedido_id UUID,
+  p_frecuencia TEXT,
+  p_dia_facturacion INTEGER,
+  p_notas TEXT DEFAULT NULL
 )
 RETURNS UUID AS $$
 DECLARE
-  fecha_inicio_pedido DATE;
-  fecha_fin_pedido DATE;
-  facturacion_id UUID;
-  proxima_factura DATE;
+  v_pedido RECORD;
+  v_dias_duracion INTEGER;
+  v_fecha_proxima DATE;
+  v_facturacion_id UUID;
 BEGIN
-  -- Verificar si el pedido requiere facturación recurrente
-  IF NOT pedido_requiere_facturacion_recurrente(pedido_uuid) THEN
-    RAISE EXCEPTION 'El pedido no requiere facturación recurrente (menos de 30 días)';
+  -- Obtener datos del pedido
+  SELECT * INTO v_pedido
+  FROM pedidos
+  WHERE id = p_pedido_id;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Pedido no encontrado: %', p_pedido_id;
   END IF;
 
-  -- Obtener fechas del pedido
-  SELECT fecha_inicio, fecha_fin INTO fecha_inicio_pedido, fecha_fin_pedido
-  FROM pedidos
-  WHERE id = pedido_uuid;
+  -- Calcular duración del pedido
+  v_dias_duracion := v_pedido.fecha_fin - v_pedido.fecha_inicio;
+
+  -- Verificar que el pedido sea de más de 30 días
+  IF v_dias_duracion <= 30 THEN
+    RAISE EXCEPTION 'La facturación recurrente solo está disponible para pedidos de más de 30 días. Este pedido es de % días.', v_dias_duracion;
+  END IF;
 
   -- Calcular fecha de próxima factura
-  proxima_factura := fecha_inicio_pedido + INTERVAL '1 month';
+  v_fecha_proxima := DATE_TRUNC('month', v_pedido.fecha_inicio)::DATE + (p_dia_facturacion - 1);
   
-  -- Ajustar al día especificado
-  IF dia_facturacion_param > 0 AND dia_facturacion_param <= 28 THEN
-    proxima_factura := DATE_TRUNC('month', proxima_factura) + (dia_facturacion_param - 1) * INTERVAL '1 day';
+  -- Si la fecha calculada es anterior a la fecha de inicio, mover al siguiente mes
+  IF v_fecha_proxima < v_pedido.fecha_inicio THEN
+    v_fecha_proxima := v_fecha_proxima + INTERVAL '1 month';
   END IF;
 
-  -- Si la próxima factura está fuera del rango, ajustar
-  IF proxima_factura > fecha_fin_pedido THEN
-    proxima_factura := fecha_fin_pedido;
-  END IF;
-
-  -- Crear registro de facturación recurrente
+  -- Insertar o actualizar configuración
   INSERT INTO facturacion_recurrente (
     pedido_id,
-    activa,
     frecuencia,
     dia_facturacion,
     fecha_inicio,
     fecha_fin,
-    fecha_proxima_factura
+    fecha_proxima_factura,
+    activa,
+    notas
   ) VALUES (
-    pedido_uuid,
+    p_pedido_id,
+    p_frecuencia,
+    p_dia_facturacion,
+    v_pedido.fecha_inicio,
+    v_pedido.fecha_fin,
+    v_fecha_proxima,
     true,
-    frecuencia_param,
-    dia_facturacion_param,
-    fecha_inicio_pedido,
-    fecha_fin_pedido,
-    proxima_factura
-  ) RETURNING id INTO facturacion_id;
+    p_notas
+  )
+  ON CONFLICT (pedido_id) DO UPDATE SET
+    frecuencia = EXCLUDED.frecuencia,
+    dia_facturacion = EXCLUDED.dia_facturacion,
+    fecha_proxima_factura = EXCLUDED.fecha_proxima_factura,
+    activa = true,
+    notas = EXCLUDED.notas,
+    updated_at = NOW()
+  RETURNING id INTO v_facturacion_id;
 
-  RETURN facturacion_id;
+  RETURN v_facturacion_id;
 END;
 $$ LANGUAGE plpgsql;
 
--- Función para generar factura del periodo actual
+-- ================================================
+-- PASO 4: FUNCIÓN PARA CALCULAR MONTO PRORRATEADO
+-- ================================================
+
+CREATE OR REPLACE FUNCTION calcular_monto_prorrateado(
+  p_pedido_id UUID,
+  p_fecha_inicio DATE,
+  p_fecha_fin DATE
+)
+RETURNS TABLE(
+  subtotal DECIMAL(10, 2),
+  iva DECIMAL(10, 2),
+  total DECIMAL(10, 2)
+) AS $$
+DECLARE
+  v_pedido RECORD;
+  v_dias_totales INTEGER;
+  v_dias_periodo INTEGER;
+  v_proporcion DECIMAL(10, 4);
+  v_subtotal DECIMAL(10, 2);
+  v_iva DECIMAL(10, 2);
+  v_total DECIMAL(10, 2);
+BEGIN
+  -- Obtener datos del pedido
+  SELECT * INTO v_pedido
+  FROM pedidos
+  WHERE id = p_pedido_id;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Pedido no encontrado: %', p_pedido_id;
+  END IF;
+
+  -- Calcular días totales del pedido
+  v_dias_totales := v_pedido.fecha_fin - v_pedido.fecha_inicio;
+  
+  -- Calcular días del período
+  v_dias_periodo := p_fecha_fin - p_fecha_inicio;
+  
+  -- Calcular proporción
+  v_proporcion := v_dias_periodo::DECIMAL / v_dias_totales::DECIMAL;
+  
+  -- Calcular montos (el total del pedido ya incluye IVA)
+  v_total := ROUND(v_pedido.total * v_proporcion, 2);
+  v_subtotal := ROUND(v_total / 1.21, 2);
+  v_iva := v_total - v_subtotal;
+
+  RETURN QUERY SELECT v_subtotal, v_iva, v_total;
+END;
+$$ LANGUAGE plpgsql;
+
+-- ================================================
+-- PASO 5: FUNCIÓN PARA GENERAR FACTURA DE PERÍODO
+-- ================================================
+
 CREATE OR REPLACE FUNCTION generar_factura_periodo(
-  facturacion_recurrente_uuid UUID
+  p_facturacion_recurrente_id UUID
 )
 RETURNS UUID AS $$
 DECLARE
-  factura_recurrente_id UUID;
-  pedido_uuid UUID;
-  fecha_inicio_periodo DATE;
-  fecha_fin_periodo DATE;
-  fecha_proxima DATE;
-  dias_periodo INTEGER;
-  subtotal_calculado DECIMAL(10,2);
-  iva_calculado DECIMAL(10,2);
-  total_calculado DECIMAL(10,2);
-  frecuencia_config VARCHAR;
+  v_config RECORD;
+  v_periodo_inicio DATE;
+  v_periodo_fin DATE;
+  v_montos RECORD;
+  v_factura_id UUID;
+  v_numero_factura TEXT;
+  v_siguiente_fecha DATE;
 BEGIN
-  -- Obtener datos de configuración
-  SELECT 
-    pedido_id, 
-    fecha_proxima_factura, 
-    frecuencia,
-    fecha_fin
-  INTO 
-    pedido_uuid, 
-    fecha_inicio_periodo, 
-    frecuencia_config,
-    fecha_fin_periodo
+  -- Obtener configuración
+  SELECT * INTO v_config
   FROM facturacion_recurrente
-  WHERE id = facturacion_recurrente_uuid AND activa = true;
+  WHERE id = p_facturacion_recurrente_id
+    AND activa = true;
 
-  IF pedido_uuid IS NULL THEN
-    RAISE EXCEPTION 'Facturación recurrente no encontrada o inactiva';
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Configuración de facturación recurrente no encontrada o inactiva: %', p_facturacion_recurrente_id;
   END IF;
 
-  -- Calcular fecha fin del periodo
-  IF frecuencia_config = 'mensual' THEN
-    fecha_fin_periodo := fecha_inicio_periodo + INTERVAL '1 month' - INTERVAL '1 day';
-  ELSIF frecuencia_config = 'quincenal' THEN
-    fecha_fin_periodo := fecha_inicio_periodo + INTERVAL '15 days' - INTERVAL '1 day';
-  ELSIF frecuencia_config = 'semanal' THEN
-    fecha_fin_periodo := fecha_inicio_periodo + INTERVAL '7 days' - INTERVAL '1 day';
+  -- Determinar período
+  v_periodo_inicio := COALESCE(v_config.fecha_ultima_factura, v_config.fecha_inicio);
+  
+  -- Calcular fin del período según frecuencia
+  CASE v_config.frecuencia
+    WHEN 'mensual' THEN
+      v_periodo_fin := v_periodo_inicio + INTERVAL '1 month';
+    WHEN 'quincenal' THEN
+      v_periodo_fin := v_periodo_inicio + INTERVAL '15 days';
+    WHEN 'semanal' THEN
+      v_periodo_fin := v_periodo_inicio + INTERVAL '7 days';
+  END CASE;
+
+  -- No exceder la fecha fin del pedido
+  IF v_periodo_fin > v_config.fecha_fin THEN
+    v_periodo_fin := v_config.fecha_fin;
   END IF;
 
-  -- Ajustar si excede la fecha fin del pedido
-  SELECT fecha_fin INTO fecha_fin_periodo
-  FROM facturacion_recurrente
-  WHERE id = facturacion_recurrente_uuid;
+  -- Calcular montos prorrateados
+  SELECT * INTO v_montos
+  FROM calcular_monto_prorrateado(v_config.pedido_id, v_periodo_inicio, v_periodo_fin);
 
-  IF fecha_fin_periodo > (SELECT fecha_fin FROM facturacion_recurrente WHERE id = facturacion_recurrente_uuid) THEN
-    fecha_fin_periodo := (SELECT fecha_fin FROM facturacion_recurrente WHERE id = facturacion_recurrente_uuid);
-  END IF;
+  -- Generar número de factura
+  v_numero_factura := 'FREC-' || TO_CHAR(NOW(), 'YYYY') || '-' || 
+    LPAD((v_config.cantidad_facturas_generadas + 1)::TEXT, 6, '0');
 
-  -- Calcular días del periodo
-  dias_periodo := fecha_fin_periodo - fecha_inicio_periodo + 1;
-
-  -- Calcular subtotal (prorratear el total del pedido)
-  SELECT 
-    (p.subtotal / GREATEST(1, p.fecha_fin - p.fecha_inicio + 1)) * dias_periodo
-  INTO subtotal_calculado
-  FROM pedidos p
-  WHERE p.id = pedido_uuid;
-
-  -- Calcular IVA y total
-  iva_calculado := subtotal_calculado * 0.21;
-  total_calculado := subtotal_calculado + iva_calculado;
-
-  -- Crear registro de factura recurrente
+  -- Crear factura
   INSERT INTO facturas_recurrentes (
     facturacion_recurrente_id,
     pedido_id,
+    numero_factura,
     periodo_inicio,
     periodo_fin,
-    estado,
     subtotal,
     iva,
-    total
+    total,
+    estado,
+    notas
   ) VALUES (
-    facturacion_recurrente_uuid,
-    pedido_uuid,
-    fecha_inicio_periodo,
-    fecha_fin_periodo,
-    'pendiente',
-    subtotal_calculado,
-    iva_calculado,
-    total_calculado
-  ) RETURNING id INTO factura_recurrente_id;
+    p_facturacion_recurrente_id,
+    v_config.pedido_id,
+    v_numero_factura,
+    v_periodo_inicio,
+    v_periodo_fin,
+    v_montos.subtotal,
+    v_montos.iva,
+    v_montos.total,
+    'generada',
+    'Factura generada automáticamente para período ' || v_periodo_inicio || ' - ' || v_periodo_fin
+  ) RETURNING id INTO v_factura_id;
 
-  -- Calcular próxima fecha de facturación
-  IF frecuencia_config = 'mensual' THEN
-    fecha_proxima := fecha_fin_periodo + INTERVAL '1 day';
-  ELSIF frecuencia_config = 'quincenal' THEN
-    fecha_proxima := fecha_fin_periodo + INTERVAL '1 day';
-  ELSIF frecuencia_config = 'semanal' THEN
-    fecha_proxima := fecha_fin_periodo + INTERVAL '1 day';
-  END IF;
+  -- Calcular siguiente fecha de facturación
+  CASE v_config.frecuencia
+    WHEN 'mensual' THEN
+      v_siguiente_fecha := v_periodo_fin + INTERVAL '1 month';
+    WHEN 'quincenal' THEN
+      v_siguiente_fecha := v_periodo_fin + INTERVAL '15 days';
+    WHEN 'semanal' THEN
+      v_siguiente_fecha := v_periodo_fin + INTERVAL '7 days';
+  END CASE;
 
-  -- Actualizar facturación recurrente
+  -- Actualizar configuración
   UPDATE facturacion_recurrente
   SET 
-    fecha_ultima_factura = fecha_inicio_periodo,
-    fecha_proxima_factura = fecha_proxima,
+    fecha_ultima_factura = v_periodo_fin,
+    fecha_proxima_factura = CASE 
+      WHEN v_siguiente_fecha <= fecha_fin THEN v_siguiente_fecha
+      ELSE NULL
+    END,
     cantidad_facturas_generadas = cantidad_facturas_generadas + 1,
+    activa = CASE 
+      WHEN v_siguiente_fecha > fecha_fin THEN false
+      ELSE activa
+    END,
     updated_at = NOW()
-  WHERE id = facturacion_recurrente_uuid;
+  WHERE id = p_facturacion_recurrente_id;
 
-  -- Si la próxima factura excede la fecha fin, desactivar
-  IF fecha_proxima > (SELECT fecha_fin FROM facturacion_recurrente WHERE id = facturacion_recurrente_uuid) THEN
-    UPDATE facturacion_recurrente
-    SET activa = false
-    WHERE id = facturacion_recurrente_uuid;
-  END IF;
-
-  RETURN factura_recurrente_id;
+  RETURN v_factura_id;
 END;
 $$ LANGUAGE plpgsql;
 
--- Función para procesar todas las facturas recurrentes pendientes
+-- ================================================
+-- PASO 6: FUNCIÓN PARA PROCESAR FACTURAS PENDIENTES (CRON)
+-- ================================================
+
 CREATE OR REPLACE FUNCTION procesar_facturas_recurrentes_pendientes()
-RETURNS TABLE(procesadas INTEGER, errores INTEGER) AS $$
+RETURNS TABLE(
+  facturacion_id UUID,
+  factura_generada_id UUID,
+  pedido_id UUID,
+  mensaje TEXT
+) AS $$
 DECLARE
-  contador_ok INTEGER := 0;
-  contador_error INTEGER := 0;
-  facturacion_record RECORD;
+  v_config RECORD;
+  v_factura_id UUID;
 BEGIN
-  -- Buscar facturas recurrentes que deban procesarse hoy
-  FOR facturacion_record IN
-    SELECT id, pedido_id
+  -- Buscar configuraciones activas con fecha de facturación vencida
+  FOR v_config IN
+    SELECT *
     FROM facturacion_recurrente
-    WHERE activa = true 
+    WHERE activa = true
+      AND fecha_proxima_factura IS NOT NULL
       AND fecha_proxima_factura <= CURRENT_DATE
   LOOP
     BEGIN
-      -- Intentar generar la factura
-      PERFORM generar_factura_periodo(facturacion_record.id);
-      contador_ok := contador_ok + 1;
-    EXCEPTION WHEN OTHERS THEN
-      contador_error := contador_error + 1;
+      -- Generar factura
+      v_factura_id := generar_factura_periodo(v_config.id);
       
-      -- Registrar el error
-      INSERT INTO facturas_recurrentes (
-        facturacion_recurrente_id,
-        pedido_id,
-        periodo_inicio,
-        periodo_fin,
-        estado,
-        error_mensaje
-      ) VALUES (
-        facturacion_record.id,
-        facturacion_record.pedido_id,
-        CURRENT_DATE,
-        CURRENT_DATE,
-        'error',
-        SQLERRM
-      );
+      -- Retornar resultado
+      RETURN QUERY SELECT 
+        v_config.id,
+        v_factura_id,
+        v_config.pedido_id,
+        'Factura generada exitosamente'::TEXT;
+    EXCEPTION WHEN OTHERS THEN
+      -- Registrar error pero continuar con las demás
+      RETURN QUERY SELECT 
+        v_config.id,
+        NULL::UUID,
+        v_config.pedido_id,
+        ('ERROR: ' || SQLERRM)::TEXT;
     END;
   END LOOP;
-
-  RETURN QUERY SELECT contador_ok, contador_error;
 END;
 $$ LANGUAGE plpgsql;
 
--- Mensaje de confirmación
-SELECT 'Sistema de facturación recurrente creado correctamente' as mensaje;
+-- ================================================
+-- PASO 7: TRIGGERS PARA ACTUALIZAR TIMESTAMPS
+-- ================================================
+
+CREATE OR REPLACE FUNCTION update_timestamp()
+RETURNS TRIGGER AS $$
+BEGIN
+  NEW.updated_at = NOW();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER facturacion_recurrente_updated
+  BEFORE UPDATE ON facturacion_recurrente
+  FOR EACH ROW
+  EXECUTE FUNCTION update_timestamp();
+
+CREATE TRIGGER facturas_recurrentes_updated
+  BEFORE UPDATE ON facturas_recurrentes
+  FOR EACH ROW
+  EXECUTE FUNCTION update_timestamp();
+
+-- ================================================
+-- MENSAJES DE CONFIRMACIÓN
+-- ================================================
+
+SELECT 
+  '✅ Sistema de facturación recurrente instalado correctamente' as mensaje,
+  'Tabla facturacion_recurrente creada' as tabla_1,
+  'Tabla facturas_recurrentes creada' as tabla_2,
+  'Función activar_facturacion_recurrente() creada' as funcion_1,
+  'Función calcular_monto_prorrateado() creada' as funcion_2,
+  'Función generar_factura_periodo() creada' as funcion_3,
+  'Función procesar_facturas_recurrentes_pendientes() creada' as funcion_4,
+  'Para pedidos >30 días se puede activar facturación automática mensual/quincenal/semanal' as info;
