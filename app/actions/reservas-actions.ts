@@ -599,3 +599,46 @@ export async function cancelarReserva(reservaId: string, motivo?: string) {
     return { success: false, error: error.message }
   }
 }
+
+/**
+ * Firmar presupuesto de reserva y convertirla en pedido
+ */
+export async function firmarPresupuestoReserva(reservaId: string, firmaJSON: string) {
+  if (!shouldUseSupabase()) {
+    return { success: false, error: "Supabase no configurado" }
+  }
+
+  const adminClient = createAdminClient()
+  if (!adminClient) {
+    return { success: false, error: "No se pudo crear cliente admin" }
+  }
+
+  try {
+    // Actualizar la reserva con la firma
+    const { error: updateError } = await adminClient
+      .from("reservas")
+      .update({
+        firma_cliente: firmaJSON,
+        fecha_firma: new Date().toISOString(),
+      })
+      .eq("id", reservaId)
+
+    if (updateError) throw updateError
+
+    // Convertir la reserva en pedido
+    const resultado = await convertirReservaAPedido(reservaId)
+    
+    if (!resultado.success) {
+      throw new Error(resultado.error || "Error al convertir reserva en pedido")
+    }
+
+    console.log("[Reservas] Presupuesto firmado y convertido a pedido:", reservaId)
+    revalidatePath("/reservas")
+    revalidatePath("/pedidos")
+    
+    return { success: true, data: resultado.data }
+  } catch (error: any) {
+    console.error("[Reservas] Error firmando presupuesto:", error)
+    return { success: false, error: error.message }
+  }
+}

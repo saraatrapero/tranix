@@ -2,6 +2,7 @@ import { NextRequest } from "next/server"
 import { createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib"
 import { getConfiguracionEmpresa } from "@/app/actions/configuracion-empresa-actions"
+import QRCode from "qrcode"
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   console.log("[PDF Presupuesto Reserva] ===== INICIO: Generando presupuesto =====")
@@ -529,31 +530,132 @@ async function generarPDFPresupuestoReserva(data: {
 
   // ============ PIE DE PÁGINA ============
   
-  yPos = 80
+  yPos = 120
 
   if (reserva.notas) {
     page.drawText("Observaciones:", { x: 50, y: yPos, size: 9, font: fontBold })
     yPos -= 12
     const notasLineas = wrapText(reserva.notas, 80)
-    for (const linea of notasLineas.slice(0, 3)) {
+    for (const linea of notasLineas.slice(0, 2)) {
       page.drawText(linea, { x: 50, y: yPos, size: 8, font })
       yPos -= 10
     }
   }
 
-  // Validez del presupuesto
-  page.drawText("Validez del presupuesto: 15 días", {
+  // ============ SECCIÓN DE FIRMA ============
+  yPos = 90
+  
+  // Generar código QR
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'
+  const firmaUrl = `${baseUrl}/reservas/presupuesto/firmar/${reserva.id}`
+  
+  try {
+    // Generar QR como PNG
+    const qrDataUrl = await QRCode.toDataURL(firmaUrl, {
+      width: 80,
+      margin: 1,
+      color: {
+        dark: '#000000',
+        light: '#FFFFFF'
+      }
+    })
+    
+    // Extraer los datos base64
+    const qrBase64 = qrDataUrl.split(',')[1]
+    const qrImageBytes = Buffer.from(qrBase64, 'base64')
+    const qrImage = await pdfDoc.embedPng(qrImageBytes)
+    
+    // Dibujar QR en la esquina inferior derecha
+    const qrSize = 70
+    page.drawImage(qrImage, {
+      x: width - qrSize - 55,
+      y: 50,
+      width: qrSize,
+      height: qrSize,
+    })
+    
+    // Texto al lado del QR
+    page.drawText("Escanea para", {
+      x: width - qrSize - 150,
+      y: 95,
+      size: 9,
+      font: fontBold,
+      color: rgb(0.6, 0.3, 0.1)
+    })
+    
+    page.drawText("aceptar presupuesto", {
+      x: width - qrSize - 150,
+      y: 83,
+      size: 8,
+      font,
+      color: rgb(0.3, 0.3, 0.3)
+    })
+  } catch (error) {
+    console.error("[PDF] Error generando QR:", error)
+  }
+  
+  // Recuadro para firma (lado izquierdo)
+  page.drawRectangle({
     x: 50,
     y: 50,
+    width: width - qrSize - 180,
+    height: 70,
+    borderColor: rgb(0.6, 0.3, 0.1),
+    borderWidth: 1,
+  })
+
+  page.drawText("Para aceptar este presupuesto:", {
+    x: 60,
+    y: 105,
+    size: 9,
+    font: fontBold,
+    color: rgb(0.6, 0.3, 0.1)
+  })
+
+  page.drawText("1. Escanee el código QR o acceda a:", {
+    x: 60,
+    y: 91,
     size: 8,
+    font,
+  })
+
+  // URL acortada si es muy larga
+  const urlCorta = firmaUrl.length > 55 ? firmaUrl.substring(0, 52) + '...' : firmaUrl
+  page.drawText(urlCorta, {
+    x: 60,
+    y: 79,
+    size: 7,
+    font,
+    color: rgb(0, 0, 0.8)
+  })
+  
+  page.drawText("2. Complete sus datos y firme digitalmente", {
+    x: 60,
+    y: 67,
+    size: 8,
+    font,
+  })
+  
+  page.drawText("3. La reserva se convertirá automáticamente en pedido", {
+    x: 60,
+    y: 55,
+    size: 8,
+    font,
+  })
+
+  // Texto adicional al pie
+  page.drawText("Validez del presupuesto: 15 días", {
+    x: 50,
+    y: 35,
+    size: 7,
     font,
     color: rgb(0.5, 0.5, 0.5)
   })
 
   page.drawText(`Presupuesto generado el ${new Date().toLocaleDateString('es-ES')}`, {
     x: width - 200,
-    y: 50,
-    size: 8,
+    y: 35,
+    size: 7,
     font,
     color: rgb(0.5, 0.5, 0.5)
   })

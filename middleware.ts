@@ -25,7 +25,9 @@ export async function middleware(request: NextRequest) {
     '/api/generate-hash', // Generar hash bcrypt
     '/api/test-hash', // Probar hash bcrypt
     '/api/albaranes', // Para firmas de albaranes
-    '/facturacion/albaran/firmar', // Firma pública
+    '/facturacion/albaran/firmar', // Firma pública de albaranes
+    '/reservas/presupuesto/firmar', // Firma pública de presupuestos de reservas
+    '/pedidos/presupuesto/firmar', // Firma pública de presupuestos de pedidos
   ]
   const isPublicPath = publicPaths.some(path => pathname.startsWith(path))
   
