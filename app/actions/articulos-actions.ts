@@ -62,7 +62,8 @@ export async function createArticulo(formData: {
   nombre: string
   descripcion: string
   categoria: string
-  precio_alquiler: number
+  precio_dia: number
+  precios?: any
   cantidad_total: number
   estado: string
   imagen_url?: string
@@ -81,10 +82,11 @@ export async function createArticulo(formData: {
       nombre: formData.nombre,
       categoria: formData.categoria,
       descripcion: formData.descripcion,
-      precio_dia: formData.precio_alquiler,
+      precio_dia: formData.precio_dia,
       stock_total: formData.cantidad_total,
       stock_disponible: formData.cantidad_total,
       imagenes: formData.imagenes || (formData.imagen_url ? [formData.imagen_url] : []),
+      precios: formData.precios,
     })
     revalidatePath("/articulos")
     return { success: true, data: newArticulo }
@@ -108,8 +110,8 @@ export async function createArticulo(formData: {
       cantidad_total: formData.cantidad_total || 1,
       stock_total: formData.cantidad_total || 1, // Alias para compatibilidad
       stock_disponible: formData.cantidad_total || 1, // Inicialmente todo disponible
-      precio_dia: formData.precio_alquiler || 0, // Columna real en BD
-      precio_por_dia: formData.precio_alquiler || 0, // Por si acaso también existe
+      precio_dia: formData.precio_dia || 0, // Columna real en BD
+      precios: formData.precios || null, // NUEVO: Guardar objeto completo de precios
       tipo_precio: 'dia',
       activo: true,
     }
@@ -178,7 +180,8 @@ export async function updateArticulo(
     nombre?: string
     descripcion?: string
     categoria?: string
-    precio_alquiler?: number
+    precio_dia?: number
+    precios?: any
     cantidad_total?: number
     estado?: string
     imagen_url?: string
@@ -196,7 +199,8 @@ export async function updateArticulo(
       nombre: formData.nombre,
       categoria: formData.categoria,
       descripcion: formData.descripcion,
-      precio_dia: formData.precio_alquiler,
+      precio_dia: formData.precio_dia,
+      precios: formData.precios,
       stock_total: formData.cantidad_total,
       stock_disponible: formData.cantidad_total,
       imagenes: formData.imagenes || (formData.imagen_url ? [formData.imagen_url] : undefined),
@@ -229,7 +233,8 @@ export async function updateArticulo(
     if (formData.nombre !== undefined) updateData.nombre = formData.nombre
     if (formData.descripcion !== undefined) updateData.descripcion = formData.descripcion
     if (formData.categoria !== undefined) updateData.categoria = formData.categoria // Guardar como string
-    if (formData.precio_alquiler !== undefined) updateData.precio_por_dia = formData.precio_alquiler
+    if (formData.precio_dia !== undefined) updateData.precio_dia = formData.precio_dia
+    if (formData.precios !== undefined) updateData.precios = formData.precios
     if (formData.cantidad_total !== undefined) updateData.cantidad_total = formData.cantidad_total
     
     // Campos de compra

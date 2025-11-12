@@ -20,10 +20,10 @@ UPDATE articulos
 SET precios = jsonb_set(
   COALESCE(precios, '{}'::jsonb),
   '{dia}',
-  jsonb_build_object('activo', true, 'valor', COALESCE(precio_dia, precio_alquiler, 0))
+  jsonb_build_object('activo', true, 'valor', COALESCE(precio_dia, 0))
 )
 WHERE (precios IS NULL OR precios = '{}'::jsonb OR (precios->>'dia')::jsonb->>'activo' = 'false')
-  AND (precio_dia > 0 OR precio_alquiler > 0);
+  AND precio_dia > 0;
 
 -- Crear índice GIN para búsquedas eficientes en el objeto JSON
 CREATE INDEX IF NOT EXISTS idx_articulos_precios_gin 
@@ -34,7 +34,6 @@ SELECT
   id,
   nombre,
   precio_dia,
-  precio_alquiler,
   precios->>'dia' as precio_dia_objeto,
   precios
 FROM articulos 

@@ -417,8 +417,7 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
         nombre: nombre.trim(),
         descripcion: descripcion.trim() || subtitulo.trim(),
         categoria,
-        precio_alquiler: precioDia,
-        precio_dia: precioDia, // Mantener compatibilidad
+        precio_dia: precioDia,
         precios: precios, // NUEVO: Guardar objeto completo de precios
         cantidad_total: cantidad,
         estado: "disponible",
