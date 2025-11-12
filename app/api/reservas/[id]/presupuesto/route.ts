@@ -109,10 +109,10 @@ async function generarPDFPresupuestoReserva(data: {
       const logoResponse = await fetch(config.logo_url)
       const logoBytes = await logoResponse.arrayBuffer()
       const logoImage = await pdfDoc.embedPng(logoBytes)
-      const logoDims = logoImage.scale(0.15)
+      const logoDims = logoImage.scale(0.25)
       page.drawImage(logoImage, {
         x: 50,
-        y: yPos - 60,
+        y: yPos - 80,
         width: logoDims.width,
         height: logoDims.height,
       })
@@ -121,8 +121,8 @@ async function generarPDFPresupuestoReserva(data: {
     }
   }
 
-  // DATOS DE LA RESERVA (derecha, donde antes estaban datos empresa)
-  const infoX = width - 280
+  // DATOS DE LA RESERVA (más a la derecha, respetando margen)
+  const infoX = width - 180
   page.drawText("PRESUPUESTO Nº", {
     x: infoX,
     y: yPos,

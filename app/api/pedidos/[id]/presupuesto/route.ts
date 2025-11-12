@@ -109,10 +109,10 @@ async function generarPDFPresupuesto(data: {
       const logoResponse = await fetch(config.logo_url)
       const logoBytes = await logoResponse.arrayBuffer()
       const logoImage = await pdfDoc.embedPng(logoBytes)
-      const logoDims = logoImage.scale(0.15)
+      const logoDims = logoImage.scale(0.25)
       page.drawImage(logoImage, {
         x: 50,
-        y: yPos - 60,
+        y: yPos - 80,
         width: logoDims.width,
         height: logoDims.height,
       })
@@ -121,8 +121,8 @@ async function generarPDFPresupuesto(data: {
     }
   }
 
-  // Info del presupuesto en la parte superior derecha
-  const infoX = width - 200
+  // Info del presupuesto en la parte superior derecha (más a la derecha)
+  const infoX = width - 180
   page.drawText("PRESUPUESTO Nº", {
     x: infoX,
     y: yPos,

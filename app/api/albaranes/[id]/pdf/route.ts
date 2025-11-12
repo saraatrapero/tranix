@@ -158,9 +158,9 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
       }
 
       if (logoImage) {
-        // Logo centrado verticalmente en la zona gris, ocupando todo el alto
+        // Logo más grande, centrado verticalmente en la zona gris
         const maxLogoHeight = headerHeight - 20 // Margen vertical
-        const logoScale = Math.min(maxLogoHeight / logoImage.height, 120 / logoImage.width)
+        const logoScale = Math.min(maxLogoHeight / logoImage.height, 180 / logoImage.width)
         const logoDims = logoImage.scale(logoScale)
         
         page.drawImage(logoImage, {
@@ -177,8 +177,8 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
     }
   }
 
-  // DATOS DEL ALBARÁN DERECHA - En la zona gris
-  const dataX = width - margin - 200
+  // DATOS DEL ALBARÁN DERECHA - Más a la derecha respetando margen
+  const dataX = width - margin - 170
   let dataY = height - 30
   
   page.drawText("ALBARÁN", {
