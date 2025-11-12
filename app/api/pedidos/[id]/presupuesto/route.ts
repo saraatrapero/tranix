@@ -101,7 +101,7 @@ async function generarPDFPresupuesto(data: {
 
   let yPos = height - 50
 
-  // ============ CABECERA CON LOGO Y DATOS EMPRESA ============
+  // ============ CABECERA CON LOGO Y INFO PRESUPUESTO ============
   
   // Logo (si existe)
   if (config?.logo_url) {
@@ -121,53 +121,68 @@ async function generarPDFPresupuesto(data: {
     }
   }
 
-  // Datos de la empresa (derecha)
-  const empresaX = width - 250
-  page.drawText(config?.nombre_empresa || "EMPRESA", {
-    x: empresaX,
+  // Info del presupuesto en la parte superior derecha
+  const infoX = width - 200
+  page.drawText("PRESUPUESTO Nº", {
+    x: infoX,
     y: yPos,
-    size: 12,
+    size: 11,
     font: fontBold,
-    color: rgb(0.2, 0.2, 0.2)
+    color: rgb(0.1, 0.3, 0.6)
   })
   yPos -= 15
 
-  if (config?.nif) {
-    page.drawText(`NIF: ${config.nif}`, {
-      x: empresaX,
+  page.drawText(pedido.numero_pedido || pedido.id.substring(0, 8), {
+    x: infoX,
+    y: yPos,
+    size: 14,
+    font: fontBold,
+    color: rgb(0.1, 0.3, 0.6)
+  })
+  yPos -= 18
+
+  page.drawText(`Fecha: ${new Date(pedido.created_at).toLocaleDateString('es-ES')}`, {
+    x: infoX,
+    y: yPos,
+    size: 9,
+    font,
+    color: rgb(0.3, 0.3, 0.3)
+  })
+  yPos -= 12
+
+  if (pedido.fecha_inicio && pedido.fecha_fin) {
+    page.drawText(`Periodo:`, {
+      x: infoX,
+      y: yPos,
+      size: 9,
+      font: fontBold,
+      color: rgb(0.3, 0.3, 0.3)
+    })
+    yPos -= 12
+
+    page.drawText(`${new Date(pedido.fecha_inicio).toLocaleDateString('es-ES')}`, {
+      x: infoX,
       y: yPos,
       size: 9,
       font,
       color: rgb(0.3, 0.3, 0.3)
     })
     yPos -= 12
-  }
 
-  if (config?.direccion) {
-    page.drawText(config.direccion, {
-      x: empresaX,
+    page.drawText(`${new Date(pedido.fecha_fin).toLocaleDateString('es-ES')}`, {
+      x: infoX,
       y: yPos,
       size: 9,
       font,
       color: rgb(0.3, 0.3, 0.3)
     })
     yPos -= 12
-  }
 
-  if (config?.telefono) {
-    page.drawText(`Tel: ${config.telefono}`, {
-      x: empresaX,
-      y: yPos,
-      size: 9,
-      font,
-      color: rgb(0.3, 0.3, 0.3)
-    })
-    yPos -= 12
-  }
-
-  if (config?.email) {
-    page.drawText(`Email: ${config.email}`, {
-      x: empresaX,
+    const dias = Math.ceil(
+      (new Date(pedido.fecha_fin).getTime() - new Date(pedido.fecha_inicio).getTime()) / (1000 * 60 * 60 * 24)
+    )
+    page.drawText(`Duración: ${dias} días`, {
+      x: infoX,
       y: yPos,
       size: 9,
       font,
@@ -196,42 +211,66 @@ async function generarPDFPresupuesto(data: {
   })
   yPos -= 30
 
-  // ============ INFO PRESUPUESTO Y CLIENTE ============
+  // ============ DATOS DE LA EMPRESA Y CLIENTE ============
   
-  // Columna izquierda - Info presupuesto
-  page.drawText(`Número: ${pedido.numero_pedido || pedido.id.substring(0, 8)}`, {
+  // Columna izquierda - Datos de la empresa
+  page.drawText("DATOS DE LA EMPRESA:", {
     x: 50,
     y: yPos,
-    size: 10,
+    size: 11,
     font: fontBold
   })
-  yPos -= 15
+  yPos -= 18
 
-  page.drawText(`Fecha: ${new Date(pedido.created_at).toLocaleDateString('es-ES')}`, {
+  page.drawText(config?.nombre_empresa || "EMPRESA", {
     x: 50,
     y: yPos,
     size: 10,
-    font
+    font: fontBold,
+    color: rgb(0.2, 0.2, 0.2)
   })
   yPos -= 15
 
-  if (pedido.fecha_inicio && pedido.fecha_fin) {
-    page.drawText(`Periodo: ${new Date(pedido.fecha_inicio).toLocaleDateString('es-ES')} - ${new Date(pedido.fecha_fin).toLocaleDateString('es-ES')}`, {
+  if (config?.nif) {
+    page.drawText(`NIF: ${config.nif}`, {
       x: 50,
       y: yPos,
-      size: 10,
-      font
+      size: 9,
+      font,
+      color: rgb(0.3, 0.3, 0.3)
     })
-    yPos -= 15
+    yPos -= 12
+  }
 
-    const dias = Math.ceil(
-      (new Date(pedido.fecha_fin).getTime() - new Date(pedido.fecha_inicio).getTime()) / (1000 * 60 * 60 * 24)
-    )
-    page.drawText(`Duración: ${dias} días`, {
+  if (config?.direccion) {
+    page.drawText(config.direccion, {
       x: 50,
       y: yPos,
-      size: 10,
-      font
+      size: 9,
+      font,
+      color: rgb(0.3, 0.3, 0.3)
+    })
+    yPos -= 12
+  }
+
+  if (config?.telefono) {
+    page.drawText(`Tel: ${config.telefono}`, {
+      x: 50,
+      y: yPos,
+      size: 9,
+      font,
+      color: rgb(0.3, 0.3, 0.3)
+    })
+    yPos -= 12
+  }
+
+  if (config?.email) {
+    page.drawText(`Email: ${config.email}`, {
+      x: 50,
+      y: yPos,
+      size: 9,
+      font,
+      color: rgb(0.3, 0.3, 0.3)
     })
   }
 
@@ -337,7 +376,7 @@ async function generarPDFPresupuesto(data: {
   const colCantidad = 360
   const colPrecio = 420
   const colDias = 480
-  const colTotal = 520
+  const colTotal = 500
 
   page.drawRectangle({
     x: 45,
@@ -352,7 +391,7 @@ async function generarPDFPresupuesto(data: {
   page.drawText("Cant.", { x: colCantidad, y: yPos - 12, size: 9, font: fontBold })
   page.drawText("Precio/día", { x: colPrecio, y: yPos - 12, size: 9, font: fontBold })
   page.drawText("Días", { x: colDias, y: yPos - 12, size: 9, font: fontBold })
-  page.drawText("Total", { x: colTotal, y: yPos - 12, size: 9, font: fontBold })
+  page.drawText("Importe", { x: colTotal, y: yPos - 12, size: 9, font: fontBold })
   
   yPos -= 25
 
@@ -417,18 +456,37 @@ async function generarPDFPresupuesto(data: {
         yPos = height - 50
       }
 
-      const nombre = extra.tipo_extra || 'Extra'
+      // Mapear tipo_extra a nombres descriptivos
+      let nombreExtra = ''
+      if (extra.tipo_extra === 'limpieza') {
+        nombreExtra = 'Limpieza'
+      } else if (extra.tipo_extra === 'transporte_ida') {
+        nombreExtra = 'Transporte de ida'
+      } else if (extra.tipo_extra === 'transporte_vuelta') {
+        nombreExtra = 'Transporte de vuelta'
+      } else if (extra.tipo_extra === 'montaje') {
+        nombreExtra = 'Montaje'
+      } else if (extra.tipo_extra === 'desmontaje') {
+        nombreExtra = 'Desmontaje'
+      } else if (extra.tipo_extra === 'personal') {
+        nombreExtra = 'Personal adicional'
+      } else if (extra.tipo_extra === 'seguro') {
+        nombreExtra = 'Seguro'
+      } else if (extra.descripcion) {
+        nombreExtra = extra.descripcion
+      } else {
+        nombreExtra = extra.tipo_extra || 'Extra'
+      }
+
       const cantidad = extra.cantidad || 1
-      const precio = extra.precio_base || 0
-      const subtotal = extra.subtotal || (cantidad * precio)
+      const precio_unitario = extra.precio_base || 0
+      const subtotal = extra.subtotal || (cantidad * precio_unitario)
 
       subtotalExtras += subtotal
 
-      page.drawText(`• ${nombre}`, { x: colCodigo, y: yPos, size: 8, font })
-      if (cantidad > 1) {
-        page.drawText(`${cantidad}x`, { x: colCantidad, y: yPos, size: 8, font })
-      }
-      page.drawText(formatCurrency(precio), { x: colPrecio, y: yPos, size: 8, font })
+      page.drawText(`• ${nombreExtra}`, { x: colCodigo, y: yPos, size: 8, font })
+      page.drawText(cantidad.toString(), { x: colCantidad, y: yPos, size: 8, font })
+      page.drawText(formatCurrency(precio_unitario), { x: colPrecio, y: yPos, size: 8, font })
       page.drawText(formatCurrency(subtotal), { x: colTotal, y: yPos, size: 8, font })
 
       yPos -= 15
@@ -450,26 +508,27 @@ async function generarPDFPresupuesto(data: {
   const iva = totalBase * 0.21
   const totalFinal = totalBase + iva
 
-  const totalesX = width - 200
+  const totalesLabelX = width - 220
+  const totalesValueX = width - 110
 
-  page.drawText("Subtotal:", { x: totalesX, y: yPos, size: 10, font })
-  page.drawText(formatCurrency(totalBase), { x: totalesX + 100, y: yPos, size: 10, font })
+  page.drawText("Subtotal:", { x: totalesLabelX, y: yPos, size: 10, font })
+  page.drawText(formatCurrency(totalBase), { x: totalesValueX, y: yPos, size: 10, font })
   yPos -= 18
 
-  page.drawText("IVA (21%):", { x: totalesX, y: yPos, size: 10, font })
-  page.drawText(formatCurrency(iva), { x: totalesX + 100, y: yPos, size: 10, font })
+  page.drawText("IVA (21%):", { x: totalesLabelX, y: yPos, size: 10, font })
+  page.drawText(formatCurrency(iva), { x: totalesValueX, y: yPos, size: 10, font })
   yPos -= 5
 
   page.drawLine({
-    start: { x: totalesX, y: yPos },
+    start: { x: totalesLabelX, y: yPos },
     end: { x: width - 50, y: yPos },
     thickness: 1.5,
     color: rgb(0.1, 0.3, 0.6)
   })
   yPos -= 18
 
-  page.drawText("TOTAL:", { x: totalesX, y: yPos, size: 12, font: fontBold, color: rgb(0.1, 0.3, 0.6) })
-  page.drawText(formatCurrency(totalFinal), { x: totalesX + 100, y: yPos, size: 12, font: fontBold, color: rgb(0.1, 0.3, 0.6) })
+  page.drawText("TOTAL:", { x: totalesLabelX, y: yPos, size: 12, font: fontBold, color: rgb(0.1, 0.3, 0.6) })
+  page.drawText(formatCurrency(totalFinal), { x: totalesValueX, y: yPos, size: 12, font: fontBold, color: rgb(0.1, 0.3, 0.6) })
 
   // ============ PIE DE PÁGINA ============
   
