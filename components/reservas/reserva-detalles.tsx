@@ -346,8 +346,8 @@ export function ReservaDetalles({ reservaId }: ReservaDetallesProps) {
                     <div className="text-right">
                       <div className="font-medium">
                         {item.cantidad} x {formatCurrency(item.precio_unitario)}/día x {dias} {dias === 1 ? 'día' : 'días'}
-                      </p>
-                      <p className="text-sm text-muted-foreground">
+                      </div>
+                      <div className="text-sm text-muted-foreground">
                         Subtotal: {formatCurrency(subtotalItem)}
                       </div>
                     </div>
