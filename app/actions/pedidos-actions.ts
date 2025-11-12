@@ -746,3 +746,39 @@ export async function agregarItemPedido(pedidoId: string, item: {
     return { success: false, error: error.message }
   }
 }
+
+/**
+ * Firmar presupuesto de pedido
+ */
+export async function firmarPresupuestoPedido(pedidoId: string, firmaJSON: string) {
+  if (!shouldUseSupabase()) {
+    return { success: false, error: "Supabase no configurado" }
+  }
+
+  const adminClient = createAdminClient()
+  if (!adminClient) {
+    return { success: false, error: "No se pudo crear cliente admin" }
+  }
+
+  try {
+    // Actualizar el pedido con la firma
+    const { error: updateError } = await adminClient
+      .from("pedidos")
+      .update({
+        firma_cliente: firmaJSON,
+        fecha_firma: new Date().toISOString(),
+      })
+      .eq("id", pedidoId)
+
+    if (updateError) throw updateError
+
+    console.log("[Pedidos] Presupuesto firmado:", pedidoId)
+    revalidatePath("/pedidos")
+    revalidatePath(`/pedidos/${pedidoId}`)
+    
+    return { success: true }
+  } catch (error: any) {
+    console.error("[Pedidos] Error firmando presupuesto:", error)
+    return { success: false, error: error.message }
+  }
+}
