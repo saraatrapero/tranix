@@ -96,4 +96,8 @@ COMMENT ON VIEW fotos_albaranes_proximas_eliminar IS
 -- Permitir que cualquier usuario autenticado pueda actualizar la foto de un albarán
 -- (ya que las políticas existentes de albaranes se aplicarán)
 
-RAISE NOTICE 'Script 30 completado: Sistema de fotos para albaranes añadido';
+-- Mensaje de confirmación
+DO $$ 
+BEGIN 
+  RAISE NOTICE 'Script 30 completado: Sistema de fotos para albaranes añadido';
+END $$;
