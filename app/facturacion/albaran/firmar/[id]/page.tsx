@@ -7,21 +7,89 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-import { Check, Eraser } from "lucide-react"
+import { Check, Eraser, Camera, X, Upload } from "lucide-react"
 import { updateAlbaranFirma } from "@/app/actions/albaranes-actions"
+import Image from "next/image"
 
 export default function FirmarAlbaranPage() {
   const params = useParams<{ id: string }>()
   const router = useRouter()
   const albaranId = params.id
   const sigCanvas = useRef<SignatureCanvas>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const [nombre, setNombre] = useState("")
   const [dni, setDni] = useState("")
   const [observaciones, setObservaciones] = useState("")
   const [isSaving, setIsSaving] = useState(false)
   const [firmado, setFirmado] = useState(false)
+  const [photo, setPhoto] = useState<File | null>(null)
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null)
+  const [uploadingPhoto, setUploadingPhoto] = useState(false)
 
   const clearSignature = () => sigCanvas.current?.clear()
+
+  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (file) {
+      // Validar tamaño (máximo 5MB)
+      if (file.size > 5 * 1024 * 1024) {
+        alert("La imagen no puede superar 5MB")
+        return
+      }
+
+      // Validar tipo
+      if (!file.type.startsWith("image/")) {
+        alert("El archivo debe ser una imagen")
+        return
+      }
+
+      setPhoto(file)
+      
+      // Crear preview
+      const reader = new FileReader()
+      reader.onloadend = () => {
+        setPhotoPreview(reader.result as string)
+      }
+      reader.readAsDataURL(file)
+    }
+  }
+
+  const removePhoto = () => {
+    setPhoto(null)
+    setPhotoPreview(null)
+    if (fileInputRef.current) {
+      fileInputRef.current.value = ""
+    }
+  }
+
+  const uploadPhoto = async () => {
+    if (!photo) return null
+
+    setUploadingPhoto(true)
+    try {
+      const formData = new FormData()
+      formData.append("photo", photo)
+
+      const response = await fetch(`/api/albaranes/${albaranId}/foto`, {
+        method: "POST",
+        body: formData,
+      })
+
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || "Error al subir la foto")
+      }
+
+      const data = await response.json()
+      return data.url
+    } catch (error: any) {
+      console.error("Error subiendo foto:", error)
+      alert("Error al subir la foto: " + error.message)
+      return null
+    } finally {
+      setUploadingPhoto(false)
+    }
+  }
 
   const handleSave = async () => {
     if (!nombre || !dni) {
@@ -35,6 +103,11 @@ export default function FirmarAlbaranPage() {
     setIsSaving(true)
 
     try {
+      // Subir foto si existe
+      if (photo) {
+        await uploadPhoto()
+      }
+
       const componentInstance = sigCanvas.current as any
       
       let canvasElement: HTMLCanvasElement | null = null
@@ -119,6 +192,58 @@ export default function FirmarAlbaranPage() {
             onChange={(e) => setObservaciones(e.target.value)}
             rows={3}
           />
+
+          {/* Sección de foto */}
+          <div className="space-y-2">
+            <label className="text-sm font-medium">Foto de la entrega/recogida (opcional)</label>
+            <div className="flex gap-2">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={handlePhotoChange}
+                className="hidden"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploadingPhoto}
+                className="flex-1"
+              >
+                <Camera className="w-4 h-4 mr-2" />
+                {photoPreview ? "Cambiar foto" : "Tomar/Subir foto"}
+              </Button>
+              {photoPreview && (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="icon"
+                  onClick={removePhoto}
+                  disabled={uploadingPhoto}
+                >
+                  <X className="w-4 h-4" />
+                </Button>
+              )}
+            </div>
+            {photoPreview && (
+              <div className="relative w-full h-48 rounded-md overflow-hidden border">
+                <Image
+                  src={photoPreview}
+                  alt="Preview"
+                  fill
+                  className="object-contain"
+                />
+              </div>
+            )}
+            {photoPreview && (
+              <p className="text-xs text-muted-foreground">
+                Esta foto se guardará durante 4 meses y luego se eliminará automáticamente.
+              </p>
+            )}
+          </div>
+
           <div className="border rounded-md overflow-hidden">
             <div className="p-2 flex justify-between items-center bg-muted/50">
               <span className="text-sm">Área de firma</span>
@@ -134,8 +259,8 @@ export default function FirmarAlbaranPage() {
               maxWidth={2}
             />
           </div>
-          <Button onClick={handleSave} disabled={!nombre || !dni || isSaving} className="w-full">
-            <Check className="w-4 h-4 mr-2" /> {isSaving ? "Guardando..." : "Aceptar y firmar"}
+          <Button onClick={handleSave} disabled={!nombre || !dni || isSaving || uploadingPhoto} className="w-full">
+            <Check className="w-4 h-4 mr-2" /> {isSaving ? "Guardando..." : uploadingPhoto ? "Subiendo foto..." : "Aceptar y firmar"}
           </Button>
         </CardContent>
       </Card>
