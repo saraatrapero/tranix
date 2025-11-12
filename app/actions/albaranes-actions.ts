@@ -394,20 +394,42 @@ export async function crearAlbaranesPedido(pedidoId: string, pedidoData: any) {
       console.warn("[Albaranes] ⚠️ ADVERTENCIA: El pedido no tiene items en items_pedido")
     }
 
-    // Usar la función SQL que crea albaranes + subalbaranes para TODOS los extras
+    // Usar la función SQL que crea albaranes + subalbaranes para TODOS los extras.
+    // Si la función no existe en la base de datos (error PGRST202 / 404), hacemos
+    // un fallback a la implementación antigua `crear_albaranes_con_limpiezas`.
     console.log("[Albaranes] Llamando a crear_albaranes_completos()...")
-    const { data: resultado, error: rpcError } = await supabase
-      .rpc('crear_albaranes_completos', { pedido_uuid: pedidoId })
 
-    if (rpcError) {
-      console.error("[Albaranes] ❌ Error llamando a crear_albaranes_completos:", rpcError)
-      throw rpcError
+    let resultado: any = null
+    try {
+      const { data: rpcData, error: rpcError } = await supabase.rpc('crear_albaranes_completos', { pedido_uuid: pedidoId })
+
+      if (rpcError) {
+        // Lanzamos para entrar en el catch y ejecutar fallback
+        console.warn("[Albaranes] crear_albaranes_completos RPC error:", rpcError)
+        throw rpcError
+      }
+
+      resultado = rpcData
+    } catch (rpcErr: any) {
+      // Probablemente la función no está aplicada en Supabase. Intentar fallback
+      console.warn("[Albaranes] Fallback: intentar crear_albaranes_con_limpiezas(), error:", rpcErr?.message || rpcErr)
+
+      const { data: fallbackData, error: fallbackError } = await supabase.rpc('crear_albaranes_con_limpiezas', { pedido_uuid: pedidoId })
+
+      if (fallbackError) {
+        console.error("[Albaranes] ❌ Tanto crear_albaranes_completos como crear_albaranes_con_limpiezas fallaron:", fallbackError)
+        // Re-throw para que el catch exterior lo capture y retorne error al cliente
+        throw fallbackError
+      }
+
+      resultado = fallbackData
+      console.log("[Albaranes] ✅ Fallback a crear_albaranes_con_limpiezas exitoso:", resultado)
     }
 
     console.log("[Albaranes] ✅ Albaranes creados:", resultado)
 
-    // El resultado tiene: albaran_entrega_id, albaran_recogida_id, subalbaranes_ids, total_subalbaranes
-    const albaranesCreados = resultado[0]
+    // El resultado puede venir como array (rpc devuelve rows) o como objeto
+    const albaranesCreados = Array.isArray(resultado) ? resultado[0] : resultado
     
     console.log("[Albaranes] Desglose de albaranes creados:", {
       entrega_id: albaranesCreados.albaran_entrega_id,
