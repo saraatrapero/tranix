@@ -474,6 +474,114 @@ export async function crearAlbaranesPedido(pedidoId: string, pedidoData: any) {
   }
 }
 
+/**
+ * Obtener subalbaranes disponibles para facturar
+ * Solo devuelve subalbaranes que:
+ * - Están firmados (firma_cliente IS NOT NULL)
+ * - No han sido facturados (no están en facturas_albaranes)
+ * - Son subalbaranes (es_subalbaran = true)
+ */
+export async function getSubalbaranesParaFacturar(filtros?: { clienteId?: string }): Promise<any[]> {
+  const supabase = createAdminClient()
+  if (!supabase) {
+    return []
+  }
+
+  try {
+    // Obtener IDs de subalbaranes ya facturados
+    const { data: facturados } = await supabase
+      .from("facturas_albaranes")
+      .select("albaran_id")
+    
+    const idsFacturados = facturados?.map(f => f.albaran_id) || []
+
+    // Query de subalbaranes disponibles
+    let query = supabase
+      .from("albaranes")
+      .select(`
+        *,
+        pedido:pedidos (
+          id,
+          cliente_id,
+          numero_pedido,
+          fecha_inicio,
+          fecha_fin
+        ),
+        albaran_padre:albaranes!albaran_padre_id (
+          id,
+          numero_albaran,
+          tipo
+        )
+      `)
+      .eq("es_subalbaran", true)
+      .not("firma_cliente", "is", null)
+      .not("id", "in", `(${idsFacturados.length > 0 ? idsFacturados.join(',') : 'null'})`)
+      .order("fecha_emision", { ascending: false })
+
+    const { data: subalbaranesData, error: subalbaranesError } = await query
+
+    if (subalbaranesError) {
+      console.error("[v0] Error al obtener subalbaranes:", subalbaranesError)
+      return []
+    }
+
+    if (!subalbaranesData || subalbaranesData.length === 0) {
+      return []
+    }
+
+    // Obtener IDs únicos de clientes desde los pedidos
+    const clienteIds = subalbaranesData
+      .map((a: any) => a.pedido?.cliente_id)
+      .filter((id): id is string => Boolean(id))
+      .filter((id, index, self) => self.indexOf(id) === index) // únicos
+
+    let clientesData: any[] = []
+    if (clienteIds.length > 0) {
+      const { data, error: clientesError } = await supabase
+        .from("clientes")
+        .select("id, nombre, apellidos, email, empresa, nif")
+        .in("id", clienteIds)
+
+      if (clientesError) {
+        console.error("[v0] Error al obtener clientes:", clientesError)
+      } else {
+        clientesData = data || []
+      }
+    }
+
+    // Mapear subalbaranes con sus clientes
+    const subalbaranes = subalbaranesData.map((subalbaran: any) => {
+      const cliente = clientesData.find((c: any) => c.id === subalbaran.pedido?.cliente_id)
+
+      return {
+        ...subalbaran,
+        cliente: cliente ? {
+          id: cliente.id,
+          nombre: cliente.nombre || "Cliente desconocido",
+          apellidos: cliente.apellidos,
+          email: cliente.email || "",
+          empresa: cliente.empresa,
+          nif: cliente.nif,
+        } : {
+          id: "",
+          nombre: "Sin cliente",
+          email: "",
+        },
+      }
+    })
+
+    // Filtrar por cliente si se especifica
+    if (filtros?.clienteId) {
+      return subalbaranes.filter(s => s.pedido?.cliente_id === filtros.clienteId)
+    }
+
+    return subalbaranes
+  } catch (error: any) {
+    console.error("[v0] Error en getSubalbaranesParaFacturar:", error)
+    return []
+  }
+}
+
 export async function getAlbaranesByResponsable(responsable: string): Promise<any[]> {
   const supabase = createAdminClient()
   if (!supabase) {
