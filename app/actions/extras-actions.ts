@@ -4,6 +4,134 @@ import { createAdminClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 
 // ============================================
+// UTILIDADES
+// ============================================
+
+/**
+ * Recalcular totales de una reserva (items + extras + IVA)
+ */
+async function recalcularTotalesReserva(supabase: any, reservaId: string) {
+  try {
+    // Obtener total de items
+    const { data: items } = await supabase
+      .from("items_reserva")
+      .select("subtotal")
+      .eq("reserva_id", reservaId)
+    
+    const totalItems = items?.reduce((sum: number, item: any) => sum + (item.subtotal || 0), 0) || 0
+
+    // Obtener total de extras
+    const { data: extras } = await supabase
+      .from("extras_reserva")
+      .select("subtotal")
+      .eq("reserva_id", reservaId)
+    
+    const totalExtras = extras?.reduce((sum: number, extra: any) => sum + (extra.subtotal || 0), 0) || 0
+
+    // Calcular totales
+    const subtotal = totalItems + totalExtras
+    const iva = subtotal * 0.21
+    const total = subtotal + iva
+
+    // Actualizar reserva
+    await supabase
+      .from("reservas")
+      .update({
+        subtotal,
+        iva,
+        total,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", reservaId)
+
+    console.log(`[Extras] Totales recalculados para reserva ${reservaId}:`, { subtotal, iva, total })
+  } catch (error) {
+    console.error("[Extras] Error recalculando totales de reserva:", error)
+  }
+}
+
+/**
+ * Recalcular totales de un pedido (items + extras + IVA)
+ */
+async function recalcularTotalesPedido(supabase: any, pedidoId: string) {
+  try {
+    // Obtener total de items
+    const { data: items } = await supabase
+      .from("items_pedido")
+      .select("subtotal")
+      .eq("pedido_id", pedidoId)
+    
+    const totalItems = items?.reduce((sum: number, item: any) => sum + (item.subtotal || 0), 0) || 0
+
+    // Obtener total de extras
+    const { data: extras } = await supabase
+      .from("extras_pedido")
+      .select("subtotal")
+      .eq("pedido_id", pedidoId)
+    
+    const totalExtras = extras?.reduce((sum: number, extra: any) => sum + (extra.subtotal || 0), 0) || 0
+
+    // Calcular totales
+    const subtotal = totalItems + totalExtras
+    const iva = subtotal * 0.21
+    const total = subtotal + iva
+
+    // Actualizar pedido
+    await supabase
+      .from("pedidos")
+      .update({
+        subtotal,
+        iva,
+        total,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", pedidoId)
+
+    console.log(`[Extras] Totales recalculados para pedido ${pedidoId}:`, { subtotal, iva, total })
+  } catch (error) {
+    console.error("[Extras] Error recalculando totales de pedido:", error)
+  }
+}
+
+/**
+ * Recalcular totales de una reserva - Versión pública
+ */
+export async function recalcularTotalesReservaPublic(reservaId: string) {
+  const supabase = createAdminClient()
+  if (!supabase) {
+    return { success: false, error: "Supabase no configurado" }
+  }
+
+  try {
+    await recalcularTotalesReserva(supabase, reservaId)
+    revalidatePath("/reservas")
+    revalidatePath(`/reservas/${reservaId}`)
+    return { success: true }
+  } catch (error: any) {
+    return { success: false, error: error.message }
+  }
+}
+
+/**
+ * Recalcular totales de un pedido - Versión pública
+ */
+export async function recalcularTotalesPedidoPublic(pedidoId: string) {
+  const supabase = createAdminClient()
+  if (!supabase) {
+    return { success: false, error: "Supabase no configurado" }
+  }
+
+  try {
+    await recalcularTotalesPedido(supabase, pedidoId)
+    revalidatePath("/pedidos")
+    revalidatePath(`/pedidos/${pedidoId}`)
+    return { success: true }
+  } catch (error: any) {
+    return { success: false, error: error.message }
+  }
+}
+
+// ============================================
 // TIPOS DE EXTRAS (Catálogo)
 // ============================================
 
@@ -156,6 +284,9 @@ export async function agregarExtraPedido(datos: {
 
     if (error) throw error
 
+    // Recalcular totales del pedido
+    await recalcularTotalesPedido(supabase, datos.pedido_id)
+
     revalidatePath("/pedidos")
     revalidatePath(`/pedidos/${datos.pedido_id}`)
     return { success: true, data }
@@ -209,6 +340,9 @@ export async function updateExtraPedido(
 
     if (error) throw error
 
+    // Recalcular totales del pedido
+    await recalcularTotalesPedido(supabase, extraActual.pedido_id)
+
     revalidatePath("/pedidos")
     revalidatePath(`/pedidos/${extraActual.pedido_id}`)
     return { success: true, data }
@@ -243,6 +377,9 @@ export async function eliminarExtraPedido(id: string) {
       .eq("id", id)
 
     if (error) throw error
+
+    // Recalcular totales del pedido
+    await recalcularTotalesPedido(supabase, extra.pedido_id)
 
     revalidatePath("/pedidos")
     revalidatePath(`/pedidos/${extra.pedido_id}`)
@@ -331,6 +468,9 @@ export async function agregarExtraReserva(datos: {
 
     if (error) throw error
 
+    // Recalcular totales de la reserva
+    await recalcularTotalesReserva(supabase, datos.reserva_id)
+
     revalidatePath("/reservas")
     revalidatePath(`/reservas/${datos.reserva_id}`)
     return { success: true, data }
@@ -384,6 +524,9 @@ export async function updateExtraReserva(
 
     if (error) throw error
 
+    // Recalcular totales de la reserva
+    await recalcularTotalesReserva(supabase, extraActual.reserva_id)
+
     revalidatePath("/reservas")
     revalidatePath(`/reservas/${extraActual.reserva_id}`)
     return { success: true, data }
@@ -418,6 +561,9 @@ export async function eliminarExtraReserva(id: string) {
       .eq("id", id)
 
     if (error) throw error
+
+    // Recalcular totales de la reserva
+    await recalcularTotalesReserva(supabase, extra.reserva_id)
 
     revalidatePath("/reservas")
     revalidatePath(`/reservas/${extra.reserva_id}`)

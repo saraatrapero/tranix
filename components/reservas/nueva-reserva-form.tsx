@@ -15,7 +15,7 @@ import { getClientes, createCliente } from "@/app/actions/clientes-actions"
 import { createReserva } from "@/app/actions/reservas-actions"
 import { createPedido } from "@/app/actions/pedidos-actions"
 import { getAdminUsuarios } from "@/app/actions/admin-usuarios-actions"
-import { agregarExtraReserva, agregarExtraPedido } from "@/app/actions/extras-actions"
+import { agregarExtraReserva, agregarExtraPedido, recalcularTotalesReservaPublic, recalcularTotalesPedidoPublic } from "@/app/actions/extras-actions"
 import { useRouter } from "next/navigation"
 import { DireccionSearch } from "@/components/ui/direccion-search"
 import { SelectorEntidadesModal } from "@/components/reservas/selector-entidades-modal"
@@ -317,6 +317,13 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
           const erroresExtras = resultadosExtras.filter(r => !r.success)
           if (erroresExtras.length > 0) {
             console.error('Errores al agregar extras:', erroresExtras)
+          }
+          
+          // Recalcular totales después de agregar todos los extras
+          if (tipo === 'reserva') {
+            await recalcularTotalesReservaPublic(idCreado)
+          } else {
+            await recalcularTotalesPedidoPublic(idCreado)
           }
         }
         
