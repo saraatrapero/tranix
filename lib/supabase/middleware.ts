@@ -1,25 +1,27 @@
-import { createServerClient } from "@supabase/ssr"
+import { createServerClient as createSupabaseServerClient } from "@supabase/ssr"
 import { NextResponse, type NextRequest } from "next/server"
 
+// Middleware helper to refresh Supabase session using cookies from the request
 export async function updateSession(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({
-    request,
-  })
+  // Create a response we can mutate (set cookies on) and return later
+  let supabaseResponse = NextResponse.next()
 
-  const supabase = createServerClient(
+  // Create Supabase server client wired to the middleware cookie store
+  const supabase = createSupabaseServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       cookies: {
+        // Read cookies from the incoming request
         getAll() {
           return request.cookies.getAll()
         },
+        // When Supabase wants to set cookies, apply them to the response
         setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
-          supabaseResponse = NextResponse.next({
-            request,
+          cookiesToSet.forEach(({ name, value, options }) => {
+            // Do not attempt to mutate the incoming request cookies (read-only)
+            supabaseResponse.cookies.set(name, value, options)
           })
-          cookiesToSet.forEach(({ name, value, options }) => supabaseResponse.cookies.set(name, value, options))
         },
       },
     },
@@ -29,12 +31,14 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser()
 
+  // If not authenticated and not on an auth page, redirect to login
   if (!user && !request.nextUrl.pathname.startsWith("/login") && !request.nextUrl.pathname.startsWith("/auth")) {
     const url = request.nextUrl.clone()
     url.pathname = "/login"
     return NextResponse.redirect(url)
   }
 
+  // If already authenticated and visiting login, redirect to app root
   if (user && request.nextUrl.pathname.startsWith("/login")) {
     const url = request.nextUrl.clone()
     url.pathname = "/"
