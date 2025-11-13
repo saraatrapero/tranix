@@ -113,11 +113,13 @@ export function createAdminClient() {
   const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
 
   if (!supabaseUrl || !supabaseServiceRoleKey) {
+    // Dev-friendly: don't throw here. Callers already check for a null client
+    // and return `{ success: false, error: 'Supabase no configurado' }`.
     console.error("[createAdminClient] Missing credentials:", {
       hasUrl: !!supabaseUrl,
-      hasServiceKey: !!supabaseServiceRoleKey
+      hasServiceKey: !!supabaseServiceRoleKey,
     })
-    throw new Error("Supabase admin credentials not configured")
+    return null
   }
 
   console.log("[createAdminClient] Creating admin client with URL:", supabaseUrl.substring(0, 30) + "...")
