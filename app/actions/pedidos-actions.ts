@@ -4,6 +4,7 @@ import { createServerClient, createAdminClient, shouldUseSupabase } from "@/lib/
 import { mockStore } from "@/lib/mock-data-store"
 import { revalidatePath } from "next/cache"
 import { crearAlbaranesPedido } from "./albaranes-actions"
+import { recalcularTotalesPedido } from "./extras-actions"
 
 export async function getPedidos(filters?: {
   estado?: string
@@ -162,6 +163,14 @@ export async function createPedido(formData: {
   email?: string
   articulos?: Array<{ articulo_id: string; cantidad: number; precio_unitario: number; nombre?: string; articulo_codigo?: string; articulo_nombre?: string }>
   items?: Array<{ articulo_id: string; cantidad: number; precio_unitario: number; nombre?: string; articulo_codigo?: string; articulo_nombre?: string }>
+  extras?: Array<{
+    tipo_extra_id?: string
+    nombre: string
+    descripcion?: string
+    tipo_calculo: 'fijo' | 'por_dia' | 'por_articulo'
+    precio_unitario: number
+    cantidad: number
+  }>
   total?: number
 }) {
   if (!shouldUseSupabase()) {
@@ -217,7 +226,7 @@ export async function createPedido(formData: {
     const numeroPedido = `PED-${new Date().getFullYear()}-${String((count || 0) + 1).padStart(4, "0")}`
 
     // Excluir campos que no van en la tabla pedidos
-    const { articulos, items, total, email, telefono, empresa, idFiscal, fecha_devolucion, direccion_entrega, ...pedidoData } =
+    const { articulos, items, extras, total, email, telefono, empresa, idFiscal, fecha_devolucion, direccion_entrega, ...pedidoData } =
       formData
 
     // Usar items si articulos no está presente (compatibilidad con nuevo formato)
@@ -333,6 +342,42 @@ export async function createPedido(formData: {
     }
 
     console.log("[Pedidos] Pedido creado exitosamente:", numeroPedido)
+    
+    // Procesar extras si existen
+    if (extras && extras.length > 0) {
+      console.log("[Pedidos] Procesando", extras.length, "extras...")
+      
+      for (const extra of extras) {
+        const subtotal = extra.precio_unitario * extra.cantidad
+        
+        const { data: extraInsertado, error: extraError } = await supabase
+          .from("extras_pedido")
+          .insert({
+            pedido_id: pedido.id,
+            tipo_extra_id: extra.tipo_extra_id,
+            nombre: extra.nombre,
+            descripcion: extra.descripcion,
+            tipo_calculo: extra.tipo_calculo,
+            precio_unitario: extra.precio_unitario,
+            cantidad: extra.cantidad,
+            subtotal,
+          })
+          .select()
+          .single()
+
+        if (extraError) {
+          console.error("[Pedidos] Error insertando extra:", extraError)
+          throw extraError
+        }
+
+        console.log("[Pedidos] Extra insertado:", extraInsertado?.nombre)
+      }
+
+      // Recalcular totales incluyendo extras
+      await recalcularTotalesPedido(supabase, pedido.id)
+      
+      console.log("[Pedidos] Totales recalculados con extras")
+    }
     
     // Crear automáticamente los albaranes de entrega y recogida
     if (shouldUseSupabase()) {

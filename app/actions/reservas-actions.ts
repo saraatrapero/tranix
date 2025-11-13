@@ -2,6 +2,7 @@
 
 import { createServerClient, createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
+import { recalcularTotalesReserva } from "./extras-actions"
 
 // ============================================
 // GESTIÓN DE RESERVAS (provisionales)
@@ -312,6 +313,14 @@ export async function createReserva(formData: {
     cantidad: number
     precio_unitario: number
   }>
+  extras?: Array<{
+    tipo_extra_id?: string
+    nombre: string
+    descripcion?: string
+    tipo_calculo: 'fijo' | 'por_dia' | 'por_articulo'
+    precio_unitario: number
+    cantidad: number
+  }>
   notas?: string
   dias_expiracion?: number // Días hasta que expire la reserva
 }) {
@@ -424,6 +433,43 @@ export async function createReserva(formData: {
     }
 
     console.log("[Reservas] Reserva creada exitosamente:", numero_reserva)
+    
+    // Procesar extras si existen
+    if (formData.extras && formData.extras.length > 0) {
+      console.log("[Reservas] Procesando", formData.extras.length, "extras...")
+      
+      for (const extra of formData.extras) {
+        const subtotal = extra.precio_unitario * extra.cantidad
+        
+        const { data: extraInsertado, error: extraError } = await adminClient
+          .from("extras_reserva")
+          .insert({
+            reserva_id: reserva.id,
+            tipo_extra_id: extra.tipo_extra_id,
+            nombre: extra.nombre,
+            descripcion: extra.descripcion,
+            tipo_calculo: extra.tipo_calculo,
+            precio_unitario: extra.precio_unitario,
+            cantidad: extra.cantidad,
+            subtotal,
+          })
+          .select()
+          .single()
+
+        if (extraError) {
+          console.error("[Reservas] Error insertando extra:", extraError)
+          throw extraError
+        }
+
+        console.log("[Reservas] Extra insertado:", extraInsertado?.nombre)
+      }
+
+      // Recalcular totales incluyendo extras
+      await recalcularTotalesReserva(adminClient, reserva.id)
+      
+      console.log("[Reservas] Totales recalculados con extras")
+    }
+    
     revalidatePath("/reservas")
     
     return { success: true, data: reserva }

@@ -15,7 +15,6 @@ import { getClientes, createCliente } from "@/app/actions/clientes-actions"
 import { createReserva } from "@/app/actions/reservas-actions"
 import { createPedido } from "@/app/actions/pedidos-actions"
 import { getAdminUsuarios } from "@/app/actions/admin-usuarios-actions"
-import { agregarExtraReserva, agregarExtraPedido, recalcularTotalesReservaPublic, recalcularTotalesPedidoPublic } from "@/app/actions/extras-actions"
 import { useRouter } from "next/navigation"
 import { DireccionSearch } from "@/components/ui/direccion-search"
 import { SelectorEntidadesModal } from "@/components/reservas/selector-entidades-modal"
@@ -221,6 +220,47 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
         return
       }
 
+      // Construir array de extras
+      const extrasArray = []
+      
+      // IDs fijos de los tipos de extras (del script SQL 24-simplificar-extras.sql)
+      const TIPO_LIMPIEZA_ID = '11111111-1111-1111-1111-111111111111'
+      const TIPO_TRANSPORTE_IDA_ID = '22222222-2222-2222-2222-222222222222'
+      const TIPO_TRANSPORTE_VUELTA_ID = '33333333-3333-3333-3333-333333333333'
+      
+      if (extras.limpieza.activo && extras.limpieza.precio > 0) {
+        extrasArray.push({
+          tipo_extra_id: TIPO_LIMPIEZA_ID,
+          nombre: 'Limpieza post-evento',
+          descripcion: 'Servicio de limpieza después del evento',
+          tipo_calculo: 'fijo' as const,
+          precio_unitario: extras.limpieza.precio,
+          cantidad: extras.limpieza.cantidad,
+        })
+      }
+      
+      if (extras.transporteIda.activo && extras.transporteIda.precio > 0) {
+        extrasArray.push({
+          tipo_extra_id: TIPO_TRANSPORTE_IDA_ID,
+          nombre: 'Transporte de ida',
+          descripcion: 'Servicio de entrega de material',
+          tipo_calculo: 'fijo' as const,
+          precio_unitario: extras.transporteIda.precio,
+          cantidad: 1,
+        })
+      }
+      
+      if (extras.transporteVuelta.activo && extras.transporteVuelta.precio > 0) {
+        extrasArray.push({
+          tipo_extra_id: TIPO_TRANSPORTE_VUELTA_ID,
+          nombre: 'Transporte de vuelta',
+          descripcion: 'Servicio de recogida de material',
+          tipo_calculo: 'fijo' as const,
+          precio_unitario: extras.transporteVuelta.precio,
+          cantidad: 1,
+        })
+      }
+
       const datosComunes = {
         cliente_id: formData.clienteId,
         cliente_nombre: nombreCompleto,
@@ -238,6 +278,7 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
           cantidad: art.cantidad,
           precio_unitario: art.precio_unitario,
         })),
+        extras: extrasArray,
         notas: formData.notas,
       }
 
@@ -256,76 +297,6 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
 
       if (resultado.success) {
         console.log(`[v0] ${tipo} creado exitosamente:`, resultado.data)
-        
-        // Agregar extras si están activos
-        const idCreado = resultado.data.id
-        const extrasPromesas = []
-        
-        // IDs fijos de los tipos de extras (del script SQL 24-simplificar-extras.sql)
-        const TIPO_LIMPIEZA_ID = '11111111-1111-1111-1111-111111111111'
-        const TIPO_TRANSPORTE_IDA_ID = '22222222-2222-2222-2222-222222222222'
-        const TIPO_TRANSPORTE_VUELTA_ID = '33333333-3333-3333-3333-333333333333'
-        
-        if (extras.limpieza.activo && extras.limpieza.precio > 0) {
-          const funcionAgregar = tipo === 'reserva' ? agregarExtraReserva : agregarExtraPedido
-          extrasPromesas.push(
-            funcionAgregar({
-              [`${tipo}_id`]: idCreado,
-              tipo_extra_id: TIPO_LIMPIEZA_ID,
-              nombre: 'Limpieza',
-              descripcion: 'Servicio de limpieza',
-              tipo_calculo: 'fijo',
-              precio_unitario: extras.limpieza.precio,
-              cantidad: extras.limpieza.cantidad,
-            })
-          )
-        }
-        
-        if (extras.transporteIda.activo && extras.transporteIda.precio > 0) {
-          const funcionAgregar = tipo === 'reserva' ? agregarExtraReserva : agregarExtraPedido
-          extrasPromesas.push(
-            funcionAgregar({
-              [`${tipo}_id`]: idCreado,
-              tipo_extra_id: TIPO_TRANSPORTE_IDA_ID,
-              nombre: 'Transporte de ida',
-              descripcion: 'Servicio de transporte al lugar del evento',
-              tipo_calculo: 'fijo',
-              precio_unitario: extras.transporteIda.precio,
-              cantidad: 1,
-            })
-          )
-        }
-        
-        if (extras.transporteVuelta.activo && extras.transporteVuelta.precio > 0) {
-          const funcionAgregar = tipo === 'reserva' ? agregarExtraReserva : agregarExtraPedido
-          extrasPromesas.push(
-            funcionAgregar({
-              [`${tipo}_id`]: idCreado,
-              tipo_extra_id: TIPO_TRANSPORTE_VUELTA_ID,
-              nombre: 'Transporte de vuelta',
-              descripcion: 'Servicio de recogida después del evento',
-              tipo_calculo: 'fijo',
-              precio_unitario: extras.transporteVuelta.precio,
-              cantidad: 1,
-            })
-          )
-        }
-        
-        // Esperar a que se agreguen todos los extras
-        if (extrasPromesas.length > 0) {
-          const resultadosExtras = await Promise.all(extrasPromesas)
-          const erroresExtras = resultadosExtras.filter(r => !r.success)
-          if (erroresExtras.length > 0) {
-            console.error('Errores al agregar extras:', erroresExtras)
-          }
-          
-          // Recalcular totales después de agregar todos los extras
-          if (tipo === 'reserva') {
-            await recalcularTotalesReservaPublic(idCreado)
-          } else {
-            await recalcularTotalesPedidoPublic(idCreado)
-          }
-        }
         
         if (tipo === 'reserva') {
           alert("✅ Reserva creada exitosamente. El cliente tiene 7 días para confirmarla.")
