@@ -1,4 +1,4 @@
- # Instrucciones rápidas para agentes AI
+# Instrucciones rápidas para agentes AI
 
  Breve: este repo es una aplicación Next.js (App Router) que puede usar Supabase en producción o un mock en memoria en modo demo. Las decisiones clave (autenticación, acceso a datos, generación de PDFs y uploads) están centralizadas y siguen patrones repetibles.
 
