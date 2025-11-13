@@ -12,11 +12,13 @@ BEGIN
     FROM pg_class c
     JOIN pg_namespace n ON c.relnamespace = n.oid
     WHERE c.relname = 'reservas'
+      AND n.nspname = current_schema()
       AND c.relkind IN ('r','p')
   ) AND EXISTS (
     SELECT 1
     FROM information_schema.columns 
     WHERE table_name = 'reservas'
+      AND table_schema = current_schema()
       AND column_name = 'responsable_entrega'
   ) THEN
     ALTER TABLE reservas DROP COLUMN IF EXISTS responsable_entrega;
@@ -26,6 +28,7 @@ BEGIN
     FROM pg_class c
     JOIN pg_namespace n ON c.relnamespace = n.oid
     WHERE c.relname = 'reservas'
+      AND n.nspname = current_schema()
       AND c.relkind = 'v'
   ) THEN
     RAISE NOTICE 'Objeto ''reservas'' es una VIEW; salto ALTER TABLE para evitar error';
@@ -43,11 +46,13 @@ BEGIN
     FROM pg_class c
     JOIN pg_namespace n ON c.relnamespace = n.oid
     WHERE c.relname = 'pedidos'
+      AND n.nspname = current_schema()
       AND c.relkind IN ('r','p')
   ) AND EXISTS (
     SELECT 1
     FROM information_schema.columns 
     WHERE table_name = 'pedidos'
+      AND table_schema = current_schema()
       AND column_name = 'responsable_entrega'
   ) THEN
     ALTER TABLE pedidos DROP COLUMN IF EXISTS responsable_entrega;
@@ -57,6 +62,7 @@ BEGIN
     FROM pg_class c
     JOIN pg_namespace n ON c.relnamespace = n.oid
     WHERE c.relname = 'pedidos'
+      AND n.nspname = current_schema()
       AND c.relkind = 'v'
   ) THEN
     RAISE NOTICE 'Objeto ''pedidos'' es una VIEW; salto ALTER TABLE para evitar error';

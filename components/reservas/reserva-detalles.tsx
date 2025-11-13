@@ -30,6 +30,25 @@ interface ReservaDetallesProps {
 }
 
 export function ReservaDetalles({ reservaId }: ReservaDetallesProps) {
+  // Evitar operaciones si el ID viene como placeholder (hot reload)
+  if (!reservaId || reservaId === '[id]' || reservaId.includes('[')) {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center gap-4">
+          <Button variant="outline" onClick={() => { /* no-op durante hot reload */ }}>
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Volver
+          </Button>
+        </div>
+        <Card>
+          <CardContent className="p-8 text-center text-muted-foreground">
+            Cargando reserva...
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
   const router = useRouter()
   const [reserva, setReserva] = useState<any>(null)
   const [loading, setLoading] = useState(true)
