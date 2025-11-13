@@ -105,24 +105,29 @@ export function Sidebar() {
     }
   }
 
-  // Filtrar navegación según permisos
-  const filteredNavigation = navigation.filter((item) => {
-    // Si no tiene moduleName, mostrar siempre (por compatibilidad)
-    if (!item.moduleName) return true
+  // Filtrar navegación según permisos.
+  // Temporal fallback: si `user` es null (p. ej. cookie/BD indisponible),
+  // mostramos la navegación completa para que los módulos sean visibles
+  // mientras resolvemos la causa raíz del inicio de sesión.
+  const filteredNavigation = user
+    ? navigation.filter((item) => {
+        // Si no tiene moduleName, mostrar siempre (por compatibilidad)
+        if (!item.moduleName) return true
 
-    // Verificar si el usuario tiene permiso para ver este módulo
-    const moduloPermiso = user?.permisos?.[item.moduleName]
-    const tienePermiso = moduloPermiso?.puede_ver || user?.roles?.includes("admin")
-    
-    console.log(`[Sidebar] Checking access for "${item.name}":`, { 
-      moduleName: item.moduleName,
-      userRoles: user?.roles,
-      moduloPermiso,
-      tienePermiso
-    })
-    
-    return tienePermiso
-  })
+        // Verificar si el usuario tiene permiso para ver este módulo
+        const moduloPermiso = user?.permisos?.[item.moduleName]
+        const tienePermiso = moduloPermiso?.puede_ver || user?.roles?.includes("admin")
+
+        console.log(`[Sidebar] Checking access for "${item.name}":`, {
+          moduleName: item.moduleName,
+          userRoles: user?.roles,
+          moduloPermiso,
+          tienePermiso,
+        })
+
+        return tienePermiso
+      })
+    : navigation
 
   return (
     <aside 
