@@ -2,7 +2,7 @@
 
 import { createServerClient, createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
-import { recalcularTotalesReserva } from "./extras-actions"
+import { recalcularTotalesReservaPublic } from "./extras-actions"
 
 // ============================================
 // GESTIÓN DE RESERVAS (provisionales)
@@ -465,7 +465,7 @@ export async function createReserva(formData: {
       }
 
       // Recalcular totales incluyendo extras
-      await recalcularTotalesReserva(adminClient, reserva.id)
+      await recalcularTotalesReservaPublic(reserva.id)
       
       console.log("[Reservas] Totales recalculados con extras")
     }

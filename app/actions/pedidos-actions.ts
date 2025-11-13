@@ -4,7 +4,7 @@ import { createServerClient, createAdminClient, shouldUseSupabase } from "@/lib/
 import { mockStore } from "@/lib/mock-data-store"
 import { revalidatePath } from "next/cache"
 import { crearAlbaranesPedido } from "./albaranes-actions"
-import { recalcularTotalesPedido } from "./extras-actions"
+import { recalcularTotalesPedidoPublic } from "./extras-actions"
 
 export async function getPedidos(filters?: {
   estado?: string
@@ -374,7 +374,7 @@ export async function createPedido(formData: {
       }
 
       // Recalcular totales incluyendo extras
-      await recalcularTotalesPedido(supabase, pedido.id)
+      await recalcularTotalesPedidoPublic(pedido.id)
       
       console.log("[Pedidos] Totales recalculados con extras")
     }
