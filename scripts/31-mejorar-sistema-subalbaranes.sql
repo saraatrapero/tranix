@@ -454,7 +454,7 @@ BEGIN
   RAISE NOTICE '   - Vista vista_albaranes_jerarquia actualizada';
   RAISE NOTICE '   - Función get_resumen_albaran() creada';
   RAISE NOTICE '🎯 Ahora TODOS los extras generan subalbaranes independientes';
-  RAISE NOTICE '🔴 Estado padre = ROJO (pendiente) hasta que 100% subalbaranes firmados';
+  RAISE NOTICE '🔴 Estado padre = ROJO (pendiente) hasta que 100%% subalbaranes firmados';
   RAISE NOTICE '🟢 Estado padre = VERDE (completado) cuando todos los subalbaranes están firmados';
   RAISE NOTICE '🟡 Estado padre = AMARILLO (parcial) cuando algunos están firmados';
 END $$;
