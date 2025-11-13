@@ -663,9 +663,7 @@ async function generarPDFPresupuesto(data: {
     font,
     color: rgb(0.5, 0.5, 0.5)
   })
-    font,
-    color: rgb(0.5, 0.5, 0.5)
-  })
+  
 
   return await pdfDoc.save()
 }
