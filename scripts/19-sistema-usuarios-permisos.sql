@@ -72,24 +72,35 @@ CREATE TABLE permisos_modulos (
 -- Primero verificar si usuarios existe, si no, crear clientes desde cero
 DO $$
 BEGIN
-  -- Si existe tabla usuarios, renombrarla
-  IF EXISTS (SELECT FROM pg_tables WHERE schemaname = 'public' AND tablename = 'usuarios') THEN
+  -- Si existe tabla 'usuarios' (tabla real o particionada), renombrarla a 'clientes'
+  IF EXISTS (
+    SELECT 1 FROM pg_class c JOIN pg_namespace n ON c.relnamespace = n.oid
+    WHERE c.relname = 'usuarios' AND c.relkind IN ('r','p')
+  ) THEN
     DROP TABLE IF EXISTS clientes CASCADE;
     ALTER TABLE usuarios RENAME TO clientes;
-    
-    -- Ajustar columnas
-    ALTER TABLE clientes 
-      DROP COLUMN IF EXISTS rol,
-      ADD COLUMN IF NOT EXISTS nif VARCHAR(50),
-      ADD COLUMN IF NOT EXISTS observaciones TEXT;
-      
-  -- Si no existe usuarios pero sí clientes, solo ajustar columnas
-  ELSIF EXISTS (SELECT FROM pg_tables WHERE schemaname = 'public' AND tablename = 'clientes') THEN
-    ALTER TABLE clientes 
-      DROP COLUMN IF EXISTS rol,
-      ADD COLUMN IF NOT EXISTS nif VARCHAR(50),
-      ADD COLUMN IF NOT EXISTS observaciones TEXT;
-      
+
+    -- Ajustar columnas de la nueva tabla 'clientes'
+    ALTER TABLE clientes DROP COLUMN IF EXISTS rol;
+    ALTER TABLE clientes ADD COLUMN IF NOT EXISTS nif VARCHAR(50);
+    ALTER TABLE clientes ADD COLUMN IF NOT EXISTS observaciones TEXT;
+
+  -- Si no existe 'usuarios' pero existe una tabla 'clientes', ajustar columnas
+  ELSIF EXISTS (
+    SELECT 1 FROM pg_class c JOIN pg_namespace n ON c.relnamespace = n.oid
+    WHERE c.relname = 'clientes' AND c.relkind IN ('r','p')
+  ) THEN
+    ALTER TABLE clientes DROP COLUMN IF EXISTS rol;
+    ALTER TABLE clientes ADD COLUMN IF NOT EXISTS nif VARCHAR(50);
+    ALTER TABLE clientes ADD COLUMN IF NOT EXISTS observaciones TEXT;
+
+  -- Si 'clientes' existe pero es una VIEW, no intentamos ALTER TABLE para evitar errores
+  ELSIF EXISTS (
+    SELECT 1 FROM pg_class c JOIN pg_namespace n ON c.relnamespace = n.oid
+    WHERE c.relname = 'clientes' AND c.relkind = 'v'
+  ) THEN
+    RAISE NOTICE 'Objeto ''clientes'' es una VIEW; omito cambios de esquema para evitar ALTER TABLE en view';
+
   -- Si no existe ninguna, crear tabla clientes desde cero
   ELSE
     CREATE TABLE clientes (
