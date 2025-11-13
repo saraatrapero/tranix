@@ -25,6 +25,8 @@ ADD COLUMN IF NOT EXISTS numero_limpieza INTEGER;
 CREATE INDEX IF NOT EXISTS idx_albaranes_padre ON albaranes(albaran_padre_id);
 CREATE INDEX IF NOT EXISTS idx_albaranes_es_subalbaran ON albaranes(es_subalbaran);
 
+-- Asegurar que exista la secuencia usada para numerar albaranes (compatibilidad)
+CREATE SEQUENCE IF NOT EXISTS albaranes_numero_seq START WITH 1;
 -- ================================================
 -- PASO 2: FUNCIÓN PARA CREAR ALBARANES CON LIMPIEZAS
 -- ================================================

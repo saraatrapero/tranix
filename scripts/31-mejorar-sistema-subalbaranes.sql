@@ -18,6 +18,10 @@ COMMENT ON COLUMN albaranes.tipo_servicio IS 'Tipo de servicio del subalbaran: l
 -- Crear índice
 CREATE INDEX IF NOT EXISTS idx_albaranes_tipo_servicio ON albaranes(tipo_servicio);
 
+-- Asegurar que exista la secuencia usada para numerar albaranes
+-- (algunas instalaciones antiguas pueden no tenerla; la función usa NEXTVAL sobre esta secuencia)
+CREATE SEQUENCE IF NOT EXISTS albaranes_numero_seq START WITH 1;
+
 -- ================================================
 -- PASO 2: FUNCIÓN MEJORADA PARA CREAR ALBARANES CON TODOS LOS EXTRAS
 -- ================================================

@@ -6,32 +6,62 @@
 -- Eliminar columna de tabla reservas (si existe)
 DO $$ 
 BEGIN
+  -- Comprobar que 'reservas' es una tabla (relkind 'r' = table, 'p' = partitioned table)
   IF EXISTS (
-    SELECT 1 
+    SELECT 1
+    FROM pg_class c
+    JOIN pg_namespace n ON c.relnamespace = n.oid
+    WHERE c.relname = 'reservas'
+      AND c.relkind IN ('r','p')
+  ) AND EXISTS (
+    SELECT 1
     FROM information_schema.columns 
-    WHERE table_name = 'reservas' 
-    AND column_name = 'responsable_entrega'
+    WHERE table_name = 'reservas'
+      AND column_name = 'responsable_entrega'
   ) THEN
-    ALTER TABLE reservas DROP COLUMN responsable_entrega;
+    ALTER TABLE reservas DROP COLUMN IF EXISTS responsable_entrega;
     RAISE NOTICE 'Columna responsable_entrega eliminada de tabla reservas';
+  ELSIF EXISTS (
+    SELECT 1
+    FROM pg_class c
+    JOIN pg_namespace n ON c.relnamespace = n.oid
+    WHERE c.relname = 'reservas'
+      AND c.relkind = 'v'
+  ) THEN
+    RAISE NOTICE 'Objeto ''reservas'' es una VIEW; salto ALTER TABLE para evitar error';
   ELSE
-    RAISE NOTICE 'Columna responsable_entrega no existe en tabla reservas';
+    RAISE NOTICE 'Tabla reservas no encontrada o columna responsable_entrega ausente';
   END IF;
 END $$;
 
 -- Eliminar columna de tabla pedidos (si existe)
 DO $$ 
 BEGIN
+  -- Comprobar que 'pedidos' es una tabla (relkind 'r' = table, 'p' = partitioned table)
   IF EXISTS (
-    SELECT 1 
+    SELECT 1
+    FROM pg_class c
+    JOIN pg_namespace n ON c.relnamespace = n.oid
+    WHERE c.relname = 'pedidos'
+      AND c.relkind IN ('r','p')
+  ) AND EXISTS (
+    SELECT 1
     FROM information_schema.columns 
-    WHERE table_name = 'pedidos' 
-    AND column_name = 'responsable_entrega'
+    WHERE table_name = 'pedidos'
+      AND column_name = 'responsable_entrega'
   ) THEN
-    ALTER TABLE pedidos DROP COLUMN responsable_entrega;
+    ALTER TABLE pedidos DROP COLUMN IF EXISTS responsable_entrega;
     RAISE NOTICE 'Columna responsable_entrega eliminada de tabla pedidos';
+  ELSIF EXISTS (
+    SELECT 1
+    FROM pg_class c
+    JOIN pg_namespace n ON c.relnamespace = n.oid
+    WHERE c.relname = 'pedidos'
+      AND c.relkind = 'v'
+  ) THEN
+    RAISE NOTICE 'Objeto ''pedidos'' es una VIEW; salto ALTER TABLE para evitar error';
   ELSE
-    RAISE NOTICE 'Columna responsable_entrega no existe en tabla pedidos';
+    RAISE NOTICE 'Tabla pedidos no encontrada o columna responsable_entrega ausente';
   END IF;
 END $$;
 
