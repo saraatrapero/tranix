@@ -81,15 +81,7 @@ BEGIN
     ALTER TABLE usuarios RENAME TO clientes;
 
     -- Ajustar columnas de la nueva tabla 'clientes'
-    -- Solo ejecutar DROP si 'clientes' es realmente una tabla en el schema actual
-    IF EXISTS (
-      SELECT 1 FROM pg_class c JOIN pg_namespace n ON c.relnamespace = n.oid
-      WHERE c.relname = 'clientes' AND n.nspname = current_schema() AND c.relkind IN ('r','p')
-    ) THEN
-      ALTER TABLE clientes DROP COLUMN IF EXISTS rol;
-    ELSE
-      RAISE NOTICE 'Omito DROP COLUMN rol porque ''clientes'' no es una tabla en el schema actual';
-    END IF;
+    ALTER TABLE clientes DROP COLUMN IF EXISTS rol;
     ALTER TABLE clientes ADD COLUMN IF NOT EXISTS nif VARCHAR(50);
     ALTER TABLE clientes ADD COLUMN IF NOT EXISTS observaciones TEXT;
 
@@ -98,15 +90,7 @@ BEGIN
     SELECT 1 FROM pg_class c JOIN pg_namespace n ON c.relnamespace = n.oid
     WHERE c.relname = 'clientes' AND c.relkind IN ('r','p')
   ) THEN
-    -- Solo ejecutar DROP si 'clientes' es realmente una tabla en the schema current
-    IF EXISTS (
-      SELECT 1 FROM pg_class c JOIN pg_namespace n ON c.relnamespace = n.oid
-      WHERE c.relname = 'clientes' AND n.nspname = current_schema() AND c.relkind IN ('r','p')
-    ) THEN
-      ALTER TABLE clientes DROP COLUMN IF EXISTS rol;
-    ELSE
-      RAISE NOTICE 'Omito DROP COLUMN rol porque ''clientes'' no es una tabla en el schema actual';
-    END IF;
+    ALTER TABLE clientes DROP COLUMN IF EXISTS rol;
     ALTER TABLE clientes ADD COLUMN IF NOT EXISTS nif VARCHAR(50);
     ALTER TABLE clientes ADD COLUMN IF NOT EXISTS observaciones TEXT;
 

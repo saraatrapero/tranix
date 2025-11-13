@@ -106,24 +106,23 @@ export function Sidebar() {
   }
 
   // Filtrar navegación según permisos
-  // Si `user` es null (p. ej. sesión no disponible), mostramos la navegación completa
-  // como fallback temporal para desarrollo hasta arreglar la auth.
-  const filteredNavigation = user
-    ? navigation.filter((item) => {
-        if (!item.moduleName) return true
-        const moduloPermiso = user?.permisos?.[item.moduleName]
-        const tienePermiso = moduloPermiso?.puede_ver || user?.roles?.includes("admin")
+  const filteredNavigation = navigation.filter((item) => {
+    // Si no tiene moduleName, mostrar siempre (por compatibilidad)
+    if (!item.moduleName) return true
 
-        console.log(`[Sidebar] Checking access for "${item.name}":`, {
-          moduleName: item.moduleName,
-          userRoles: user?.roles,
-          moduloPermiso,
-          tienePermiso,
-        })
-
-        return tienePermiso
-      })
-    : navigation
+    // Verificar si el usuario tiene permiso para ver este módulo
+    const moduloPermiso = user?.permisos?.[item.moduleName]
+    const tienePermiso = moduloPermiso?.puede_ver || user?.roles?.includes("admin")
+    
+    console.log(`[Sidebar] Checking access for "${item.name}":`, { 
+      moduleName: item.moduleName,
+      userRoles: user?.roles,
+      moduloPermiso,
+      tienePermiso
+    })
+    
+    return tienePermiso
+  })
 
   return (
     <aside 

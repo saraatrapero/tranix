@@ -8,18 +8,6 @@ interface PedidoDetallesPageProps {
 }
 
 export default function PedidoDetallesPage({ params }: PedidoDetallesPageProps) {
-  // Evitar renderizar en hot-reload cuando Next inyecta el placeholder "[id]"
-  if (!params?.id || params.id === '[id]' || params.id.includes('[')) {
-    return (
-      <div className="flex min-h-screen bg-background">
-        <Sidebar />
-        <div className="flex-1 flex items-center justify-center">
-          <p className="text-muted-foreground">Cargando pedido...</p>
-        </div>
-      </div>
-    )
-  }
-
   return (
     <div className="flex min-h-screen bg-background">
       <Sidebar />

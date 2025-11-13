@@ -61,8 +61,6 @@ export function ExtrasReservaManager({
   const [cantidad, setCantidad] = useState("1")
 
   useEffect(() => {
-    // Evitar llamadas con placeholder '[id]' durante hot reload
-    if (!reservaId || reservaId === '[id]' || reservaId.includes('[')) return
     cargarDatos()
   }, [reservaId])
 
