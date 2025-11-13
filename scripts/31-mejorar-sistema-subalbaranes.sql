@@ -22,6 +22,16 @@ CREATE INDEX IF NOT EXISTS idx_albaranes_tipo_servicio ON albaranes(tipo_servici
 -- (algunas instalaciones antiguas pueden no tenerla; la función usa NEXTVAL sobre esta secuencia)
 CREATE SEQUENCE IF NOT EXISTS albaranes_numero_seq START WITH 1;
 
+-- Asegurar columnas de jerarquía y metadatos en tabla albaranes
+ALTER TABLE albaranes
+  ADD COLUMN IF NOT EXISTS albaran_padre_id UUID REFERENCES albaranes(id) ON DELETE CASCADE;
+
+ALTER TABLE albaranes
+  ADD COLUMN IF NOT EXISTS es_subalbaran BOOLEAN DEFAULT false;
+
+ALTER TABLE albaranes
+  ADD COLUMN IF NOT EXISTS numero_limpieza INTEGER;
+
 -- ================================================
 -- PASO 2: FUNCIÓN MEJORADA PARA CREAR ALBARANES CON TODOS LOS EXTRAS
 -- ================================================
