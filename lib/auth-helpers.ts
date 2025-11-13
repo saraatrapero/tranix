@@ -40,78 +40,110 @@ export async function getUsuarioActual(): Promise<UsuarioSistema | null> {
   try {
     const sessionData = JSON.parse(sessionCookie.value)
     const userId = sessionData.userId
+    const sessionRoles: string[] = sessionData.roles || []
 
-    const supabase = createAdminClient()
-    if (!supabase) return null
+    // Intentar usar el cliente admin para obtener datos ricos desde la BD.
+    // Si no es posible (variables de entorno no configuradas), devolvemos
+    // un usuario mínimo basado en la cookie para restaurar la UI rápidamente.
+    try {
+      const supabase = createAdminClient()
+      // Obtener datos del usuario
+      const { data: usuario, error } = await supabase
+        .from("usuarios_sistema")
+        .select("*")
+        .eq("id", userId)
+        .eq("activo", true)
+        .single()
 
-    // Obtener datos del usuario
-    const { data: usuario, error } = await supabase
-      .from("usuarios_sistema")
-      .select("*")
-      .eq("id", userId)
-      .eq("activo", true)
-      .single()
+      if (error || !usuario) {
+        // Caer a fallback si no se pudo leer de la BD
+        console.warn('[getUsuarioActual] No se pudo cargar usuario desde BD, usando cookie fallback', error)
+        return {
+          id: userId,
+          username: sessionData.username || "",
+          email: sessionData.email || "",
+          nombre: sessionData.nombre || sessionData.username || "",
+          apellidos: sessionData.apellidos || "",
+          telefono: sessionData.telefono,
+          activo: true,
+          roles: sessionRoles,
+          permisos: {},
+        }
+      }
 
-    if (error || !usuario) return null
+      // Obtener roles
+      const { data: rolesData } = await supabase
+        .from("usuarios_sistema_roles")
+        .select(`
+          roles (
+            nombre
+          )
+        `)
+        .eq("usuario_id", userId)
 
-    // Obtener roles
-    const { data: rolesData } = await supabase
-      .from("usuarios_sistema_roles")
-      .select(`
-        roles (
-          nombre
-        )
-      `)
-      .eq("usuario_id", userId)
+      const roles = rolesData?.map((r: any) => r.roles.nombre) || sessionRoles
+      console.log("[getUsuarioActual] Roles cargados:", { userId, rolesData, roles })
 
-    const roles = rolesData?.map((r: any) => r.roles.nombre) || []
-    console.log("[getUsuarioActual] Roles cargados:", { userId, rolesData, roles })
-
-    // Obtener permisos a través de roles
-    const { data: permisosData } = await supabase
-      .from("usuarios_sistema_roles")
-      .select(`
-        roles (
-          permisos_modulos (
-            puede_ver,
-            puede_crear,
-            puede_editar,
-            puede_eliminar,
-            solo_asignados,
-            modulos (
-              nombre
+      // Obtener permisos a través de roles
+      const { data: permisosData } = await supabase
+        .from("usuarios_sistema_roles")
+        .select(`
+          roles (
+            permisos_modulos (
+              puede_ver,
+              puede_crear,
+              puede_editar,
+              puede_eliminar,
+              solo_asignados,
+              modulos (
+                nombre
+              )
             )
           )
-        )
-      `)
-      .eq("usuario_id", userId)
+        `)
+        .eq("usuario_id", userId)
 
-    const permisos: any = {}
-    permisosData?.forEach((item: any) => {
-      item.roles?.permisos_modulos?.forEach((permiso: any) => {
-        const moduloNombre = permiso.modulos?.nombre
-        if (moduloNombre) {
-          permisos[moduloNombre] = {
-            puede_ver: permiso.puede_ver,
-            puede_crear: permiso.puede_crear,
-            puede_editar: permiso.puede_editar,
-            puede_eliminar: permiso.puede_eliminar,
-            solo_asignados: permiso.solo_asignados,
+      const permisos: any = {}
+      permisosData?.forEach((item: any) => {
+        item.roles?.permisos_modulos?.forEach((permiso: any) => {
+          const moduloNombre = permiso.modulos?.nombre
+          if (moduloNombre) {
+            permisos[moduloNombre] = {
+              puede_ver: permiso.puede_ver,
+              puede_crear: permiso.puede_crear,
+              puede_editar: permiso.puede_editar,
+              puede_eliminar: permiso.puede_eliminar,
+              solo_asignados: permiso.solo_asignados,
+            }
           }
-        }
+        })
       })
-    })
 
-    return {
-      id: usuario.id,
-      username: usuario.username,
-      email: usuario.email,
-      nombre: usuario.nombre,
-      apellidos: usuario.apellidos,
-      telefono: usuario.telefono,
-      activo: usuario.activo,
-      roles,
-      permisos,
+      return {
+        id: usuario.id,
+        username: usuario.username,
+        email: usuario.email,
+        nombre: usuario.nombre,
+        apellidos: usuario.apellidos,
+        telefono: usuario.telefono,
+        activo: usuario.activo,
+        roles,
+        permisos,
+      }
+    } catch (err) {
+      // Si createAdminClient falla (p. ej. falta SUPABASE_SERVICE_ROLE_KEY), devolver fallback
+      console.warn('[getUsuarioActual] createAdminClient no disponible, usando cookie fallback', err)
+      return {
+        id: userId,
+        username: sessionData.username || "",
+        email: sessionData.email || "",
+        nombre: sessionData.nombre || sessionData.username || "",
+        apellidos: sessionData.apellidos || "",
+        telefono: sessionData.telefono,
+        activo: true,
+        roles: sessionRoles,
+        permisos: {},
+      }
     }
   } catch (error) {
     console.error("[getUsuarioActual] Error:", error)
