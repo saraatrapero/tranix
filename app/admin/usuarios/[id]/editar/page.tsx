@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ArrowLeft, Save, Key } from "lucide-react"
-import { getUsuarioSistemaById, actualizarUsuarioSistema } from "@/app/actions/usuarios-sistema-actions"
+import { getUsuarioSistemaById, actualizarUsuarioSistema, getRoles } from "@/app/actions/usuarios-sistema-actions"
 import { toast } from "@/hooks/use-toast"
 import { Separator } from "@/components/ui/separator"
 
@@ -25,6 +25,7 @@ export default function EditarUsuarioPage({ params }: { params: { id: string } }
   const [email, setEmail] = useState("")
   const [telefono, setTelefono] = useState("")
   const [role, setRole] = useState("standard")
+  const [roles, setRoles] = useState<any[]>([])
   
   // Formulario de contraseña
   const [newPassword, setNewPassword] = useState("")
@@ -33,7 +34,15 @@ export default function EditarUsuarioPage({ params }: { params: { id: string } }
 
   useEffect(() => {
     cargarUsuario()
+    cargarRoles()
   }, [params.id])
+
+  const cargarRoles = async () => {
+    const result = await getRoles()
+    if (result.success && result.data) {
+      setRoles(result.data)
+    }
+  }
 
   const cargarUsuario = async () => {
     setLoading(true)
@@ -87,12 +96,25 @@ export default function EditarUsuarioPage({ params }: { params: { id: string } }
       return
     }
 
+    const selectedRole = roles.find(r => r.nombre === role)
+    const roleId = selectedRole?.id
+
+    if (!roleId) {
+      toast({
+        title: "Error",
+        description: "Rol seleccionado no válido",
+        variant: "destructive",
+      })
+      setSaving(false)
+      return
+    }
+
     const result = await actualizarUsuarioSistema(params.id, {
       nombre,
       apellidos,
       email,
       telefono,
-      rolesIds: [role],
+      rolesIds: [roleId],
     })
 
     if (result.success) {
@@ -255,35 +277,20 @@ export default function EditarUsuarioPage({ params }: { params: { id: string } }
                     />
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="role">Role</Label>
-                      <Select value={role} onValueChange={setRole}>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="standard">Estándar</SelectItem>
-                          <SelectItem value="premium">Premium</SelectItem>
-                          <SelectItem value="admin">Administrador</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="perfil">Perfil</Label>
-                      <Select value={perfil} onValueChange={setPerfil}>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="admin">Admin</SelectItem>
-                          <SelectItem value="conductor">Conductor</SelectItem>
-                          <SelectItem value="vendedor">Vendedor</SelectItem>
-                          <SelectItem value="almacen">Almacén</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="role">Role</Label>
+                    <Select value={role} onValueChange={setRole}>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {roles.map((r) => (
+                          <SelectItem key={r.id} value={r.nombre}>
+                            {r.nombre}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
 
                   <Separator />

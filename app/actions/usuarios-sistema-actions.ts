@@ -97,6 +97,7 @@ export async function crearUsuarioSistema(datos: {
 
     // Asignar roles
     if (datos.rolesIds.length > 0) {
+      // Los rolesIds ya son los IDs, usar directamente
       const rolesParaInsertar = datos.rolesIds.map((rolId) => ({
         usuario_id: usuario.id,
         rol_id: rolId,
