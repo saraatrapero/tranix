@@ -118,6 +118,53 @@ export async function crearUsuarioSistema(datos: {
 }
 
 /**
+ * Obtener un usuario del sistema por ID
+ */
+export async function getUsuarioSistemaById(id: string) {
+  // Verificar permisos
+  const tieneAcceso = await tienePermiso("admin_usuarios", "ver")
+  if (!tieneAcceso) {
+    return { success: false, error: "No tienes permisos para ver usuarios" }
+  }
+
+  const supabase = createAdminClient()
+  if (!supabase) {
+    return { success: false, error: "Base de datos no disponible" }
+  }
+
+  try {
+    const { data: usuario, error } = await supabase
+      .from("usuarios_sistema")
+      .select(`
+        *,
+        usuarios_sistema_roles (
+          roles (
+            id,
+            nombre,
+            descripcion
+          )
+        )
+      `)
+      .eq("id", id)
+      .single()
+
+    if (error) throw error
+
+    // Formatear respuesta
+    const usuarioFormateado = {
+      ...usuario,
+      roles: usuario.usuarios_sistema_roles?.map((ur: any) => ur.roles?.nombre).filter(Boolean) || [],
+      usuarios_sistema_roles: undefined,
+    }
+
+    return { success: true, data: usuarioFormateado }
+  } catch (error: any) {
+    console.error("[getUsuarioSistemaById] Error:", error)
+    return { success: false, error: error.message }
+  }
+}
+
+/**
  * Actualizar usuario del sistema
  */
 export async function actualizarUsuarioSistema(

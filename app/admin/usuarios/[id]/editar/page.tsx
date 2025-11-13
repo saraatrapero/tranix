@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ArrowLeft, Save, Key } from "lucide-react"
-import { getUsuarioById, updateUsuarioCompleto, updateUsuarioPassword } from "@/app/actions/admin-usuarios-actions"
+import { getUsuarioSistemaById, actualizarUsuarioSistema } from "@/app/actions/usuarios-sistema-actions"
 import { toast } from "@/hooks/use-toast"
 import { Separator } from "@/components/ui/separator"
 
@@ -25,7 +25,6 @@ export default function EditarUsuarioPage({ params }: { params: { id: string } }
   const [email, setEmail] = useState("")
   const [telefono, setTelefono] = useState("")
   const [role, setRole] = useState("standard")
-  const [perfil, setPerfil] = useState("admin")
   
   // Formulario de contraseña
   const [newPassword, setNewPassword] = useState("")
@@ -38,7 +37,21 @@ export default function EditarUsuarioPage({ params }: { params: { id: string } }
 
   const cargarUsuario = async () => {
     setLoading(true)
-    const result = await getUsuarioById(params.id)
+    
+    // Validar que params.id sea un UUID válido para evitar queries con valores inválidos
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+    if (!uuidRegex.test(params.id)) {
+      toast({
+        title: "Error",
+        description: "ID de usuario inválido",
+        variant: "destructive",
+      })
+      router.push("/admin/usuarios")
+      setLoading(false)
+      return
+    }
+
+    const result = await getUsuarioSistemaById(params.id)
     if (result.success && result.data) {
       const user = result.data
       setUsuario(user)
@@ -46,8 +59,7 @@ export default function EditarUsuarioPage({ params }: { params: { id: string } }
       setApellidos(user.apellidos || "")
       setEmail(user.email || "")
       setTelefono(user.telefono || "")
-      setRole(user.role || "standard")
-      setPerfil(user.perfil || "admin")
+      setRole(user.roles?.[0] || "admin")
     } else {
       toast({
         title: "Error",
@@ -63,13 +75,24 @@ export default function EditarUsuarioPage({ params }: { params: { id: string } }
     e.preventDefault()
     setSaving(true)
 
-    const result = await updateUsuarioCompleto(params.id, {
+    // Validar UUID
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+    if (!uuidRegex.test(params.id)) {
+      toast({
+        title: "Error",
+        description: "ID de usuario inválido",
+        variant: "destructive",
+      })
+      setSaving(false)
+      return
+    }
+
+    const result = await actualizarUsuarioSistema(params.id, {
       nombre,
       apellidos,
       email,
       telefono,
-      role,
-      perfil,
+      rolesIds: [role],
     })
 
     if (result.success) {
@@ -118,7 +141,21 @@ export default function EditarUsuarioPage({ params }: { params: { id: string } }
 
     setUpdatingPassword(true)
 
-    const result = await updateUsuarioPassword(params.id, newPassword)
+    // Validar UUID
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+    if (!uuidRegex.test(params.id)) {
+      toast({
+        title: "Error",
+        description: "ID de usuario inválido",
+        variant: "destructive",
+      })
+      setUpdatingPassword(false)
+      return
+    }
+
+    const result = await actualizarUsuarioSistema(params.id, {
+      password: newPassword,
+    })
 
     if (result.success) {
       toast({
