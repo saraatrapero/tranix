@@ -310,14 +310,14 @@ export function ReservaDetalles({ reservaId }: ReservaDetallesProps) {
             <div>
               <div className="text-sm text-muted-foreground">Artículos</div>
               <div className="font-medium">
-                {reserva.items_reserva?.length || 0} {reserva.items_reserva?.length === 1 ? 'artículo' : 'artículos'}
+                {reserva.items?.length || 0} {reserva.items?.length === 1 ? 'artículo' : 'artículos'}
               </div>
             </div>
             
             <div>
               <div className="text-sm text-muted-foreground">Unidades totales</div>
               <div className="font-medium">
-                {reserva.items_reserva?.reduce((sum: number, item: any) => sum + item.cantidad, 0) || 0}
+                {reserva.items?.reduce((sum: number, item: any) => sum + item.cantidad, 0) || 0}
               </div>
             </div>
             
@@ -340,9 +340,9 @@ export function ReservaDetalles({ reservaId }: ReservaDetallesProps) {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {reserva.items_reserva && reserva.items_reserva.length > 0 ? (
+          {reserva.items && reserva.items.length > 0 ? (
             <div className="space-y-3">
-              {reserva.items_reserva.map((item: any, index: number) => {
+              {reserva.items.map((item: any, index: number) => {
                 const dias = calcularDias()
                 const subtotalItem = item.cantidad * item.precio_unitario * dias
                 
