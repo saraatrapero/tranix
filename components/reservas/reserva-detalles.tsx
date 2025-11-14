@@ -125,7 +125,7 @@ export function ReservaDetalles({ reservaId }: ReservaDetallesProps) {
   }
 
   const calcularTotal = () => {
-    if (!reserva.items || reserva.items.length === 0) return 0
+    if (!reserva.items_reserva || reserva.items_reserva.length === 0) return 0
     
     // Calcular días entre fecha inicio y fin
     const dias = Math.ceil(
@@ -133,9 +133,17 @@ export function ReservaDetalles({ reservaId }: ReservaDetallesProps) {
     )
     
     // Multiplicar por días ya que el precio_unitario es precio por día
-    return reserva.items.reduce((sum: number, item: any) => {
+    const totalItems = reserva.items_reserva.reduce((sum: number, item: any) => {
       return sum + (item.cantidad * item.precio_unitario * dias)
     }, 0)
+
+    // Sumar extras si existen
+    const totalExtras = (reserva.extras || []).reduce((sum: number, extra: any) => {
+      return sum + (extra.subtotal || 0)
+    }, 0)
+
+    const subtotal = totalItems + totalExtras
+    return subtotal * 1.21 // IVA 21%
   }
 
   const calcularDias = () => {
@@ -296,14 +304,14 @@ export function ReservaDetalles({ reservaId }: ReservaDetallesProps) {
             <div>
               <div className="text-sm text-muted-foreground">Artículos</div>
               <div className="font-medium">
-                {reserva.items?.length || 0} {reserva.items?.length === 1 ? 'artículo' : 'artículos'}
+                {reserva.items_reserva?.length || 0} {reserva.items_reserva?.length === 1 ? 'artículo' : 'artículos'}
               </div>
             </div>
             
             <div>
               <div className="text-sm text-muted-foreground">Unidades totales</div>
               <div className="font-medium">
-                {reserva.items?.reduce((sum: number, item: any) => sum + item.cantidad, 0) || 0}
+                {reserva.items_reserva?.reduce((sum: number, item: any) => sum + item.cantidad, 0) || 0}
               </div>
             </div>
             
@@ -326,9 +334,9 @@ export function ReservaDetalles({ reservaId }: ReservaDetallesProps) {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {reserva.items && reserva.items.length > 0 ? (
-            <div className="space-y-2">
-              {reserva.items.map((item: any, index: number) => {
+          {reserva.items_reserva && reserva.items_reserva.length > 0 ? (
+            <div className="space-y-3">
+              {reserva.items_reserva.map((item: any, index: number) => {
                 const dias = calcularDias()
                 const subtotalItem = item.cantidad * item.precio_unitario * dias
                 

@@ -48,7 +48,7 @@ export function ReservasList() {
     setCargando(false)
   }
 
-  // Calcular total de una reserva multiplicando por días e incluyendo extras
+  // Calcular total de una reserva multiplicando por días e incluyendo extras + IVA
   const calcularTotalReserva = (reserva: any) => {
     if (!reserva.items_reserva || reserva.items_reserva.length === 0) return 0
     
@@ -65,10 +65,11 @@ export function ReservasList() {
     
     // Sumar extras si existen
     const totalExtras = (reserva.extras_reserva || []).reduce((sum: number, extra: any) => {
-      return sum + (extra.precio_total || 0)
+      return sum + (extra.subtotal || 0)
     }, 0)
     
-    return totalItems + totalExtras
+    const subtotal = totalItems + totalExtras
+    return subtotal * 1.21 // IVA 21%
   }
 
   const handleContactar = (telefono: string, cliente: string) => {

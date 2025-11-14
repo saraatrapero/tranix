@@ -58,9 +58,9 @@ export function PedidosList() {
     cargarPedidos()
   }, [])
 
-  // Calcular total de un pedido multiplicando por días e incluyendo extras
+  // Calcular total de un pedido multiplicando por días e incluyendo extras + IVA
   const calcularTotalPedido = (pedido: any) => {
-    // Si no hay items_pedido, usar el total guardado
+    // Si no hay items_pedido, usar el total guardado (que ya incluye IVA)
     if (!pedido.items_pedido || pedido.items_pedido.length === 0) {
       return pedido.total || 0
     }
@@ -76,10 +76,11 @@ export function PedidosList() {
       }, 0)
       
       const totalExtras = (pedido.extras_pedido || []).reduce((sum: number, extra: any) => {
-        return sum + (extra.precio_total || 0)
+        return sum + (extra.subtotal || 0)
       }, 0)
       
-      return totalItems + totalExtras
+      const subtotal = totalItems + totalExtras
+      return subtotal * 1.21 // IVA 21%
     }
     
     const dias = Math.ceil(
@@ -94,10 +95,11 @@ export function PedidosList() {
     
     // Sumar extras si existen
     const totalExtras = (pedido.extras_pedido || []).reduce((sum: number, extra: any) => {
-      return sum + (extra.precio_total || 0)
+      return sum + (extra.subtotal || 0)
     }, 0)
     
-    return totalItems + totalExtras
+    const subtotal = totalItems + totalExtras
+    return subtotal * 1.21 // IVA 21%
   }
 
   const pedidosFiltrados = pedidos.filter((pedido) => {
