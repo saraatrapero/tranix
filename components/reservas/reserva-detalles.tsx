@@ -125,6 +125,12 @@ export function ReservaDetalles({ reservaId }: ReservaDetallesProps) {
   }
 
   const calcularTotal = () => {
+    // Si la reserva ya tiene total calculado, usarlo
+    if (reserva.total && reserva.total > 0) {
+      return reserva.total
+    }
+
+    // Fallback: calcular manualmente
     if (!reserva.items_reserva || reserva.items_reserva.length === 0) return 0
     
     // Calcular días entre fecha inicio y fin

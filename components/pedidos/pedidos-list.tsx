@@ -58,48 +58,50 @@ export function PedidosList() {
     cargarPedidos()
   }, [])
 
-  // Calcular total de un pedido multiplicando por días e incluyendo extras + IVA
+  // Calcular total de un pedido (ya incluye IVA y extras)
   const calcularTotalPedido = (pedido: any) => {
-    // Si no hay items_pedido, usar el total guardado (que ya incluye IVA)
-    if (!pedido.items_pedido || pedido.items_pedido.length === 0) {
-      return pedido.total || 0
+    // Si el pedido ya tiene total calculado (que incluye IVA y extras), usarlo
+    if (pedido.total && pedido.total > 0) {
+      return pedido.total
     }
-    
+
+    // Si no hay total calculado, calcularlo manualmente como fallback
+    if (!pedido.items_pedido || pedido.items_pedido.length === 0) {
+      return 0
+    }
+
     // Calcular días de alquiler
     const fechaInicio = pedido.fecha_inicio || pedido.fechaRecogida || pedido.fecha_pedido
     const fechaFin = pedido.fecha_fin || pedido.fechaDevolucion
-    
-    // Si no hay fechas, es un pedido simple (no alquiler), no multiplicar por días
+
+    let subtotal = 0
+
     if (!fechaInicio || !fechaFin) {
-      const totalItems = pedido.items_pedido.reduce((sum: number, item: any) => {
+      // Pedido simple sin alquiler
+      subtotal = pedido.items_pedido.reduce((sum: number, item: any) => {
         return sum + (item.cantidad * item.precio_unitario)
       }, 0)
-      
-      const totalExtras = (pedido.extras_pedido || []).reduce((sum: number, extra: any) => {
-        return sum + (extra.subtotal || 0)
+    } else {
+      // Pedido con alquiler
+      const dias = Math.ceil(
+        (new Date(fechaFin).getTime() - new Date(fechaInicio).getTime())
+        / (1000 * 60 * 60 * 24)
+      )
+
+      subtotal = pedido.items_pedido.reduce((sum: number, item: any) => {
+        return sum + (item.cantidad * item.precio_unitario * dias)
       }, 0)
-      
-      const subtotal = totalItems + totalExtras
-      return subtotal * 1.21 // IVA 21%
     }
-    
-    const dias = Math.ceil(
-      (new Date(fechaFin).getTime() - new Date(fechaInicio).getTime()) 
-      / (1000 * 60 * 60 * 24)
-    )
-    
-    // Sumar: cantidad × precio_unitario × días para cada artículo
-    const totalItems = pedido.items_pedido.reduce((sum: number, item: any) => {
-      return sum + (item.cantidad * item.precio_unitario * dias)
-    }, 0)
-    
-    // Sumar extras si existen
+
+    // Sumar extras
     const totalExtras = (pedido.extras_pedido || []).reduce((sum: number, extra: any) => {
       return sum + (extra.subtotal || 0)
     }, 0)
-    
-    const subtotal = totalItems + totalExtras
-    return subtotal * 1.21 // IVA 21%
+
+    subtotal += totalExtras
+
+    // Aplicar IVA
+    return subtotal * 1.21
   }
 
   const pedidosFiltrados = pedidos.filter((pedido) => {
