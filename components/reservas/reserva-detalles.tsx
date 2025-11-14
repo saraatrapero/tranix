@@ -125,31 +125,47 @@ export function ReservaDetalles({ reservaId }: ReservaDetallesProps) {
   }
 
   const calcularTotal = () => {
-    // Si la reserva ya tiene total calculado, usarlo
+    // Si la reserva ya tiene total calculado del servidor, usarlo (ya incluye IVA)
     if (reserva.total && reserva.total > 0) {
+      console.log("[ReservaDetalles] Usando total del servidor:", reserva.total)
       return reserva.total
     }
 
-    // Fallback: calcular manualmente
-    if (!reserva.items_reserva || reserva.items_reserva.length === 0) return 0
-    
+    // Fallback: calcular manualmente (solo si no hay total del servidor)
+    console.log("[ReservaDetalles] Calculando total manualmente")
+    if (!reserva.items || reserva.items.length === 0) {
+      console.log("[ReservaDetalles] No hay items")
+      return 0
+    }
+
     // Calcular días entre fecha inicio y fin
     const dias = Math.ceil(
       (new Date(reserva.fecha_fin).getTime() - new Date(reserva.fecha_inicio).getTime()) / (1000 * 60 * 60 * 24)
     )
-    
-    // Multiplicar por días ya que el precio_unitario es precio por día
-    const totalItems = reserva.items_reserva.reduce((sum: number, item: any) => {
-      return sum + (item.cantidad * item.precio_unitario * dias)
-    }, 0)
+    console.log("[ReservaDetalles] Días calculados:", dias)
 
-    // Sumar extras si existen
+    // Multiplicar por días ya que el precio_unitario es precio por día (SIN IVA)
+    const totalItems = reserva.items.reduce((sum: number, item: any) => {
+      const itemTotal = item.cantidad * item.precio_unitario * dias
+      console.log(`[ReservaDetalles] Item ${item.articulo_nombre}: ${item.cantidad} x ${item.precio_unitario} x ${dias} = ${itemTotal}`)
+      return sum + itemTotal
+    }, 0)
+    console.log("[ReservaDetalles] Total items (sin IVA):", totalItems)
+
+    // Sumar extras si existen (ya incluyen IVA en subtotal)
     const totalExtras = (reserva.extras || []).reduce((sum: number, extra: any) => {
+      console.log(`[ReservaDetalles] Extra ${extra.nombre}: ${extra.subtotal || 0}`)
       return sum + (extra.subtotal || 0)
     }, 0)
+    console.log("[ReservaDetalles] Total extras:", totalExtras)
 
-    const subtotal = totalItems + totalExtras
-    return subtotal * 1.21 // IVA 21%
+    const subtotalSinIVA = totalItems + totalExtras
+    console.log("[ReservaDetalles] Subtotal sin IVA:", subtotalSinIVA)
+
+    const totalConIVA = subtotalSinIVA * 1.21 // IVA 21%
+    console.log("[ReservaDetalles] Total con IVA:", totalConIVA)
+
+    return totalConIVA
   }
 
   const calcularDias = () => {

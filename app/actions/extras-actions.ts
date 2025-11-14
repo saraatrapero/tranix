@@ -12,26 +12,49 @@ import { revalidatePath } from "next/cache"
  */
 async function recalcularTotalesReserva(supabase: any, reservaId: string) {
   try {
-    // Obtener total de items
+    // Obtener reserva para calcular días
+    const { data: reserva } = await supabase
+      .from("reservas")
+      .select("fecha_inicio, fecha_fin")
+      .eq("id", reservaId)
+      .single()
+
+    if (!reserva) {
+      console.error("[Extras] Reserva no encontrada:", reservaId)
+      return
+    }
+
+    // Calcular días
+    const dias = Math.ceil(
+      (new Date(reserva.fecha_fin).getTime() - new Date(reserva.fecha_inicio).getTime()) / (1000 * 60 * 60 * 24)
+    )
+    console.log(`[Extras] Reserva ${reservaId} tiene ${dias} días`)
+
+    // Obtener items (subtotales sin días)
     const { data: items } = await supabase
       .from("items_reserva")
       .select("subtotal")
       .eq("reserva_id", reservaId)
     
-    const totalItems = items?.reduce((sum: number, item: any) => sum + (item.subtotal || 0), 0) || 0
+    const totalItemsBase = items?.reduce((sum: number, item: any) => sum + (item.subtotal || 0), 0) || 0
+    const totalItems = totalItemsBase * dias // Multiplicar por días
+    console.log(`[Extras] Total items base: ${totalItemsBase}, multiplicado por ${dias} días: ${totalItems}`)
 
-    // Obtener total de extras
+    // Obtener total de extras (ya incluyen días en subtotal)
     const { data: extras } = await supabase
       .from("extras_reserva")
       .select("subtotal")
       .eq("reserva_id", reservaId)
     
     const totalExtras = extras?.reduce((sum: number, extra: any) => sum + (extra.subtotal || 0), 0) || 0
+    console.log(`[Extras] Total extras: ${totalExtras}`)
 
     // Calcular totales
     const subtotal = totalItems + totalExtras
     const iva = subtotal * 0.21
     const total = subtotal + iva
+
+    console.log(`[Extras] Totales recalculados para reserva ${reservaId}:`, { subtotal, iva, total })
 
     // Actualizar reserva
     await supabase
@@ -43,8 +66,6 @@ async function recalcularTotalesReserva(supabase: any, reservaId: string) {
         updated_at: new Date().toISOString(),
       })
       .eq("id", reservaId)
-
-    console.log(`[Extras] Totales recalculados para reserva ${reservaId}:`, { subtotal, iva, total })
   } catch (error) {
     console.error("[Extras] Error recalculando totales de reserva:", error)
   }
@@ -286,7 +307,42 @@ export async function agregarExtraPedido(datos: {
   }
 
   try {
-    const subtotal = datos.precio_unitario * datos.cantidad
+    // Calcular subtotal según tipo_calculo
+    let subtotal = 0
+
+    if (datos.tipo_calculo === 'fijo') {
+      subtotal = datos.precio_unitario * datos.cantidad
+    } else if (datos.tipo_calculo === 'por_dia') {
+      // Obtener días del pedido
+      const { data: pedido } = await supabase
+        .from("pedidos")
+        .select("fecha_inicio, fecha_fin")
+        .eq("id", datos.pedido_id)
+        .single()
+
+      if (pedido) {
+        const dias = Math.ceil(
+          (new Date(pedido.fecha_fin).getTime() - new Date(pedido.fecha_inicio).getTime()) / (1000 * 60 * 60 * 24)
+        )
+        subtotal = datos.precio_unitario * datos.cantidad * dias
+      } else {
+        subtotal = datos.precio_unitario * datos.cantidad
+      }
+    } else if (datos.tipo_calculo === 'por_articulo') {
+      // Obtener número de artículos en el pedido
+      const { data: items } = await supabase
+        .from("items_pedido")
+        .select("cantidad")
+        .eq("pedido_id", datos.pedido_id)
+
+      const totalArticulos = items?.reduce((sum: number, item: any) => sum + (item.cantidad || 0), 0) || 0
+      subtotal = datos.precio_unitario * datos.cantidad * totalArticulos
+    } else {
+      // Fallback
+      subtotal = datos.precio_unitario * datos.cantidad
+    }
+
+    console.log(`[agregarExtraPedido] Calculando subtotal para ${datos.nombre}: ${subtotal} (${datos.tipo_calculo})`)
 
     const { data, error } = await supabase
       .from("extras_pedido")
@@ -346,7 +402,43 @@ export async function updateExtraPedido(
 
     const precioFinal = datos.precio_unitario ?? extraActual.precio_unitario
     const cantidadFinal = datos.cantidad ?? extraActual.cantidad
-    const subtotal = precioFinal * cantidadFinal
+
+    // Recalcular subtotal según tipo_calculo
+    let subtotal = 0
+
+    if (extraActual.tipo_calculo === 'fijo') {
+      subtotal = precioFinal * cantidadFinal
+    } else if (extraActual.tipo_calculo === 'por_dia') {
+      // Obtener días del pedido
+      const { data: pedido } = await supabase
+        .from("pedidos")
+        .select("fecha_inicio, fecha_fin")
+        .eq("id", extraActual.pedido_id)
+        .single()
+
+      if (pedido) {
+        const dias = Math.ceil(
+          (new Date(pedido.fecha_fin).getTime() - new Date(pedido.fecha_inicio).getTime()) / (1000 * 60 * 60 * 24)
+        )
+        subtotal = precioFinal * cantidadFinal * dias
+      } else {
+        subtotal = precioFinal * cantidadFinal
+      }
+    } else if (extraActual.tipo_calculo === 'por_articulo') {
+      // Obtener número de artículos en el pedido
+      const { data: items } = await supabase
+        .from("items_pedido")
+        .select("cantidad")
+        .eq("pedido_id", extraActual.pedido_id)
+
+      const totalArticulos = items?.reduce((sum: number, item: any) => sum + (item.cantidad || 0), 0) || 0
+      subtotal = precioFinal * cantidadFinal * totalArticulos
+    } else {
+      // Fallback
+      subtotal = precioFinal * cantidadFinal
+    }
+
+    console.log(`[updateExtraPedido] Recalculando subtotal para ${extraActual.nombre}: ${subtotal} (${extraActual.tipo_calculo})`)
 
     const { data, error } = await supabase
       .from("extras_pedido")
@@ -470,7 +562,42 @@ export async function agregarExtraReserva(datos: {
   }
 
   try {
-    const subtotal = datos.precio_unitario * datos.cantidad
+    // Calcular subtotal según tipo_calculo
+    let subtotal = 0
+
+    if (datos.tipo_calculo === 'fijo') {
+      subtotal = datos.precio_unitario * datos.cantidad
+    } else if (datos.tipo_calculo === 'por_dia') {
+      // Obtener días de la reserva
+      const { data: reserva } = await supabase
+        .from("reservas")
+        .select("fecha_inicio, fecha_fin")
+        .eq("id", datos.reserva_id)
+        .single()
+
+      if (reserva) {
+        const dias = Math.ceil(
+          (new Date(reserva.fecha_fin).getTime() - new Date(reserva.fecha_inicio).getTime()) / (1000 * 60 * 60 * 24)
+        )
+        subtotal = datos.precio_unitario * datos.cantidad * dias
+      } else {
+        subtotal = datos.precio_unitario * datos.cantidad
+      }
+    } else if (datos.tipo_calculo === 'por_articulo') {
+      // Obtener número de artículos en la reserva
+      const { data: items } = await supabase
+        .from("items_reserva")
+        .select("cantidad")
+        .eq("reserva_id", datos.reserva_id)
+
+      const totalArticulos = items?.reduce((sum: number, item: any) => sum + (item.cantidad || 0), 0) || 0
+      subtotal = datos.precio_unitario * datos.cantidad * totalArticulos
+    } else {
+      // Fallback
+      subtotal = datos.precio_unitario * datos.cantidad
+    }
+
+    console.log(`[agregarExtraReserva] Calculando subtotal para ${datos.nombre}: ${subtotal} (${datos.tipo_calculo})`)
 
     const { data, error } = await supabase
       .from("extras_reserva")
@@ -530,7 +657,43 @@ export async function updateExtraReserva(
 
     const precioFinal = datos.precio_unitario ?? extraActual.precio_unitario
     const cantidadFinal = datos.cantidad ?? extraActual.cantidad
-    const subtotal = precioFinal * cantidadFinal
+
+    // Recalcular subtotal según tipo_calculo
+    let subtotal = 0
+
+    if (extraActual.tipo_calculo === 'fijo') {
+      subtotal = precioFinal * cantidadFinal
+    } else if (extraActual.tipo_calculo === 'por_dia') {
+      // Obtener días de la reserva
+      const { data: reserva } = await supabase
+        .from("reservas")
+        .select("fecha_inicio, fecha_fin")
+        .eq("id", extraActual.reserva_id)
+        .single()
+
+      if (reserva) {
+        const dias = Math.ceil(
+          (new Date(reserva.fecha_fin).getTime() - new Date(reserva.fecha_inicio).getTime()) / (1000 * 60 * 60 * 24)
+        )
+        subtotal = precioFinal * cantidadFinal * dias
+      } else {
+        subtotal = precioFinal * cantidadFinal
+      }
+    } else if (extraActual.tipo_calculo === 'por_articulo') {
+      // Obtener número de artículos en la reserva
+      const { data: items } = await supabase
+        .from("items_reserva")
+        .select("cantidad")
+        .eq("reserva_id", extraActual.reserva_id)
+
+      const totalArticulos = items?.reduce((sum: number, item: any) => sum + (item.cantidad || 0), 0) || 0
+      subtotal = precioFinal * cantidadFinal * totalArticulos
+    } else {
+      // Fallback
+      subtotal = precioFinal * cantidadFinal
+    }
+
+    console.log(`[updateExtraReserva] Recalculando subtotal para ${extraActual.nombre}: ${subtotal} (${extraActual.tipo_calculo})`)
 
     const { data, error } = await supabase
       .from("extras_reserva")
