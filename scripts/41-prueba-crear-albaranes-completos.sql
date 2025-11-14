@@ -16,7 +16,7 @@ SELECT
     p.id,
     p.numero_pedido,
     COUNT(ep.id) as num_extras,
-    STRING_AGG(ep.tipo_extra || '(' || ep.cantidad || ')', ', ') as extras
+    STRING_AGG(ep.nombre || '(' || ep.cantidad || ')', ', ') as extras
 FROM pedidos p
 LEFT JOIN extras_pedido ep ON p.id = ep.pedido_id
 WHERE p.estado = 'pendiente'

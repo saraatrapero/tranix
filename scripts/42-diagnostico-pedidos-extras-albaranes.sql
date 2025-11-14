@@ -10,17 +10,16 @@ SELECT
     p.estado,
     p.fecha_inicio,
     p.fecha_fin,
-    p.ubicacion_entrega,
-    p.ubicacion_recogida,
+    CONCAT(p.calle, ', ', p.codigo_postal, ', ', p.ciudad) as direccion,
     COUNT(ep.id) as total_extras,
     STRING_AGG(
-        ep.tipo_extra || ' (cant: ' || COALESCE(ep.cantidad, 1) || ', precio: ' || ep.precio_base || ')',
+        ep.nombre || ' (cant: ' || COALESCE(ep.cantidad, 1) || ', precio: ' || ep.precio_unitario || ')',
         ' | '
     ) as detalle_extras
 FROM pedidos p
 LEFT JOIN extras_pedido ep ON p.id = ep.pedido_id
 WHERE p.created_at >= NOW() - INTERVAL '7 days'
-GROUP BY p.id, p.numero_pedido, p.estado, p.fecha_inicio, p.fecha_fin, p.ubicacion_entrega, p.ubicacion_recogida
+GROUP BY p.id, p.numero_pedido, p.estado, p.fecha_inicio, p.fecha_fin, p.calle, p.codigo_postal, p.ciudad
 ORDER BY p.created_at DESC;
 
 -- 2. Verificar albaranes creados recientemente
