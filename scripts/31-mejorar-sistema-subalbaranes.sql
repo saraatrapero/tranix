@@ -93,7 +93,7 @@ BEGIN
     'entrega',
     NOW(),
     v_pedido.fecha_inicio,
-    v_pedido.ubicacion,
+    v_pedido.ubicacion_entrega,
     'pendiente',
     'Albarán de entrega principal',
     false,
@@ -120,7 +120,7 @@ BEGIN
     'recogida',
     NOW(),
     v_pedido.fecha_fin,
-    v_pedido.ubicacion,
+    v_pedido.ubicacion_recogida,
     'pendiente',
     'Albarán de recogida principal',
     false,
@@ -204,7 +204,10 @@ BEGIN
           END,
           NOW(),
           v_fecha_servicio,
-          v_pedido.ubicacion,
+          CASE 
+            WHEN v_extra.tipo_extra IN ('desmontaje', 'transporte_vuelta') THEN v_pedido.ubicacion_recogida
+            ELSE v_pedido.ubicacion_entrega
+          END,
           'pendiente',
           CASE 
             WHEN v_extra.tipo_extra = 'limpieza' THEN 'Limpieza #' || i
