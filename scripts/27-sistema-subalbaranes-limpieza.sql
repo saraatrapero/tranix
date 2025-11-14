@@ -7,21 +7,14 @@
 -- ================================================
 -- PASO 1: EXTENDER TABLA ALBARANES
 -- ================================================
--- Agregar columnas para jerarquía de albaranes
+-- NOTA: Las columnas ya existen según el diagnóstico, se omiten los ALTER TABLE
 
--- Columna para referenciar al albarán padre (NULL si es un albarán principal)
-ALTER TABLE albaranes 
-ADD COLUMN IF NOT EXISTS albaran_padre_id UUID REFERENCES albaranes(id) ON DELETE CASCADE;
+-- Columnas ya existentes (comentadas para evitar errores):
+-- ALTER TABLE albaranes ADD COLUMN IF NOT EXISTS albaran_padre_id UUID REFERENCES albaranes(id) ON DELETE CASCADE;
+-- ALTER TABLE albaranes ADD COLUMN IF NOT EXISTS es_subalbaran BOOLEAN DEFAULT false;
+-- ALTER TABLE albaranes ADD COLUMN IF NOT EXISTS numero_limpieza INTEGER;
 
--- Columna booleana para identificar si es un subalbaran
-ALTER TABLE albaranes 
-ADD COLUMN IF NOT EXISTS es_subalbaran BOOLEAN DEFAULT false;
-
--- Columna para número de limpieza (1, 2, 3, etc.) solo para subalbaranes de limpieza
-ALTER TABLE albaranes 
-ADD COLUMN IF NOT EXISTS numero_limpieza INTEGER;
-
--- Crear índices para mejorar performance
+-- Crear índices (se ejecutarán aunque ya existan)
 CREATE INDEX IF NOT EXISTS idx_albaranes_padre ON albaranes(albaran_padre_id);
 CREATE INDEX IF NOT EXISTS idx_albaranes_es_subalbaran ON albaranes(es_subalbaran);
 
@@ -94,7 +87,7 @@ BEGIN
     'entrega',
     NOW(),
     v_pedido.fecha_inicio,
-    v_pedido.ubicacion,
+    v_pedido.ubicacion_entrega,
     'pendiente',
     'Albarán de entrega principal',
     false,
@@ -119,7 +112,7 @@ BEGIN
     'recogida',
     NOW(),
     v_pedido.fecha_fin,
-    v_pedido.ubicacion,
+    v_pedido.ubicacion_recogida,
     'pendiente',
     'Albarán de recogida principal',
     false,
@@ -154,7 +147,7 @@ BEGIN
         'entrega',
         NOW(),
         v_fecha_limpieza,
-        v_pedido.ubicacion,
+        v_pedido.ubicacion_entrega,
         'pendiente',
         'Limpieza #' || i || ' del pedido',
         true,
@@ -226,7 +219,10 @@ $$ LANGUAGE plpgsql;
 -- ================================================
 -- Vista que muestra la jerarquía de albaranes de forma clara
 
-CREATE OR REPLACE VIEW vista_albaranes_jerarquia AS
+-- Eliminar vista si existe para evitar conflictos
+DROP VIEW IF EXISTS vista_albaranes_jerarquia CASCADE;
+
+CREATE VIEW vista_albaranes_jerarquia AS
 SELECT 
   a.id,
   a.numero_albaran,
