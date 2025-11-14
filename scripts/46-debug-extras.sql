@@ -3,21 +3,29 @@
 -- ================================================
 
 -- Simular lo que hace la función: buscar extras de un pedido específico
--- Reemplaza 'PEDIDO_UUID_AQUI' con un UUID real de pedido
+-- Este script encuentra automáticamente el pedido más reciente con extras
 
 DO $$
 DECLARE
-    pedido_uuid UUID := 'PEDIDO_UUID_AQUI'; -- Reemplaza con un UUID real
+    pedido_uuid UUID;
     v_extra RECORD;
     contador INTEGER := 0;
 BEGIN
-    RAISE NOTICE '=== DEBUG: Buscando extras para pedido % ===', pedido_uuid;
+    -- Encontrar el pedido más reciente con extras
+    SELECT p.id INTO pedido_uuid
+    FROM pedidos p
+    JOIN extras_pedido ep ON p.id = ep.pedido_id
+    WHERE p.estado = 'pendiente'
+    GROUP BY p.id
+    ORDER BY p.created_at DESC
+    LIMIT 1;
 
-    -- Verificar que el pedido existe
-    IF NOT EXISTS (SELECT 1 FROM pedidos WHERE id = pedido_uuid) THEN
-        RAISE NOTICE '❌ Pedido no encontrado';
+    IF pedido_uuid IS NULL THEN
+        RAISE NOTICE '❌ No se encontraron pedidos con extras';
         RETURN;
     END IF;
+
+    RAISE NOTICE '=== DEBUG: Buscando extras para pedido % ===', pedido_uuid;
 
     RAISE NOTICE '✅ Pedido encontrado';
 
