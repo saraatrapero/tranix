@@ -2,7 +2,7 @@
 
 import { createServerClient, createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
-import { recalcularTotalesReservaPublic } from "./extras-actions"
+import { recalcularTotalesReservaPublic, recalcularTotalesPedidoPublic } from "./extras-actions"
 
 // ============================================
 // GESTIÓN DE RESERVAS (provisionales)
@@ -439,7 +439,14 @@ export async function createReserva(formData: {
       console.log("[Reservas] Procesando", formData.extras.length, "extras...")
       
       for (const extra of formData.extras) {
-        const subtotal = extra.precio_unitario * extra.cantidad
+        // Calcular subtotal según tipo de cálculo
+        let subtotal = 0
+        if (extra.tipo_calculo === 'por_dia') {
+          subtotal = extra.precio_unitario * extra.cantidad * dias
+        } else {
+          // 'fijo' o 'por_articulo'
+          subtotal = extra.precio_unitario * extra.cantidad
+        }
         
         const { data: extraInsertado, error: extraError } = await adminClient
           .from("extras_reserva")
@@ -493,10 +500,10 @@ export async function convertirReservaAPedido(reservaId: string) {
   }
 
   try {
-    // Obtener la reserva con sus items
+    // Obtener la reserva con sus items y extras
     const { data: reserva, error: reservaError } = await adminClient
       .from("reservas")
-      .select("*, items_reserva(*)")
+      .select("*, items_reserva(*), extras_reserva(*)")
       .eq("id", reservaId)
       .single()
 
@@ -589,6 +596,31 @@ export async function convertirReservaAPedido(reservaId: string) {
       .insert(itemsPedido)
 
     if (itemsError) throw itemsError
+
+    // Copiar extras de la reserva al pedido
+    if (reserva.extras_reserva && reserva.extras_reserva.length > 0) {
+      const extrasPedido = reserva.extras_reserva.map((extra: any) => ({
+        pedido_id: pedido.id,
+        tipo_extra_id: extra.tipo_extra_id,
+        nombre: extra.nombre,
+        descripcion: extra.descripcion,
+        tipo_calculo: extra.tipo_calculo,
+        precio_unitario: extra.precio_unitario,
+        cantidad: extra.cantidad,
+        subtotal: extra.subtotal,
+      }))
+
+      const { error: extrasError } = await adminClient
+        .from("extras_pedido")
+        .insert(extrasPedido)
+
+      if (extrasError) throw extrasError
+
+      console.log("[Reservas] Copiados", extrasPedido.length, "extras de reserva a pedido")
+    }
+
+    // Recalcular totales incluyendo extras
+    await recalcularTotalesPedidoPublic(pedido.id)
 
     // Actualizar estado de la reserva
     const { error: updateError } = await adminClient

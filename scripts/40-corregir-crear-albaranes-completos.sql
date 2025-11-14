@@ -120,13 +120,13 @@ BEGIN
       v_contador_subalbaranes := v_contador_subalbaranes + 1;
 
       -- Calcular fecha del servicio según tipo de extra
-      IF v_extra.nombre IN ('Transporte de ida', 'Montaje') THEN
+      IF v_extra.tipo_extra IN ('Transporte de ida', 'Montaje') THEN
         -- Servicios al inicio
         v_fecha_servicio := v_pedido.fecha_inicio;
-      ELSIF v_extra.nombre IN ('Desmontaje', 'Transporte de vuelta') THEN
+      ELSIF v_extra.tipo_extra IN ('Desmontaje', 'Transporte de vuelta') THEN
         -- Servicios al final
         v_fecha_servicio := v_pedido.fecha_fin;
-      ELSIF v_extra.nombre = 'Limpieza' THEN
+      ELSIF v_extra.tipo_extra = 'Limpieza' THEN
         -- Limpiezas espaciadas cada 7 días
         v_fecha_servicio := v_pedido.fecha_inicio + ((i - 1) * INTERVAL '7 days');
       ELSE
@@ -141,7 +141,7 @@ BEGIN
       DECLARE
         v_padre_id UUID;
       BEGIN
-        IF v_extra.nombre IN ('Desmontaje', 'Transporte de vuelta') THEN
+        IF v_extra.tipo_extra IN ('Desmontaje', 'Transporte de vuelta') THEN
           v_padre_id := v_albaran_recogida_id;
         ELSE
           v_padre_id := v_albaran_entrega_id;
@@ -165,7 +165,7 @@ BEGIN
           v_numero_subalbaran,
           pedido_uuid,
           CASE
-            WHEN v_extra.nombre IN ('Desmontaje', 'Transporte de vuelta') THEN 'recogida'
+            WHEN v_extra.tipo_extra IN ('Desmontaje', 'Transporte de vuelta') THEN 'recogida'
             ELSE 'entrega'
           END,
           NOW(),
@@ -176,19 +176,19 @@ BEGIN
           END,
           'pendiente',
           CASE
-            WHEN v_extra.nombre = 'Limpieza' THEN 'Limpieza #' || i
-            WHEN v_extra.nombre = 'Transporte de ida' THEN 'Transporte de ida'
-            WHEN v_extra.nombre = 'Transporte de vuelta' THEN 'Transporte de vuelta'
-            WHEN v_extra.nombre = 'Montaje' THEN 'Montaje'
-            WHEN v_extra.nombre = 'Desmontaje' THEN 'Desmontaje'
-            WHEN v_extra.nombre = 'Personal adicional' THEN 'Personal adicional'
-            WHEN v_extra.nombre = 'Seguro' THEN 'Seguro'
-            ELSE COALESCE(v_extra.descripcion, v_extra.nombre)
+            WHEN v_extra.tipo_extra = 'Limpieza' THEN 'Limpieza #' || i
+            WHEN v_extra.tipo_extra = 'Transporte de ida' THEN 'Transporte de ida'
+            WHEN v_extra.tipo_extra = 'Transporte de vuelta' THEN 'Transporte de vuelta'
+            WHEN v_extra.tipo_extra = 'Montaje' THEN 'Montaje'
+            WHEN v_extra.tipo_extra = 'Desmontaje' THEN 'Desmontaje'
+            WHEN v_extra.tipo_extra = 'Personal adicional' THEN 'Personal adicional'
+            WHEN v_extra.tipo_extra = 'Seguro' THEN 'Seguro'
+            ELSE COALESCE(v_extra.descripcion, v_extra.tipo_extra)
           END,
           true,
           v_padre_id,
-          CASE WHEN v_extra.nombre = 'Limpieza' THEN i ELSE NULL END,
-          v_extra.nombre
+          CASE WHEN v_extra.tipo_extra = 'Limpieza' THEN i ELSE NULL END,
+          v_extra.tipo_extra
         ) RETURNING id INTO v_subalbaran_id;
 
         -- Agregar a array de IDs

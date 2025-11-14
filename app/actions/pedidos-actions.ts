@@ -348,7 +348,14 @@ export async function createPedido(formData: {
       console.log("[Pedidos] Procesando", extras.length, "extras...")
       
       for (const extra of extras) {
-        const subtotal = extra.precio_unitario * extra.cantidad
+        // Calcular subtotal según tipo de cálculo
+        let subtotal = 0
+        if (extra.tipo_calculo === 'por_dia') {
+          subtotal = extra.precio_unitario * extra.cantidad * dias
+        } else {
+          // 'fijo' o 'por_articulo'
+          subtotal = extra.precio_unitario * extra.cantidad
+        }
         
         const { data: extraInsertado, error: extraError } = await supabase
           .from("extras_pedido")
