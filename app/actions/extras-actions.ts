@@ -57,30 +57,7 @@ async function recalcularTotalesPedido(supabase: any, pedidoId: string) {
   try {
     console.log(`[Extras] Iniciando recálculo de totales para pedido ${pedidoId}`)
 
-    // Obtener fechas del pedido para calcular días
-    const { data: pedidoData, error: pedidoError } = await supabase
-      .from("pedidos")
-      .select("fecha_inicio, fecha_fin")
-      .eq("id", pedidoId)
-      .single()
-
-    if (pedidoError) {
-      console.error("[Extras] Error obteniendo fechas del pedido:", pedidoError)
-      return
-    }
-
-    // Calcular días del alquiler
-    let dias = 0
-    if (pedidoData.fecha_inicio && pedidoData.fecha_fin) {
-      const start = new Date(pedidoData.fecha_inicio)
-      const end = new Date(pedidoData.fecha_fin)
-      dias = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24))
-      if (dias < 1) dias = 1 // Mínimo 1 día
-    }
-
-    console.log(`[Extras] Días del alquiler: ${dias}`)
-
-    // Obtener total de items (subtotal diario * días)
+    // Obtener total de items (ya incluyen días en subtotal)
     const { data: items, error: itemsError } = await supabase
       .from("items_pedido")
       .select("subtotal")
@@ -91,9 +68,8 @@ async function recalcularTotalesPedido(supabase: any, pedidoId: string) {
       return
     }
 
-    const totalItemsDiario = items?.reduce((sum: number, item: any) => sum + (item.subtotal || 0), 0) || 0
-    const totalItems = totalItemsDiario * dias
-    console.log(`[Extras] Total items diario: ${totalItemsDiario}, total para período: ${totalItems}, num items: ${items?.length || 0}`)
+    const totalItems = items?.reduce((sum: number, item: any) => sum + (item.subtotal || 0), 0) || 0
+    console.log(`[Extras] Total items (ya incluye días): ${totalItems}, num items: ${items?.length || 0}`)
 
     // Obtener total de extras
     const { data: extras, error: extrasError } = await supabase
