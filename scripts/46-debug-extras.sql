@@ -58,7 +58,7 @@ END $$;
 -- También mostrar todos los nombres de extras que existen
 SELECT
     'Nombres de extras existentes:' as info,
-    DISTINCT nombre,
+    nombre,
     COUNT(*) as cantidad
 FROM extras_pedido
 GROUP BY nombre
