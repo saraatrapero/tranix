@@ -11,6 +11,7 @@ export async function getPedidos(filters?: {
   search?: string
   fechaDesde?: string
   fechaHasta?: string
+  id?: string
 }) {
   console.log("[Pedidos] ===== getPedidos() LLAMADO =====", { filters })
   
@@ -80,8 +81,8 @@ export async function getPedidos(filters?: {
       query = query.gte("fecha_inicio", filters.fechaDesde)
     }
 
-    if (filters?.fechaHasta) {
-      query = query.lte("fecha_inicio", filters.fechaHasta)
+    if (filters?.id) {
+      query = query.eq("id", filters.id)
     }
 
     const { data: pedidos, error } = await query
@@ -838,113 +839,5 @@ export async function firmarPresupuestoPedido(pedidoId: string, firmaJSON: strin
   } catch (error: any) {
     console.error("[Pedidos] Error firmando presupuesto:", error)
     return { success: false, error: error.message }
-  }
-}
-
-/**
- * Obtener un pedido por ID con todos sus detalles
- */
-export async function getPedidoById(pedidoId: string) {
-  if (!shouldUseSupabase()) {
-    console.log("[v0] Usando datos mock para getPedidoById")
-    const pedidos = mockStore.getReservas()
-    const pedido = pedidos.find((p) => p.id === pedidoId)
-    return { success: !!pedido, data: pedido || null }
-  }
-
-  const supabase = createAdminClient()
-  if (!supabase) {
-    console.log("[v0] Supabase no disponible")
-    return { success: false, error: "Supabase no configurado", data: null }
-  }
-
-  try {
-    console.log("[Pedidos] Obteniendo pedido por ID:", pedidoId)
-    
-    // Obtener el pedido con sus relaciones
-    const { data: pedido, error: pedidoError } = await supabase
-      .from("pedidos")
-      .select(`
-        *,
-        items_pedido(
-          *,
-          articulos(
-            id,
-            nombre,
-            precio_dia,
-            precio_mes,
-            precio_semana,
-            tipo_precio,
-            cantidad_total,
-            activo
-          )
-        ),
-        extras_pedido(*),
-        usuarios:usuario_id (
-          id,
-          nombre,
-          apellido,
-          email,
-          telefono,
-          empresa,
-          nif,
-          calle,
-          ciudad,
-          codigo_postal
-        )
-      `)
-      .eq("id", pedidoId)
-      .single()
-
-    if (pedidoError) {
-      console.error("[Pedidos] Error obteniendo pedido:", pedidoError)
-      return { success: false, error: pedidoError.message, data: null }
-    }
-
-    if (!pedido) {
-      console.log("[Pedidos] Pedido no encontrado:", pedidoId)
-      return { success: false, error: "Pedido no encontrado", data: null }
-    }
-
-    console.log("[Pedidos] Pedido obtenido:", pedido.id)
-
-    // Transformar los datos para que coincidan con el formato esperado por el componente
-    const pedidoFormateado = {
-      ...pedido,
-      articulos: pedido.items_pedido?.map((item: any) => ({
-        ...item,
-        articulo_id: item.articulo_id,
-        articulo_codigo: item.articulos?.codigo || item.articulo_codigo,
-        articulo_nombre: item.articulos?.nombre || item.articulo_nombre,
-        precio_unitario: item.precio_unitario,
-        cantidad: item.cantidad,
-        subtotal: item.subtotal,
-        nombre: item.articulos?.nombre || item.articulo_nombre,
-        precio_dia: item.articulos?.precio_dia,
-        precio_mes: item.articulos?.precio_mes,
-        precio_semana: item.articulos?.precio_semana,
-        tipo_precio: item.articulos?.tipo_precio,
-      })) || [],
-      extras: pedido.extras_pedido || [],
-      cliente: pedido.usuarios ? {
-        id: pedido.usuarios.id,
-        nombre: pedido.usuarios.nombre,
-        apellido: pedido.usuarios.apellido,
-        email: pedido.usuarios.email,
-        telefono: pedido.usuarios.telefono,
-        empresa: pedido.usuarios.empresa,
-        nif: pedido.usuarios.nif,
-        calle: pedido.usuarios.calle,
-        ciudad: pedido.usuarios.ciudad,
-        codigo_postal: pedido.usuarios.codigo_postal,
-      } : null,
-    }
-
-    console.log("[Pedidos] Pedido formateado con", pedidoFormateado.articulos.length, "artículos y", pedidoFormateado.extras.length, "extras")
-
-    return { success: true, data: pedidoFormateado }
-  } catch (error: any) {
-    console.error("[Pedidos] Error en getPedidoById:", error)
-    return { success: false, error: error.message, data: null }
   }
 }

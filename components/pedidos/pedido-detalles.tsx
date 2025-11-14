@@ -16,7 +16,7 @@ import {
   Package,
   AlertCircle
 } from "lucide-react"
-import { getPedidoById } from "@/app/actions/pedidos-actions"
+import { getPedidos } from "@/app/actions/pedidos-actions"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { ExtrasPedidoManager } from "@/components/pedidos/extras-pedido-manager"
 import { FacturacionRecurrenteManager } from "@/components/pedidos/facturacion-recurrente-manager"
@@ -58,11 +58,11 @@ export function PedidoDetalles({ pedidoId }: PedidoDetallesProps) {
     setLoading(true)
     setError(null)
     try {
-      const resultado = await getPedidoById(pedidoId)
-      if (resultado.success && resultado.data) {
-        setPedido(resultado.data)
+      const resultado = await getPedidos({ id: pedidoId })
+      if (resultado.success && resultado.data && resultado.data.length > 0) {
+        setPedido(resultado.data[0])
       } else {
-        setError(resultado.error || "Error al cargar el pedido")
+        setError(resultado.error || "Pedido no encontrado")
       }
     } catch (err: any) {
       console.error("[PedidoDetalles] Error:", err)
