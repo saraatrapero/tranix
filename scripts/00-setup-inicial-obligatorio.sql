@@ -101,6 +101,9 @@ CREATE INDEX IF NOT EXISTS idx_articulos_categoria ON articulos(categoria_id);
 CREATE INDEX IF NOT EXISTS idx_pedidos_usuario ON pedidos(usuario_id);
 CREATE INDEX IF NOT EXISTS idx_items_pedido ON items_pedido(pedido_id);
 
+-- Agregar categoria_id si no existe (por si la tabla articulos ya existía sin esta columna)
+ALTER TABLE articulos ADD COLUMN IF NOT EXISTS categoria_id UUID REFERENCES categorias(id);
+
 -- Verificar que todo se creó correctamente
 SELECT
   '✅ SETUP COMPLETADO - Tablas básicas creadas' AS resultado,
