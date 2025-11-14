@@ -54,7 +54,7 @@ BEGIN
     FROM calcular_total_periodo_facturacion(
       v_pedido_id,
       CURRENT_DATE,
-      CURRENT_DATE + INTERVAL '14 days'
+      (CURRENT_DATE + INTERVAL '14 days')::DATE
     );
 
     RAISE NOTICE 'Período de 15 días: subtotal=€%, iva=€%, total=€%',

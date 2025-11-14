@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS facturacion_recurrente (
 );
 
 -- Crear tabla facturas_recurrentes (registro de facturas generadas)
+DROP TABLE IF EXISTS facturas_recurrentes CASCADE;
 CREATE TABLE IF NOT EXISTS facturas_recurrentes (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   facturacion_recurrente_id UUID NOT NULL REFERENCES facturacion_recurrente(id) ON DELETE CASCADE,
@@ -90,7 +91,7 @@ BEGIN
   -- Calcular próxima fecha de facturación
   v_proxima_factura := CASE
     WHEN p_frecuencia = 'mensual' THEN
-      DATE_TRUNC('month', v_fecha_inicio) + INTERVAL '1 month' - INTERVAL '1 day' + (p_dia_facturacion - 1 || ' days')::INTERVAL
+      DATE_TRUNC('month', v_fecha_inicio) + INTERVAL '1 month' - INTERVAL '1 day' + INTERVAL '1 day' * (p_dia_facturacion - 1)
     WHEN p_frecuencia = 'quincenal' THEN
       v_fecha_inicio + INTERVAL '14 days'
     WHEN p_frecuencia = 'semanal' THEN
@@ -103,7 +104,7 @@ BEGIN
   IF v_proxima_factura < CURRENT_DATE THEN
     v_proxima_factura := CASE
       WHEN p_frecuencia = 'mensual' THEN
-        DATE_TRUNC('month', CURRENT_DATE) + INTERVAL '1 month' - INTERVAL '1 day' + (p_dia_facturacion - 1 || ' days')::INTERVAL
+        DATE_TRUNC('month', CURRENT_DATE) + INTERVAL '1 month' - INTERVAL '1 day' + INTERVAL '1 day' * (p_dia_facturacion - 1)
       WHEN p_frecuencia = 'quincenal' THEN
         CURRENT_DATE + INTERVAL '14 days'
       WHEN p_frecuencia = 'semanal' THEN
@@ -158,13 +159,13 @@ BEGIN
   END IF;
 
   -- Calcular días totales del pedido
-  SELECT EXTRACT(DAY FROM (fecha_fin - fecha_inicio))
+  SELECT fecha_fin - fecha_inicio
   INTO v_dias_totales
   FROM pedidos
   WHERE id = p_pedido_id;
 
   -- Calcular días del período actual
-  v_dias_periodo := EXTRACT(DAY FROM (p_periodo_fin - p_periodo_inicio)) + 1;
+  v_dias_periodo := (p_periodo_fin - p_periodo_inicio) + 1;
 
   -- Evitar división por cero
   IF v_dias_totales = 0 OR v_dias_totales IS NULL THEN
@@ -227,7 +228,7 @@ BEGIN
       v_periodo_fin := (DATE_TRUNC('week', CURRENT_DATE) + INTERVAL '6 days')::DATE;
     ELSE
       RAISE EXCEPTION 'Frecuencia no soportada: %', v_configuracion.frecuencia;
-  END;
+    END CASE;
 
   -- Verificar que no exista ya una factura para este período
   IF EXISTS (
@@ -292,6 +293,7 @@ END;
 $$ LANGUAGE plpgsql;
 
 -- Función para procesar todas las facturas recurrentes pendientes
+DROP FUNCTION IF EXISTS procesar_facturas_recurrentes_pendientes() CASCADE;
 CREATE OR REPLACE FUNCTION procesar_facturas_recurrentes_pendientes()
 RETURNS TABLE(procesadas INTEGER, errores INTEGER) AS $$
 DECLARE

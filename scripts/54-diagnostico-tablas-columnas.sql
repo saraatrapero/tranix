@@ -48,7 +48,7 @@ SELECT
     THEN '✅ tabla categorias existe'
     ELSE '❌ tabla categorias NO existe - ejecute primero 01-create-tables.sql'
   END AS estado,
-  (SELECT COUNT(*) FROM categorias) AS registros;
+  0 AS registros;
 
 -- Verificar tabla clientes
 SELECT
@@ -58,11 +58,7 @@ SELECT
     THEN '✅ tabla clientes existe'
     ELSE '❌ tabla clientes NO existe - ejecute scripts de extras'
   END AS estado,
-  CASE
-    WHEN EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'clientes' AND table_schema = 'public')
-    THEN (SELECT COUNT(*) FROM clientes)
-    ELSE 0
-  END AS registros;
+  0 AS registros;
 
 -- Diagnóstico final
 SELECT

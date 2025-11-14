@@ -19,19 +19,27 @@ DELETE FROM items_pedido WHERE pedido_id IN (
 );
 DELETE FROM pedidos WHERE numero_pedido = 'PED-TEST-RECURRENTE';
 DELETE FROM clientes WHERE email = 'test@facturacion.com';
+DELETE FROM usuarios WHERE email = 'test@facturacion.com';
 DELETE FROM articulos WHERE nombre IN ('Artículo 1', 'Artículo 2');
 
 -- Crear datos de prueba
 DO $$
 DECLARE
+  v_usuario_id UUID;
   v_cliente_id UUID;
   v_pedido_id UUID;
   v_facturacion_id UUID;
   v_factura_recurrente_id UUID;
+  v_total_pedido DECIMAL;
   v_subtotal DECIMAL;
   v_iva DECIMAL;
   v_total DECIMAL;
 BEGIN
+  -- Crear usuario de prueba
+  INSERT INTO usuarios (nombre, apellido, email, telefono, calle, ciudad, codigo_postal)
+  VALUES ('Cliente Facturación Recurrente', '', 'test@facturacion.com', '666123456', 'Calle Test 123', 'Madrid', '28001')
+  RETURNING id INTO v_usuario_id;
+
   -- Crear cliente de prueba
   INSERT INTO clientes (nombre, email, telefono, calle, ciudad, codigo_postal)
   VALUES ('Cliente Facturación Recurrente', 'test@facturacion.com', '666123456', 'Calle Test 123', 'Madrid', '28001')
@@ -39,13 +47,12 @@ BEGIN
 
   -- Crear pedido de prueba (60 días)
   INSERT INTO pedidos (
-    numero_pedido, cliente_id, cliente_nombre, fecha_inicio, fecha_fin,
+    numero_pedido, usuario_id, fecha_inicio, fecha_fin,
     estado, subtotal, iva, total
   )
   VALUES (
     'PED-TEST-RECURRENTE',
-    v_cliente_id,
-    'Cliente Facturación Recurrente',
+    v_usuario_id,
     CURRENT_DATE,
     CURRENT_DATE + INTERVAL '60 days',
     'confirmado',
@@ -56,10 +63,10 @@ BEGIN
   RETURNING id INTO v_pedido_id;
 
   -- Crear artículos de prueba
-  INSERT INTO articulos (nombre, descripcion, precio_por_dia, tipo_precio, cantidad_total, activo)
+  INSERT INTO articulos (codigo, nombre, descripcion, precio_dia, tipo_precio, cantidad_total, activo)
   VALUES
-    ('Artículo 1', 'Artículo de prueba 1', 200.00, 'dia', 100, true),
-    ('Artículo 2', 'Artículo de prueba 2', 200.00, 'dia', 50, true);
+    ('ART001', 'Artículo 1', 'Artículo de prueba 1', 200.00, 'dia', 100, true),
+    ('ART002', 'Artículo 2', 'Artículo de prueba 2', 200.00, 'dia', 50, true);
 
   -- Agregar items al pedido
   INSERT INTO items_pedido (pedido_id, articulo_id, cantidad, precio_unitario, subtotal)
@@ -73,13 +80,16 @@ BEGIN
   WHERE a.nombre IN ('Artículo 1', 'Artículo 2');
 
   -- Agregar extras al pedido
-  INSERT INTO extras_pedido (pedido_id, tipo_extra, nombre, cantidad, precio_unitario, tipo_calculo, subtotal)
+  INSERT INTO extras_pedido (pedido_id, nombre, cantidad, precio_unitario, tipo_calculo, subtotal)
   VALUES
-    (v_pedido_id, 'transporte_entrega', 'Transporte - Entrega', 1, 50.00, 'fijo', 50.00),
-    (v_pedido_id, 'mantenimiento', 'Mantenimiento diario', 60, 30.00, 'dia', 1800.00);
+    (v_pedido_id, 'Transporte - Entrega', 1, 50.00, 'fijo', 50.00),
+    (v_pedido_id, 'Mantenimiento diario', 60, 30.00, 'dia', 1800.00);
 
   -- Recalcular totales del pedido (debería incluir items + extras)
   PERFORM recalcular_total_pedido_con_extras(v_pedido_id);
+
+  -- Obtener total del pedido
+  SELECT total INTO v_total_pedido FROM pedidos WHERE id = v_pedido_id;
 
   -- Activar facturación recurrente mensual
   SELECT activar_facturacion_recurrente(v_pedido_id, 'mensual', 1, 'Prueba facturación recurrente')
@@ -90,23 +100,23 @@ BEGIN
   FROM calcular_total_periodo_facturacion(
     v_pedido_id,
     CURRENT_DATE,
-    CURRENT_DATE + INTERVAL '29 days'
+    (CURRENT_DATE + INTERVAL '29 days')::DATE
   );
 
-  RAISE NOTICE 'Total pedido completo: €% (items + extras + IVA)', (SELECT total FROM pedidos WHERE id = v_pedido_id);
-  RAISE NOTICE 'Período de 30 días (50%): subtotal=€%, iva=€%, total=€%',
-    ROUND(v_subtotal, 2), ROUND(v_iva, 2), ROUND(v_total, 2);
+  -- RAISE NOTICE 'Total pedido completo: % (items + extras + IVA)', v_total_pedido;
+  -- RAISE NOTICE 'Período de 30 días (50%): subtotal=%, iva=%, total=%',
+  --   ROUND(v_subtotal, 2), ROUND(v_iva, 2), ROUND(v_total, 2);
 
   -- Generar factura del período
   SELECT generar_factura_periodo(v_facturacion_id) INTO v_factura_recurrente_id;
 
-  RAISE NOTICE 'Factura recurrente generada con ID: %', v_factura_recurrente_id;
+  -- RAISE NOTICE 'Factura recurrente generada con ID: %', v_factura_recurrente_id;
 
   -- Verificar que la factura incluye extras
-  RAISE NOTICE 'Factura generada - subtotal: €%, iva: €%, total: €%',
-    (SELECT subtotal FROM facturas_recurrentes WHERE id = v_factura_recurrente_id),
-    (SELECT iva FROM facturas_recurrentes WHERE id = v_factura_recurrente_id),
-    (SELECT total FROM facturas_recurrentes WHERE id = v_factura_recurrente_id);
+  SELECT subtotal, iva, total INTO v_subtotal, v_iva, v_total
+  FROM facturas_recurrentes WHERE id = v_factura_recurrente_id;
+
+  -- RAISE NOTICE 'Factura generada - subtotal: %, iva: %, total: %', v_subtotal, v_iva, v_total;
 
 END $$;
 

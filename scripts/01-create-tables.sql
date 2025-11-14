@@ -46,6 +46,9 @@ CREATE TABLE IF NOT EXISTS articulos (
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
+-- Agregar categoria_id si no existe (por si la tabla articulos ya existía sin esta columna)
+ALTER TABLE articulos ADD COLUMN IF NOT EXISTS categoria_id UUID REFERENCES categorias(id);
+
 -- Tabla de entidades individuales de artículos (para tracking individual)
 CREATE TABLE IF NOT EXISTS entidades_articulos (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
@@ -56,6 +59,9 @@ CREATE TABLE IF NOT EXISTS entidades_articulos (
   notas TEXT,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
+
+-- Agregar articulo_id si no existe
+ALTER TABLE entidades_articulos ADD COLUMN IF NOT EXISTS articulo_id UUID REFERENCES articulos(id) ON DELETE CASCADE;
 
 -- Tabla de pedidos/reservas
 CREATE TABLE IF NOT EXISTS pedidos (
@@ -80,6 +86,9 @@ CREATE TABLE IF NOT EXISTS pedidos (
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
+-- Agregar usuario_id si no existe
+ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS usuario_id UUID REFERENCES usuarios(id);
+
 -- Tabla de items del pedido
 CREATE TABLE IF NOT EXISTS items_pedido (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
@@ -91,6 +100,11 @@ CREATE TABLE IF NOT EXISTS items_pedido (
   subtotal DECIMAL(10,2) NOT NULL,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
+
+-- Agregar columnas de foreign keys si no existen
+ALTER TABLE items_pedido ADD COLUMN IF NOT EXISTS pedido_id UUID REFERENCES pedidos(id) ON DELETE CASCADE;
+ALTER TABLE items_pedido ADD COLUMN IF NOT EXISTS articulo_id UUID REFERENCES articulos(id);
+ALTER TABLE items_pedido ADD COLUMN IF NOT EXISTS entidad_articulo_id UUID REFERENCES entidades_articulos(id);
 
 -- Tabla de cupones/descuentos
 CREATE TABLE IF NOT EXISTS cupones (

@@ -26,10 +26,10 @@ WITH categoria_mobiliario AS (
 categoria_iluminacion AS (
   SELECT id FROM categorias WHERE nombre = 'Iluminación' LIMIT 1
 )
-INSERT INTO articulos (nombre, descripcion, subtitulo, categoria_id, cantidad_total, precio_por_dia, tipo_precio) VALUES
-('Mesa Redonda 150cm', 'Mesa redonda de madera para 8 personas', 'Perfecta para eventos y celebraciones', (SELECT id FROM categoria_mobiliario), 10, 25.00, 'dia'),
-('Silla Chiavari Dorada', 'Silla elegante estilo Chiavari en color dorado', 'Ideal para bodas y eventos formales', (SELECT id FROM categoria_mobiliario), 50, 8.00, 'dia'),
-('Foco LED 200W', 'Foco LED profesional de alta potencia', 'Iluminación profesional para eventos', (SELECT id FROM categoria_iluminacion), 15, 35.00, 'dia');
+INSERT INTO articulos (codigo, nombre, descripcion, subtitulo, categoria_id, cantidad_total, precio_dia, tipo_precio) VALUES
+('MESA-001', 'Mesa Redonda 150cm', 'Mesa redonda de madera para 8 personas', 'Perfecta para eventos y celebraciones', (SELECT id FROM categoria_mobiliario), 10, 25.00, 'dia'),
+('SILLA-001', 'Silla Chiavari Dorada', 'Silla elegante estilo Chiavari en color dorado', 'Ideal para bodas y eventos formales', (SELECT id FROM categoria_mobiliario), 50, 8.00, 'dia'),
+('FOCO-001', 'Foco LED 200W', 'Foco LED profesional de alta potencia', 'Iluminación profesional para eventos', (SELECT id FROM categoria_iluminacion), 15, 35.00, 'dia');
 
 -- Crear entidades individuales para los artículos
 WITH articulo_mesa AS (
@@ -65,4 +65,5 @@ FROM generate_series(1, 15);
 
 -- Insertar un cupón de ejemplo
 INSERT INTO cupones (codigo, titulo, tipo_descuento, valor_descuento, activo) VALUES
-('BIENVENIDO10', 'Descuento de Bienvenida', 'porcentaje', 10.00, true);
+('BIENVENIDO10', 'Descuento de Bienvenida', 'porcentaje', 10.00, true)
+ON CONFLICT (codigo) DO NOTHING;
