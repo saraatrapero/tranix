@@ -1,6 +1,25 @@
 # Guía de Instalación - Facturación Recurrente con Extras
 
-## 📋 Scripts Requeridos (Ejecutar en orden)
+## ⚠️ IMPORTANTE: Si tienes el error "column 'categoria_id' does not exist"
+
+Ejecuta PRIMERO: `\i scripts/01-create-tables.sql`
+
+Este script crea la tabla `articulos` con la columna `categoria_id`. Todos los demás scripts dependen de esto.
+
+## 🚀 Inicio Rápido (Recomendado)
+
+Si es tu primera instalación, ejecuta este único script que hace todo automáticamente:
+
+```sql
+-- En Supabase SQL Editor - UNA SOLA EJECUCIÓN
+\i scripts/55-inicio-rapido-facturacion-recurrente.sql
+```
+
+Este script ejecuta todos los pasos en orden correcto y proporciona feedback detallado.
+
+## 📋 Instalación Manual (Paso a Paso)
+
+Si prefieres control manual o tienes problemas específicos:
 
 ### 1. Scripts Base (OBLIGATORIOS - Ejecutar primero)
 ```sql
@@ -13,6 +32,9 @@
 
 ### 2. Scripts de Facturación Recurrente
 ```sql
+-- 🔍 DIAGNOSTICAR primero si hay problemas
+\i scripts/54-diagnostico-tablas-columnas.sql
+
 -- Verificar dependencias
 \i scripts/53-verificacion-dependencias-facturacion-recurrente.sql
 
@@ -32,8 +54,14 @@
 ## 🔍 Solución de Problemas
 
 ### Error: "column 'categoria_id' does not exist"
-- ✅ **Solucionado**: Asegurarse de ejecutar primero `scripts/01-create-tables.sql`
-- ✅ **Verificado**: La tabla `articulos` incluye la columna `categoria_id`
+- **Causa**: Scripts ejecutados en orden incorrecto - se intenta usar `categoria_id` antes de crear la tabla
+- **Diagnóstico**: Ejecutar `\i scripts/54-diagnostico-tablas-columnas.sql`
+- **Solución**: Asegurarse de ejecutar `01-create-tables.sql` ANTES que cualquier otro script
+- **Orden correcto**:
+  1. `scripts/01-create-tables.sql` ← **OBLIGATORIO primero** (crea tabla articulos con categoria_id)
+  2. `scripts/02-seed-data.sql` ← Ahora puede usar categoria_id
+  3. Resto de scripts...
+- **Verificación**: El script 01-create-tables.sql SÍ incluye categoria_id en la tabla articulos
 
 ### Error: "column 'direccion' of relation 'clientes' does not exist"
 - ✅ **Solucionado**: El script 50 ahora usa las columnas correctas (`calle`, `ciudad`, `codigo_postal`)
