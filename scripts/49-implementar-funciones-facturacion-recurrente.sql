@@ -386,6 +386,10 @@ BEGIN
     END IF;
   END LOOP;
 
+  RETURN v_corregidas;
+END;
+$$ LANGUAGE plpgsql;
+
 COMMENT ON FUNCTION corregir_facturas_recurrentes_sin_extras() IS 'Corrige facturas recurrentes existentes que no incluyeron extras en el cálculo';
 
 -- Mensaje de confirmación
