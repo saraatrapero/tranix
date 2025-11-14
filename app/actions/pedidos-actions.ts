@@ -356,6 +356,8 @@ export async function createPedido(formData: {
           // 'fijo' o 'por_articulo'
           subtotal = extra.precio_unitario * extra.cantidad
         }
+
+        console.log(`[Pedidos] Insertando extra: ${extra.nombre}, tipo_calculo: ${extra.tipo_calculo}, cantidad: ${extra.cantidad}, precio_unitario: ${extra.precio_unitario}, subtotal calculado: ${subtotal}`)
         
         const { data: extraInsertado, error: extraError } = await supabase
           .from("extras_pedido")
@@ -377,13 +379,16 @@ export async function createPedido(formData: {
           throw extraError
         }
 
-        console.log("[Pedidos] Extra insertado:", extraInsertado?.nombre)
+        console.log("[Pedidos] Extra insertado:", extraInsertado?.nombre, "con subtotal:", extraInsertado?.subtotal)
       }
 
       // Recalcular totales incluyendo extras
+      console.log("[Pedidos] Llamando a recalcularTotalesPedidoPublic...")
       await recalcularTotalesPedidoPublic(pedido.id)
       
       console.log("[Pedidos] Totales recalculados con extras")
+    } else {
+      console.log("[Pedidos] No hay extras para procesar")
     }
     
     // Crear automáticamente los albaranes de entrega y recogida

@@ -55,29 +55,45 @@ async function recalcularTotalesReserva(supabase: any, reservaId: string) {
  */
 async function recalcularTotalesPedido(supabase: any, pedidoId: string) {
   try {
+    console.log(`[Extras] Iniciando recálculo de totales para pedido ${pedidoId}`)
+
     // Obtener total de items
-    const { data: items } = await supabase
+    const { data: items, error: itemsError } = await supabase
       .from("items_pedido")
       .select("subtotal")
       .eq("pedido_id", pedidoId)
-    
+
+    if (itemsError) {
+      console.error("[Extras] Error obteniendo items:", itemsError)
+      return
+    }
+
     const totalItems = items?.reduce((sum: number, item: any) => sum + (item.subtotal || 0), 0) || 0
+    console.log(`[Extras] Total items: ${totalItems}, num items: ${items?.length || 0}`)
 
     // Obtener total de extras
-    const { data: extras } = await supabase
+    const { data: extras, error: extrasError } = await supabase
       .from("extras_pedido")
       .select("subtotal")
       .eq("pedido_id", pedidoId)
-    
+
+    if (extrasError) {
+      console.error("[Extras] Error obteniendo extras:", extrasError)
+      return
+    }
+
     const totalExtras = extras?.reduce((sum: number, extra: any) => sum + (extra.subtotal || 0), 0) || 0
+    console.log(`[Extras] Total extras: ${totalExtras}, num extras: ${extras?.length || 0}`)
 
     // Calcular totales
     const subtotal = totalItems + totalExtras
     const iva = subtotal * 0.21
     const total = subtotal + iva
 
+    console.log(`[Extras] Nuevos totales - subtotal: ${subtotal}, iva: ${iva}, total: ${total}`)
+
     // Actualizar pedido
-    await supabase
+    const { error: updateError } = await supabase
       .from("pedidos")
       .update({
         subtotal,
@@ -87,9 +103,14 @@ async function recalcularTotalesPedido(supabase: any, pedidoId: string) {
       })
       .eq("id", pedidoId)
 
-    console.log(`[Extras] Totales recalculados para pedido ${pedidoId}:`, { subtotal, iva, total })
+    if (updateError) {
+      console.error("[Extras] Error actualizando pedido:", updateError)
+      return
+    }
+
+    console.log(`[Extras] Totales recalculados exitosamente para pedido ${pedidoId}`)
   } catch (error) {
-    console.error("[Extras] Error recalculando totales de pedido:", error)
+    console.error("[Extras] Error general recalculando totales:", error)
   }
 }
 
