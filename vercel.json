@@ -3,10 +3,6 @@
     {
       "path": "/api/cron/facturas-recurrentes",
       "schedule": "0 2 * * *"
-    },
-    {
-      "path": "/api/cron/limpiar-fotos-albaranes",
-      "schedule": "0 3 1 * *"
     }
   ],
   "functions": {
