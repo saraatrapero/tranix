@@ -16,8 +16,8 @@ DECLARE
   v_total DECIMAL;
 BEGIN
   -- Crear cliente de prueba
-  INSERT INTO clientes (nombre, email, telefono, direccion)
-  VALUES ('Cliente Facturación Recurrente', 'test@facturacion.com', '666123456', 'Calle Test 123')
+  INSERT INTO clientes (nombre, email, telefono, calle, ciudad, codigo_postal)
+  VALUES ('Cliente Facturación Recurrente', 'test@facturacion.com', '666123456', 'Calle Test 123', 'Madrid', '28001')
   RETURNING id INTO v_cliente_id;
 
   -- Crear pedido de prueba (60 días)

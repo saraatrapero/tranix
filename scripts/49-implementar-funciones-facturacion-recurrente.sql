@@ -186,7 +186,7 @@ END;
 $$ LANGUAGE plpgsql;
 
 -- Función para generar factura de un período específico
-CREATE OR REPLACE FUNCTION generar_factura_periodo(p_facturacion_recurrente_uuid UUID)
+CREATE OR REPLACE FUNCTION generar_factura_periodo(p_facturacion_recurrente_id UUID)
 RETURNS UUID AS $$
 DECLARE
   v_factura_recurrente_id UUID;
@@ -200,7 +200,7 @@ BEGIN
   -- Obtener configuración de facturación recurrente
   SELECT * INTO v_configuracion
   FROM facturacion_recurrente
-  WHERE id = p_facturacion_recurrente_uuid AND activa = true;
+  WHERE id = p_facturacion_recurrente_id AND activa = true;
 
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Configuración de facturación recurrente no encontrada o inactiva';
@@ -232,7 +232,7 @@ BEGIN
   -- Verificar que no exista ya una factura para este período
   IF EXISTS (
     SELECT 1 FROM facturas_recurrentes
-    WHERE facturacion_recurrente_id = p_facturacion_recurrente_uuid
+    WHERE facturacion_recurrente_id = p_facturacion_recurrente_id
       AND periodo_inicio = v_periodo_inicio
       AND periodo_fin = v_periodo_fin
       AND estado IN ('generada', 'pendiente')
@@ -257,7 +257,7 @@ BEGIN
     total
   )
   VALUES (
-    p_facturacion_recurrente_uuid,
+    p_facturacion_recurrente_id,
     v_configuracion.pedido_id,
     v_periodo_inicio,
     v_periodo_fin,
@@ -285,7 +285,7 @@ BEGIN
     END,
     cantidad_facturas_generadas = cantidad_facturas_generadas + 1,
     updated_at = now()
-  WHERE id = p_facturacion_recurrente_uuid;
+  WHERE id = p_facturacion_recurrente_id;
 
   RETURN v_factura_recurrente_id;
 END;

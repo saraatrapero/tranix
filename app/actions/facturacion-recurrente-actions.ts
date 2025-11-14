@@ -186,7 +186,7 @@ export async function generarFacturaPeriodo(facturacionRecurrenteId: string) {
   try {
     const { data, error } = await supabase.rpc(
       'generar_factura_periodo',
-      { facturacion_recurrente_uuid: facturacionRecurrenteId }
+      { p_facturacion_recurrente_id: facturacionRecurrenteId }
     )
 
     if (error) throw error
