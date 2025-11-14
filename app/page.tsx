@@ -5,6 +5,8 @@ import { QuickActions } from "@/components/quick-actions"
 import { UpcomingDeliveries } from "@/components/upcoming-deliveries"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 
+export const dynamic = 'force-dynamic'
+
 export default function DashboardPage() {
   return (
     <div className="flex min-h-screen bg-background">
