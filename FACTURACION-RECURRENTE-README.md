@@ -2,12 +2,13 @@
 
 ## 📋 Scripts Requeridos (Ejecutar en orden)
 
-### 1. Scripts Base (Requeridos)
+### 1. Scripts Base (OBLIGATORIOS - Ejecutar primero)
 ```sql
--- En Supabase SQL Editor, ejecutar en orden:
-\i scripts/01-create-tables.sql
-\i scripts/22-create-extras-tables.sql
-\i scripts/23-create-facturacion-recurrente.sql
+-- ⚠️ IMPORTANTE: Ejecutar en este orden exacto
+\i scripts/01-create-tables.sql          -- ✅ Crea tablas con categoria_id
+\i scripts/02-seed-data.sql              -- ✅ Inserta datos usando categoria_id
+\i scripts/22-create-extras-tables.sql   -- ✅ Sistema de extras
+\i scripts/23-create-facturacion-recurrente.sql  -- ✅ Base facturación recurrente
 ```
 
 ### 2. Scripts de Facturación Recurrente
@@ -30,11 +31,15 @@
 
 ## 🔍 Solución de Problemas
 
+### Error: "column 'categoria_id' does not exist"
+- ✅ **Solucionado**: Asegurarse de ejecutar primero `scripts/01-create-tables.sql`
+- ✅ **Verificado**: La tabla `articulos` incluye la columna `categoria_id`
+
 ### Error: "column 'direccion' of relation 'clientes' does not exist"
 - ✅ **Solucionado**: El script 50 ahora usa las columnas correctas (`calle`, `ciudad`, `codigo_postal`)
 
 ### Error: "insert or update on table 'items_pedido' violates foreign key constraint"
-- ✅ **Solucionado**: El script 50 ahora crea los artículos antes de insertar los items
+- ✅ **Solucionado**: El script 50 ahora crea los artículos con las columnas correctas antes de insertar los items
 
 ### Error: "cannot change name of input parameter 'p_facturacion_recurrente_id'"
 - ✅ **Solucionado**: Los nombres de parámetros ahora coinciden entre SQL y TypeScript

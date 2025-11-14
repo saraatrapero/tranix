@@ -19,9 +19,10 @@ BEGIN
     v_missing_tables := array_append(v_missing_tables, 'pedidos');
   END IF;
 
-  -- Verificar tabla articulos
-  IF NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'articulos') THEN
-    v_missing_tables := array_append(v_missing_tables, 'articulos');
+  -- Verificar tabla articulos y sus columnas
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns 
+                 WHERE table_name = 'articulos' AND column_name = 'categoria_id') THEN
+    v_missing_tables := array_append(v_missing_tables, 'articulos.categoria_id');
   END IF;
 
   -- Verificar tabla items_pedido
@@ -40,7 +41,7 @@ BEGIN
   END IF;
 
   IF array_length(v_missing_tables, 1) > 0 THEN
-    RAISE EXCEPTION 'Faltan las siguientes tablas requeridas: %. Por favor ejecute primero los scripts de configuración básicos (01-create-tables.sql, 22-create-extras-tables.sql)', array_to_string(v_missing_tables, ', ');
+    RAISE EXCEPTION 'Faltan las siguientes tablas/columnas requeridas: %. Por favor ejecute primero el script 01-create-tables.sql para crear todas las tablas con sus columnas correctas', array_to_string(v_missing_tables, ', ');
   END IF;
 
   RAISE NOTICE '✅ Todas las tablas requeridas existen';
