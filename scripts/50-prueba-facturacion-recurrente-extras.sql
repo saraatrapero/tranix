@@ -4,6 +4,23 @@
 -- Script para probar que la facturación recurrente incluye correctamente
 -- los extras en el cálculo de totales
 
+-- Limpiar datos de prueba anteriores
+DELETE FROM facturas_recurrentes WHERE pedido_id IN (
+  SELECT id FROM pedidos WHERE numero_pedido = 'PED-TEST-RECURRENTE'
+);
+DELETE FROM facturacion_recurrente WHERE pedido_id IN (
+  SELECT id FROM pedidos WHERE numero_pedido = 'PED-TEST-RECURRENTE'
+);
+DELETE FROM extras_pedido WHERE pedido_id IN (
+  SELECT id FROM pedidos WHERE numero_pedido = 'PED-TEST-RECURRENTE'
+);
+DELETE FROM items_pedido WHERE pedido_id IN (
+  SELECT id FROM pedidos WHERE numero_pedido = 'PED-TEST-RECURRENTE'
+);
+DELETE FROM pedidos WHERE numero_pedido = 'PED-TEST-RECURRENTE';
+DELETE FROM clientes WHERE email = 'test@facturacion.com';
+DELETE FROM articulos WHERE codigo IN ('ART001', 'ART002');
+
 -- Crear datos de prueba
 DO $$
 DECLARE
@@ -38,11 +55,24 @@ BEGIN
   )
   RETURNING id INTO v_pedido_id;
 
+  -- Crear artículos de prueba
+  INSERT INTO articulos (codigo, nombre, descripcion, precio_venta, precio_alquiler, tipo_articulo, stock_actual)
+  VALUES
+    ('ART001', 'Artículo 1', 'Artículo de prueba 1', 200.00, 200.00, 'alquiler', 100),
+    ('ART002', 'Artículo 2', 'Artículo de prueba 2', 200.00, 200.00, 'alquiler', 50);
+
   -- Agregar items al pedido
   INSERT INTO items_pedido (pedido_id, articulo_id, articulo_codigo, articulo_nombre, cantidad, precio_unitario, subtotal)
-  VALUES
-    (v_pedido_id, '550e8400-e29b-41d4-a716-446655440001', 'ART001', 'Artículo 1', 10, 200.00, 2000.00),
-    (v_pedido_id, '550e8400-e29b-41d4-a716-446655440002', 'ART002', 'Artículo 2', 5, 200.00, 1000.00);
+  SELECT
+    v_pedido_id,
+    a.id,
+    a.codigo,
+    a.nombre,
+    CASE WHEN a.codigo = 'ART001' THEN 10 ELSE 5 END,
+    200.00,
+    CASE WHEN a.codigo = 'ART001' THEN 2000.00 ELSE 1000.00 END
+  FROM articulos a
+  WHERE a.codigo IN ('ART001', 'ART002');
 
   -- Agregar extras al pedido
   INSERT INTO extras_pedido (pedido_id, tipo_extra, nombre, cantidad, precio_unitario, tipo_calculo, subtotal)
@@ -66,7 +96,7 @@ BEGIN
   );
 
   RAISE NOTICE 'Total pedido completo: €% (items + extras + IVA)', (SELECT total FROM pedidos WHERE id = v_pedido_id);
-  RAISE NOTICE 'Período de 30 días (50%%): subtotal=€%, iva=€%, total=€%',
+  RAISE NOTICE 'Período de 30 días (50%): subtotal=€%, iva=€%, total=€%',
     ROUND(v_subtotal, 2), ROUND(v_iva, 2), ROUND(v_total, 2);
 
   -- Generar factura del período
