@@ -396,5 +396,4 @@ COMMENT ON FUNCTION corregir_facturas_recurrentes_sin_extras() IS 'Corrige factu
 SELECT
   '49 - Funciones de facturación recurrente implementadas correctamente' AS mensaje,
   (SELECT COUNT(*) FROM facturacion_recurrente) AS configuraciones_activas,
-  (SELECT COUNT(*) FROM facturas_recurrentes) AS facturas_generadas;</content>
-<parameter name="filePath">vscode-vfs://github/saraatrapero/tranix/scripts/49-implementar-funciones-facturacion-recurrente.sql
+  (SELECT COUNT(*) FROM facturas_recurrentes) AS facturas_generadas;

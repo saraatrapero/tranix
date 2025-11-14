@@ -88,5 +88,4 @@ SELECT
   (SELECT COUNT(*) FROM facturacion_recurrente WHERE activa = true) AS configuraciones_activas,
   (SELECT COUNT(*) FROM facturas_recurrentes WHERE estado = 'generada') AS facturas_generadas,
   (SELECT ROUND(total, 2) FROM pedidos WHERE numero_pedido = 'PED-TEST-RECURRENTE') AS total_pedido_completo,
-  (SELECT ROUND(SUM(total), 2) FROM facturas_recurrentes WHERE estado = 'generada') AS total_facturas_generadas;</content>
-<parameter name="filePath">vscode-vfs://github/saraatrapero/tranix/scripts/50-prueba-facturacion-recurrente-extras.sql
+  (SELECT ROUND(SUM(total), 2) FROM facturas_recurrentes WHERE estado = 'generada') AS total_facturas_generadas;

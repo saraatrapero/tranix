@@ -74,5 +74,4 @@ END $$;
 
 -- Verificar que las funciones calculan correctamente
 SELECT
-  'Diagnóstico completado - verificar que los totales incluyen extras' AS resultado;</content>
-<parameter name="filePath">vscode-vfs://github/saraatrapero/tranix/scripts/51-diagnostico-facturacion-recurrente-extras.sql
+  'Diagnóstico completado - verificar que los totales incluyen extras' AS resultado;

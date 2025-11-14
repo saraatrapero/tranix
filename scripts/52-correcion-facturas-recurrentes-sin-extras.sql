@@ -30,5 +30,4 @@ FROM facturas_recurrentes fr
 JOIN facturacion_recurrente f ON fr.facturacion_recurrente_id = f.id
 JOIN pedidos p ON f.pedido_id = p.id
 ORDER BY fr.created_at DESC
-LIMIT 10;</content>
-<parameter name="filePath">vscode-vfs://github/saraatrapero/tranix/scripts/52-correcion-facturas-recurrentes-sin-extras.sql
+LIMIT 10;
