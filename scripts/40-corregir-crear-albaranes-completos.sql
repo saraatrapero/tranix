@@ -58,7 +58,7 @@ BEGIN
     'entrega',
     NOW(),
     v_pedido.fecha_inicio,
-    v_pedido.ubicacion_entrega,  -- CORREGIDO
+    COALESCE(v_pedido.calle || ', ' || v_pedido.codigo_postal || ', ' || v_pedido.ciudad, 'Dirección no especificada'),
     'pendiente',
     'Albarán de entrega principal',
     false,
@@ -85,7 +85,7 @@ BEGIN
     'recogida',
     NOW(),
     v_pedido.fecha_fin,
-    v_pedido.ubicacion_recogida,  -- CORREGIDO
+    COALESCE(v_pedido.calle || ', ' || v_pedido.codigo_postal || ', ' || v_pedido.ciudad, 'Dirección no especificada'),
     'pendiente',
     'Albarán de recogida principal',
     false,
@@ -97,20 +97,21 @@ BEGIN
   FOR v_extra IN
     SELECT
       ep.id,
-      ep.tipo_extra,
+      ep.tipo_extra_id,
+      ep.nombre as tipo_extra,
       ep.cantidad,
       ep.descripcion,
-      ep.precio_base,
+      ep.precio_unitario as precio_base,
       ep.subtotal
     FROM extras_pedido ep
     WHERE ep.pedido_id = pedido_uuid
     ORDER BY
-      CASE ep.tipo_extra
-        WHEN 'transporte_ida' THEN 1
-        WHEN 'montaje' THEN 2
-        WHEN 'limpieza' THEN 3
-        WHEN 'desmontaje' THEN 4
-        WHEN 'transporte_vuelta' THEN 5
+      CASE ep.nombre
+        WHEN 'Transporte de ida' THEN 1
+        WHEN 'Montaje' THEN 2
+        WHEN 'Limpieza' THEN 3
+        WHEN 'Desmontaje' THEN 4
+        WHEN 'Transporte de vuelta' THEN 5
         ELSE 6
       END
   LOOP
@@ -119,13 +120,13 @@ BEGIN
       v_contador_subalbaranes := v_contador_subalbaranes + 1;
 
       -- Calcular fecha del servicio según tipo de extra
-      IF v_extra.tipo_extra IN ('transporte_ida', 'montaje') THEN
+      IF v_extra.nombre IN ('Transporte de ida', 'Montaje') THEN
         -- Servicios al inicio
         v_fecha_servicio := v_pedido.fecha_inicio;
-      ELSIF v_extra.tipo_extra IN ('desmontaje', 'transporte_vuelta') THEN
+      ELSIF v_extra.nombre IN ('Desmontaje', 'Transporte de vuelta') THEN
         -- Servicios al final
         v_fecha_servicio := v_pedido.fecha_fin;
-      ELSIF v_extra.tipo_extra = 'limpieza' THEN
+      ELSIF v_extra.nombre = 'Limpieza' THEN
         -- Limpiezas espaciadas cada 7 días
         v_fecha_servicio := v_pedido.fecha_inicio + ((i - 1) * INTERVAL '7 days');
       ELSE
@@ -140,7 +141,7 @@ BEGIN
       DECLARE
         v_padre_id UUID;
       BEGIN
-        IF v_extra.tipo_extra IN ('desmontaje', 'transporte_vuelta') THEN
+        IF v_extra.nombre IN ('Desmontaje', 'Transporte de vuelta') THEN
           v_padre_id := v_albaran_recogida_id;
         ELSE
           v_padre_id := v_albaran_entrega_id;
@@ -164,30 +165,30 @@ BEGIN
           v_numero_subalbaran,
           pedido_uuid,
           CASE
-            WHEN v_extra.tipo_extra IN ('desmontaje', 'transporte_vuelta') THEN 'recogida'
+            WHEN v_extra.nombre IN ('Desmontaje', 'Transporte de vuelta') THEN 'recogida'
             ELSE 'entrega'
           END,
           NOW(),
           v_fecha_servicio,
           CASE
-            WHEN v_extra.tipo_extra IN ('desmontaje', 'transporte_vuelta') THEN v_pedido.ubicacion_recogida  -- CORREGIDO
-            ELSE v_pedido.ubicacion_entrega  -- CORREGIDO
+            WHEN v_extra.tipo_extra IN ('desmontaje', 'transporte_vuelta') THEN COALESCE(v_pedido.calle || ', ' || v_pedido.codigo_postal || ', ' || v_pedido.ciudad, 'Dirección no especificada')
+            ELSE COALESCE(v_pedido.calle || ', ' || v_pedido.codigo_postal || ', ' || v_pedido.ciudad, 'Dirección no especificada')
           END,
           'pendiente',
           CASE
-            WHEN v_extra.tipo_extra = 'limpieza' THEN 'Limpieza #' || i
-            WHEN v_extra.tipo_extra = 'transporte_ida' THEN 'Transporte de ida'
-            WHEN v_extra.tipo_extra = 'transporte_vuelta' THEN 'Transporte de vuelta'
-            WHEN v_extra.tipo_extra = 'montaje' THEN 'Montaje'
-            WHEN v_extra.tipo_extra = 'desmontaje' THEN 'Desmontaje'
-            WHEN v_extra.tipo_extra = 'personal' THEN 'Personal adicional'
-            WHEN v_extra.tipo_extra = 'seguro' THEN 'Seguro'
-            ELSE COALESCE(v_extra.descripcion, v_extra.tipo_extra)
+            WHEN v_extra.nombre = 'Limpieza' THEN 'Limpieza #' || i
+            WHEN v_extra.nombre = 'Transporte de ida' THEN 'Transporte de ida'
+            WHEN v_extra.nombre = 'Transporte de vuelta' THEN 'Transporte de vuelta'
+            WHEN v_extra.nombre = 'Montaje' THEN 'Montaje'
+            WHEN v_extra.nombre = 'Desmontaje' THEN 'Desmontaje'
+            WHEN v_extra.nombre = 'Personal adicional' THEN 'Personal adicional'
+            WHEN v_extra.nombre = 'Seguro' THEN 'Seguro'
+            ELSE COALESCE(v_extra.descripcion, v_extra.nombre)
           END,
           true,
           v_padre_id,
-          CASE WHEN v_extra.tipo_extra = 'limpieza' THEN i ELSE NULL END,
-          v_extra.tipo_extra
+          CASE WHEN v_extra.nombre = 'Limpieza' THEN i ELSE NULL END,
+          v_extra.nombre
         ) RETURNING id INTO v_subalbaran_id;
 
         -- Agregar a array de IDs
