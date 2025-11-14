@@ -15,6 +15,7 @@ import { ArrowLeft, Loader2, Plus, Minus, Trash2 } from "lucide-react"
 import { getReservaById, updateReserva, eliminarItemReserva, agregarItemReserva } from "@/app/actions/reservas-actions"
 import { verificarDisponibilidad } from "@/app/actions/stock-actions"
 import { getArticulos } from "@/app/actions/articulos-actions"
+import { ExtrasReservaManager } from "@/components/reservas/extras-reserva-manager"
 import {
   Dialog,
   DialogContent,
@@ -32,6 +33,7 @@ export default function EditarReservaPage() {
   const [saving, setSaving] = useState(false)
   const [reserva, setReserva] = useState<any>(null)
   const [articulosReserva, setArticulosReserva] = useState<any[]>([])
+  const [extrasReserva, setExtrasReserva] = useState<any[]>([])
   const [mostrarSelectorArticulos, setMostrarSelectorArticulos] = useState(false)
   const [articulosDisponibles, setArticulosDisponibles] = useState<any[]>([])
   const [cargandoArticulos, setCargandoArticulos] = useState(false)
@@ -64,6 +66,7 @@ export default function EditarReservaPage() {
       if (resultado.success && resultado.data) {
         setReserva(resultado.data)
         setArticulosReserva(resultado.data.items || [])
+        setExtrasReserva(resultado.data.extras || [])
         setFormData({
           estado: resultado.data.estado || "",
           notas: resultado.data.notas || "",
@@ -509,6 +512,16 @@ export default function EditarReservaPage() {
                 </CardContent>
               </Card>
             </form>
+
+            {/* Extras y servicios adicionales */}
+            {reserva && (
+              <ExtrasReservaManager
+                reservaId={id}
+                fechaInicio={reserva.fecha_inicio}
+                fechaFin={reserva.fecha_fin}
+                onUpdate={cargarReserva}
+              />
+            )}
 
             {/* Modal para agregar artículos */}
             <Dialog open={mostrarSelectorArticulos} onOpenChange={setMostrarSelectorArticulos}>
