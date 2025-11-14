@@ -54,7 +54,7 @@ DECLARE
   dias_duracion INTEGER;
 BEGIN
   -- Calcular duración del pedido en días
-  SELECT EXTRACT(DAY FROM (fecha_fin - fecha_inicio))
+  SELECT fecha_fin - fecha_inicio
   INTO dias_duracion
   FROM pedidos
   WHERE id = pedido_uuid;

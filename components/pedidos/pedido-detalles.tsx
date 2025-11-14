@@ -145,9 +145,10 @@ export function PedidoDetalles({ pedidoId }: PedidoDetallesProps) {
   }
 
   const dias = calcularDias()
-  const totalConDias = calcularTotal()
-  const subtotal = totalConDias / 1.21
-  const iva = totalConDias - subtotal
+  // Usar los totales del servidor en lugar de calcular cliente-side para consistencia
+  const subtotal = pedido?.subtotal || 0
+  const iva = pedido?.iva || 0
+  const totalConDias = pedido?.total || 0
 
   return (
     <div className="container mx-auto py-6 space-y-6">
