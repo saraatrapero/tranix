@@ -282,7 +282,7 @@ export async function updateAlbaranFirma(
 export async function createAlbaran(formData: {
   numero_albaran: string
   pedido_id: string
-  tipo: "entrega" | "recogida"
+  tipo: "entrega" | "recogida" | "limpieza"
   fecha_emision: string
   fecha_entrega: string
   direccion_entrega: string
@@ -303,8 +303,8 @@ export async function createAlbaran(formData: {
     }
 
     // Validar tipo
-    if (!["entrega", "recogida"].includes(formData.tipo)) {
-      return { success: false, error: "Tipo de albarán inválido. Debe ser 'entrega' o 'recogida'" }
+    if (!["entrega", "recogida", "limpieza"].includes(formData.tipo)) {
+      return { success: false, error: "Tipo de albarán inválido. Debe ser 'entrega', 'recogida' o 'limpieza'" }
     }
 
     const { data, error } = await supabase
@@ -378,6 +378,22 @@ export async function crearAlbaranesPedido(pedidoId: string, pedidoData: any) {
   }
 
   try {
+    // Verificar que no existan ya albaranes para este pedido
+    const { data: albaranesExistentes, error: checkError } = await supabase
+      .from("albaranes")
+      .select("id, tipo")
+      .eq("pedido_id", pedidoId)
+    
+    if (checkError) {
+      console.error("[Albaranes] Error verificando albaranes existentes:", checkError)
+    } else if (albaranesExistentes && albaranesExistentes.length > 0) {
+      console.warn("[Albaranes] ⚠️ Ya existen albaranes para este pedido:", albaranesExistentes)
+      return { 
+        success: false, 
+        error: `Ya existen ${albaranesExistentes.length} albaranes para este pedido` 
+      }
+    }
+
     // Verificar que el pedido tenga items
     const { data: itemsPedido, error: itemsError } = await supabase
       .from("items_pedido")

@@ -101,8 +101,8 @@ export function NuevoAlbaranForm() {
         setFormData((prev) => ({
           ...prev,
           fechaEntrega: primerPedido.fecha_inicio || "",
-          direccionEntrega:
-            `${primerPedido.calle || ""}, ${primerPedido.codigo_postal || ""} ${primerPedido.ciudad || ""}`.trim(),
+          // Dejar el campo de dirección vacío por defecto
+          direccionEntrega: "",
         }))
       }
     }
@@ -180,6 +180,7 @@ export function NuevoAlbaranForm() {
 
       // Crear albaranes completos (entrega, recogida y limpieza) por cada pedido seleccionado
       const resultados = []
+      let contadorAlbaran = 1
       
       for (const pedidoId of formData.pedidosIds) {
         // Buscar el pedido para obtener sus datos
@@ -190,23 +191,92 @@ export function NuevoAlbaranForm() {
           continue
         }
 
-        // Crear albaranes completos (entrega, recogida y limpieza) usando la función especializada
-        const result = await crearAlbaranesPedido(pedidoId, {
-          fecha_inicio: pedido.fecha_inicio,
-          fecha_fin: pedido.fecha_fin,
-          // Otros datos del pedido que puedan ser necesarios
+        // Obtener extras del pedido para determinar limpiezas
+        const resultadoExtras = await getExtrasPedido(pedidoId)
+        const extrasPedido = resultadoExtras.success ? resultadoExtras.data || [] : []
+        const limpiezas = extrasPedido.filter((extra: any) => 
+          extra.nombre?.toLowerCase().includes('limpieza') || 
+          extra.tipo_extra?.toLowerCase().includes('limpieza')
+        )
+        
+        console.log(`[NuevoAlbaran] Pedido ${pedidoId} tiene ${limpiezas.length} limpiezas:`, limpiezas.map(l => l.nombre))
+
+        // Crear albarán de ENTREGA
+        const resultEntrega = await createAlbaran({
+          numero_albaran: `${formData.numeroAlbaran}-${contadorAlbaran}`,
+          pedido_id: pedidoId,
+          tipo: "entrega",
+          fecha_emision: formData.fechaEmision,
+          fecha_entrega: pedido.fecha_inicio || formData.fechaEntrega,
+          direccion_entrega: formData.direccionEntrega,
+          responsable_entrega: formData.responsableEntrega,
+          observaciones: formData.observaciones,
+          estado: "pendiente",
         })
         
-        if (!result.success) {
-          console.error(`Error creando albaranes para pedido ${pedidoId}:`, result.error)
+        if (!resultEntrega.success) {
+          console.error(`Error creando albarán de entrega para pedido ${pedidoId}:`, resultEntrega.error)
+        } else {
+          console.log(`[NuevoAlbaran] Albarán de entrega creado:`, resultEntrega.data)
         }
         
-        resultados.push(result)
+        resultados.push(resultEntrega)
+        contadorAlbaran++
+
+        // Crear albarán de RECOGIDA
+        const resultRecogida = await createAlbaran({
+          numero_albaran: `${formData.numeroAlbaran}-${contadorAlbaran}`,
+          pedido_id: pedidoId,
+          tipo: "recogida",
+          fecha_emision: formData.fechaEmision,
+          fecha_entrega: pedido.fecha_fin || formData.fechaEntrega,
+          direccion_entrega: formData.direccionEntrega,
+          responsable_entrega: formData.responsableEntrega,
+          observaciones: formData.observaciones,
+          estado: "pendiente",
+        })
+        
+        if (!resultRecogida.success) {
+          console.error(`Error creando albarán de recogida para pedido ${pedidoId}:`, resultRecogida.error)
+        } else {
+          console.log(`[NuevoAlbaran] Albarán de recogida creado:`, resultRecogida.data)
+        }
+        
+        resultados.push(resultRecogida)
+        contadorAlbaran++
+
+        // Crear albaranes de LIMPIEZA (uno por cada limpieza del pedido)
+        for (let i = 0; i < limpiezas.length; i++) {
+          const limpieza = limpiezas[i]
+          const resultLimpieza = await createAlbaran({
+            numero_albaran: `${formData.numeroAlbaran}-${contadorAlbaran}`,
+            pedido_id: pedidoId,
+            tipo: "limpieza",
+            fecha_emision: formData.fechaEmision,
+            fecha_entrega: pedido.fecha_fin || formData.fechaEntrega, // Usar fecha_fin para limpieza
+            direccion_entrega: formData.direccionEntrega,
+            responsable_entrega: formData.responsableEntrega,
+            observaciones: `Limpieza: ${limpieza.nombre || 'Limpieza post-evento'} - ${formData.observaciones}`.trim(),
+            estado: "pendiente",
+          })
+          
+          if (!resultLimpieza.success) {
+            console.error(`Error creando albarán de limpieza ${i + 1} para pedido ${pedidoId}:`, resultLimpieza.error)
+          } else {
+            console.log(`[NuevoAlbaran] Albarán de limpieza ${i + 1} creado:`, resultLimpieza.data)
+          }
+          
+          resultados.push(resultLimpieza)
+          contadorAlbaran++
+        }
+
+        console.log(`[NuevoAlbaran] Pedido ${pedidoId} completado: 1 entrega + 1 recogida + ${limpiezas.length} limpiezas`)
       }
 
       const exitosos = resultados.filter(r => r.success).length
       const fallidos = resultados.filter(r => !r.success)
-      const totalEsperados = formData.pedidosIds.length // 1 conjunto completo de albaranes por pedido
+      // No podemos calcular totalEsperados fijo ya que depende de las limpiezas de cada pedido
+      const totalEsperados = resultados.length
       
       console.log(`Resultados: ${exitosos} exitosos, ${fallidos.length} fallidos de ${totalEsperados} totales`)
       
@@ -215,11 +285,11 @@ export function NuevoAlbaranForm() {
       }
       
       if (exitosos > 0) {
-        console.log(`${exitosos} conjunto(s) de albarán(es) creado(s) exitosamente (cada conjunto incluye entrega, recogida y limpieza)`)
-        alert(`Se crearon ${exitosos} conjunto(s) de albaranes correctamente (incluyendo limpieza)${fallidos.length > 0 ? `, ${fallidos.length} fallaron` : ''}`)
+        console.log(`${exitosos} albarán(es) creado(s) exitosamente (entrega, recogida y limpiezas si existen)`)
+        alert(`Se crearon ${exitosos} albaranes correctamente (entrega, recogida y limpiezas si existen)${fallidos.length > 0 ? `, ${fallidos.length} fallaron` : ''}`)
         router.push("/facturacion")
       } else {
-        console.error("Ningún conjunto de albaranes se creó exitosamente")
+        console.error("Ningún albarán se creó exitosamente")
         const errores = fallidos.map(f => f.error).join(', ')
         alert(`Error al crear los albaranes: ${errores}`)
       }
@@ -241,7 +311,7 @@ export function NuevoAlbaranForm() {
           </Link>
           <div>
             <h1 className="text-3xl font-bold">Nuevo Albarán</h1>
-            <p className="text-muted-foreground mt-1">Se crearán automáticamente albaranes de entrega, recogida y limpieza</p>
+            <p className="text-muted-foreground mt-1">Se crearán automáticamente albaranes de entrega, recogida y limpiezas (solo si existen en el pedido)</p>
           </div>
         </div>
       </div>
