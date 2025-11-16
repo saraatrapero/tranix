@@ -18,7 +18,7 @@ WHERE NOT EXISTS (
 
 -- Insertar horarios de operación por defecto (Lunes a Viernes 9:00-18:00)
 INSERT INTO horarios_operacion (dia_semana, abierto, hora_inicio, hora_fin)
-SELECT dia_semana, abierto, hora_inicio, hora_fin
+SELECT dia_semana, abierto, hora_inicio::time, hora_fin::time
 FROM (
   VALUES
     (1, true, '09:00', '18:00'), -- Lunes
