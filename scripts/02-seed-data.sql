@@ -1,25 +1,37 @@
 -- Datos iniciales para la plataforma de alquiler
 
 -- Insertar categorías de ejemplo (solo si no existen)
-INSERT INTO categorias (nombre, descripcion) VALUES
-('Mobiliario', 'Mesas, sillas, sofás y otros muebles para eventos'),
-('Iluminación', 'Equipos de iluminación profesional y decorativa'),
-('Sonido', 'Equipos de audio y sonido profesional'),
-('Decoración', 'Elementos decorativos y ornamentales'),
-('Catering', 'Equipos y utensilios para servicio de comida'),
-('Tecnología', 'Equipos audiovisuales y tecnológicos')
-ON CONFLICT (nombre) DO NOTHING;
+INSERT INTO categorias (nombre, descripcion)
+SELECT nombre, descripcion
+FROM (
+  VALUES
+    ('Mobiliario', 'Mesas, sillas, sofás y otros muebles para eventos'),
+    ('Iluminación', 'Equipos de iluminación profesional y decorativa'),
+    ('Sonido', 'Equipos de audio y sonido profesional'),
+    ('Decoración', 'Elementos decorativos y ornamentales'),
+    ('Catering', 'Equipos y utensilios para servicio de comida'),
+    ('Tecnología', 'Equipos audiovisuales y tecnológicos')
+) AS v(nombre, descripcion)
+WHERE NOT EXISTS (
+  SELECT 1 FROM categorias c WHERE c.nombre = v.nombre
+);
 
 -- Insertar horarios de operación por defecto (Lunes a Viernes 9:00-18:00)
-INSERT INTO horarios_operacion (dia_semana, abierto, hora_inicio, hora_fin) VALUES
-(1, true, '09:00', '18:00'), -- Lunes
-(2, true, '09:00', '18:00'), -- Martes
-(3, true, '09:00', '18:00'), -- Miércoles
-(4, true, '09:00', '18:00'), -- Jueves
-(5, true, '09:00', '18:00'), -- Viernes
-(6, true, '09:00', '14:00'), -- Sábado (medio día)
-(0, false, null, null)      -- Domingo cerrado
-ON CONFLICT (dia_semana) DO NOTHING;
+INSERT INTO horarios_operacion (dia_semana, abierto, hora_inicio, hora_fin)
+SELECT dia_semana, abierto, hora_inicio, hora_fin
+FROM (
+  VALUES
+    (1, true, '09:00', '18:00'), -- Lunes
+    (2, true, '09:00', '18:00'), -- Martes
+    (3, true, '09:00', '18:00'), -- Miércoles
+    (4, true, '09:00', '18:00'), -- Jueves
+    (5, true, '09:00', '18:00'), -- Viernes
+    (6, true, '09:00', '14:00'), -- Sábado (medio día)
+    (0, false, null, null)       -- Domingo cerrado
+) AS v(dia_semana, abierto, hora_inicio, hora_fin)
+WHERE NOT EXISTS (
+  SELECT 1 FROM horarios_operacion h WHERE h.dia_semana = v.dia_semana
+);
 
 -- Insertar algunos artículos de ejemplo (solo si no existen)
 INSERT INTO articulos (codigo, nombre, descripcion, subtitulo, categoria_id, cantidad_total, precio_dia, tipo_precio)
