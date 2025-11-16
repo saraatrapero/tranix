@@ -109,7 +109,7 @@ BEGIN
       CASE ep.nombre
         WHEN 'Transporte de ida' THEN 1
         WHEN 'Montaje' THEN 2
-        WHEN 'Limpieza' THEN 3
+        WHEN 'Limpieza post-evento' THEN 3
         WHEN 'Desmontaje' THEN 4
         WHEN 'Transporte de vuelta' THEN 5
         ELSE 6
@@ -126,7 +126,7 @@ BEGIN
       ELSIF v_extra.tipo_extra IN ('Desmontaje', 'Transporte de vuelta') THEN
         -- Servicios al final
         v_fecha_servicio := v_pedido.fecha_fin;
-      ELSIF v_extra.tipo_extra = 'Limpieza' THEN
+      ELSIF v_extra.tipo_extra = 'Limpieza post-evento' THEN
         -- Limpiezas espaciadas cada 7 días
         v_fecha_servicio := v_pedido.fecha_inicio + ((i - 1) * INTERVAL '7 days');
       ELSE
@@ -176,7 +176,7 @@ BEGIN
           END,
           'pendiente',
           CASE
-            WHEN v_extra.tipo_extra = 'Limpieza' THEN 'Limpieza #' || i
+            WHEN v_extra.tipo_extra = 'Limpieza post-evento' THEN 'Limpieza #' || i
             WHEN v_extra.tipo_extra = 'Transporte de ida' THEN 'Transporte de ida'
             WHEN v_extra.tipo_extra = 'Transporte de vuelta' THEN 'Transporte de vuelta'
             WHEN v_extra.tipo_extra = 'Montaje' THEN 'Montaje'
@@ -187,7 +187,7 @@ BEGIN
           END,
           true,
           v_padre_id,
-          CASE WHEN v_extra.tipo_extra = 'Limpieza' THEN i ELSE NULL END,
+          CASE WHEN v_extra.tipo_extra = 'Limpieza post-evento' THEN i ELSE NULL END,
           v_extra.tipo_extra
         ) RETURNING id INTO v_subalbaran_id;
 

@@ -13,8 +13,10 @@ import { ArrowLeft, Save } from "lucide-react"
 import Link from "next/link"
 import { createAlbaran } from "@/app/actions/albaranes-actions"
 import { getPedidos, getItemsPedido } from "@/app/actions/pedidos-actions"
+import { getExtrasPedido } from "@/app/actions/extras-actions"
 import { getClientesConPedidosConfirmados } from "@/app/actions/clientes-actions"
 import { getUsuariosPorRol } from "@/app/actions/admin-usuarios-actions"
+import { formatCurrency } from "@/lib/utils"
 import { Checkbox } from "@/components/ui/checkbox"
 
 export function NuevoAlbaranForm() {
@@ -36,6 +38,7 @@ export function NuevoAlbaranForm() {
   const [pedidosPendientes, setPedidosPendientes] = useState<any[]>([])
   const [conductores, setConductores] = useState<any[]>([])
   const [articulosResumen, setArticulosResumen] = useState<any[]>([])
+  const [extrasResumen, setExtrasResumen] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -105,32 +108,46 @@ export function NuevoAlbaranForm() {
     }
   }, [formData.pedidosIds, pedidosPendientes])
 
-  // Cargar artículos de los pedidos seleccionados (para mostrar resumen)
+  // Cargar artículos y extras de los pedidos seleccionados (para mostrar resumen)
   useEffect(() => {
-    const cargarArticulos = async () => {
+    const cargarArticulosYExtras = async () => {
       if (formData.pedidosIds.length === 0) {
         setArticulosResumen([])
+        setExtrasResumen([])
         return
       }
 
-      console.log('[nuevo-albaran] Cargando artículos para pedidos:', formData.pedidosIds)
+      console.log('[nuevo-albaran] Cargando artículos y extras para pedidos:', formData.pedidosIds)
       const todosArticulos = []
+      const todosExtras = []
       
       for (const pedidoId of formData.pedidosIds) {
-        const resultado = await getItemsPedido(pedidoId)
-        if (resultado.success && resultado.data) {
-          console.log(`[nuevo-albaran] Items cargados para pedido ${pedidoId}:`, resultado.data.length)
-          todosArticulos.push(...resultado.data)
+        // Cargar artículos
+        const resultadoArticulos = await getItemsPedido(pedidoId)
+        if (resultadoArticulos.success && resultadoArticulos.data) {
+          console.log(`[nuevo-albaran] Items cargados para pedido ${pedidoId}:`, resultadoArticulos.data.length)
+          todosArticulos.push(...resultadoArticulos.data)
         } else {
           console.error(`[nuevo-albaran] Error cargando items del pedido ${pedidoId}`)
+        }
+
+        // Cargar extras
+        const resultadoExtras = await getExtrasPedido(pedidoId)
+        if (resultadoExtras.success && resultadoExtras.data) {
+          console.log(`[nuevo-albaran] Extras cargados para pedido ${pedidoId}:`, resultadoExtras.data.length)
+          todosExtras.push(...resultadoExtras.data)
+        } else {
+          console.error(`[nuevo-albaran] Error cargando extras del pedido ${pedidoId}`)
         }
       }
       
       console.log('[nuevo-albaran] Total artículos cargados:', todosArticulos.length)
+      console.log('[nuevo-albaran] Total extras cargados:', todosExtras.length)
       setArticulosResumen(todosArticulos)
+      setExtrasResumen(todosExtras)
     }
 
-    cargarArticulos()
+    cargarArticulosYExtras()
   }, [formData.pedidosIds])
 
   const handlePedidoToggle = (pedidoId: string) => {
@@ -446,32 +463,67 @@ export function NuevoAlbaranForm() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Resumen de Artículos</CardTitle>
+            <CardTitle>Resumen de Artículos y Servicios</CardTitle>
           </CardHeader>
           <CardContent>
             {formData.pedidosIds.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Selecciona uno o más pedidos para ver los artículos</p>
-            ) : articulosResumen.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Cargando artículos...</p>
+              <p className="text-sm text-muted-foreground">Selecciona uno o más pedidos para ver los artículos y servicios</p>
+            ) : (articulosResumen.length === 0 && extrasResumen.length === 0) ? (
+              <p className="text-sm text-muted-foreground">Cargando artículos y servicios...</p>
             ) : (
-              <div className="space-y-2">
-                {articulosResumen.map((item, index) => (
-                  <div key={index} className="flex items-center justify-between p-2 bg-muted/50 rounded">
-                    <div className="flex-1">
-                      <p className="font-medium text-sm">{item.articulo_nombre}</p>
-                      <p className="text-xs text-muted-foreground">
-                        Código: {item.articulo_codigo || 'N/A'}
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <p className="font-medium text-sm">x{item.cantidad}</p>
+              <div className="space-y-4">
+                {/* Artículos */}
+                {articulosResumen.length > 0 && (
+                  <div>
+                    <h4 className="font-medium text-sm mb-2">Artículos ({articulosResumen.length})</h4>
+                    <div className="space-y-2">
+                      {articulosResumen.map((item, index) => (
+                        <div key={index} className="flex items-center justify-between p-2 bg-muted/50 rounded">
+                          <div className="flex-1">
+                            <p className="font-medium text-sm">{item.articulo_nombre}</p>
+                            <p className="text-xs text-muted-foreground">
+                              Código: {item.articulo_codigo || 'N/A'}
+                            </p>
+                          </div>
+                          <div className="text-right">
+                            <p className="font-medium text-sm">x{item.cantidad}</p>
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   </div>
-                ))}
+                )}
+
+                {/* Extras */}
+                {extrasResumen.length > 0 && (
+                  <div>
+                    <h4 className="font-medium text-sm mb-2">Servicios Adicionales ({extrasResumen.length})</h4>
+                    <div className="space-y-2">
+                      {extrasResumen.map((extra, index) => (
+                        <div key={index} className="flex items-center justify-between p-2 bg-muted/50 rounded">
+                          <div className="flex-1">
+                            <p className="font-medium text-sm">{extra.nombre}</p>
+                            <p className="text-xs text-muted-foreground">
+                              Tipo: {extra.tipo_calculo} | Cantidad: {extra.cantidad}
+                            </p>
+                          </div>
+                          <div className="text-right">
+                            <p className="font-medium text-sm">{formatCurrency(extra.subtotal)}</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <div className="pt-3 border-t">
                   <div className="flex justify-between items-center">
                     <span className="font-medium">Total artículos:</span>
                     <span className="font-bold">{articulosResumen.length}</span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="font-medium">Total servicios:</span>
+                    <span className="font-bold">{extrasResumen.length}</span>
                   </div>
                   <div className="flex justify-between items-center text-sm text-muted-foreground">
                     <span>Pedidos seleccionados:</span>
