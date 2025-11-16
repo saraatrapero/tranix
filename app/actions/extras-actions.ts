@@ -36,8 +36,9 @@ async function recalcularTotalesReserva(supabase: any, reservaId: string) {
       .select("subtotal")
       .eq("reserva_id", reservaId)
     
-    const totalItems = items?.reduce((sum: number, item: any) => sum + (item.subtotal || 0), 0) || 0
-    console.log(`[Extras] Total items (ya incluyen precio_unitario * cantidad): ${totalItems}`)
+    const totalItemsSinDias = items?.reduce((sum: number, item: any) => sum + (item.subtotal || 0), 0) || 0
+    const totalItems = totalItemsSinDias * dias
+    console.log(`[Extras] Total items (sin días: ${totalItemsSinDias}, con días: ${totalItems}): ${totalItems}`)
 
     // Obtener total de extras (pueden incluir días según tipo_calculo)
     const { data: extras } = await supabase
