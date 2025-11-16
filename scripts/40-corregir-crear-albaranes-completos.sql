@@ -1,8 +1,8 @@
 -- ================================================
--- CORRECCIÓN: Actualizar función crear_albaranes_completos
+-- CORRECCION: Actualizar funcion crear_albaranes_completos
 -- ================================================
 
--- Actualizar la función para usar las columnas correctas de ubicación
+-- Actualizar la funcion para usar las columnas correctas de ubicacion
 CREATE OR REPLACE FUNCTION crear_albaranes_completos(pedido_uuid UUID)
 RETURNS TABLE(
   albaran_entrega_id UUID,
@@ -33,13 +33,13 @@ BEGIN
     RAISE EXCEPTION 'Pedido no encontrado: %', pedido_uuid;
   END IF;
 
-  -- Generar números de albarán únicos
+  -- Generar numeros de albaran unicos
   v_numero_albaran_entrega := 'ALB-' || TO_CHAR(NOW(), 'YYYY') || '-' ||
     LPAD(NEXTVAL('albaranes_numero_seq')::TEXT, 6, '0') || '-E';
   v_numero_albaran_recogida := 'ALB-' || TO_CHAR(NOW(), 'YYYY') || '-' ||
     LPAD(NEXTVAL('albaranes_numero_seq')::TEXT, 6, '0') || '-R';
 
-  -- CREAR ALBARÁN DE ENTREGA (padre)
+  -- CREAR ALBARAN DE ENTREGA (padre)
   INSERT INTO albaranes (
     numero_albaran,
     pedido_id,
@@ -48,25 +48,19 @@ BEGIN
     fecha_entrega,
     direccion_entrega,
     estado,
-    observaciones,
-    es_subalbaran,
-    albaran_padre_id,
-    tipo_servicio
+    observaciones
   ) VALUES (
     v_numero_albaran_entrega,
     pedido_uuid,
     'entrega',
     NOW(),
     v_pedido.fecha_inicio,
-    COALESCE(v_pedido.calle || ', ' || v_pedido.codigo_postal || ', ' || v_pedido.ciudad, 'Dirección no especificada'),
+    COALESCE(v_pedido.calle || ', ' || v_pedido.codigo_postal || ', ' || v_pedido.ciudad, 'Direccion no especificada'),
     'pendiente',
-    'Albarán de entrega principal',
-    false,
-    NULL,
-    'entrega'
+    'Albaran de entrega principal'
   ) RETURNING id INTO v_albaran_entrega_id;
 
-  -- CREAR ALBARÁN DE RECOGIDA (padre)
+  -- CREAR ALBARAN DE RECOGIDA (padre)
   INSERT INTO albaranes (
     numero_albaran,
     pedido_id,
@@ -75,22 +69,16 @@ BEGIN
     fecha_entrega,
     direccion_entrega,
     estado,
-    observaciones,
-    es_subalbaran,
-    albaran_padre_id,
-    tipo_servicio
+    observaciones
   ) VALUES (
     v_numero_albaran_recogida,
     pedido_uuid,
     'recogida',
     NOW(),
     v_pedido.fecha_fin,
-    COALESCE(v_pedido.calle || ', ' || v_pedido.codigo_postal || ', ' || v_pedido.ciudad, 'Dirección no especificada'),
+    COALESCE(v_pedido.calle || ', ' || v_pedido.codigo_postal || ', ' || v_pedido.ciudad, 'Direccion no especificada'),
     'pendiente',
-    'Albarán de recogida principal',
-    false,
-    NULL,
-    'recogida'
+    'Albaran de recogida principal'
   ) RETURNING id INTO v_albaran_recogida_id;
 
   -- CREAR SUBALBARANES PARA CADA EXTRA DEL PEDIDO
@@ -119,7 +107,7 @@ BEGIN
     FOR i IN 1..COALESCE(v_extra.cantidad, 1) LOOP
       v_contador_subalbaranes := v_contador_subalbaranes + 1;
 
-      -- Calcular fecha del servicio según tipo de extra
+      -- Calcular fecha del servicio segun tipo de extra
       IF v_extra.tipo_extra IN ('Transporte de ida', 'Montaje') THEN
         -- Servicios al inicio
         v_fecha_servicio := v_pedido.fecha_inicio;
@@ -127,73 +115,51 @@ BEGIN
         -- Servicios al final
         v_fecha_servicio := v_pedido.fecha_fin;
       ELSIF v_extra.tipo_extra = 'Limpieza post-evento' THEN
-        -- Limpiezas espaciadas cada 7 días
+        -- Limpiezas espaciadas cada 7 dias
         v_fecha_servicio := v_pedido.fecha_inicio + ((i - 1) * INTERVAL '7 days');
       ELSE
         -- Otros servicios en fecha de inicio
         v_fecha_servicio := v_pedido.fecha_inicio;
       END IF;
 
-      -- Generar número único para el subalbaran
+      -- Generar numero unico para el subalbaran
       v_numero_subalbaran := v_numero_albaran_entrega || '-S' || v_contador_subalbaranes;
 
-      -- Determinar el albaran padre según el tipo de servicio
-      DECLARE
-        v_padre_id UUID;
-      BEGIN
-        IF v_extra.tipo_extra IN ('Desmontaje', 'Transporte de vuelta') THEN
-          v_padre_id := v_albaran_recogida_id;
-        ELSE
-          v_padre_id := v_albaran_entrega_id;
-        END IF;
+      -- Crear subalbaran basico
+      INSERT INTO albaranes (
+        numero_albaran,
+        pedido_id,
+        tipo,
+        fecha_emision,
+        fecha_entrega,
+        direccion_entrega,
+        estado,
+        observaciones
+      ) VALUES (
+        v_numero_subalbaran,
+        pedido_uuid,
+        CASE
+          WHEN v_extra.tipo_extra IN ('Desmontaje', 'Transporte de vuelta') THEN 'recogida'
+          ELSE 'entrega'
+        END,
+        NOW(),
+        v_fecha_servicio,
+        COALESCE(v_pedido.calle || ', ' || v_pedido.codigo_postal || ', ' || v_pedido.ciudad, 'Direccion no especificada'),
+        'pendiente',
+        CASE
+          WHEN v_extra.tipo_extra = 'Limpieza post-evento' THEN 'Limpieza #' || i
+          WHEN v_extra.tipo_extra = 'Transporte de ida' THEN 'Transporte de ida'
+          WHEN v_extra.tipo_extra = 'Transporte de vuelta' THEN 'Transporte de vuelta'
+          WHEN v_extra.tipo_extra = 'Montaje' THEN 'Montaje'
+          WHEN v_extra.tipo_extra = 'Desmontaje' THEN 'Desmontaje'
+          WHEN v_extra.tipo_extra = 'Personal adicional' THEN 'Personal adicional'
+          WHEN v_extra.tipo_extra = 'Seguro' THEN 'Seguro'
+          ELSE COALESCE(v_extra.descripcion, v_extra.tipo_extra)
+        END
+      ) RETURNING id INTO v_subalbaran_id;
 
-        -- Crear subalbaran
-        INSERT INTO albaranes (
-          numero_albaran,
-          pedido_id,
-          tipo,
-          fecha_emision,
-          fecha_entrega,
-          direccion_entrega,
-          estado,
-          observaciones,
-          es_subalbaran,
-          albaran_padre_id,
-          numero_limpieza,
-          tipo_servicio
-        ) VALUES (
-          v_numero_subalbaran,
-          pedido_uuid,
-          CASE
-            WHEN v_extra.tipo_extra IN ('Desmontaje', 'Transporte de vuelta') THEN 'recogida'
-            ELSE 'entrega'
-          END,
-          NOW(),
-          v_fecha_servicio,
-          CASE
-            WHEN v_extra.tipo_extra IN ('desmontaje', 'transporte_vuelta') THEN COALESCE(v_pedido.calle || ', ' || v_pedido.codigo_postal || ', ' || v_pedido.ciudad, 'Dirección no especificada')
-            ELSE COALESCE(v_pedido.calle || ', ' || v_pedido.codigo_postal || ', ' || v_pedido.ciudad, 'Dirección no especificada')
-          END,
-          'pendiente',
-          CASE
-            WHEN v_extra.tipo_extra = 'Limpieza post-evento' THEN 'Limpieza #' || i
-            WHEN v_extra.tipo_extra = 'Transporte de ida' THEN 'Transporte de ida'
-            WHEN v_extra.tipo_extra = 'Transporte de vuelta' THEN 'Transporte de vuelta'
-            WHEN v_extra.tipo_extra = 'Montaje' THEN 'Montaje'
-            WHEN v_extra.tipo_extra = 'Desmontaje' THEN 'Desmontaje'
-            WHEN v_extra.tipo_extra = 'Personal adicional' THEN 'Personal adicional'
-            WHEN v_extra.tipo_extra = 'Seguro' THEN 'Seguro'
-            ELSE COALESCE(v_extra.descripcion, v_extra.tipo_extra)
-          END,
-          true,
-          v_padre_id,
-          CASE WHEN v_extra.tipo_extra = 'Limpieza post-evento' THEN i ELSE NULL END,
-          v_extra.tipo_extra
-        ) RETURNING id INTO v_subalbaran_id;
-
-        -- Agregar a array de IDs
-        v_subalbaranes_ids := array_append(v_subalbaranes_ids, v_subalbaran_id);
-      END;
+      -- Agregar a array de IDs
+      v_subalbaranes_ids := array_append(v_subalbaranes_ids, v_subalbaran_id);
     END LOOP;
   END LOOP;
 
@@ -206,4 +172,4 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-SELECT '✅ Función crear_albaranes_completos corregida' as status;
+SELECT 'Funcion crear_albaranes_completos corregida' as status;
