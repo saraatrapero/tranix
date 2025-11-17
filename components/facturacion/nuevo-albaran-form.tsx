@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
 import { useRouter } from "next/navigation"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -22,7 +22,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string; isEditing?: boolean } = {}) {
   const router = useRouter()
 
-  const [formData, setFormData] = useState({
+  const initialFormData = useMemo(() => ({
     numeroAlbaran: `ALB-2025-${String(Math.floor(Math.random() * 1000)).padStart(4, "0")}`,
     clienteId: "",
     pedidosIds: [] as string[],
@@ -32,7 +32,9 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
     direccionEntrega: "",
     responsableEntrega: "",
     observaciones: "",
-  })
+  }), [])
+
+  const [formData, setFormData] = useState(initialFormData)
 
   const [clientes, setClientes] = useState<any[]>([])
   const [pedidosPendientes, setPedidosPendientes] = useState<any[]>([])
@@ -42,8 +44,11 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
   const [loading, setLoading] = useState(true)
   const [isEditingMode, setIsEditingMode] = useState(isEditing || false)
   const [editingAlbaranId, setEditingAlbaranId] = useState(albaranId || null)
+  const [dataLoaded, setDataLoaded] = useState(false)
 
   useEffect(() => {
+    if (dataLoaded) return // Evitar múltiples ejecuciones
+
     const loadData = async () => {
       try {
         console.log('[NuevoAlbaran] Iniciando carga de datos...')
@@ -79,12 +84,13 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
       } finally {
         // Asegurar que loading se desactive incluso si hay errores
         setLoading(false)
+        setDataLoaded(true)
         console.log('[NuevoAlbaran] Loading desactivado')
       }
     }
 
     loadData()
-  }, [])
+  }, [dataLoaded])
 
   // Cargar pedidos pendientes cuando se selecciona un cliente
   useEffect(() => {
@@ -448,8 +454,29 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
     )
   }
 
+  console.log('[NuevoAlbaran] Renderizando formulario principal, clientes:', clientes.length, 'conductores:', conductores.length)
+
   return (
     <div className="max-w-4xl mx-auto space-y-6">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <Link href="/facturacion">
+            <Button variant="ghost" size="sm">
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Volver
+            </Button>
+          </Link>
+          <div>
+            <h1 className="text-3xl font-bold">{isEditingMode ? 'Editar Albarán' : 'Nuevo Albarán'}</h1>
+            <p className="text-muted-foreground mt-1">
+              {isEditingMode 
+                ? 'Modifica los datos del albarán seleccionado'
+                : 'Se crearán automáticamente albaranes de entrega, recogida y limpiezas (solo si existen en el pedido)'
+              }
+            </p>
+          </div>
+        </div>
+      </div>
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
           <Link href="/facturacion">
