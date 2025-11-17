@@ -37,6 +37,9 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
   const [clientes, setClientes] = useState<any[]>([])
   const [pedidosPendientes, setPedidosPendientes] = useState<any[]>([])
   const [conductores, setConductores] = useState<any[]>([])
+  const [articulosResumen, setArticulosResumen] = useState<any[]>([])
+  const [extrasResumen, setExtrasResumen] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
   const [isEditingMode, setIsEditingMode] = useState(isEditing || false)
   const [editingAlbaranId, setEditingAlbaranId] = useState(albaranId || null)
 
@@ -187,6 +190,20 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
                 ciudad: albaran.pedido?.ciudad,
               }]
               setPedidosPendientes(pedidosData)
+
+              // Cargar artículos y extras del pedido inmediatamente
+              console.log('[EditarAlbaran] Cargando artículos y extras del pedido:', albaran.pedido_id)
+              const resultadoArticulos = await getItemsPedido(albaran.pedido_id)
+              if (resultadoArticulos.success && resultadoArticulos.data) {
+                console.log('[EditarAlbaran] Artículos cargados:', resultadoArticulos.data.length)
+                setArticulosResumen(resultadoArticulos.data)
+              }
+
+              const resultadoExtras = await getExtrasPedido(albaran.pedido_id)
+              if (resultadoExtras.success && resultadoExtras.data) {
+                console.log('[EditarAlbaran] Extras cargados:', resultadoExtras.data.length)
+                setExtrasResumen(resultadoExtras.data)
+              }
             }
           } else {
             console.error('[EditarAlbaran] Error cargando albarán:', result.error)
