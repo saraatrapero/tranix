@@ -7,17 +7,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ArrowLeft, Save } from "lucide-react"
 import Link from "next/link"
-import { createAlbaran, crearAlbaranesPedido, updateAlbaran } from "@/app/actions/albaranes-actions"
-import { getPedidos, getItemsPedido } from "@/app/actions/pedidos-actions"
-import { getExtrasPedido } from "@/app/actions/extras-actions"
 import { getClientesConPedidosConfirmados } from "@/app/actions/clientes-actions"
 import { getUsuariosPorRol } from "@/app/actions/admin-usuarios-actions"
-import { formatCurrency } from "@/lib/utils"
-import { Checkbox } from "@/components/ui/checkbox"
 
 export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string; isEditing?: boolean } = {}) {
   const router = useRouter()
@@ -25,25 +18,13 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
   const initialFormData = useMemo(() => ({
     numeroAlbaran: `ALB-2025-${String(Math.floor(Math.random() * 1000)).padStart(4, "0")}`,
     clienteId: "",
-    pedidosIds: [] as string[],
-    tipo: "entrega" as "entrega" | "recogida",
     fechaEmision: new Date().toISOString().split("T")[0],
-    fechaEntrega: "",
-    direccionEntrega: "",
-    responsableEntrega: "",
-    observaciones: "",
   }), [])
 
   const [formData, setFormData] = useState(initialFormData)
-
   const [clientes, setClientes] = useState<any[]>([])
-  const [pedidosPendientes, setPedidosPendientes] = useState<any[]>([])
   const [conductores, setConductores] = useState<any[]>([])
-  const [articulosResumen, setArticulosResumen] = useState<any[]>([])
-  const [extrasResumen, setExtrasResumen] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
-  const [isEditingMode, setIsEditingMode] = useState(isEditing || false)
-  const [editingAlbaranId, setEditingAlbaranId] = useState(albaranId || null)
   const [dataLoaded, setDataLoaded] = useState(false)
 
   useEffect(() => {
@@ -92,31 +73,94 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
     loadData()
   }, [dataLoaded])
 
-  // Cargar pedidos pendientes cuando se selecciona un cliente
-  useEffect(() => {
-    const loadPedidosPendientes = async () => {
-      if (!formData.clienteId) {
-        setPedidosPendientes([])
-        return
-      }
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    console.log('Formulario enviado:', formData)
+    alert('Formulario enviado (versión simplificada)')
+  }
 
-      try {
-        const resultPedidos = await getPedidos()
-        
-        if (resultPedidos.success && resultPedidos.data) {
-          // Filtrar solo pedidos confirmados (listos para servir) del cliente seleccionado
-          const pedidosDelCliente = resultPedidos.data.filter(
-            (p: any) => p.cliente_id === formData.clienteId && p.estado === 'confirmado'
-          )
-          setPedidosPendientes(pedidosDelCliente)
-          console.log("Pedidos pendientes del cliente:", pedidosDelCliente.length)
-        }
-      } catch (error) {
-        console.error("Error cargando pedidos:", error)
-      }
-    }
-    loadPedidosPendientes()
-  }, [formData.clienteId])
+  if (loading) {
+    return (
+      <div className="max-w-4xl mx-auto space-y-6">
+        <div className="flex items-center justify-center min-h-[400px]">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+            <p className="text-muted-foreground">Cargando datos del formulario...</p>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  console.log('[NuevoAlbaran] Renderizando formulario simplificado, clientes:', clientes.length, 'conductores:', conductores.length)
+
+  return (
+    <div className="max-w-4xl mx-auto space-y-6">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <Link href="/facturacion">
+            <Button variant="ghost" size="sm">
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Volver
+            </Button>
+          </Link>
+          <div>
+            <h1 className="text-3xl font-bold">Nuevo Albarán (Simplificado)</h1>
+            <p className="text-muted-foreground mt-1">
+              Versión de prueba con funcionalidad básica
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <form onSubmit={handleSubmit} className="space-y-6">
+        <Card>
+          <CardHeader>
+            <CardTitle>Información Básica</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="numeroAlbaran">Número de Albarán</Label>
+                <Input
+                  id="numeroAlbaran"
+                  value={formData.numeroAlbaran}
+                  onChange={(e) => setFormData({ ...formData, numeroAlbaran: e.target.value })}
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="fechaEmision">Fecha de Emisión</Label>
+                <Input
+                  id="fechaEmision"
+                  type="date"
+                  value={formData.fechaEmision}
+                  onChange={(e) => setFormData({ ...formData, fechaEmision: e.target.value })}
+                  required
+                />
+              </div>
+            </div>
+
+            <div>
+              <Label>Clientes disponibles: {clientes.length}</Label>
+              <p className="text-sm text-muted-foreground">Conductores disponibles: {conductores.length}</p>
+            </div>
+          </CardContent>
+        </Card>
+
+        <div className="flex justify-end gap-3">
+          <Button type="button" variant="outline" onClick={() => router.push("/facturacion")}>
+            Cancelar
+          </Button>
+          <Button type="submit">
+            <Save className="w-4 h-4 mr-2" />
+            Probar Formulario
+          </Button>
+        </div>
+      </form>
+    </div>
+  )
+}
 
   // Actualizar dirección cuando se seleccionan pedidos
   useEffect(() => {
