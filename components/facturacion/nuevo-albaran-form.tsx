@@ -192,14 +192,22 @@ export function NuevoAlbaranForm() {
         }
 
         // Obtener extras del pedido para determinar limpiezas
+        console.log(`[NuevoAlbaran] Obteniendo extras para pedido ${pedidoId}...`)
         const resultadoExtras = await getExtrasPedido(pedidoId)
-        const extrasPedido = resultadoExtras.success ? resultadoExtras.data || [] : []
-        const limpiezas = extrasPedido.filter((extra: any) => 
-          extra.nombre?.toLowerCase().includes('limpieza') || 
-          extra.tipo_extra?.toLowerCase().includes('limpieza')
-        )
+        console.log(`[NuevoAlbaran] Resultado getExtrasPedido:`, resultadoExtras)
         
-        console.log(`[NuevoAlbaran] Pedido ${pedidoId} tiene ${limpiezas.length} limpiezas:`, limpiezas.map(l => l.nombre))
+        const extrasPedido = resultadoExtras.success ? resultadoExtras.data || [] : []
+        console.log(`[NuevoAlbaran] Todos los extras del pedido ${pedidoId}:`, extrasPedido.map(e => ({ nombre: e.nombre, tipo: e.tipo_extra, descripcion: e.descripcion })))
+        
+        const limpiezas = extrasPedido.filter((extra: any) => {
+          const nombreMatch = extra.nombre?.toLowerCase().includes('limpieza')
+          const tipoMatch = extra.tipo_extra?.toLowerCase().includes('limpieza')
+          const descripcionMatch = extra.descripcion?.toLowerCase().includes('limpieza')
+          console.log(`[NuevoAlbaran] Extra "${extra.nombre}" tipo "${extra.tipo_extra}" desc "${extra.descripcion}" - matches: nombre=${nombreMatch}, tipo=${tipoMatch}, desc=${descripcionMatch}`)
+          return nombreMatch || tipoMatch || descripcionMatch
+        })
+        
+        console.log(`[NuevoAlbaran] Pedido ${pedidoId} tiene ${limpiezas.length} limpiezas:`, limpiezas.map(l => ({ nombre: l.nombre, tipo: l.tipo_extra })))
 
         // Crear albarán de ENTREGA
         const resultEntrega = await createAlbaran({
@@ -246,31 +254,44 @@ export function NuevoAlbaranForm() {
         contadorAlbaran++
 
         // Crear albaranes de LIMPIEZA (uno por cada limpieza del pedido)
+        console.log(`[NuevoAlbaran] Creando ${limpiezas.length} albaranes de limpieza para pedido ${pedidoId}`)
         for (let i = 0; i < limpiezas.length; i++) {
-          const limpieza = limpiezas[i]
-          const resultLimpieza = await createAlbaran({
-            numero_albaran: `${formData.numeroAlbaran}-${contadorAlbaran}`,
-            pedido_id: pedidoId,
-            tipo: "limpieza",
-            fecha_emision: formData.fechaEmision,
-            fecha_entrega: pedido.fecha_fin || formData.fechaEntrega, // Usar fecha_fin para limpieza
-            direccion_entrega: formData.direccionEntrega,
-            responsable_entrega: formData.responsableEntrega,
-            observaciones: `Limpieza: ${limpieza.nombre || 'Limpieza post-evento'} - ${formData.observaciones}`.trim(),
-            estado: "pendiente",
-          })
-          
-          if (!resultLimpieza.success) {
-            console.error(`Error creando albarán de limpieza ${i + 1} para pedido ${pedidoId}:`, resultLimpieza.error)
-          } else {
-            console.log(`[NuevoAlbaran] Albarán de limpieza ${i + 1} creado:`, resultLimpieza.data)
+          try {
+            const limpieza = limpiezas[i]
+            console.log(`[NuevoAlbaran] Creando limpieza ${i + 1}/${limpiezas.length}: ${limpieza.nombre}`)
+            
+            const resultLimpieza = await createAlbaran({
+              numero_albaran: `${formData.numeroAlbaran}-${contadorAlbaran}`,
+              pedido_id: pedidoId,
+              tipo: "limpieza",
+              fecha_emision: formData.fechaEmision,
+              fecha_entrega: pedido.fecha_fin || formData.fechaEntrega, // Usar fecha_fin para limpieza
+              direccion_entrega: formData.direccionEntrega,
+              responsable_entrega: formData.responsableEntrega,
+              observaciones: `Limpieza: ${limpieza.nombre || 'Limpieza post-evento'} - ${formData.observaciones}`.trim(),
+              estado: "pendiente",
+            })
+            
+            console.log(`[NuevoAlbaran] Resultado limpieza ${i + 1}:`, resultLimpieza)
+            
+            if (!resultLimpieza.success) {
+              console.error(`Error creando albarán de limpieza ${i + 1} para pedido ${pedidoId}:`, resultLimpieza.error)
+            } else {
+              console.log(`[NuevoAlbaran] Albarán de limpieza ${i + 1} creado exitosamente:`, resultLimpieza.data)
+            }
+            
+            resultados.push(resultLimpieza)
+            contadorAlbaran++
+          } catch (error) {
+            console.error(`[NuevoAlbaran] Error en bucle de limpieza ${i + 1}:`, error)
           }
-          
-          resultados.push(resultLimpieza)
-          contadorAlbaran++
         }
 
         console.log(`[NuevoAlbaran] Pedido ${pedidoId} completado: 1 entrega + 1 recogida + ${limpiezas.length} limpiezas`)
+        
+        // Mostrar resumen de lo creado para este pedido
+        const resumenPedido = `Pedido ${pedido.numero_reserva || pedidoId}: 1 entrega, 1 recogida, ${limpiezas.length} limpiezas`
+        console.log(`[NuevoAlbaran] Resumen: ${resumenPedido}`)
       }
 
       const exitosos = resultados.filter(r => r.success).length
