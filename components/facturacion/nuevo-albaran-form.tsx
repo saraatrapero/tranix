@@ -15,13 +15,11 @@ import { getUsuariosPorRol } from "@/app/actions/admin-usuarios-actions"
 export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string; isEditing?: boolean } = {}) {
   const router = useRouter()
 
-  const initialFormData = useMemo(() => ({
+  const [formData, setFormData] = useState(() => ({
     numeroAlbaran: `ALB-2025-${String(Math.floor(Math.random() * 1000)).padStart(4, "0")}`,
     clienteId: "",
     fechaEmision: new Date().toISOString().split("T")[0],
-  }), [])
-
-  const [formData, setFormData] = useState(initialFormData)
+  }))
   const [clientes, setClientes] = useState<any[]>([])
   const [conductores, setConductores] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -94,6 +92,20 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
 
   console.log('[NuevoAlbaran] Renderizando formulario simplificado, clientes:', clientes.length, 'conductores:', conductores.length)
 
+  // Asegurar que formData esté disponible antes de renderizar
+  if (!formData) {
+    return (
+      <div className="max-w-4xl mx-auto space-y-6">
+        <div className="flex items-center justify-center min-h-[400px]">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+            <p className="text-muted-foreground">Inicializando formulario...</p>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <div className="flex items-center justify-between">
@@ -124,8 +136,8 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
                 <Label htmlFor="numeroAlbaran">Número de Albarán</Label>
                 <Input
                   id="numeroAlbaran"
-                  value={formData.numeroAlbaran}
-                  onChange={(e) => setFormData({ ...formData, numeroAlbaran: e.target.value })}
+                  value={formData?.numeroAlbaran || ""}
+                  onChange={(e) => setFormData(prev => ({ ...prev, numeroAlbaran: e.target.value }))}
                   required
                 />
               </div>
@@ -134,8 +146,8 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
                 <Input
                   id="fechaEmision"
                   type="date"
-                  value={formData.fechaEmision}
-                  onChange={(e) => setFormData({ ...formData, fechaEmision: e.target.value })}
+                  value={formData?.fechaEmision || ""}
+                  onChange={(e) => setFormData(prev => ({ ...prev, fechaEmision: e.target.value }))}
                   required
                 />
               </div>
