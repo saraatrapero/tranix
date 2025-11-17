@@ -279,6 +279,51 @@ export async function updateAlbaranFirma(
   revalidatePath('/facturacion/albaranes')
 }
 
+// Actualizar datos generales de un albarán
+export async function updateAlbaran(id: string, data: {
+  numero_albaran?: string
+  tipo?: "entrega" | "recogida" | "limpieza"
+  fecha_emision?: string
+  fecha_entrega?: string
+  direccion_entrega?: string
+  responsable_entrega?: string
+  observaciones?: string
+  estado?: string
+}) {
+  const supabase = createAdminClient()
+  if (!supabase) {
+    return { success: false, error: "Supabase no configurado" }
+  }
+
+  try {
+    console.log('[updateAlbaran] Actualizando albarán:', id, data)
+
+    const { data: result, error } = await supabase
+      .from("albaranes")
+      .update(data)
+      .eq("id", id)
+      .select()
+      .single()
+
+    if (error) {
+      console.error('[updateAlbaran] Error actualizando albarán:', error)
+      throw error
+    }
+
+    console.log('[updateAlbaran] Albarán actualizado exitosamente:', result)
+    
+    // Revalidar rutas
+    revalidatePath('/facturacion')
+    revalidatePath('/facturacion/albaranes')
+    revalidatePath(`/facturacion/albaran/editar/${id}`)
+    
+    return { success: true, data: result }
+  } catch (error: any) {
+    console.error('[updateAlbaran] Error:', error.message || error)
+    return { success: false, error: error.message || "Error al actualizar albarán" }
+  }
+}
+
 export async function createAlbaran(formData: {
   numero_albaran: string
   pedido_id: string
