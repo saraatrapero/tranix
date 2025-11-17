@@ -46,26 +46,43 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
   useEffect(() => {
     const loadData = async () => {
       try {
+        console.log('[NuevoAlbaran] Iniciando carga de datos...')
+
+        // Cargar datos iniciales en paralelo pero con un solo cliente por tipo
         const [resultClientes, resultConductores] = await Promise.all([
           getClientesConPedidosConfirmados(),
           getUsuariosPorRol("conductor")
         ])
-        
+
+        console.log('[NuevoAlbaran] Resultados obtenidos:', {
+          clientes: resultClientes.success ? resultClientes.data?.length : 'error',
+          conductores: resultConductores.success ? resultConductores.data?.length : 'error'
+        })
+
         if (resultClientes.success && resultClientes.data) {
           setClientes(resultClientes.data)
           console.log("Clientes con pedidos confirmados:", resultClientes.data.length)
+        } else {
+          console.error('[NuevoAlbaran] Error cargando clientes:', resultClientes.error)
         }
-        
+
         if (resultConductores.success && resultConductores.data) {
           setConductores(resultConductores.data)
           console.log("Conductores cargados:", resultConductores.data.length)
+        } else {
+          console.error('[NuevoAlbaran] Error cargando conductores:', resultConductores.error)
         }
+
+        console.log('[NuevoAlbaran] Carga inicial completada')
       } catch (error) {
-        console.error("Error cargando datos:", error)
+        console.error("[NuevoAlbaran] Error en carga inicial:", error)
       } finally {
+        // Asegurar que loading se desactive incluso si hay errores
         setLoading(false)
+        console.log('[NuevoAlbaran] Loading desactivado')
       }
     }
+
     loadData()
   }, [])
 
@@ -416,6 +433,19 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
       console.error("Error al crear albaranes:", error)
       alert("Error al crear los albaranes")
     }
+  }
+
+  if (loading) {
+    return (
+      <div className="max-w-4xl mx-auto space-y-6">
+        <div className="flex items-center justify-center min-h-[400px]">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+            <p className="text-muted-foreground">Cargando datos del formulario...</p>
+          </div>
+        </div>
+      </div>
+    )
   }
 
   return (
