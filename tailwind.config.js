@@ -9,6 +9,19 @@ module.exports = {
   theme: {
     extend: {
       colors: {
+        // Exclude deprecated color palettes to silence warnings
+        'lightBlue': 'lightBlue', // This will be overridden
+        'warmGray': 'warmGray',   // This will be overridden
+        'trueGray': 'trueGray',   // This will be overridden
+        'coolGray': 'coolGray',   // This will be overridden
+        'blueGray': 'blueGray',   // This will be overridden
+        // Use modern color names instead
+        sky: 'sky',
+        stone: 'stone',
+        neutral: 'neutral',
+        gray: 'gray',
+        slate: 'slate',
+        // Custom colors
         border: "var(--border)",
         input: "var(--input)",
         ring: "var(--ring)",
