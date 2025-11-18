@@ -84,7 +84,6 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
     }
 
     loadData()
-  }
   }, [dataLoaded])
 
   // Cargar pedidos pendientes cuando se selecciona un cliente
