@@ -15,7 +15,8 @@ import Link from "next/link"
 import { getClientesConPedidosConfirmados } from "@/app/actions/clientes-actions"
 import { getUsuariosPorRol } from "@/app/actions/admin-usuarios-actions"
 import { getPedidos } from "@/app/actions/pedidos-actions"
-import { getItemsPedido, getExtrasPedido } from "@/app/actions/pedidos-actions"
+import { getItemsPedido } from "@/app/actions/pedidos-actions"
+import { getExtrasPedido } from "@/app/actions/extras-actions"
 import { createAlbaran } from "@/app/actions/albaranes-actions"
 
 export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string; isEditing?: boolean } = {}) {
@@ -44,14 +45,18 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
     if (dataLoaded) return // Evitar múltiples ejecuciones
 
     const loadData = async () => {
-      try {
-        console.log('[NuevoAlbaran] Iniciando carga de datos...')
+      const startTime = performance.now()
+      console.log('[NuevoAlbaran] Iniciando carga de datos...')
 
+      try {
         // Cargar datos iniciales en paralelo pero con un solo cliente por tipo
         const [resultClientes, resultConductores] = await Promise.all([
           getClientesConPedidosConfirmados(),
           getUsuariosPorRol("conductor")
         ])
+
+        const afterParallelTime = performance.now()
+        console.log(`[NuevoAlbaran] Consultas paralelas completadas en ${(afterParallelTime - startTime).toFixed(2)}ms`)
 
         console.log('[NuevoAlbaran] Resultados obtenidos:', {
           clientes: resultClientes.success ? resultClientes.data?.length : 'error',
@@ -72,7 +77,8 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
           console.error('[NuevoAlbaran] Error cargando conductores:', resultConductores.error)
         }
 
-        console.log('[NuevoAlbaran] Carga inicial completada')
+        const endTime = performance.now()
+        console.log(`[NuevoAlbaran] Carga inicial completada en ${(endTime - startTime).toFixed(2)}ms`)
       } catch (error) {
         console.error("[NuevoAlbaran] Error en carga inicial:", error)
       } finally {
@@ -121,34 +127,53 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
         return
       }
 
+      const startTime = performance.now()
       console.log('[nuevo-albaran] Cargando artículos y extras para pedidos:', formData.pedidosIds)
-      const todosArticulos = []
-      const todosExtras = []
-      
-      for (const pedidoId of formData.pedidosIds) {
-        // Cargar artículos
-        const resultadoArticulos = await getItemsPedido(pedidoId)
-        if (resultadoArticulos.success && resultadoArticulos.data) {
-          console.log(`[nuevo-albaran] Items cargados para pedido ${pedidoId}:`, resultadoArticulos.data.length)
-          todosArticulos.push(...resultadoArticulos.data)
-        } else {
-          console.error(`[nuevo-albaran] Error cargando items del pedido ${pedidoId}`)
+
+      try {
+        // Cargar artículos y extras en paralelo para todos los pedidos
+        const [resultadosArticulos, resultadosExtras] = await Promise.all([
+          // Cargar todos los artículos de todos los pedidos en una sola consulta
+          Promise.all(formData.pedidosIds.map(pedidoId => getItemsPedido(pedidoId))),
+          // Cargar todos los extras de todos los pedidos en una sola consulta
+          Promise.all(formData.pedidosIds.map(pedidoId => getExtrasPedido(pedidoId)))
+        ])
+
+        const afterQueriesTime = performance.now()
+        console.log(`[nuevo-albaran] Consultas completadas en ${(afterQueriesTime - startTime).toFixed(2)}ms`)
+
+        // Procesar resultados de artículos
+        const todosArticulos = []
+        for (const resultado of resultadosArticulos) {
+          if (resultado.success && resultado.data) {
+            todosArticulos.push(...resultado.data)
+          } else {
+            console.error('[nuevo-albaran] Error cargando items de un pedido')
+          }
         }
 
-        // Cargar extras
-        const resultadoExtras = await getExtrasPedido(pedidoId)
-        if (resultadoExtras.success && resultadoExtras.data) {
-          console.log(`[nuevo-albaran] Extras cargados para pedido ${pedidoId}:`, resultadoExtras.data.length)
-          todosExtras.push(...resultadoExtras.data)
-        } else {
-          console.error(`[nuevo-albaran] Error cargando extras del pedido ${pedidoId}`)
+        // Procesar resultados de extras
+        const todosExtras = []
+        for (const resultado of resultadosExtras) {
+          if (resultado.success && resultado.data) {
+            todosExtras.push(...resultado.data)
+          } else {
+            console.error('[nuevo-albaran] Error cargando extras de un pedido')
+          }
         }
+
+        console.log('[nuevo-albaran] Total artículos cargados:', todosArticulos.length)
+        console.log('[nuevo-albaran] Total extras cargados:', todosExtras.length)
+        setArticulosResumen(todosArticulos)
+        setExtrasResumen(todosExtras)
+
+        const endTime = performance.now()
+        console.log(`[nuevo-albaran] Procesamiento completado en ${(endTime - startTime).toFixed(2)}ms`)
+      } catch (error) {
+        console.error('[nuevo-albaran] Error general cargando artículos y extras:', error)
+        setArticulosResumen([])
+        setExtrasResumen([])
       }
-      
-      console.log('[nuevo-albaran] Total artículos cargados:', todosArticulos.length)
-      console.log('[nuevo-albaran] Total extras cargados:', todosExtras.length)
-      setArticulosResumen(todosArticulos)
-      setExtrasResumen(todosExtras)
     }
 
     cargarArticulosYExtras()

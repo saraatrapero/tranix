@@ -713,6 +713,40 @@ export async function getItemsPedido(pedidoId: string) {
   }
 }
 
+export async function getExtrasPedido(pedidoId: string) {
+  if (!shouldUseSupabase()) {
+    return { success: true, data: [] }
+  }
+
+  const supabase = createAdminClient()
+  if (!supabase) {
+    return { success: false, error: "Supabase no configurado", data: [] }
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from('extras_pedido')
+      .select(`
+        nombre,
+        descripcion,
+        tipo_calculo,
+        precio_unitario,
+        cantidad,
+        subtotal
+      `)
+      .eq('pedido_id', pedidoId)
+
+    if (error) throw error
+
+    console.log('[getExtrasPedido] Extras obtenidos:', data?.length || 0)
+
+    return { success: true, data: data || [] }
+  } catch (error) {
+    console.error("[Pedidos] Error obteniendo extras:", error)
+    return { success: false, error: "Error al obtener extras del pedido", data: [] }
+  }
+}
+
 /**
  * Eliminar un item de un pedido existente
  */
