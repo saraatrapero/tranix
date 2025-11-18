@@ -13,10 +13,9 @@ import { Textarea } from "@/components/ui/textarea"
 import { ArrowLeft, Save } from "lucide-react"
 import Link from "next/link"
 import { getClientesConPedidosConfirmados } from "@/app/actions/clientes-actions"
-import { getUsuariosPorRol } from "@/app/actions/admin-usuarios-actions"
+import { getUsuariosByPerfil } from "@/app/actions/admin-usuarios-actions"
 import { getPedidos } from "@/app/actions/pedidos-actions"
-import { getItemsPedido } from "@/app/actions/pedidos-actions"
-import { getExtrasPedido } from "@/app/actions/extras-actions"
+import { getItemsPedido, getExtrasPedido } from "@/app/actions/pedidos-actions"
 import { createAlbaran } from "@/app/actions/albaranes-actions"
 
 export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string; isEditing?: boolean } = {}) {
@@ -52,7 +51,7 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
         // Cargar datos iniciales en paralelo pero con un solo cliente por tipo
         const [resultClientes, resultConductores] = await Promise.all([
           getClientesConPedidosConfirmados(),
-          getUsuariosPorRol("conductor")
+          getUsuariosByPerfil("conductor")
         ])
 
         const afterParallelTime = performance.now()
