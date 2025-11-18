@@ -8,7 +8,7 @@ export interface Albaran {
   id: string
   numero_albaran: string
   pedido_id: string
-  tipo: "entrega" | "recogida"
+  tipo: "entrega" | "recogida" | "limpieza"
   fecha_emision: string
   fecha_entrega: string | null
   estado: string
