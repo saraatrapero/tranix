@@ -99,25 +99,29 @@
     @apply text-xl font-semibold;
   }
   p {
-    @apply text-muted-foreground;
+    color: #6b7280;
   }
   a {
-    @apply text-primary underline-offset-4 hover:underline;
+    color: #3b82f6;
+    @apply underline-offset-4 hover:underline;
   }
   blockquote {
     @apply mt-6 border-l-2 pl-6 italic;
   }
   code {
-    @apply relative rounded bg-muted px-[0.3rem] py-[0.2rem] font-mono text-sm font-semibold;
+    @apply relative rounded px-[0.3rem] py-[0.2rem] font-mono text-sm font-semibold;
+    background-color: #f3f4f6;
   }
   pre {
-    @apply overflow-x-auto rounded-lg bg-muted p-4;
+    @apply overflow-x-auto rounded-lg p-4;
+    background-color: #f3f4f6;
   }
   table {
     @apply w-full caption-bottom text-sm;
   }
   th {
-    @apply h-12 px-4 text-left align-middle font-medium text-muted-foreground [&:has([role=checkbox])]:pr-0;
+    @apply h-12 px-4 text-left align-middle font-medium [&:has([role=checkbox])]:pr-0;
+    color: #6b7280;
   }
   td {
     @apply p-4 align-middle [&:has([role=checkbox])]:pr-0;
