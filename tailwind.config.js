@@ -9,48 +9,48 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        border: "var(--border)",
-        input: "var(--input)",
-        ring: "var(--ring)",
-        background: "var(--background)",
-        foreground: "var(--foreground)",
-        primary: {
-          DEFAULT: "var(--primary)",
-          foreground: "var(--primary-foreground)",
+        'border': '#e5e7eb',
+        'input': '#e5e7eb',
+        'ring': '#3b82f6',
+        'background': '#ffffff',
+        'foreground': '#111827',
+        'primary': {
+          'DEFAULT': '#3b82f6',
+          'foreground': '#ffffff',
         },
-        secondary: {
-          DEFAULT: "var(--secondary)",
-          foreground: "var(--secondary-foreground)",
+        'secondary': {
+          'DEFAULT': '#f3f4f6',
+          'foreground': '#374151',
         },
-        destructive: {
-          DEFAULT: "var(--destructive)",
-          foreground: "var(--destructive-foreground)",
+        'destructive': {
+          'DEFAULT': '#ef4444',
+          'foreground': '#ffffff',
         },
-        muted: {
-          DEFAULT: "var(--muted)",
-          foreground: "var(--muted-foreground)",
+        'muted': {
+          'DEFAULT': '#f3f4f6',
+          'foreground': '#6b7280',
         },
-        accent: {
-          DEFAULT: "var(--accent)",
-          foreground: "var(--accent-foreground)",
+        'accent': {
+          'DEFAULT': '#f3f4f6',
+          'foreground': '#374151',
         },
-        popover: {
-          DEFAULT: "var(--popover)",
-          foreground: "var(--popover-foreground)",
+        'popover': {
+          'DEFAULT': '#ffffff',
+          'foreground': '#111827',
         },
-        card: {
-          DEFAULT: "var(--card)",
-          foreground: "var(--card-foreground)",
+        'card': {
+          'DEFAULT': '#ffffff',
+          'foreground': '#111827',
         },
-        sidebar: {
-          DEFAULT: "var(--sidebar)",
-          foreground: "var(--sidebar-foreground)",
-          primary: "var(--sidebar-primary)",
-          "primary-foreground": "var(--sidebar-primary-foreground)",
-          accent: "var(--sidebar-accent)",
-          "accent-foreground": "var(--sidebar-accent-foreground)",
-          border: "var(--sidebar-border)",
-          ring: "var(--sidebar-ring)",
+        'sidebar': {
+          'DEFAULT': '#f9fafb',
+          'foreground': '#111827',
+          'primary': '#3b82f6',
+          'primary-foreground': '#ffffff',
+          'accent': '#f3f4f6',
+          'accent-foreground': '#374151',
+          'border': '#e5e7eb',
+          'ring': '#3b82f6',
         },
       },
     },
