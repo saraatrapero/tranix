@@ -180,16 +180,26 @@ export async function getUsuariosByPerfil(perfil: string) {
   }
 
   try {
-    // Los conductores están en la tabla 'conductores'
+    // Los conductores están en usuarios_sistema con rol 'conductor'
     if (perfil === "conductor") {
       const { data, error } = await supabase
-        .from("conductores")
-        .select("id, nombre, apellidos, email")
+        .from("usuarios_sistema")
+        .select(`
+          id,
+          nombre,
+          apellidos,
+          email,
+          usuarios_sistema_roles!inner(
+            roles!inner(nombre)
+          )
+        `)
+        .eq("usuarios_sistema_roles.roles.nombre", "conductor")
+        .eq("activo", true)
         .order("nombre", { ascending: true })
 
       if (error) {
         console.error(`[v0] Error obteniendo conductores:`, error.message)
-        // Fallback a mock si no existe la tabla
+        // Fallback a mock si no existe la tabla o error
         return {
           success: true,
           data: [
