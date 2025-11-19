@@ -11,6 +11,6 @@
     }
   },
   "regions": ["iad1"],
-  "installCommand": "npx pnpm@9 install --force --frozen-lockfile false",
-  "buildCommand": "npx pnpm@9 build"
+  "installCommand": "rm -rf node_modules .next && npm install",
+  "buildCommand": "npm run build"
 }
