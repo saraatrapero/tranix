@@ -11,5 +11,6 @@
     }
   },
   "regions": ["iad1"],
-  "installCommand": "rm -rf node_modules pnpm-lock.yaml .pnpm && pnpm install --force"
+  "installCommand": "npx pnpm@9 install --force --frozen-lockfile false",
+  "buildCommand": "npx pnpm@9 build"
 }
