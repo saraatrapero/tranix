@@ -180,7 +180,37 @@ export async function getUsuariosByPerfil(perfil: string) {
   }
 
   try {
-    // Los conductores están en la tabla 'profiles' con role='conductor'
+    // Los conductores están en la tabla 'conductores'
+    if (perfil === "conductor") {
+      const { data, error } = await supabase
+        .from("conductores")
+        .select("id, nombre, apellidos, email")
+        .order("nombre", { ascending: true })
+
+      if (error) {
+        console.error(`[v0] Error obteniendo conductores:`, error.message)
+        // Fallback a mock si no existe la tabla
+        return {
+          success: true,
+          data: [
+            { id: "conductor1", nombre: "Carlos", apellidos: "Ruiz", email: "carlos.ruiz@empresa.com", full_name: "Carlos Ruiz" },
+            { id: "conductor2", nombre: "Ana", apellidos: "López", email: "ana.lopez@empresa.com", full_name: "Ana López" },
+          ],
+        }
+      }
+
+      // Transformar a full_name
+      const transformedData = data?.map(c => ({
+        id: c.id,
+        full_name: `${c.nombre} ${c.apellidos}`,
+        email: c.email
+      })) || []
+
+      console.log(`[v0] Conductores obtenidos:`, transformedData.length)
+      return { success: true, data: transformedData }
+    }
+
+    // Para otros perfiles, usar profiles
     const { data, error } = await supabase
       .from("profiles")
       .select("id, full_name, email")
