@@ -121,6 +121,7 @@
     outline-color: var(--ring);
   }
   body {
-    @apply bg-background text-foreground;
+    background-color: #ffffff;
+    color: #111827;
   }
 }

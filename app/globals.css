@@ -80,7 +80,8 @@
     border-color: var(--border);
   }
   body {
-    @apply bg-background text-foreground;
+    background-color: #ffffff;
+    color: #111827;
   }
   html {
     font-family: var(--font-sans);
