@@ -11,6 +11,6 @@
     }
   },
   "regions": ["iad1"],
-  "installCommand": "rm -rf node_modules .next && npm install",
-  "buildCommand": "npm run build"
+  "installCommand": "rm -rf node_modules .next && npx pnpm@9 install --force",
+  "buildCommand": "npx pnpm@9 build"
 }
