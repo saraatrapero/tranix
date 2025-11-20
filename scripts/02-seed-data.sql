@@ -19,8 +19,9 @@ INSERT INTO horarios_operacion (dia_semana, abierto, hora_inicio, hora_fin) VALU
 (6, true, '09:00', '14:00'), -- Sábado (medio día)
 (0, false, null, null);      -- Domingo cerrado
 
--- Insertar algunos artículos de ejemplo
-WITH categoria_mobiliario AS (
+-- Eliminar artículos de ejemplo si ya existen para evitar error de clave duplicada
+DELETE FROM articulos WHERE codigo IN ('MESA-001', 'SILLA-001', 'FOCO-001');
+
   SELECT id FROM categorias WHERE nombre = 'Mobiliario' LIMIT 1
 ),
 categoria_iluminacion AS (
