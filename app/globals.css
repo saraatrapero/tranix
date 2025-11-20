@@ -1,8 +1,43 @@
+<<<<<<< HEAD
+=======
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+>>>>>>> 5db3718bf6df2fec8e2f75f8a8794c58ea3acf09
 
+<<<<<<< HEAD
+@import "tailwindcss/base";
+@import "tailwindcss/components";
+@import "tailwindcss/utilities";
+
+@import "tw-animate-css";
+
+/* Variables CSS para colores y radios, compatibles con shadcn/ui */
+=======
+>>>>>>> 5db3718bf6df2fec8e2f75f8a8794c58ea3acf09
 :root {
+<<<<<<< HEAD
+  --background: 255 255 255;
+  --foreground: 24 24 27;
+  --card: 255 255 255;
+  --card-foreground: 24 24 27;
+  --popover: 255 255 255;
+  --popover-foreground: 24 24 27;
+  --primary: 24 24 27;
+  --primary-foreground: 245 245 245;
+  --secondary: 245 245 245;
+  --secondary-foreground: 24 24 27;
+  --muted: 245 245 245;
+  --muted-foreground: 113 113 122;
+  --accent: 245 245 245;
+  --accent-foreground: 24 24 27;
+  --destructive: 239 68 68;
+  --destructive-foreground: 255 255 255;
+  --border: 229 229 229;
+  --input: 229 229 229;
+  --ring: 99 102 241;
+  --radius: 0.5rem;
+=======
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -38,41 +73,29 @@
   --sidebar-ring: oklch(0.708 0 0);
   --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Consolas, "Liberation Mono", Menlo, monospace;
+>>>>>>> 5db3718bf6df2fec8e2f75f8a8794c58ea3acf09
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.145 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.145 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.985 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.396 0.141 25.723);
-  --destructive-foreground: oklch(0.637 0.237 25.331);
-  --border: oklch(0.269 0 0);
-  --input: oklch(0.269 0 0);
-  --ring: oklch(0.439 0 0);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(0.269 0 0);
-  --sidebar-ring: oklch(0.439 0 0);
+  --background: 24 24 27;
+  --foreground: 245 245 245;
+  --card: 39 39 42;
+  --card-foreground: 245 245 245;
+  --popover: 39 39 42;
+  --popover-foreground: 245 245 245;
+  --primary: 245 245 245;
+  --primary-foreground: 24 24 27;
+  --secondary: 63 63 70;
+  --secondary-foreground: 245 245 245;
+  --muted: 63 63 70;
+  --muted-foreground: 161 161 170;
+  --accent: 63 63 70;
+  --accent-foreground: 245 245 245;
+  --destructive: 239 68 68;
+  --destructive-foreground: 255 255 255;
+  --border: 82 82 91;
+  --input: 82 82 91;
+  --ring: 99 102 241;
 }
 
 @layer base {
