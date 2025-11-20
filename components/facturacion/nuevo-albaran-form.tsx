@@ -1,48 +1,49 @@
 "use client"
 
 import type React from "react"
-import { useState, useEffect, useMemo } from "react"
+import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Checkbox } from "@/components/ui/checkbox"
 import { Textarea } from "@/components/ui/textarea"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ArrowLeft, Save } from "lucide-react"
 import Link from "next/link"
+import { createAlbaran, crearAlbaranesPedido, updateAlbaran } from "@/app/actions/albaranes-actions"
+import { getPedidos, getItemsPedido } from "@/app/actions/pedidos-actions"
+import { getExtrasPedido } from "@/app/actions/extras-actions"
 import { getClientesConPedidosConfirmados } from "@/app/actions/clientes-actions"
 import { getUsuariosPorRol } from "@/app/actions/admin-usuarios-actions"
-import { getPedidos } from "@/app/actions/pedidos-actions"
-import { getItemsPedido, getExtrasPedido } from "@/app/actions/pedidos-actions"
-import { createAlbaran } from "@/app/actions/albaranes-actions"
+import { formatCurrency } from "@/lib/utils"
+import { Checkbox } from "@/components/ui/checkbox"
 
 export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string; isEditing?: boolean } = {}) {
   const router = useRouter()
 
-  const [formData, setFormData] = useState(() => ({
+  const [formData, setFormData] = useState({
     numeroAlbaran: `ALB-2025-${String(Math.floor(Math.random() * 1000)).padStart(4, "0")}`,
     clienteId: "",
     pedidosIds: [] as string[],
-    tipo: "entrega",
+    tipo: "entrega" as "entrega" | "recogida",
     fechaEmision: new Date().toISOString().split("T")[0],
     fechaEntrega: "",
     direccionEntrega: "",
     responsableEntrega: "",
     observaciones: "",
-  }))
+  })
+
   const [clientes, setClientes] = useState<any[]>([])
-  const [conductores, setConductores] = useState<any[]>([])
   const [pedidosPendientes, setPedidosPendientes] = useState<any[]>([])
+  const [conductores, setConductores] = useState<any[]>([])
   const [articulosResumen, setArticulosResumen] = useState<any[]>([])
   const [extrasResumen, setExtrasResumen] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
-  const [dataLoaded, setDataLoaded] = useState(false)
+  const [isEditingMode, setIsEditingMode] = useState(isEditing || false)
+  const [editingAlbaranId, setEditingAlbaranId] = useState(albaranId || null)
 
   useEffect(() => {
-    if (dataLoaded) return // Evitar múltiples ejecuciones
-
     const loadData = async () => {
       try {
         console.log('[NuevoAlbaran] Iniciando carga de datos...')
@@ -78,14 +79,12 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
       } finally {
         // Asegurar que loading se desactive incluso si hay errores
         setLoading(false)
-        setDataLoaded(true)
         console.log('[NuevoAlbaran] Loading desactivado')
       }
     }
 
     loadData()
-  }
-  }, [dataLoaded])
+  }, [])
 
   // Cargar pedidos pendientes cuando se selecciona un cliente
   useEffect(() => {
@@ -112,6 +111,21 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
     }
     loadPedidosPendientes()
   }, [formData.clienteId])
+
+  // Actualizar dirección cuando se seleccionan pedidos
+  useEffect(() => {
+    if (formData.pedidosIds.length > 0) {
+      const primerPedido = pedidosPendientes.find((p) => p.id === formData.pedidosIds[0])
+      if (primerPedido) {
+        setFormData((prev) => ({
+          ...prev,
+          fechaEntrega: primerPedido.fecha_inicio || "",
+          // Dejar el campo de dirección vacío por defecto
+          direccionEntrega: "",
+        }))
+      }
+    }
+  }, [formData.pedidosIds, pedidosPendientes])
 
   // Cargar artículos y extras de los pedidos seleccionados (para mostrar resumen)
   useEffect(() => {
@@ -155,6 +169,77 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
     cargarArticulosYExtras()
   }, [formData.pedidosIds])
 
+  // Cargar datos del albarán si está en modo edición
+  useEffect(() => {
+    if (isEditingMode && editingAlbaranId) {
+      const loadAlbaranData = async () => {
+        try {
+          console.log('[EditarAlbaran] Cargando datos del albarán:', editingAlbaranId)
+          const result = await getAlbaranDetalle(editingAlbaranId)
+          
+          if (result.success && result.data) {
+            const albaran = result.data
+            console.log('[EditarAlbaran] Datos cargados:', albaran)
+            
+            // Cargar datos del albarán en el formulario
+            setFormData({
+              numeroAlbaran: albaran.numero_albaran || `ALB-2025-${String(Math.floor(Math.random() * 1000)).padStart(4, "0")}`,
+              clienteId: albaran.pedido?.cliente_id || "",
+              pedidosIds: albaran.pedido_id ? [albaran.pedido_id] : [],
+              tipo: albaran.tipo || "entrega",
+              fechaEmision: albaran.fecha_emision ? new Date(albaran.fecha_emision).toISOString().split("T")[0] : new Date().toISOString().split("T")[0],
+              fechaEntrega: albaran.fecha_entrega ? new Date(albaran.fecha_entrega).toISOString().split("T")[0] : "",
+              direccionEntrega: albaran.direccion_entrega || "",
+              responsableEntrega: albaran.responsable_entrega || "",
+              observaciones: albaran.observaciones || "",
+            })
+            
+            // Si hay pedido, cargar sus datos
+            if (albaran.pedido_id) {
+              const pedidosData = [{
+                id: albaran.pedido_id,
+                numero_pedido: albaran.pedido?.numero_pedido,
+                fecha_inicio: albaran.pedido?.fecha_inicio,
+                fecha_fin: albaran.pedido?.fecha_fin,
+                cliente_id: albaran.pedido?.cliente_id,
+                calle: albaran.pedido?.calle,
+                codigo_postal: albaran.pedido?.codigo_postal,
+                ciudad: albaran.pedido?.ciudad,
+              }]
+              setPedidosPendientes(pedidosData)
+
+              // Cargar artículos y extras del pedido inmediatamente
+              console.log('[EditarAlbaran] Cargando artículos y extras del pedido:', albaran.pedido_id)
+              const resultadoArticulos = await getItemsPedido(albaran.pedido_id)
+              if (resultadoArticulos.success && resultadoArticulos.data) {
+                console.log('[EditarAlbaran] Artículos cargados:', resultadoArticulos.data.length)
+                setArticulosResumen(resultadoArticulos.data)
+              }
+
+              const resultadoExtras = await getExtrasPedido(albaran.pedido_id)
+              if (resultadoExtras.success && resultadoExtras.data) {
+                console.log('[EditarAlbaran] Extras cargados:', resultadoExtras.data.length)
+                setExtrasResumen(resultadoExtras.data)
+              }
+            }
+          } else {
+            console.error('[EditarAlbaran] Error cargando albarán:', result.error)
+            alert('Error al cargar los datos del albarán')
+          }
+        } catch (error) {
+          console.error('[EditarAlbaran] Error:', error)
+          alert('Error al cargar el albarán')
+        } finally {
+          setLoading(false)
+        }
+      }
+      
+      loadAlbaranData()
+    } else {
+      setLoading(false)
+    }
+  }, [isEditingMode, editingAlbaranId])
+
   const handlePedidoToggle = (pedidoId: string) => {
     setFormData((prev) => ({
       ...prev,
@@ -178,119 +263,177 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
     }
 
     try {
-      console.log("Creando albaranes para pedidos:", formData.pedidosIds)
-
-      // Crear albaranes para cada pedido seleccionado
-      const resultados = []
-      let contadorAlbaran = 1
-    
-    for (const pedidoId of formData.pedidosIds) {
-      // Buscar el pedido para obtener sus datos
-      const pedido = pedidosPendientes.find((p) => p.id === pedidoId)
-      
-      if (!pedido) {
-        console.error(`Pedido ${pedidoId} no encontrado`)
-        continue
-      }
-
-      // Obtener extras del pedido para determinar limpiezas
-      const resultadoExtras = await getExtrasPedido(pedidoId)
-      const extrasPedido = resultadoExtras.success ? resultadoExtras.data || [] : []
-      
-      const limpiezas = extrasPedido.filter((extra: any) => {
-        const nombreMatch = extra.nombre?.toLowerCase().includes('limpieza')
-        const tipoMatch = extra.tipo_extra?.toLowerCase().includes('limpieza')
-        const descripcionMatch = extra.descripcion?.toLowerCase().includes('limpieza')
-        return nombreMatch || tipoMatch || descripcionMatch
-      })
-
-      // Crear albarán de ENTREGA
-      const resultEntrega = await createAlbaran({
-        numero_albaran: `${formData.numeroAlbaran}-${contadorAlbaran}`,
-        pedido_id: pedidoId,
-        tipo: "entrega",
-        fecha_emision: formData.fechaEmision,
-        fecha_entrega: pedido.fecha_inicio || formData.fechaEntrega,
-        direccion_entrega: formData.direccionEntrega,
-        responsable_entrega: formData.responsableEntrega,
-        observaciones: formData.observaciones,
-        estado: "pendiente",
-      })
-      
-      if (!resultEntrega.success) {
-        console.error(`Error creando albarán de entrega para pedido ${pedidoId}:`, resultEntrega.error)
-      } else {
-        console.log(`Albarán de entrega creado:`, resultEntrega.data)
-      }
-      
-      resultados.push(resultEntrega)
-      contadorAlbaran++
-
-      // Crear albarán de RECOGIDA
-      const resultRecogida = await createAlbaran({
-        numero_albaran: `${formData.numeroAlbaran}-${contadorAlbaran}`,
-        pedido_id: pedidoId,
-        tipo: "recogida",
-        fecha_emision: formData.fechaEmision,
-        fecha_entrega: pedido.fecha_fin || formData.fechaEntrega,
-        direccion_entrega: formData.direccionEntrega,
-        responsable_entrega: formData.responsableEntrega,
-        observaciones: formData.observaciones,
-        estado: "pendiente",
-      })
-      
-      if (!resultRecogida.success) {
-        console.error(`Error creando albarán de recogida para pedido ${pedidoId}:`, resultRecogida.error)
-      } else {
-        console.log(`Albarán de recogida creado:`, resultRecogida.data)
-      }
-      
-      resultados.push(resultRecogida)
-      contadorAlbaran++
-
-      // Crear albaranes de LIMPIEZA (uno por cada limpieza del pedido)
-      for (let i = 0; i < limpiezas.length; i++) {
-        const limpieza = limpiezas[i]
+      if (isEditingMode && editingAlbaranId) {
+        // MODO EDICIÓN: Actualizar albarán existente
+        console.log("Actualizando albarán:", editingAlbaranId, formData)
         
-        const resultLimpieza = await createAlbaran({
+        const result = await updateAlbaran(editingAlbaranId, {
+          numero_albaran: formData.numeroAlbaran,
+          tipo: formData.tipo,
+          fecha_emision: formData.fechaEmision,
+          fecha_entrega: formData.fechaEntrega,
+          direccion_entrega: formData.direccionEntrega,
+          responsable_entrega: formData.responsableEntrega,
+          observaciones: formData.observaciones,
+          estado: "pendiente", // O el estado actual
+        })
+
+        if (result.success) {
+          console.log("Albarán actualizado exitosamente:", result.data)
+          alert("Albarán actualizado correctamente")
+          router.push("/facturacion")
+        } else {
+          console.error("Error actualizando albarán:", result.error)
+          alert(`Error al actualizar el albarán: ${result.error}`)
+        }
+      } else {
+        // MODO CREACIÓN: Crear nuevos albaranes
+        console.log("Creando albaranes completos (entrega, recogida y limpieza) para múltiples pedidos:", {
+          cliente: formData.clienteId,
+          pedidos: formData.pedidosIds,
+        })
+
+        // Crear albaranes completos (entrega, recogida y limpieza) por cada pedido seleccionado
+        const resultados = []
+        let contadorAlbaran = 1
+      
+      for (const pedidoId of formData.pedidosIds) {
+        // Buscar el pedido para obtener sus datos
+        const pedido = pedidosPendientes.find((p) => p.id === pedidoId)
+        
+        if (!pedido) {
+          console.error(`Pedido ${pedidoId} no encontrado`)
+          continue
+        }
+
+        // Obtener extras del pedido para determinar limpiezas
+        console.log(`[NuevoAlbaran] Obteniendo extras para pedido ${pedidoId}...`)
+        const resultadoExtras = await getExtrasPedido(pedidoId)
+        console.log(`[NuevoAlbaran] Resultado getExtrasPedido:`, resultadoExtras)
+        
+        const extrasPedido = resultadoExtras.success ? resultadoExtras.data || [] : []
+        console.log(`[NuevoAlbaran] Todos los extras del pedido ${pedidoId}:`, extrasPedido.map(e => ({ nombre: e.nombre, tipo: e.tipo_extra, descripcion: e.descripcion })))
+        
+        const limpiezas = extrasPedido.filter((extra: any) => {
+          const nombreMatch = extra.nombre?.toLowerCase().includes('limpieza')
+          const tipoMatch = extra.tipo_extra?.toLowerCase().includes('limpieza')
+          const descripcionMatch = extra.descripcion?.toLowerCase().includes('limpieza')
+          console.log(`[NuevoAlbaran] Extra "${extra.nombre}" tipo "${extra.tipo_extra}" desc "${extra.descripcion}" - matches: nombre=${nombreMatch}, tipo=${tipoMatch}, desc=${descripcionMatch}`)
+          return nombreMatch || tipoMatch || descripcionMatch
+        })
+        
+        console.log(`[NuevoAlbaran] Pedido ${pedidoId} tiene ${limpiezas.length} limpiezas:`, limpiezas.map(l => ({ nombre: l.nombre, tipo: l.tipo_extra })))
+
+        // Crear albarán de ENTREGA
+        const resultEntrega = await createAlbaran({
           numero_albaran: `${formData.numeroAlbaran}-${contadorAlbaran}`,
           pedido_id: pedidoId,
-          tipo: "limpieza",
+          tipo: "entrega",
+          fecha_emision: formData.fechaEmision,
+          fecha_entrega: pedido.fecha_inicio || formData.fechaEntrega,
+          direccion_entrega: formData.direccionEntrega,
+          responsable_entrega: formData.responsableEntrega,
+          observaciones: formData.observaciones,
+          estado: "pendiente",
+        })
+        
+        if (!resultEntrega.success) {
+          console.error(`Error creando albarán de entrega para pedido ${pedidoId}:`, resultEntrega.error)
+        } else {
+          console.log(`[NuevoAlbaran] Albarán de entrega creado:`, resultEntrega.data)
+        }
+        
+        resultados.push(resultEntrega)
+        contadorAlbaran++
+
+        // Crear albarán de RECOGIDA
+        const resultRecogida = await createAlbaran({
+          numero_albaran: `${formData.numeroAlbaran}-${contadorAlbaran}`,
+          pedido_id: pedidoId,
+          tipo: "recogida",
           fecha_emision: formData.fechaEmision,
           fecha_entrega: pedido.fecha_fin || formData.fechaEntrega,
           direccion_entrega: formData.direccionEntrega,
           responsable_entrega: formData.responsableEntrega,
-          observaciones: `Limpieza: ${limpieza.nombre || 'Limpieza post-evento'} - ${formData.observaciones}`.trim(),
+          observaciones: formData.observaciones,
           estado: "pendiente",
         })
         
-        if (!resultLimpieza.success) {
-          console.error(`Error creando albarán de limpieza ${i + 1} para pedido ${pedidoId}:`, resultLimpieza.error)
+        if (!resultRecogida.success) {
+          console.error(`Error creando albarán de recogida para pedido ${pedidoId}:`, resultRecogida.error)
         } else {
-          console.log(`Albarán de limpieza ${i + 1} creado:`, resultLimpieza.data)
+          console.log(`[NuevoAlbaran] Albarán de recogida creado:`, resultRecogida.data)
         }
         
-        resultados.push(resultLimpieza)
+        resultados.push(resultRecogida)
         contadorAlbaran++
+
+        // Crear albaranes de LIMPIEZA (uno por cada limpieza del pedido)
+        console.log(`[NuevoAlbaran] Creando ${limpiezas.length} albaranes de limpieza para pedido ${pedidoId}`)
+        for (let i = 0; i < limpiezas.length; i++) {
+          try {
+            const limpieza = limpiezas[i]
+            console.log(`[NuevoAlbaran] Creando limpieza ${i + 1}/${limpiezas.length}: ${limpieza.nombre}`)
+            
+            const resultLimpieza = await createAlbaran({
+              numero_albaran: `${formData.numeroAlbaran}-${contadorAlbaran}`,
+              pedido_id: pedidoId,
+              tipo: "limpieza",
+              fecha_emision: formData.fechaEmision,
+              fecha_entrega: pedido.fecha_fin || formData.fechaEntrega, // Usar fecha_fin para limpieza
+              direccion_entrega: formData.direccionEntrega,
+              responsable_entrega: formData.responsableEntrega,
+              observaciones: `Limpieza: ${limpieza.nombre || 'Limpieza post-evento'} - ${formData.observaciones}`.trim(),
+              estado: "pendiente",
+            })
+            
+            console.log(`[NuevoAlbaran] Resultado limpieza ${i + 1}:`, resultLimpieza)
+            
+            if (!resultLimpieza.success) {
+              console.error(`Error creando albarán de limpieza ${i + 1} para pedido ${pedidoId}:`, resultLimpieza.error)
+            } else {
+              console.log(`[NuevoAlbaran] Albarán de limpieza ${i + 1} creado exitosamente:`, resultLimpieza.data)
+            }
+            
+            resultados.push(resultLimpieza)
+            contadorAlbaran++
+          } catch (error) {
+            console.error(`[NuevoAlbaran] Error en bucle de limpieza ${i + 1}:`, error)
+          }
+        }
+
+        console.log(`[NuevoAlbaran] Pedido ${pedidoId} completado: 1 entrega + 1 recogida + ${limpiezas.length} limpiezas`)
+        
+        // Mostrar resumen de lo creado para este pedido
+        const resumenPedido = `Pedido ${pedido.numero_reserva || pedidoId}: 1 entrega, 1 recogida, ${limpiezas.length} limpiezas`
+        console.log(`[NuevoAlbaran] Resumen: ${resumenPedido}`)
       }
 
-      console.log(`Pedido ${pedidoId} completado: 1 entrega + 1 recogida + ${limpiezas.length} limpiezas`)
+      const exitosos = resultados.filter(r => r.success).length
+      const fallidos = resultados.filter(r => !r.success)
+      // No podemos calcular totalEsperados fijo ya que depende de las limpiezas de cada pedido
+      const totalEsperados = resultados.length
+      
+      console.log(`Resultados: ${exitosos} exitosos, ${fallidos.length} fallidos de ${totalEsperados} totales`)
+      
+      if (fallidos.length > 0) {
+        console.error('Errores encontrados:', fallidos.map(f => f.error))
+      }
+      
+      if (exitosos > 0) {
+        console.log(`${exitosos} albarán(es) creado(s) exitosamente (entrega, recogida y limpiezas si existen)`)
+        alert(`Se crearon ${exitosos} albaranes correctamente (entrega, recogida y limpiezas si existen)${fallidos.length > 0 ? `, ${fallidos.length} fallaron` : ''}`)
+        router.push("/facturacion")
+      } else {
+        console.error("Ningún albarán se creó exitosamente")
+        const errores = fallidos.map(f => f.error).join(', ')
+        alert(`Error al crear los albaranes: ${errores}`)
+      }
+    } catch (error) {
+      console.error("Error al crear albaranes:", error)
+      alert("Error al crear los albaranes")
     }
-
-    const exitosos = resultados.filter(r => r.success).length
-    const fallidos = resultados.filter(r => !r.success).length
-    
-    if (exitosos > 0) {
-      alert(`Se crearon ${exitosos} albaranes correctamente (entrega, recogida y limpiezas si existen)${fallidos > 0 ? `, ${fallidos} fallaron` : ''}`)
-      router.push("/facturacion")
-    } else {
-      alert(`Error al crear los albaranes`)
-    }
-  } catch (error) {
-    console.error("Error al crear albaranes:", error)
-    alert("Error al crear los albaranes")
   }
-}
 
   if (loading) {
     return (
@@ -299,22 +442,6 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
           <div className="text-center">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
             <p className="text-muted-foreground">Cargando datos del formulario...</p>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  console.log('[NuevoAlbaran] Renderizando formulario completo, clientes:', clientes.length, 'conductores:', conductores.length)
-
-  // Asegurar que formData esté disponible antes de renderizar
-  if (!formData) {
-    return (
-      <div className="max-w-4xl mx-auto space-y-6">
-        <div className="flex items-center justify-center min-h-[400px]">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-            <p className="text-muted-foreground">Inicializando formulario...</p>
           </div>
         </div>
       </div>
@@ -332,9 +459,12 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
             </Button>
           </Link>
           <div>
-            <h1 className="text-3xl font-bold">Nuevo Albarán</h1>
+            <h1 className="text-3xl font-bold">{isEditingMode ? 'Editar Albarán' : 'Nuevo Albarán'}</h1>
             <p className="text-muted-foreground mt-1">
-              Se crearán automáticamente albaranes de entrega, recogida y limpiezas (si existen en el pedido)
+              {isEditingMode 
+                ? 'Modifica los datos del albarán seleccionado'
+                : 'Se crearán automáticamente albaranes de entrega, recogida y limpiezas (solo si existen en el pedido)'
+              }
             </p>
           </div>
         </div>
@@ -345,7 +475,7 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
           <CardHeader>
             <CardTitle>Información General</CardTitle>
             <p className="text-sm text-muted-foreground mt-1">
-              Por cada pedido seleccionado se crearán albaranes de entrega, recogida y limpiezas (si existen)
+              Por cada pedido seleccionado se crearán 2 albaranes: uno de entrega y otro de recogida
             </p>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -355,7 +485,7 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
                 <Input
                   id="numeroAlbaran"
                   value={formData.numeroAlbaran}
-                  onChange={(e) => setFormData(prev => ({ ...prev, numeroAlbaran: e.target.value }))}
+                  onChange={(e) => setFormData({ ...formData, numeroAlbaran: e.target.value })}
                   required
                 />
                 <p className="text-xs text-muted-foreground mt-1">
@@ -368,7 +498,7 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
                   id="fechaEmision"
                   type="date"
                   value={formData.fechaEmision}
-                  onChange={(e) => setFormData(prev => ({ ...prev, fechaEmision: e.target.value }))}
+                  onChange={(e) => setFormData({ ...formData, fechaEmision: e.target.value })}
                   required
                 />
               </div>
@@ -379,7 +509,7 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
                 <Label htmlFor="clienteId">Cliente *</Label>
                 <Select
                   value={formData.clienteId}
-                  onValueChange={(value) => setFormData(prev => ({ ...prev, clienteId: value, pedidosIds: [] }))}
+                  onValueChange={(value) => setFormData({ ...formData, clienteId: value, pedidosIds: [] })}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder={loading ? "Cargando..." : "Seleccionar cliente"} />
@@ -419,6 +549,7 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
                           className="flex-1 text-sm cursor-pointer"
                         >
                           <span className="font-medium">{pedido.numero_pedido}</span>
+                          {pedido.articulos && ` - ${pedido.articulos.length} artículo(s)`}
                           {pedido.fecha_inicio && ` - Entrega: ${new Date(pedido.fecha_inicio).toLocaleDateString('es-ES')}`}
                         </label>
                       </div>
@@ -433,7 +564,7 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
 
             {formData.pedidosIds.length > 0 && (
               <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                <h4 className="font-semibold text-blue-900 mb-3">Albaranes que se crearán:</h4>
+                <h4 className="font-semibold text-blue-900 mb-3">� Albaranes que se crearán:</h4>
                 <div className="space-y-3">
                   {formData.pedidosIds.map((pedidoId) => {
                     const pedido = pedidosPendientes.find((p) => p.id === pedidoId)
@@ -485,7 +616,7 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
               <Textarea
                 id="direccionEntrega"
                 value={formData.direccionEntrega}
-                onChange={(e) => setFormData(prev => ({ ...prev, direccionEntrega: e.target.value }))}
+                onChange={(e) => setFormData({ ...formData, direccionEntrega: e.target.value })}
                 placeholder="Dirección completa de entrega..."
                 rows={2}
                 required
@@ -496,7 +627,7 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
               <Label htmlFor="responsableEntrega">Responsable de Entrega (Conductor)</Label>
               <Select
                 value={formData.responsableEntrega}
-                onValueChange={(value) => setFormData(prev => ({ ...prev, responsableEntrega: value }))}
+                onValueChange={(value) => setFormData({ ...formData, responsableEntrega: value })}
               >
                 <SelectTrigger>
                   <SelectValue placeholder={loading ? "Cargando conductores..." : "Seleccionar conductor"} />
@@ -518,7 +649,7 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
               <Textarea
                 id="observaciones"
                 value={formData.observaciones}
-                onChange={(e) => setFormData(prev => ({ ...prev, observaciones: e.target.value }))}
+                onChange={(e) => setFormData({ ...formData, observaciones: e.target.value })}
                 placeholder="Observaciones adicionales..."
                 rows={3}
               />
@@ -537,6 +668,7 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
               <p className="text-sm text-muted-foreground">Cargando artículos y servicios...</p>
             ) : (
               <div className="space-y-4">
+                {/* Artículos */}
                 {articulosResumen.length > 0 && (
                   <div>
                     <h4 className="font-medium text-sm mb-2">Artículos ({articulosResumen.length})</h4>
@@ -558,6 +690,7 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
                   </div>
                 )}
 
+                {/* Extras */}
                 {extrasResumen.length > 0 && (
                   <div>
                     <h4 className="font-medium text-sm mb-2">Servicios Adicionales ({extrasResumen.length})</h4>
@@ -571,7 +704,7 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
                             </p>
                           </div>
                           <div className="text-right">
-                            <p className="font-medium text-sm">{extra.subtotal ? `€${extra.subtotal}` : 'N/A'}</p>
+                            <p className="font-medium text-sm">{formatCurrency(extra.subtotal)}</p>
                           </div>
                         </div>
                       ))}

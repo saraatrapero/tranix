@@ -2,7 +2,6 @@ import { Sidebar } from "@/components/sidebar"
 import { NuevoAlbaranForm } from "@/components/facturacion/nuevo-albaran-form"
 
 export default function NuevoAlbaranPage() {
-  console.log('[DEBUG] NuevoAlbaranPage renderizando')
   return (
     <div className="flex min-h-screen bg-background">
       <Sidebar />
