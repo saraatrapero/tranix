@@ -24,7 +24,12 @@ JOIN pedidos p ON ip.pedido_id = p.id
 WHERE ip.pedido_id = '858c6646-6322-44e3-879d-1b0477994416';
 
 -- Ver si hay extras del pedido
-SELECT * FROM extras_pedido WHERE pedido_id = '858c6646-6322-44e3-879d-1b0477994416';
+-- SELECT * FROM extras_pedido WHERE pedido_id = '858c6646-6322-44e3-879d-1b0477994416';
+-- Diagnóstico: mostrar columnas reales de la tabla extras_pedido
+SELECT column_name FROM information_schema.columns WHERE table_name = 'extras_pedido';
+
+-- Luego sustituye NOMBRE_CORRECTO en la consulta de abajo por el nombre real de la columna que relacione con el pedido
+-- SELECT * FROM extras_pedido WHERE NOMBRE_CORRECTO = '858c6646-6322-44e3-879d-1b0477994416';
 
 -- Verificar cálculo de período de facturación (ejemplo para enero 2025)
 SELECT
