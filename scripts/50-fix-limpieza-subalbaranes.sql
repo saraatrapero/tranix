@@ -10,19 +10,20 @@
 -- PASO 1: VERIFICAR Y CORREGIR TIPOS_EXTRA
 -- ================================================
 
--- Asegurar que la tabla tipos_extra existe
-CREATE TABLE IF NOT EXISTS tipos_extra (
+-- Asegurar que la tabla tipos_extras existe (nota: el nombre correcto es tipos_extras con 's')
+CREATE TABLE IF NOT EXISTS tipos_extras (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  nombre TEXT NOT NULL,
+  nombre VARCHAR(200) NOT NULL,
   descripcion TEXT,
-  tipo_calculo TEXT DEFAULT 'fijo',
-  precio_base DECIMAL(10,2) DEFAULT 0,
+  tipo_calculo VARCHAR(50) NOT NULL DEFAULT 'fijo',
+  precio_base DECIMAL(10,2) NOT NULL DEFAULT 0,
   activo BOOLEAN DEFAULT true,
-  created_at TIMESTAMPTZ DEFAULT NOW()
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
 -- Insertar o actualizar el tipo de limpieza con ID fijo
-INSERT INTO tipos_extra (id, nombre, descripcion, tipo_calculo, precio_base, activo)
+INSERT INTO tipos_extras (id, nombre, descripcion, tipo_calculo, precio_base, activo)
 VALUES (
   '11111111-1111-1111-1111-111111111111',
   'limpieza',
@@ -87,8 +88,8 @@ SELECT
   nombre,
   descripcion,
   activo
-FROM tipos_extra
-WHERE nombre = 'limpieza';
+FROM tipos_extras
+WHERE nombre = 'limpieza' OR nombre = 'Limpieza';
 
 -- Mostrar subalbaranes de limpieza existentes
 SELECT 
