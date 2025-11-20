@@ -159,16 +159,13 @@ export function ReservaDetalles({ reservaId }: ReservaDetallesProps) {
     }, 0)
     console.log("[ReservaDetalles] Total extras:", totalExtras)
 
-    const subtotalSinIVA = totalItems
+    const subtotalSinIVA = totalItems + totalExtras
     console.log("[ReservaDetalles] Subtotal sin IVA:", subtotalSinIVA)
 
     const totalConIVA = subtotalSinIVA * 1.21 // IVA 21%
     console.log("[ReservaDetalles] Total con IVA:", totalConIVA)
 
-    const totalFinal = totalConIVA + totalExtras
-    console.log("[ReservaDetalles] Total final:", totalFinal)
-
-    return totalFinal
+    return totalConIVA
   }
 
   const calcularDias = () => {
@@ -339,24 +336,6 @@ export function ReservaDetalles({ reservaId }: ReservaDetallesProps) {
                 {reserva.items?.reduce((sum: number, item: any) => sum + item.cantidad, 0) || 0}
               </div>
             </div>
-            
-            {/* Mostrar extras si existen */}
-            {reserva.extras && reserva.extras.length > 0 && (
-              <>
-                <Separator />
-                <div>
-                  <div className="text-sm text-muted-foreground mb-2">Extras y servicios</div>
-                  <div className="space-y-1">
-                    {reserva.extras.map((extra: any, index: number) => (
-                      <div key={index} className="flex justify-between text-sm">
-                        <span>{extra.nombre}</span>
-                        <span className="font-medium">{formatCurrency(extra.subtotal || 0)}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </>
-            )}
             
             <Separator />
             

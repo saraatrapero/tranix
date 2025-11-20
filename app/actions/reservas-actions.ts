@@ -79,10 +79,7 @@ export async function getReservaById(id: string) {
       .from("reservas")
       .select(`
         *,
-        items:items_reserva(
-          *,
-          articulos!inner(codigo, nombre)
-        )
+        items:items_reserva(*)
       `)
       .eq("id", id)
       .single()
@@ -241,9 +238,6 @@ export async function eliminarItemReserva(itemId: string, reservaId: string) {
     revalidatePath("/reservas")
     revalidatePath(`/reservas/${reservaId}`)
     
-    // Recalcular totales después de eliminar item
-    await recalcularTotalesReservaPublic(reservaId)
-    
     return { success: true }
   } catch (error: any) {
     console.error("[Reservas] Error eliminando item:", error)
@@ -289,9 +283,6 @@ export async function agregarItemReserva(reservaId: string, item: {
 
     revalidatePath("/reservas")
     revalidatePath(`/reservas/${reservaId}`)
-    
-    // Recalcular totales después de agregar item
-    await recalcularTotalesReservaPublic(reservaId)
     
     return { success: true, data }
   } catch (error: any) {

@@ -15,7 +15,6 @@ import { ArrowLeft, Loader2, Plus, Minus, Trash2, AlertTriangle } from "lucide-r
 import { getPedidoById, updatePedido, eliminarItemPedido, agregarItemPedido } from "@/app/actions/pedidos-actions"
 import { verificarDisponibilidad } from "@/app/actions/stock-actions"
 import { getArticulos } from "@/app/actions/articulos-actions"
-import { getExtrasPedido } from "@/app/actions/extras-actions"
 import {
   Dialog,
   DialogContent,
@@ -34,7 +33,6 @@ export default function EditarPedidoPage() {
   const [saving, setSaving] = useState(false)
   const [pedido, setPedido] = useState<any>(null)
   const [articulosPedido, setArticulosPedido] = useState<any[]>([])
-  const [extrasPedido, setExtrasPedido] = useState<any[]>([])
   const [mostrarSelectorArticulos, setMostrarSelectorArticulos] = useState(false)
   const [articulosDisponibles, setArticulosDisponibles] = useState<any[]>([])
   const [cargandoArticulos, setCargandoArticulos] = useState(false)
@@ -67,16 +65,6 @@ export default function EditarPedidoPage() {
       if (resultado.success && resultado.data) {
         setPedido(resultado.data)
         setArticulosPedido(resultado.data.items || resultado.data.articulos || [])
-        
-        // Cargar extras del pedido
-        const resultadoExtras = await getExtrasPedido(id)
-        if (resultadoExtras.success) {
-          setExtrasPedido(resultadoExtras.data || [])
-          console.log('🔍 [EditarPedido] Extras cargados:', resultadoExtras.data?.length || 0)
-        } else {
-          console.error('Error al cargar extras del pedido:', resultadoExtras.error)
-        }
-        
         setFormData({
           estado: resultado.data.estado || "",
           notas: resultado.data.notas || "",
@@ -430,47 +418,6 @@ export default function EditarPedidoPage() {
                     <Plus className="w-4 h-4 mr-2" />
                     Agregar Artículo
                   </Button>
-                )}
-              </CardContent>
-            </Card>
-
-            {/* Extras del Pedido */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Extras y Servicios Adicionales</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex items-center justify-between mb-4">
-                  <Badge variant="secondary">
-                    {extrasPedido.length} extra(s)
-                  </Badge>
-                </div>
-
-                {extrasPedido.length > 0 ? (
-                  <div className="space-y-3">
-                    {extrasPedido.map((extra: any) => (
-                      <Card key={extra.id} className="p-4">
-                        <div className="flex items-center justify-between gap-4">
-                          <div className="flex-1">
-                            <p className="font-medium">{extra.nombre}</p>
-                            {extra.descripcion && (
-                              <p className="text-sm text-muted-foreground">{extra.descripcion}</p>
-                            )}
-                            <p className="text-sm text-muted-foreground">
-                              Cantidad: {extra.cantidad} × €{extra.precio_unitario || 0} = €{extra.subtotal || 0}
-                            </p>
-                          </div>
-                          <div className="text-right">
-                            <p className="font-medium">€{extra.subtotal || 0}</p>
-                          </div>
-                        </div>
-                      </Card>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-sm text-muted-foreground text-center py-4">
-                    No hay extras en este pedido
-                  </p>
                 )}
               </CardContent>
             </Card>

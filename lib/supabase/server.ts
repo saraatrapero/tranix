@@ -108,14 +108,7 @@ export async function createClient() {
   })
 }
 
-let adminClient: ReturnType<typeof createSupabaseClient> | null = null
-
 export function createAdminClient() {
-  // Return existing client if already created
-  if (adminClient) {
-    return adminClient
-  }
-
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL
   const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
 
@@ -132,12 +125,10 @@ export function createAdminClient() {
   console.log("[createAdminClient] Creating admin client with URL:", supabaseUrl.substring(0, 30) + "...")
 
   // Create admin client with service role key to bypass RLS
-  adminClient = createSupabaseClient(supabaseUrl, supabaseServiceRoleKey, {
+  return createSupabaseClient(supabaseUrl, supabaseServiceRoleKey, {
     auth: {
       autoRefreshToken: false,
       persistSession: false,
     },
   })
-
-  return adminClient
 }
