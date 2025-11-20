@@ -7,8 +7,8 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { AlertCircle, LogIn, Settings } from "lucide-react"
-import { loginSimple, ensureAdminUser } from "@/app/actions/auth-simple-actions"
+import { AlertCircle, LogIn } from "lucide-react"
+import { loginSimple } from "@/app/actions/auth-simple-actions"
 
 export default function LoginPage() {
   const router = useRouter()
@@ -16,7 +16,6 @@ export default function LoginPage() {
   const [password, setPassword] = useState("")
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
-  const [diagnosing, setDiagnosing] = useState(false)
 
   // Verificar si ya hay sesión
   useEffect(() => {
@@ -32,27 +31,6 @@ export default function LoginPage() {
     
     checkSession()
   }, [])
-
-  const handleDiagnose = async () => {
-    setDiagnosing(true)
-    setError("")
-
-    try {
-      console.log("[Diagnóstico] Verificando configuración del sistema...")
-      const result = await ensureAdminUser()
-
-      if (result.success) {
-        setError(`✅ ${result.message}`)
-      } else {
-        setError(`⚠️ ${result.message}`)
-      }
-    } catch (err) {
-      console.error("[Diagnóstico] Error:", err)
-      setError("Error ejecutando diagnóstico")
-    } finally {
-      setDiagnosing(false)
-    }
-  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -139,31 +117,8 @@ export default function LoginPage() {
 
             <div className="text-sm text-center text-muted-foreground mt-4">
               <p className="font-medium">Credenciales por defecto:</p>
-              <p className="mt-1">Usuario: admin</p>
+              <p className="mt-1">Email: admin@empresa.com</p>
               <p>Contraseña: admin123</p>
-              
-              <div className="mt-4 pt-4 border-t">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleDiagnose}
-                  disabled={diagnosing || loading}
-                  className="w-full"
-                >
-                  {diagnosing ? (
-                    <>
-                      <div className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-background border-t-transparent" />
-                      Diagnosticando...
-                    </>
-                  ) : (
-                    <>
-                      <Settings className="mr-2 h-4 w-4" />
-                      Diagnosticar Sistema
-                    </>
-                  )}
-                </Button>
-              </div>
             </div>
           </form>
         </CardContent>

@@ -117,11 +117,9 @@
 
 @layer base {
   * {
-    border-color: var(--border);
-    outline-color: var(--ring);
+    @apply border-border outline-ring/50;
   }
   body {
-    background-color: #ffffff;
-    color: #111827;
+    @apply bg-background text-foreground;
   }
 }
