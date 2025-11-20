@@ -139,8 +139,18 @@ export function AlbaranesList() {
   })
 
   // Separar albaranes simples (sin subalbaranes) de agrupados (con subalbaranes)
-  const simpleAlbaranes = filteredAlbaranes.filter(albaran => !albaran.subalbaranes || albaran.subalbaranes.length === 0)
-  const groupedAlbaranes = filteredAlbaranes.filter(albaran => albaran.subalbaranes && albaran.subalbaranes.length > 0)
+  // Incluir subalbaranes de limpieza como albaranes separados
+  const allSimpleAlbaranes = filteredAlbaranes.flatMap(albaran => [
+    albaran,
+    ...(albaran.subalbaranes || []).filter((sub: any) => sub.numero_limpieza).map((sub: any) => ({
+      ...sub,
+      cliente: albaran.cliente,
+      pedido: albaran.pedido,
+      subalbaranes: []
+    }))
+  ])
+  const simpleAlbaranes = allSimpleAlbaranes.filter(albaran => !albaran.subalbaranes || albaran.subalbaranes.length === 0)
+  const groupedAlbaranes = filteredAlbaranes.filter(albaran => albaran.subalbaranes && albaran.subalbaranes.length > 0 && !albaran.subalbaranes.some((sub: any) => sub.numero_limpieza))
 
   if (isLoading) {
     return <div className="text-center p-8 text-lg font-medium">Cargando albaranes...</div>
@@ -199,10 +209,10 @@ export function AlbaranesList() {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <Badge 
-                          variant={albaran.tipo === 'entrega' ? 'default' : 'outline'}
-                          className={albaran.tipo === 'entrega' ? 'bg-green-100 text-green-800 border-green-300' : 'bg-orange-100 text-orange-800 border-orange-300'}
+                          variant={albaran.numero_limpieza ? 'outline' : albaran.tipo === 'entrega' ? 'default' : 'outline'}
+                          className={albaran.numero_limpieza ? 'bg-blue-100 text-blue-800 border-blue-300' : albaran.tipo === 'entrega' ? 'bg-green-100 text-green-800 border-green-300' : 'bg-orange-100 text-orange-800 border-orange-300'}
                         >
-                          {albaran.tipo === 'entrega' ? '📦 Entrega' : '🔄 Recogida'}
+                          {albaran.numero_limpieza ? '🧹 Limpieza' : albaran.tipo === 'entrega' ? '📦 Entrega' : '🔄 Recogida'}
                         </Badge>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
