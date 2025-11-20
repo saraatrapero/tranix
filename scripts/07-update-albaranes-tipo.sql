@@ -26,16 +26,19 @@ CREATE INDEX IF NOT EXISTS idx_albaranes_tipo ON albaranes(tipo);
 -- Agregar constraint para validar valores del tipo
 DO $$
 BEGIN
-    IF NOT EXISTS (
-        SELECT 1 FROM pg_constraint 
+    -- Primero eliminar la restricción existente si existe
+    IF EXISTS (
+        SELECT 1 FROM pg_constraint
         WHERE conname = 'albaranes_tipo_check'
     ) THEN
-        ALTER TABLE albaranes 
-        ADD CONSTRAINT albaranes_tipo_check 
-        CHECK (tipo IN ('entrega', 'recogida'));
-        
-        RAISE NOTICE 'Constraint de validación para tipo añadido exitosamente';
-    ELSE
-        RAISE NOTICE 'El constraint albaranes_tipo_check ya existe';
+        ALTER TABLE albaranes DROP CONSTRAINT albaranes_tipo_check;
+        RAISE NOTICE 'Constraint anterior eliminado';
     END IF;
+
+    -- Crear nueva restricción con más tipos permitidos
+    ALTER TABLE albaranes
+    ADD CONSTRAINT albaranes_tipo_check
+    CHECK (tipo IN ('entrega', 'recogida', 'limpieza'));
+
+    RAISE NOTICE 'Nueva constraint de validación para tipo añadido exitosamente (entrega, recogida, limpieza)';
 END $$;

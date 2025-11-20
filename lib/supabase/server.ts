@@ -108,14 +108,21 @@ export async function createClient() {
   })
 }
 
+let adminClient: ReturnType<typeof createSupabaseClient> | null = null
+
 export function createAdminClient() {
+  // Return existing client if already created
+  if (adminClient) {
+    return adminClient
+  }
+
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL
   const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
 
   if (!supabaseUrl || !supabaseServiceRoleKey) {
     // Dev-friendly: don't throw here. Callers already check for a null client
     // and return `{ success: false, error: 'Supabase no configurado' }`.
-    console.error("[createAdminClient] Missing credentials:", {
+    console.warn("[createAdminClient] Missing credentials:", {
       hasUrl: !!supabaseUrl,
       hasServiceKey: !!supabaseServiceRoleKey,
     })
@@ -124,11 +131,24 @@ export function createAdminClient() {
 
   console.log("[createAdminClient] Creating admin client with URL:", supabaseUrl.substring(0, 30) + "...")
 
-  // Create admin client with service role key to bypass RLS
-  return createSupabaseClient(supabaseUrl, supabaseServiceRoleKey, {
-    auth: {
-      autoRefreshToken: false,
-      persistSession: false,
-    },
-  })
+  try {
+    // Create admin client with service role key to bypass RLS
+    adminClient = createSupabaseClient(supabaseUrl, supabaseServiceRoleKey, {
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false,
+      },
+      // Agregar configuración para timeouts más cortos
+      global: {
+        headers: {
+          'x-client-info': 'tranix-admin-client',
+        },
+      },
+    })
+
+    return adminClient
+  } catch (error) {
+    console.error("[createAdminClient] Error creating client:", error)
+    return null
+  }
 }

@@ -138,6 +138,10 @@ export function AlbaranesList() {
     )
   })
 
+  // Separar albaranes simples (sin subalbaranes) de agrupados (con subalbaranes)
+  const simpleAlbaranes = filteredAlbaranes.filter(albaran => !albaran.subalbaranes || albaran.subalbaranes.length === 0)
+  const groupedAlbaranes = filteredAlbaranes.filter(albaran => albaran.subalbaranes && albaran.subalbaranes.length > 0)
+
   if (isLoading) {
     return <div className="text-center p-8 text-lg font-medium">Cargando albaranes...</div>
   }
@@ -163,9 +167,6 @@ export function AlbaranesList() {
             <table className="min-w-full divide-y divide-border">
               <thead className="bg-muted/50">
                 <tr>
-                  <th className="px-6 py-3 w-12 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                    {/* Expandir */}
-                  </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
                     ID
                   </th>
@@ -190,171 +191,97 @@ export function AlbaranesList() {
                 </tr>
               </thead>
               <tbody className="bg-card divide-y divide-border">
-                {filteredAlbaranes.length > 0 ? (
-                  filteredAlbaranes.map((albaran) => (
-                    <React.Fragment key={albaran.id}>
-                      <AlbaranConSubalbaranes
-                        albaran={albaran}
-                        onSignSubalbaran={(subalbaran) => {
-                          // Firmar subalbaran
-                          setSelectedAlbaran(subalbaran as any)
-                          setShowSignatureModal(true)
-                        }}
-                        onViewSubalbaranDetails={async (subalbaranId) => {
-                          // Ver detalles del subalbaran
-                          const res = await getAlbaranDetalle(subalbaranId)
-                          if (res.success) {
-                            setDetalles((d) => ({ ...d, [subalbaranId]: res.data }))
-                            setExpandedId(subalbaranId)
+                {simpleAlbaranes.length > 0 ? (
+                  simpleAlbaranes.map((albaran) => (
+                    <tr key={albaran.id}>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-card-foreground">
+                        {albaran.numero_albaran}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <Badge 
+                          variant={albaran.tipo === 'entrega' ? 'default' : 'outline'}
+                          className={albaran.tipo === 'entrega' ? 'bg-green-100 text-green-800 border-green-300' : 'bg-orange-100 text-orange-800 border-orange-300'}
+                        >
+                          {albaran.tipo === 'entrega' ? '📦 Entrega' : '🔄 Recogida'}
+                        </Badge>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="text-sm font-medium text-card-foreground">{albaran.cliente?.nombre}</div>
+                        <div className="text-xs text-muted-foreground">{albaran.cliente?.email}</div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-muted-foreground">
+                        {albaran.fecha_entrega || "Sin fecha"}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <Badge variant={statusColors[albaran.estado] || "outline"}>
+                          {statusLabels[albaran.estado] || albaran.estado}
+                        </Badge>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm">
+                        <Badge
+                          variant={albaran.firma_cliente ? "default" : "secondary"}
+                          className={
+                            albaran.firma_cliente ? "bg-green-500 hover:bg-green-600" : "bg-red-500 hover:bg-red-600"
                           }
-                        }}
-                      >
-                        <>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-card-foreground">
-                            {albaran.numero_albaran}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <Badge 
-                              variant={albaran.tipo === 'entrega' ? 'default' : 'outline'}
-                              className={albaran.tipo === 'entrega' ? 'bg-green-100 text-green-800 border-green-300' : 'bg-orange-100 text-orange-800 border-orange-300'}
-                            >
-                              {albaran.tipo === 'entrega' ? '📦 Entrega' : '🔄 Recogida'}
-                            </Badge>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <div className="text-sm font-medium text-card-foreground">{albaran.cliente?.nombre}</div>
-                            <div className="text-xs text-muted-foreground">{albaran.cliente?.email}</div>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-muted-foreground">
-                            {albaran.fecha_entrega || "Sin fecha"}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            {/* Estado del albarán padre basado en subalbaranes */}
-                            {(() => {
-                              const subalbaranes = albaran.subalbaranes || []
-                              const totalSub = subalbaranes.length
-                              const firmadosSub = subalbaranes.filter((s: any) => s.firma_cliente).length
-                              
-                              // Si no tiene subalbaranes, mostrar estado normal
-                              if (totalSub === 0) {
-                                return (
-                                  <Badge variant={statusColors[albaran.estado] || "outline"}>
-                                    {statusLabels[albaran.estado] || albaran.estado}
-                                  </Badge>
-                                )
-                              }
-                              
-                              // Calcular progreso
-                              const porcentaje = Math.round((firmadosSub / totalSub) * 100)
-                              
-                              // Color según progreso
-                              let badgeClass = ""
-                              let label = ""
-                              if (firmadosSub === 0) {
-                                // 0% - ROJO
-                                badgeClass = "bg-red-500 text-white hover:bg-red-600"
-                                label = "Pendiente"
-                              } else if (firmadosSub < totalSub) {
-                                // 1-99% - AMARILLO
-                                badgeClass = "bg-yellow-500 text-white hover:bg-yellow-600"
-                                label = `Parcial (${porcentaje}%)`
-                              } else {
-                                // 100% - VERDE
-                                badgeClass = "bg-green-500 text-white hover:bg-green-600"
-                                label = "Completado"
-                              }
-                              
-                              return (
-                                <div className="flex flex-col gap-1">
-                                  <Badge className={badgeClass}>
-                                    {label}
-                                  </Badge>
-                                  <span className="text-xs text-muted-foreground">
-                                    {firmadosSub}/{totalSub} servicios
-                                  </span>
-                                </div>
-                              )
-                            })()}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm">
-                            {/* Badge de firma del albarán padre (solo si no tiene subalbaranes) */}
-                            {albaran.subalbaranes && albaran.subalbaranes.length > 0 ? (
-                              <span className="text-xs text-muted-foreground italic">Ver subalbaranes ↓</span>
-                            ) : (
-                              <Badge
-                                variant={albaran.firma_cliente ? "default" : "secondary"}
-                                className={
-                                  albaran.firma_cliente ? "bg-green-500 hover:bg-green-600" : "bg-red-500 hover:bg-red-600"
+                        >
+                          {albaran.firma_cliente ? "✓ Firmado" : "Pendiente"}
+                        </Badge>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" className="h-8 w-8 p-0">
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem
+                              onClick={async () => {
+                                const next = expandedId === albaran.id ? null : albaran.id
+                                setExpandedId(next)
+                                if (next && !detalles[albaran.id]) {
+                                  const res = await getAlbaranDetalle(albaran.id)
+                                  if (res.success) {
+                                    setDetalles((d) => ({ ...d, [albaran.id]: res.data }))
+                                  }
                                 }
+                              }}
+                            >
+                              <Eye className="mr-2 h-4 w-4" />
+                              {expandedId === albaran.id ? "Ocultar Detalles" : "Ver Detalles"}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleEdit(albaran.id)} disabled={!!albaran.firma_cliente}>
+                              <Edit className="mr-2 h-4 w-4" />
+                              Editar {!albaran.firma_cliente ? "" : "(Bloqueado)"}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem asChild>
+                              <a 
+                                href={`/api/albaranes/${albaran.id}/pdf`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={() => console.log("[v0] Abriendo PDF del albarán:", albaran.id)}
                               >
-                                {albaran.firma_cliente ? "✓ Firmado" : "Pendiente"}
-                              </Badge>
-                            )}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" className="h-8 w-8 p-0">
-                                  <MoreHorizontal className="h-4 w-4" />
-                                </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end">
-                                <DropdownMenuItem
-                                  onClick={async () => {
-                                    const next = expandedId === albaran.id ? null : albaran.id
-                                    setExpandedId(next)
-                                    if (next && !detalles[albaran.id]) {
-                                      const res = await getAlbaranDetalle(albaran.id)
-                                      if (res.success) {
-                                        setDetalles((d) => ({ ...d, [albaran.id]: res.data }))
-                                      }
-                                    }
-                                  }}
-                                >
-                                  <Eye className="mr-2 h-4 w-4" />
-                                  {expandedId === albaran.id ? "Ocultar Detalles" : "Ver Detalles"}
-                                </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => handleEdit(albaran.id)} disabled={!!albaran.firma_cliente}>
-                                  <Edit className="mr-2 h-4 w-4" />
-                                  Editar {!albaran.firma_cliente ? "" : "(Bloqueado)"}
-                                </DropdownMenuItem>
-                                <DropdownMenuItem asChild>
-                                  <a 
-                                    href={`/api/albaranes/${albaran.id}/pdf`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    onClick={() => console.log("[v0] Abriendo PDF del albarán:", albaran.id)}
-                                  >
-                                    <Download className="mr-2 h-4 w-4" />
-                                    Ver PDF
-                                  </a>
-                                </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => handleSign(albaran)} disabled={!!albaran.firma_cliente}>
-                                  <Signature className="mr-2 h-4 w-4" />
-                                  Firmar {!albaran.firma_cliente ? "" : "(Firmado)"}
-                                </DropdownMenuItem>
-                                <DropdownMenuItem className="text-red-600">
-                                  <Trash2 className="mr-2 h-4 w-4" />
-                                  Eliminar
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          </td>
-                        </>
-                      </AlbaranConSubalbaranes>
-                      {expandedId === albaran.id && (
-                        <tr>
-                          <td colSpan={8} className="px-6 py-4 bg-muted/20">
-                            <AlbaranDetalleCard detalle={detalles[albaran.id]} />
-                          </td>
-                        </tr>
-                      )}
-                    </React.Fragment>
+                                <Download className="mr-2 h-4 w-4" />
+                                Ver PDF
+                              </a>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleSign(albaran)} disabled={!!albaran.firma_cliente}>
+                              <Signature className="mr-2 h-4 w-4" />
+                              Firmar {!albaran.firma_cliente ? "" : "(Firmado)"}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem className="text-red-600">
+                              <Trash2 className="mr-2 h-4 w-4" />
+                              Eliminar
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </td>
+                    </tr>
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={8} className="px-6 py-8 text-center text-muted-foreground">
-                      No se encontraron albaranes o la tabla de Supabase está vacía.
+                    <td colSpan={7} className="px-6 py-8 text-center text-muted-foreground">
+                      No se encontraron albaranes simples.
                     </td>
                   </tr>
                 )}
@@ -363,6 +290,34 @@ export function AlbaranesList() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Sección de Albaranes Agrupados */}
+      {groupedAlbaranes.length > 0 && (
+        <div className="space-y-4">
+          <h3 className="text-lg font-semibold text-card-foreground">Albaranes Agrupados</h3>
+          <div className="grid gap-4">
+            {groupedAlbaranes.map((albaran) => (
+              <AlbaranConSubalbaranes
+                key={albaran.id}
+                albaran={albaran}
+                onSignSubalbaran={(subalbaran) => {
+                  // Firmar subalbaran
+                  setSelectedAlbaran(subalbaran as any)
+                  setShowSignatureModal(true)
+                }}
+                onViewSubalbaranDetails={async (subalbaranId) => {
+                  // Ver detalles del subalbaran
+                  const res = await getAlbaranDetalle(subalbaranId)
+                  if (res.success) {
+                    setDetalles((d) => ({ ...d, [subalbaranId]: res.data }))
+                    setExpandedId(subalbaranId)
+                  }
+                }}
+              />
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Modal de Firma */}
       {selectedAlbaran && (
