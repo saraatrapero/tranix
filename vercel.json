@@ -11,5 +11,5 @@
     }
   },
   "regions": ["iad1"],
-  "installCommand": "rm -f pnpm-lock.yaml && pnpm install"
+  "installCommand": "pnpm install"
 }
