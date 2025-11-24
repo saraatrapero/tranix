@@ -1,9 +1,13 @@
+/* ========================
+   Tailwind Imports
+======================== */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-@import "tw-animate-css";
-
+/* ========================
+   Variables y Modo Claro/Oscuro
+======================== */
 :root {
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
@@ -72,43 +76,91 @@
   --ring: 99 102 241;
 }
 
+/* ========================
+   Base Styles
+======================== */
 @layer base {
   * {
-    @apply border-border;
+    @apply border-border outline-ring/50;
   }
-  body {
-    @apply bg-background text-foreground;
-  }
+
   html {
     font-family: var(--font-sans);
   }
-  h1 {
-    @apply text-4xl font-extrabold lg:text-5xl;
+
+  body {
+    @apply bg-background text-foreground;
   }
-  h2 {
-    @apply text-3xl font-semibold;
-  }
-  h3 {
-    @apply text-2xl font-semibold;
-  }
-  h4 {
-    @apply text-xl font-semibold;
-  }
-  p {
-    @apply leading-7;
-  }
+
+  h1 { @apply text-4xl font-extrabold lg:text-5xl; }
+  h2 { @apply text-3xl font-semibold; }
+  h3 { @apply text-2xl font-semibold; }
+  h4 { @apply text-xl font-semibold; }
+  p  { @apply leading-7; }
+
   code {
     @apply relative rounded bg-muted px-1 py-0.5 font-mono text-sm font-semibold;
   }
+
   pre {
     @apply overflow-x-auto rounded-lg bg-muted p-4;
   }
 }
 
+/* ========================
+   Components
+======================== */
 @layer components {
-  /* Custom component styles go here */
+  .btn {
+    @apply px-4 py-2 rounded-md font-semibold text-white bg-primary hover:bg-primary-foreground transition-colors;
+  }
+
+  .card {
+    @apply p-4 rounded-lg shadow-md bg-card text-card-foreground;
+  }
+
+  .input {
+    @apply border border-input rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ring;
+  }
 }
 
+/* ========================
+   Utilities & Animations
+======================== */
 @layer utilities {
-  /* Custom utility styles go here */
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+  .animate-fade-in { animation: fade-in .4s both; }
+
+  @keyframes fade-out {
+    from { opacity: 1; }
+    to   { opacity: 0; }
+  }
+  .animate-fade-out { animation: fade-out .4s both; }
+
+  @keyframes slide-up {
+    from { transform: translateY(20px); opacity: 0; }
+    to   { transform: translateY(0); opacity: 1; }
+  }
+  .animate-slide-up { animation: slide-up .5s ease-out both; }
+
+  @keyframes slide-down {
+    from { transform: translateY(-20px); opacity: 0; }
+    to   { transform: translateY(0); opacity: 1; }
+  }
+  .animate-slide-down { animation: slide-down .5s ease-out both; }
+
+  @keyframes zoom-in {
+    from { transform: scale(0.8); opacity: 0; }
+    to   { transform: scale(1); opacity: 1; }
+  }
+  .animate-zoom-in { animation: zoom-in .4s ease-out both; }
+
+  @keyframes bounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-15px); }
+  }
+  .animate-bounce { animation: bounce 1s infinite; }
 }
