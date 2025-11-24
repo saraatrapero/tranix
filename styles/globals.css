@@ -1,3 +1,13 @@
+/* Utilidades personalizadas para compatibilidad Tailwind/shadcn/ui */
+.bg-background {
+  background-color: var(--background);
+}
+.text-foreground {
+  color: var(--foreground);
+}
+.border-border {
+  border-color: var(--border);
+}
 /* Utilidad para compatibilidad shadcn/ui: border-border */
 .border-border {
   border-color: var(--border);
