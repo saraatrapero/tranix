@@ -1,166 +1,143 @@
-/* ========================
-   Tailwind Imports
-======================== */
+/* Utilidad para compatibilidad shadcn/ui: border-border */
+.border-border {
+  border-color: rgb(var(--border));
+}
+<<<<<<< HEAD
+=======
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+>>>>>>> 5db3718bf6df2fec8e2f75f8a8794c58ea3acf09
 
-/* ========================
-   Variables y Modo Claro/Oscuro
-======================== */
+<<<<<<< HEAD
+@import "tailwindcss/base";
+@import "tailwindcss/components";
+@import "tailwindcss/utilities";
+
+@import "tw-animate-css";
+
+/* Variables CSS para colores y radios, compatibles con shadcn/ui */
+=======
+>>>>>>> 5db3718bf6df2fec8e2f75f8a8794c58ea3acf09
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --radius: 0.625rem;
-
-  /* Sidebar */
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-
-  /* Fonts */
-  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
-    "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif,
-    "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol",
-    "Noto Color Emoji";
-  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Consolas,
-    "Liberation Mono", Menlo, monospace;
-}
-
-.dark {
-  --background: 24 24 27;
-  --foreground: 245 245 245;
-  --card: 39 39 42;
-  --card-foreground: 245 245 245;
-  --popover: 39 39 42;
-  --popover-foreground: 245 245 245;
-  --primary: 245 245 245;
-  --primary-foreground: 24 24 27;
-  --secondary: 63 63 70;
-  --secondary-foreground: 245 245 245;
-  --muted: 63 63 70;
-  --muted-foreground: 161 161 170;
-  --accent: 63 63 70;
-  --accent-foreground: 245 245 245;
+<<<<<<< HEAD
+  --background: 255 255 255;
+  --foreground: 24 24 27;
+  --card: 255 255 255;
+  --card-foreground: 24 24 27;
+  --popover: 255 255 255;
+  --popover-foreground: 24 24 27;
+  --primary: 24 24 27;
+  --primary-foreground: 245 245 245;
+  --secondary: 245 245 245;
+  --secondary-foreground: 24 24 27;
+  --muted: 245 245 245;
+  --muted-foreground: 113 113 122;
+  --accent: 245 245 245;
+  --accent-foreground: 24 24 27;
   --destructive: 239 68 68;
   --destructive-foreground: 255 255 255;
-  --border: 82 82 91;
-  --input: 82 82 91;
+  --border: 229 229 229;
+  --input: 229 229 229;
   --ring: 99 102 241;
-}
 
-/* ========================
-   Base Styles
-======================== */
-@layer base {
-  * {
-    @apply border-border outline-ring/50;
+  @import "tailwindcss/base";
+  @import "tailwindcss/components";
+  @import "tailwindcss/utilities";
+  @import "tw-animate-css";
+
+  :root {
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.145 0 0);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.145 0 0);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.145 0 0);
+    --primary: oklch(0.205 0 0);
+    --primary-foreground: oklch(0.985 0 0);
+    --secondary: oklch(0.97 0 0);
+    --secondary-foreground: oklch(0.205 0 0);
+    --muted: oklch(0.97 0 0);
+    --muted-foreground: oklch(0.556 0 0);
+    --accent: oklch(0.97 0 0);
+    --accent-foreground: oklch(0.205 0 0);
+    --destructive: oklch(0.577 0.245 27.325);
+    --destructive-foreground: oklch(0.577 0.245 27.325);
+    --border: oklch(0.922 0 0);
+    --input: oklch(0.922 0 0);
+    --ring: oklch(0.708 0 0);
+    --radius: 0.5rem;
   }
 
-  html {
-    font-family: var(--font-sans);
+  .dark {
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.145 0 0);
+    --card-foreground: oklch(0.985 0 0);
+    --popover: oklch(0.145 0 0);
+    --popover-foreground: oklch(0.985 0 0);
+    --primary: oklch(0.985 0 0);
+    --primary-foreground: oklch(0.205 0 0);
+    --secondary: oklch(0.269 0 0);
+    --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(0.269 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --accent: oklch(0.269 0 0);
+    --accent-foreground: oklch(0.985 0 0);
+    --destructive: oklch(0.396 0.141 25.723);
+    --destructive-foreground: oklch(0.637 0.237 25.331);
+    --border: oklch(0.269 0 0);
+    --input: oklch(0.269 0 0);
+    --ring: oklch(0.439 0 0);
   }
 
+  @layer base {
+    * {
+      @apply border;
+    }
+    body {
+      @apply bg-background text-foreground;
+    }
+  }
+
+  /* Utilidad para compatibilidad shadcn/ui: border-border */
+  .border-border {
+    border-color: var(--border);
+  }
+  }
   body {
     @apply bg-background text-foreground;
   }
-
-  h1 { @apply text-4xl font-extrabold lg:text-5xl; }
-  h2 { @apply text-3xl font-semibold; }
-  h3 { @apply text-2xl font-semibold; }
-  h4 { @apply text-xl font-semibold; }
-  p  { @apply leading-7; }
-
+  html {
+    font-family: var(--font-sans);
+  }
+  h1 {
+    @apply text-4xl font-extrabold lg:text-5xl;
+  }
+  h2 {
+    @apply text-3xl font-semibold;
+  }
+  h3 {
+    @apply text-2xl font-semibold;
+  }
+  h4 {
+    @apply text-xl font-semibold;
+  }
+  p {
+    @apply leading-7;
+  }
   code {
     @apply relative rounded bg-muted px-1 py-0.5 font-mono text-sm font-semibold;
   }
-
   pre {
     @apply overflow-x-auto rounded-lg bg-muted p-4;
   }
 }
 
-/* ========================
-   Components
-======================== */
 @layer components {
-  .btn {
-    @apply px-4 py-2 rounded-md font-semibold text-white bg-primary hover:bg-primary-foreground transition-colors;
-  }
-
-  .card {
-    @apply p-4 rounded-lg shadow-md bg-card text-card-foreground;
-  }
-
-  .input {
-    @apply border border-input rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ring;
-  }
+  /* Custom component styles go here */
 }
 
-/* ========================
-   Utilities & Animations
-======================== */
 @layer utilities {
-  @keyframes fade-in {
-    from { opacity: 0; }
-    to   { opacity: 1; }
-  }
-  .animate-fade-in { animation: fade-in .4s both; }
-
-  @keyframes fade-out {
-    from { opacity: 1; }
-    to   { opacity: 0; }
-  }
-  .animate-fade-out { animation: fade-out .4s both; }
-
-  @keyframes slide-up {
-    from { transform: translateY(20px); opacity: 0; }
-    to   { transform: translateY(0); opacity: 1; }
-  }
-  .animate-slide-up { animation: slide-up .5s ease-out both; }
-
-  @keyframes slide-down {
-    from { transform: translateY(-20px); opacity: 0; }
-    to   { transform: translateY(0); opacity: 1; }
-  }
-  .animate-slide-down { animation: slide-down .5s ease-out both; }
-
-  @keyframes zoom-in {
-    from { transform: scale(0.8); opacity: 0; }
-    to   { transform: scale(1); opacity: 1; }
-  }
-  .animate-zoom-in { animation: zoom-in .4s ease-out both; }
-
-  @keyframes bounce {
-    0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(-15px); }
-  }
-  .animate-bounce { animation: bounce 1s infinite; }
+  /* Custom utility styles go here */
 }

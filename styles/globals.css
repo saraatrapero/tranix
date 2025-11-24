@@ -1,3 +1,7 @@
+/* Utilidad para compatibilidad shadcn/ui: border-border */
+.border-border {
+  border-color: var(--border);
+}
 @import 'tailwindcss';
 
 /* ========================
