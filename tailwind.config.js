@@ -4,8 +4,9 @@ module.exports = {
     './app/**/*.{js,ts,jsx,tsx,mdx}',
     './pages/**/*.{js,ts,jsx,tsx,mdx}',
     './components/**/*.{js,ts,jsx,tsx,mdx}',
-        "*.{js,ts,jsx,tsx,mdx}"
-    ],
+    './styles/globals.css',
+    '*.{js,ts,jsx,tsx,mdx}'
+  ],
   theme: {
     extend: {
       // Colores personalizados, compatibles con Tailwind y variables CSS
