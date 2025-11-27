@@ -123,28 +123,7 @@
   }
 }
 
-/* ========================
-   Base Styles
-   ======================== */
-/* @layer base {
-  html { font-family: var(--font-sans); }
-  body { @apply bg-background text-foreground; }
-
-  h1 { @apply text-4xl font-extrabold lg:text-5xl; }
-  h2 { @apply text-3xl font-semibold; }
-  h3 { @apply text-2xl font-semibold; }
-  h4 { @apply text-xl font-semibold; }
-  p { @apply leading-7; }
-
-  code { @apply relative rounded bg-muted px-1 py-0.5 font-mono text-sm font-semibold; }
-  pre { @apply overflow-x-auto rounded-lg bg-muted p-4; }
-} */
-
-/* ========================
-   Componentes y utilidades personalizadas
-   ======================== */
 @layer utilities {
-  /* Compatibilidad Tailwind / shadcn/ui */
   .bg-background {
     background-color: var(--background);
   }
@@ -158,7 +137,6 @@
     outline-color: var(--ring);
   }
 
-  /* Animaciones */
   @keyframes fade-in {
     from {
       opacity: 0;
