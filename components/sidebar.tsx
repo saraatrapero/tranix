@@ -13,12 +13,9 @@ import {
   Settings,
   ShoppingCart,
   FileText,
-  TrendingUp,
   Truck,
   LogOut,
   User,
-  Menu,
-  ChevronLeft,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useState, useEffect } from "react"
@@ -64,7 +61,7 @@ export function Sidebar() {
   const [isLoggingOut, setIsLoggingOut] = useState(false)
   const [logoUrl, setLogoUrl] = useState<string | null>(null)
   const [empresaNombre, setEmpresaNombre] = useState<string>("Tranix")
-  const [isExpanded, setIsExpanded] = useState(false)
+  const [isExpanded, setIsExpanded] = useState(true)
 
   useEffect(() => {
     loadUser()
@@ -98,9 +95,9 @@ export function Sidebar() {
     try {
       await logoutAction()
       // Redirigir al login simple desde el cliente
-      router.push('/login-simple')
+      router.push("/login-simple")
     } catch (error) {
-      console.error('[Sidebar] Error al cerrar sesión:', error)
+      console.error("[Sidebar] Error al cerrar sesión:", error)
       setIsLoggingOut(false)
     }
   }
@@ -113,22 +110,22 @@ export function Sidebar() {
     // Verificar si el usuario tiene permiso para ver este módulo
     const moduloPermiso = user?.permisos?.[item.moduleName]
     const tienePermiso = moduloPermiso?.puede_ver || user?.roles?.includes("admin")
-    
-    console.log(`[Sidebar] Checking access for "${item.name}":`, { 
+
+    console.log(`[Sidebar] Checking access for "${item.name}":`, {
       moduleName: item.moduleName,
       userRoles: user?.roles,
       moduloPermiso,
-      tienePermiso
+      tienePermiso,
     })
-    
+
     return tienePermiso
   })
 
   return (
-    <aside 
+    <aside
       className={cn(
         "flex-shrink-0 border-r bg-background flex flex-col transition-all duration-300",
-        isExpanded ? "w-64" : "w-20"
+        isExpanded ? "w-64" : "w-20",
       )}
       onMouseEnter={() => setIsExpanded(true)}
       onMouseLeave={() => setIsExpanded(false)}
@@ -136,22 +133,16 @@ export function Sidebar() {
       {/* Header con logo */}
       <div className="p-3 border-b flex items-center justify-center min-h-[100px]">
         {logoUrl ? (
-          <div className={cn(
-            "relative transition-all duration-300",
-            isExpanded ? "w-32 h-32" : "w-12 h-12"
-          )}>
-            <Image
-              src={logoUrl}
-              alt={empresaNombre}
-              fill
-              className="object-contain"
-            />
+          <div className={cn("relative transition-all duration-300", isExpanded ? "w-32 h-32" : "w-12 h-12")}>
+            <Image src={logoUrl || "/placeholder.svg"} alt={empresaNombre} fill className="object-contain" />
           </div>
         ) : (
-          <div className={cn(
-            "flex items-center justify-center font-bold text-primary transition-all duration-300",
-            isExpanded ? "text-xl" : "text-lg"
-          )}>
+          <div
+            className={cn(
+              "flex items-center justify-center font-bold text-primary transition-all duration-300",
+              isExpanded ? "text-xl" : "text-lg",
+            )}
+          >
             {empresaNombre.substring(0, 2).toUpperCase()}
           </div>
         )}
@@ -163,16 +154,18 @@ export function Sidebar() {
             href={item.href}
             className={cn(
               "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
-              pathname === item.href 
-                ? "bg-primary text-primary-foreground" 
+              pathname === item.href
+                ? "bg-primary text-primary-foreground"
                 : "hover:bg-muted text-muted-foreground hover:text-foreground",
             )}
           >
             <item.icon className="h-4 w-4 flex-shrink-0" />
-            <span className={cn(
-              "transition-opacity duration-300 whitespace-nowrap overflow-hidden",
-              isExpanded ? "opacity-100" : "opacity-0 w-0"
-            )}>
+            <span
+              className={cn(
+                "transition-opacity duration-300 whitespace-nowrap overflow-hidden",
+                isExpanded ? "opacity-100" : "opacity-0 w-0",
+              )}
+            >
               {item.name}
             </span>
           </Link>
@@ -187,16 +180,16 @@ export function Sidebar() {
                   <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
                     <User className="h-4 w-4 text-primary" />
                   </div>
-                  <div className={cn(
-                    "flex-1 text-left overflow-hidden transition-opacity duration-300",
-                    isExpanded ? "opacity-100" : "opacity-0 w-0"
-                  )}>
+                  <div
+                    className={cn(
+                      "flex-1 text-left overflow-hidden transition-opacity duration-300",
+                      isExpanded ? "opacity-100" : "opacity-0 w-0",
+                    )}
+                  >
                     <p className="text-sm font-medium truncate">
                       {user.nombre} {user.apellidos}
                     </p>
-                    <p className="text-xs text-muted-foreground capitalize">
-                      {user.roles?.join(", ") || "Usuario"}
-                    </p>
+                    <p className="text-xs text-muted-foreground capitalize">{user.roles?.join(", ") || "Usuario"}</p>
                   </div>
                 </div>
               </Button>
@@ -204,7 +197,9 @@ export function Sidebar() {
             <DropdownMenuContent align="end" className="w-56">
               <DropdownMenuLabel>
                 <div>
-                  <p className="font-medium">{user.nombre} {user.apellidos}</p>
+                  <p className="font-medium">
+                    {user.nombre} {user.apellidos}
+                  </p>
                   <p className="text-xs text-muted-foreground font-normal">{user.email}</p>
                 </div>
               </DropdownMenuLabel>
