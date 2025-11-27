@@ -155,29 +155,29 @@ export function ArticulosList({ searchQuery = "" }: ArticulosListProps) {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
+    <div className="space-y-6">
+      <div className="flex items-center justify-between mb-2">
         <p className="text-sm text-gray-500">
-          Mostrando {articulosFiltrados.length} de {articulos.length} artículos
+          Mostrando <span className="font-semibold text-gray-900">{articulosFiltrados.length}</span> de <span className="font-semibold text-gray-900">{articulos.length}</span> artículos
         </p>
         <div className="flex items-center gap-2">
-          <Button variant={viewMode === "grid" ? "default" : "outline"} size="sm" onClick={() => setViewMode("grid")}>
+          <Button variant={viewMode === "grid" ? "default" : "outline"} size="sm" className="rounded-lg px-4" onClick={() => setViewMode("grid")}> 
             Cuadrícula
           </Button>
-          <Button variant={viewMode === "list" ? "default" : "outline"} size="sm" onClick={() => setViewMode("list")}>
+          <Button variant={viewMode === "list" ? "default" : "outline"} size="sm" className="rounded-lg px-4" onClick={() => setViewMode("list")}> 
             Lista
           </Button>
         </div>
       </div>
 
       {viewMode === "grid" ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
           {articulosFiltrados.map((articulo) => (
             <ArticuloGridItem key={articulo.id} articulo={articulo} onEliminar={handleEliminar} onDuplicar={handleDuplicar} />
           ))}
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-6">
           {articulosFiltrados.map((articulo) => (
             <ArticuloListItem key={articulo.id} articulo={articulo} onEliminar={handleEliminar} onDuplicar={handleDuplicar} />
           ))}
@@ -189,35 +189,35 @@ export function ArticulosList({ searchQuery = "" }: ArticulosListProps) {
 
 function ArticuloGridItem({ articulo, onEliminar, onDuplicar }: { articulo: Articulo; onEliminar: (id: string) => void; onDuplicar: (articulo: Articulo) => void }) {
   return (
-    <Card className="overflow-hidden hover:shadow-lg transition-shadow">
+    <Card className="overflow-hidden hover:shadow-lg transition-shadow rounded-xl">
       <div className="aspect-square relative">
-        <Image src={getImageUrl(articulo, 400, 400)} alt={articulo.nombre} fill className="object-cover" />
+        <Image src={getImageUrl(articulo, 400, 400)} alt={articulo.nombre} fill className="object-cover rounded-t-xl" />
         <div className="absolute top-2 right-2">
           <ArticuloAcciones articulo={articulo} onEliminar={onEliminar} onDuplicar={onDuplicar} />
         </div>
       </div>
-      <CardContent className="p-4">
+      <CardContent className="p-5">
         <div className="space-y-2">
           <div className="flex items-start justify-between">
-            <h3 className="font-semibold text-sm leading-tight">{articulo.nombre}</h3>
+            <h3 className="font-semibold text-base leading-tight text-gray-900">{articulo.nombre}</h3>
             <Badge variant="secondary" className="text-xs">
               {articulo.categoria}
             </Badge>
           </div>
           <p className="text-xs text-gray-500 line-clamp-2">{articulo.descripcion}</p>
           <div className="flex items-center justify-between text-sm">
-            <span className="font-medium">{formatCurrency(articulo.precio_dia)}/día</span>
+            <span className="font-medium text-blue-700">{formatCurrency(articulo.precio_dia)}/día</span>
             <span className="text-gray-500">
               {articulo.stock_disponible}/{articulo.stock_total} disponibles
             </span>
           </div>
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <Badge variant={articulo.stock_disponible > 0 ? "default" : "secondary"} className="text-xs">
               {articulo.stock_disponible > 0 ? "Disponible" : "Sin stock"}
             </Badge>
-            <div className="w-full bg-muted rounded-full h-2 ml-3">
+            <div className="flex-1 bg-gray-200 rounded-full h-2 ml-3">
               <div
-                className="bg-primary h-2 rounded-full"
+                className="bg-blue-600 h-2 rounded-full"
                 style={{
                   width: `${(articulo.stock_disponible / articulo.stock_total) * 100}%`,
                 }}
@@ -232,23 +232,23 @@ function ArticuloGridItem({ articulo, onEliminar, onDuplicar }: { articulo: Arti
 
 function ArticuloListItem({ articulo, onEliminar, onDuplicar }: { articulo: Articulo; onEliminar: (id: string) => void; onDuplicar: (articulo: Articulo) => void }) {
   return (
-    <Card>
-      <CardContent className="p-4">
-        <div className="flex items-center gap-4">
+    <Card className="rounded-xl shadow-sm">
+      <CardContent className="p-5">
+        <div className="flex items-center gap-5">
           <div className="w-16 h-16 relative flex-shrink-0">
             <Image src={getImageUrl(articulo, 64, 64)} alt={articulo.nombre} fill className="object-cover rounded-lg" />
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-start justify-between">
               <div>
-                <h3 className="font-semibold">{articulo.nombre}</h3>
+                <h3 className="font-semibold text-gray-900">{articulo.nombre}</h3>
                 <p className="text-sm text-gray-500">{articulo.descripcion}</p>
               </div>
               <ArticuloAcciones articulo={articulo} onEliminar={onEliminar} onDuplicar={onDuplicar} />
             </div>
             <div className="flex items-center gap-4 mt-2">
               <Badge variant="secondary">{articulo.categoria}</Badge>
-              <span className="text-sm font-medium">{formatCurrency(articulo.precio_dia)}/día</span>
+              <span className="text-sm font-medium text-blue-700">{formatCurrency(articulo.precio_dia)}/día</span>
               <span className="text-sm text-gray-500">
                 {articulo.stock_disponible}/{articulo.stock_total} disponibles
               </span>

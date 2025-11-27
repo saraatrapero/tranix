@@ -46,11 +46,11 @@ export function DashboardHeader() {
   }
 
   return (
-    <header className="bg-white border-b border-gray-200 px-6 py-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4 flex-1">
+    <header className="bg-white border-b border-gray-200 px-8 py-6 shadow-sm">
+      <div className="flex items-center justify-between gap-8">
+        <div className="flex items-center gap-6 flex-1">
           {/* Logo y nombre de empresa */}
-          <div className="flex items-center gap-3 min-w-[200px]">
+          <div className="flex items-center gap-4 min-w-[220px]">
             {companyInfo?.logo_url && (
               <div className="relative w-10 h-10 rounded overflow-hidden bg-white border border-gray-200">
                 <Image
@@ -61,7 +61,7 @@ export function DashboardHeader() {
                 />
               </div>
             )}
-            <span className="font-semibold text-lg">
+            <span className="font-bold text-xl tracking-tight">
               {companyInfo?.nombre_empresa || "RentPro"}
             </span>
           </div>
@@ -70,17 +70,17 @@ export function DashboardHeader() {
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500 w-4 h-4" />
             <Input
               placeholder="Buscar artículos, pedidos, clientes..."
-              className="pl-10"
+              className="pl-10 py-2 border-gray-300 focus:border-blue-600 focus:ring-blue-600 rounded-lg shadow-sm"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
           </form>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-4">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="relative bg-transparent">
+              <Button variant="outline" size="sm" className="relative bg-white border-gray-300 shadow-sm">
                 <Bell className="w-4 h-4 mr-2" />
                 Notificaciones
                 <Badge
@@ -113,7 +113,7 @@ export function DashboardHeader() {
             </DropdownMenuContent>
           </DropdownMenu>
 
-          <Button size="sm" onClick={handleNuevoPedido}>
+          <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-lg shadow" onClick={handleNuevoPedido}>
             <Plus className="w-4 h-4 mr-2" />
             Nuevo Pedido
           </Button>

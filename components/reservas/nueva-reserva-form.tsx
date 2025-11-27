@@ -316,119 +316,121 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
   }
 
   return (
-    <div className="max-w-6xl space-y-6">
-      <Card>
-        <CardContent className="p-6">
-          <div className="flex items-center justify-between">
+    <div className="min-h-screen flex items-center justify-center bg-gray-50 py-10">
+      <div className="w-full max-w-4xl mx-auto space-y-8">
+        <div className="bg-white rounded-xl shadow-lg p-8">
+          <div className="flex items-center justify-between mb-8">
             {pasos.map((paso, index) => (
               <div key={paso.id} className="flex items-center">
                 <div className="flex items-center">
                   <div
-                    className={`flex items-center justify-center w-10 h-10 rounded-full border-2 ${
+                    className={`flex items-center justify-center w-10 h-10 rounded-full border-2 transition-colors duration-200 ${
                       paso.id < pasoActual
-                        ? "bg-green-500 border-green-500 text-white"
+                        ? "bg-blue-500 border-blue-500 text-white"
                         : paso.id === pasoActual
                           ? "bg-primary border-primary text-primary-foreground"
-                          : "bg-background border-muted-foreground text-muted-foreground"
+                          : "bg-gray-100 border-gray-300 text-gray-400"
                     }`}
                   >
                     {paso.id < pasoActual ? <Check className="w-5 h-5" /> : <paso.icono className="w-5 h-5" />}
                   </div>
                   <div className="ml-3 hidden md:block">
                     <p
-                      className={`text-sm font-medium ${
-                        paso.id <= pasoActual ? "text-foreground" : "text-muted-foreground"
+                      className={`text-sm font-semibold ${
+                        paso.id <= pasoActual ? "text-gray-900" : "text-gray-400"
                       }`}
                     >
                       {paso.nombre}
                     </p>
-                    <p className="text-xs text-muted-foreground">{paso.descripcion}</p>
+                    <p className="text-xs text-gray-400">{paso.descripcion}</p>
                   </div>
                 </div>
                 {index < pasos.length - 1 && (
-                  <ArrowRight className="w-5 h-5 text-muted-foreground mx-4 hidden md:block" />
+                  <ArrowRight className="w-5 h-5 text-gray-300 mx-4 hidden md:block" />
                 )}
               </div>
             ))}
           </div>
-        </CardContent>
-      </Card>
 
-      {pasoActual === 1 && (
-        <PasoPrincipal
-          formData={formData}
-          setFormData={setFormData}
-          articulosSeleccionados={articulosSeleccionados}
-          setArticulosSeleccionados={setArticulosSeleccionados}
-          cantidadTemp={cantidadTemp}
-          setCantidadTemp={setCantidadTemp}
-          direccionEvento={direccionEvento}
-          setDireccionEvento={setDireccionEvento}
-          entidadesPorArticulo={entidadesPorArticulo}
-          setEntidadesPorArticulo={setEntidadesPorArticulo}
-          setArticuloParaSelector={setArticuloParaSelector}
-          setModalSelectorOpen={setModalSelectorOpen}
-          setTodosDisponibles={setTodosDisponibles}
-        />
-      )}
-      {pasoActual === 2 && <PasoExtras extras={extras} setExtras={setExtras} />}
-      {pasoActual === 3 && <PasoEnvioEntrega formData={formData} setFormData={setFormData} direccionEvento={direccionEvento} setDireccionEvento={setDireccionEvento} />}
-      {pasoActual === 4 && <PasoDatosContacto formData={formData} setFormData={setFormData} />}
-      {pasoActual === 5 && (
-        <PasoPagos 
-          formData={formData} 
-          setFormData={setFormData} 
-          articulosSeleccionados={articulosSeleccionados}
-          tipo={tipo}
-        />
-      )}
+          <div className="mt-6">
+            {pasoActual === 1 && (
+              <PasoPrincipal
+                formData={formData}
+                setFormData={setFormData}
+                articulosSeleccionados={articulosSeleccionados}
+                setArticulosSeleccionados={setArticulosSeleccionados}
+                cantidadTemp={cantidadTemp}
+                setCantidadTemp={setCantidadTemp}
+                direccionEvento={direccionEvento}
+                setDireccionEvento={setDireccionEvento}
+                entidadesPorArticulo={entidadesPorArticulo}
+                setEntidadesPorArticulo={setEntidadesPorArticulo}
+                setArticuloParaSelector={setArticuloParaSelector}
+                setModalSelectorOpen={setModalSelectorOpen}
+                setTodosDisponibles={setTodosDisponibles}
+              />
+            )}
+            {pasoActual === 2 && <PasoExtras extras={extras} setExtras={setExtras} />}
+            {pasoActual === 3 && <PasoEnvioEntrega formData={formData} setFormData={setFormData} direccionEvento={direccionEvento} setDireccionEvento={setDireccionEvento} />}
+            {pasoActual === 4 && <PasoDatosContacto formData={formData} setFormData={setFormData} />}
+            {pasoActual === 5 && (
+              <PasoPagos 
+                formData={formData} 
+                setFormData={setFormData} 
+                articulosSeleccionados={articulosSeleccionados}
+                tipo={tipo}
+              />
+            )}
+          </div>
 
-      <div className="flex justify-between">
-        <Button variant="outline" onClick={pasoAnterior} disabled={pasoActual === 1}>
-          <ArrowLeft className="w-4 h-4 mr-2" />
-          Anterior
-        </Button>
-        <div className="flex gap-2">
-          <Button variant="outline">Guardar Borrador</Button>
-          {pasoActual < pasos.length ? (
-            <Button 
-              onClick={siguientePaso}
-              disabled={
-                pasoActual === 1 && (
-                  articulosSeleccionados.length === 0 ||
-                  (formData.fechaInicio && formData.fechaFin && !todosDisponibles)
-                )
-              }
-              title={pasoActual === 1 ? `Disponibilidad: ${todosDisponibles}, Artículos: ${articulosSeleccionados.length}` : ''}
-            >
-              Siguiente
-              <ArrowRight className="w-4 h-4 ml-2" />
+          <div className="flex justify-between items-center mt-8">
+            <Button variant="outline" onClick={pasoAnterior} disabled={pasoActual === 1}>
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Anterior
             </Button>
-          ) : (
-            <Button 
-              onClick={crearReserva}
-              disabled={
-                articulosSeleccionados.length === 0 ||
-                (formData.fechaInicio && formData.fechaFin && !todosDisponibles)
-              }
-            >
-              {tipo === 'reserva' ? 'Crear Reserva' : 'Crear Pedido'}
-            </Button>
-          )}
+            <div className="flex gap-2">
+              <Button variant="outline">Guardar Borrador</Button>
+              {pasoActual < pasos.length ? (
+                <Button 
+                  onClick={siguientePaso}
+                  disabled={
+                    pasoActual === 1 && (
+                      articulosSeleccionados.length === 0 ||
+                      (formData.fechaInicio && formData.fechaFin && !todosDisponibles)
+                    )
+                  }
+                  title={pasoActual === 1 ? `Disponibilidad: ${todosDisponibles}, Artículos: ${articulosSeleccionados.length}` : ''}
+                >
+                  Siguiente
+                  <ArrowRight className="w-4 h-4 ml-2" />
+                </Button>
+              ) : (
+                <Button 
+                  onClick={crearReserva}
+                  disabled={
+                    articulosSeleccionados.length === 0 ||
+                    (formData.fechaInicio && formData.fechaFin && !todosDisponibles)
+                  }
+                >
+                  {tipo === 'reserva' ? 'Crear Reserva' : 'Crear Pedido'}
+                </Button>
+              )}
+            </div>
+          </div>
         </div>
-      </div>
 
-      {/* Modal de selección de entidades */}
-      {articuloParaSelector && (
-        <SelectorEntidadesModal
-          open={modalSelectorOpen}
-          onOpenChange={setModalSelectorOpen}
-          articulo={articuloParaSelector}
-          entidades={entidadesPorArticulo[articuloParaSelector.id] || []}
-          cantidadSolicitada={articuloParaSelector.cantidadSolicitada || 1}
-          onConfirmar={confirmarSeleccionEntidades}
-        />
-      )}
+        {/* Modal de selección de entidades */}
+        {articuloParaSelector && (
+          <SelectorEntidadesModal
+            open={modalSelectorOpen}
+            onOpenChange={setModalSelectorOpen}
+            articulo={articuloParaSelector}
+            entidades={entidadesPorArticulo[articuloParaSelector.id] || []}
+            cantidadSolicitada={articuloParaSelector.cantidadSolicitada || 1}
+            onConfirmar={confirmarSeleccionEntidades}
+          />
+        )}
+      </div>
     </div>
   )
 }

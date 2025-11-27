@@ -16,13 +16,15 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="es">
-      <body className="font-sans antialiased w-full flex flex-col items-center justify-center min-h-screen">
-        <ToastProvider>
-          <Suspense fallback={<div className="flex items-center justify-center min-h-screen">Cargando...</div>}>
-            {children}
-          </Suspense>
-        </ToastProvider>
+    <html lang="es" className="bg-gray-50">
+      <body className="font-sans antialiased min-h-screen flex flex-col items-center justify-center bg-gray-50 text-gray-900">
+        <div className="w-full max-w-4xl mx-auto px-4 py-8">
+          <ToastProvider>
+            <Suspense fallback={<div className="flex items-center justify-center min-h-screen">Cargando...</div>}>
+              {children}
+            </Suspense>
+          </ToastProvider>
+        </div>
       </body>
     </html>
   )
