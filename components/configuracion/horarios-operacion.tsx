@@ -152,7 +152,7 @@ export function HorariosOperacion() {
       <Card>
         <CardHeader>
           <CardTitle>Excepciones de Horarios</CardTitle>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-gray-500">
             Crea excepciones para días festivos o vacaciones planificadas.
           </p>
         </CardHeader>

@@ -216,7 +216,7 @@ export function DisponibilidadHeader({
         </div>
 
         <div className="flex items-center gap-2 ml-auto">
-          <Search className="w-4 h-4 text-muted-foreground" />
+          <Search className="w-4 h-4 text-gray-500" />
           <Input
             placeholder="Buscar artículos..."
             className="w-64"

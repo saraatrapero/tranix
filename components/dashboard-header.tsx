@@ -46,7 +46,7 @@ export function DashboardHeader() {
   }
 
   return (
-    <header className="bg-background border-b border-border px-6 py-4">
+    <header className="bg-white border-b border-gray-200 px-6 py-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4 flex-1">
           {/* Logo y nombre de empresa */}
@@ -67,7 +67,7 @@ export function DashboardHeader() {
           </div>
 
           <form onSubmit={handleSearch} className="relative max-w-md flex-1">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500 w-4 h-4" />
             <Input
               placeholder="Buscar artículos, pedidos, clientes..."
               className="pl-10"
@@ -95,19 +95,19 @@ export function DashboardHeader() {
               <DropdownMenuItem>
                 <div className="flex flex-col gap-1">
                   <p className="font-medium">Pedido #001 pendiente</p>
-                  <p className="text-sm text-muted-foreground">Cliente: María García - Hace 2 horas</p>
+                  <p className="text-sm text-gray-500">Cliente: María García - Hace 2 horas</p>
                 </div>
               </DropdownMenuItem>
               <DropdownMenuItem>
                 <div className="flex flex-col gap-1">
                   <p className="font-medium">Artículo con stock bajo</p>
-                  <p className="text-sm text-muted-foreground">Sillas Chiavari - Solo 2 disponibles</p>
+                  <p className="text-sm text-gray-500">Sillas Chiavari - Solo 2 disponibles</p>
                 </div>
               </DropdownMenuItem>
               <DropdownMenuItem>
                 <div className="flex flex-col gap-1">
                   <p className="font-medium">Reserva próxima a vencer</p>
-                  <p className="text-sm text-muted-foreground">Evento mañana - Verificar preparación</p>
+                  <p className="text-sm text-gray-500">Evento mañana - Verificar preparación</p>
                 </div>
               </DropdownMenuItem>
             </DropdownMenuContent>

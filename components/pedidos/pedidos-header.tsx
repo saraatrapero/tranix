@@ -6,8 +6,8 @@ export function PedidosHeader() {
   return (
     <div className="flex items-center justify-between">
       <div>
-        <h1 className="text-3xl font-bold text-foreground">Pedidos</h1>
-        <p className="text-muted-foreground mt-1">Gestiona todos los pedidos y su estado</p>
+        <h1 className="text-3xl font-bold text-gray-900">Pedidos</h1>
+        <p className="text-gray-500 mt-1">Gestiona todos los pedidos y su estado</p>
       </div>
       <div className="flex items-center gap-3">
         <Button variant="outline" size="sm">

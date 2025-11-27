@@ -147,8 +147,8 @@ export function ArticulosList({ searchQuery = "" }: ArticulosListProps) {
     return (
       <div className="flex items-center justify-center py-12">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-          <p className="text-muted-foreground">Cargando artículos...</p>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-gray-500">Cargando artículos...</p>
         </div>
       </div>
     )
@@ -157,7 +157,7 @@ export function ArticulosList({ searchQuery = "" }: ArticulosListProps) {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-gray-500">
           Mostrando {articulosFiltrados.length} de {articulos.length} artículos
         </p>
         <div className="flex items-center gap-2">
@@ -204,10 +204,10 @@ function ArticuloGridItem({ articulo, onEliminar, onDuplicar }: { articulo: Arti
               {articulo.categoria}
             </Badge>
           </div>
-          <p className="text-xs text-muted-foreground line-clamp-2">{articulo.descripcion}</p>
+          <p className="text-xs text-gray-500 line-clamp-2">{articulo.descripcion}</p>
           <div className="flex items-center justify-between text-sm">
             <span className="font-medium">{formatCurrency(articulo.precio_dia)}/día</span>
-            <span className="text-muted-foreground">
+            <span className="text-gray-500">
               {articulo.stock_disponible}/{articulo.stock_total} disponibles
             </span>
           </div>
@@ -242,14 +242,14 @@ function ArticuloListItem({ articulo, onEliminar, onDuplicar }: { articulo: Arti
             <div className="flex items-start justify-between">
               <div>
                 <h3 className="font-semibold">{articulo.nombre}</h3>
-                <p className="text-sm text-muted-foreground">{articulo.descripcion}</p>
+                <p className="text-sm text-gray-500">{articulo.descripcion}</p>
               </div>
               <ArticuloAcciones articulo={articulo} onEliminar={onEliminar} onDuplicar={onDuplicar} />
             </div>
             <div className="flex items-center gap-4 mt-2">
               <Badge variant="secondary">{articulo.categoria}</Badge>
               <span className="text-sm font-medium">{formatCurrency(articulo.precio_dia)}/día</span>
-              <span className="text-sm text-muted-foreground">
+              <span className="text-sm text-gray-500">
                 {articulo.stock_disponible}/{articulo.stock_total} disponibles
               </span>
               <Badge variant={articulo.stock_disponible > 0 ? "default" : "secondary"}>

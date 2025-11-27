@@ -123,8 +123,8 @@ export function ArticulosHeader({ onSearchChange }: ArticulosHeaderProps) {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-foreground">Artículos</h1>
-          <p className="text-muted-foreground mt-1">Gestiona tu inventario de artículos para alquiler</p>
+          <h1 className="text-3xl font-bold text-gray-900">Artículos</h1>
+          <p className="text-gray-500 mt-1">Gestiona tu inventario de artículos para alquiler</p>
         </div>
         <div className="flex items-center gap-3">
           <Button variant="outline" size="sm" onClick={handleExportar}>
@@ -173,7 +173,7 @@ export function ArticulosHeader({ onSearchChange }: ArticulosHeaderProps) {
       </div>
 
       <div className="relative max-w-md">
-        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-500" />
         <Input
           type="text"
           placeholder="Buscar por nombre, código, categoría o descripción..."

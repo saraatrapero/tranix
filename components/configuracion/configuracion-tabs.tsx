@@ -41,7 +41,7 @@ export function ConfiguracionTabs() {
 
       <TabsContent value="notificaciones" className="space-y-6">
         <div className="text-center py-12">
-          <p className="text-muted-foreground">Configuración de notificaciones próximamente</p>
+          <p className="text-gray-500">Configuración de notificaciones próximamente</p>
         </div>
       </TabsContent>
     </Tabs>

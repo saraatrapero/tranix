@@ -119,7 +119,7 @@ export function ConfiguracionGeneral() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
       </div>
     )
   }
@@ -156,7 +156,7 @@ export function ConfiguracionGeneral() {
                   <button
                     type="button"
                     onClick={handleLogoClick}
-                    className="w-40 h-40 border-2 border-dashed border-gray-300 rounded-lg flex flex-col items-center justify-center gap-2 hover:border-primary hover:bg-gray-50 transition-colors"
+                    className="w-40 h-40 border-2 border-dashed border-gray-300 rounded-lg flex flex-col items-center justify-center gap-2 hover:border-blue-600 hover:bg-gray-50 transition-colors"
                   >
                     <Building2 className="h-12 w-12 text-gray-400" />
                     <span className="text-sm text-gray-500">Subir logo</span>

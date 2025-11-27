@@ -17,7 +17,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="es">
-      <body className="font-sans antialiased w-full">
+      <body className="font-sans antialiased w-full flex flex-col items-center justify-center min-h-screen">
         <ToastProvider>
           <Suspense fallback={<div className="flex items-center justify-center min-h-screen">Cargando...</div>}>
             {children}

@@ -79,7 +79,7 @@ export function ConfiguracionUbicaciones() {
             <MapPin className="w-5 h-5" />
             Zonas de Servicio
           </CardTitle>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-gray-500">
             Define las ubicaciones donde realizas entregas y recogidas con sus respectivos costos
           </p>
         </CardHeader>
@@ -95,7 +95,7 @@ export function ConfiguracionUbicaciones() {
                 <div className="flex items-start justify-between mb-3">
                   <div className="flex items-start gap-3">
                     <div
-                      className={`p-2 rounded-lg ${zona.activa ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}
+                      className={`p-2 rounded-lg ${zona.activa ? "bg-blue-50 text-blue-600" : "bg-gray-100 text-gray-500"}`}
                     >
                       <Navigation className="w-4 h-4" />
                     </div>
@@ -106,7 +106,7 @@ export function ConfiguracionUbicaciones() {
                           {zona.activa ? "Activa" : "Inactiva"}
                         </Badge>
                       </div>
-                      <div className="space-y-1 text-sm text-muted-foreground">
+                      <div className="space-y-1 text-sm text-gray-500">
                         <p>
                           <strong>Dirección:</strong> {zona.direccion}
                         </p>

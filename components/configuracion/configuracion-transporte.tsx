@@ -98,7 +98,7 @@ export function ConfiguracionTransporte() {
             <Truck className="w-5 h-5" />
             Medios de Transporte
           </CardTitle>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-gray-500">
             Configura los medios de transporte disponibles para entregas y recogidas
           </p>
         </CardHeader>
@@ -114,7 +114,7 @@ export function ConfiguracionTransporte() {
                 <div className="flex items-start justify-between mb-3">
                   <div className="flex items-center gap-3">
                     <div
-                      className={`p-2 rounded-lg ${transporte.activo ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}
+                      className={`p-2 rounded-lg ${transporte.activo ? "bg-blue-50 text-blue-600" : "bg-gray-100 text-gray-500"}`}
                     >
                       {getIcon(transporte.icono)}
                     </div>
@@ -153,7 +153,7 @@ export function ConfiguracionTransporte() {
                   </div>
                 </div>
 
-                <p className="text-sm text-muted-foreground mb-3">{transporte.descripcion}</p>
+                <p className="text-sm text-gray-500 mb-3">{transporte.descripcion}</p>
 
                 <div className="grid grid-cols-2 gap-4 text-sm">
                   <div>
