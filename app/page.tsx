@@ -5,13 +5,13 @@ import { QuickActions } from "@/components/quick-actions"
 import { UpcomingDeliveries } from "@/components/upcoming-deliveries"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 
-export const dynamic = 'force-dynamic'
+export const dynamic = "force-dynamic"
 
 export default function DashboardPage() {
   return (
-    <div className="flex min-h-screen bg-background">
+    <div className="flex min-h-screen bg-background w-full">
       <Sidebar />
-      <div className="flex-1 flex flex-col">
+      <div className="flex-1 flex flex-col w-full">
         <main className="flex-1 p-6 space-y-6">
           <div className="flex items-center justify-between">
             <h1 className="text-3xl font-bold text-foreground">Dashboard</h1>
