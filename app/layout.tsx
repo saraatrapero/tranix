@@ -17,14 +17,15 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="es" className="bg-gray-50">
-      <body className="font-sans antialiased min-h-screen flex flex-col items-center justify-center bg-gray-50 text-gray-900">
-        <div className="w-full max-w-4xl mx-auto px-4 py-8">
-          <ToastProvider>
-            <Suspense fallback={<div className="flex items-center justify-center min-h-screen">Cargando...</div>}>
+      <body className="font-sans antialiased min-h-screen flex bg-gray-50 text-gray-900">
+        <ToastProvider>
+          <Suspense fallback={<div className="flex items-center justify-center min-h-screen w-full">Cargando...</div>}>
+            <div className="flex w-full min-h-screen">
+              {/* Sidebar y contenido principal */}
               {children}
-            </Suspense>
-          </ToastProvider>
-        </div>
+            </div>
+          </Suspense>
+        </ToastProvider>
       </body>
     </html>
   )

@@ -211,11 +211,11 @@ export function Sidebar() {
             </DropdownMenuContent>
           </DropdownMenu>
         ) : (
-          <div className="flex items-center gap-3 px-3 py-2">
-            <div className="h-8 w-8 rounded-full bg-muted animate-pulse" />
-            <div className="flex-1">
-              <div className="h-4 bg-muted rounded animate-pulse mb-1" />
-              <div className="h-3 bg-muted rounded animate-pulse w-2/3" />
+          <div className="flex items-center gap-3 px-3 py-2 h-[48px]">
+            <div className="h-8 w-8 rounded-full bg-muted animate-pulse flex items-center justify-center flex-shrink-0" />
+            <div className={cn("flex-1 text-left overflow-hidden transition-opacity duration-300", isExpanded ? "opacity-100" : "opacity-0 w-0") }>
+              <p className="text-sm font-medium truncate bg-muted rounded animate-pulse mb-1 w-24 h-4" />
+              <p className="text-xs text-muted-foreground bg-muted rounded animate-pulse w-16 h-3" />
             </div>
           </div>
         )}
