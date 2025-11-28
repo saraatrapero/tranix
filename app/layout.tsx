@@ -17,6 +17,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="es" className="bg-gray-50">
+      <head>
+        <link rel="icon" href="/favicon.svg" />
+        <link rel="shortcut icon" href="/favicon.ico" />
+      </head>
       <body className="font-sans antialiased min-h-screen flex bg-gray-50 text-gray-900">
         <ToastProvider>
           <Suspense fallback={<div className="flex items-center justify-center min-h-screen w-full">Cargando...</div>}>
