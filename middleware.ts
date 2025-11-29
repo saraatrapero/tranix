@@ -5,11 +5,11 @@ import { NextResponse } from "next/server"
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
 
-  // MODO DESARROLLO: Cambiar a true para desactivar autenticación
-  const DEVELOPMENT_MODE = false
+  const DEVELOPMENT_MODE = process.env.DEVELOPMENT_MODE === "true"
+  const SKIP_AUTH = process.env.SKIP_AUTH === "true"
 
-  if (DEVELOPMENT_MODE) {
-    console.log("[Middleware] MODO DESARROLLO activo, permitiendo:", pathname)
+  if (DEVELOPMENT_MODE || SKIP_AUTH) {
+    console.log("[Middleware] Modo sin autenticación activo, permitiendo:", pathname)
     return NextResponse.next()
   }
 
