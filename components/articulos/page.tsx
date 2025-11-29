@@ -13,11 +13,15 @@ export default function LoginPage() {
   const [password, setPassword] = useState("")
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
-  const supabase = createClient()
+  // Avoid creating the Supabase client at module scope to prevent multiple
+  // GoTrueClient instances across bundles. Call createClient() inside
+  // handlers or effects so the shared window singleton is used reliably.
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
+    // Llamada al helper central dentro del handler (lazy)
+    const supabase = createClient()
     // Aquí iría la lógica de login con supabase
     // Ejemplo:
     // const { error } = await supabase.auth.signInWithPassword({ email, password })
