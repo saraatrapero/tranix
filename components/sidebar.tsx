@@ -125,24 +125,17 @@ export function Sidebar() {
     <aside
       className={cn(
         "flex-shrink-0 border-r bg-background flex flex-col transition-all duration-300",
-        isExpanded ? "w-64" : "w-20",
+        "w-64", // Always expanded
       )}
-      onMouseEnter={() => setIsExpanded(true)}
-      onMouseLeave={() => setIsExpanded(false)}
     >
       {/* Header con logo */}
       <div className="p-3 border-b flex items-center justify-center min-h-[100px]">
         {logoUrl ? (
-          <div className={cn("relative transition-all duration-300", isExpanded ? "w-32 h-32" : "w-12 h-12")}>
+          <div className="relative w-32 h-32">
             <Image src={logoUrl || "/placeholder.svg"} alt={empresaNombre} fill className="object-contain" />
           </div>
         ) : (
-          <div
-            className={cn(
-              "flex items-center justify-center font-bold text-primary transition-all duration-300",
-              isExpanded ? "text-xl" : "text-lg",
-            )}
-          >
+          <div className="flex items-center justify-center font-bold text-primary text-xl">
             {empresaNombre.substring(0, 2).toUpperCase()}
           </div>
         )}
@@ -160,14 +153,7 @@ export function Sidebar() {
             )}
           >
             <item.icon className="h-4 w-4 flex-shrink-0" />
-            <span
-              className={cn(
-                "transition-opacity duration-300 whitespace-nowrap overflow-hidden",
-                isExpanded ? "opacity-100" : "opacity-0 w-0",
-              )}
-            >
-              {item.name}
-            </span>
+            <span className="opacity-100 whitespace-nowrap overflow-hidden">{item.name}</span>
           </Link>
         ))}
       </nav>
@@ -180,12 +166,7 @@ export function Sidebar() {
                   <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
                     <User className="h-4 w-4 text-primary" />
                   </div>
-                  <div
-                    className={cn(
-                      "flex-1 text-left overflow-hidden transition-opacity duration-300",
-                      isExpanded ? "opacity-100" : "opacity-0 w-0",
-                    )}
-                  >
+                  <div className="flex-1 text-left overflow-hidden opacity-100">
                     <p className="text-sm font-medium truncate">
                       {user.nombre} {user.apellidos}
                     </p>
@@ -213,7 +194,7 @@ export function Sidebar() {
         ) : (
           <div className="flex items-center gap-3 px-3 py-2 h-[48px]">
             <div className="h-8 w-8 rounded-full bg-muted animate-pulse flex items-center justify-center flex-shrink-0" />
-            <div className={cn("flex-1 text-left overflow-hidden transition-opacity duration-300", isExpanded ? "opacity-100" : "opacity-0 w-0") }>
+            <div className="flex-1 text-left overflow-hidden opacity-100">
               <p className="text-sm font-medium truncate bg-muted rounded animate-pulse mb-1 w-24 h-4" />
               <p className="text-xs text-muted-foreground bg-muted rounded animate-pulse w-16 h-3" />
             </div>
