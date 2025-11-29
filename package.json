@@ -6,6 +6,7 @@
     "build": "next build",
     "dev": "next dev",
     "lint": "eslint .",
+    "redeploy:vercel": "npx vercel --prod --confirm --force --token $VERCEL_TOKEN",
     "start": "next start"
   },
   "dependencies": {

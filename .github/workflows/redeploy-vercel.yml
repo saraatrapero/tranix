@@ -1,0 +1,53 @@
+name: Redeploy to Vercel (Clean)
+
+on:
+  workflow_dispatch: {}
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: redeploy-vercel
+  cancel-in-progress: true
+
+jobs:
+  redeploy:
+    name: Redeploy Clean to Vercel
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: |
+          if [ -f pnpm-lock.yaml ]; then
+            corepack enable
+            pnpm install --frozen-lockfile
+          else
+            npm ci
+          fi
+
+      - name: Redeploy to Vercel (force, production)
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          if [ -z "${VERCEL_TOKEN:-}" ]; then
+            echo "ERROR: VERCEL_TOKEN not set. Add it to repository secrets." >&2
+            exit 1
+          fi
+          # Use pnpm dlx if pnpm is available, otherwise npx
+          if command -v pnpm >/dev/null 2>&1; then
+            pnpm dlx vercel --prod --confirm --force --token "$VERCEL_TOKEN"
+          else
+            npx vercel --prod --confirm --force --token "$VERCEL_TOKEN"
+          fi
+
+      - name: Notify
+        run: echo "Vercel deploy command executed. Check Vercel dashboard for status." 
