@@ -1,2 +1,8 @@
-@import 'tailwindcss';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 @import 'tw-animate-css';
+
+/* Note: Global CSS variables live in `styles/globals.css`. This file is the one
+	imported by `app/layout.tsx` and must contain the Tailwind directives so Next
+	processes Tailwind for the App Router. */
