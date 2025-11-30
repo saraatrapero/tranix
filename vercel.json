@@ -1,10 +1,7 @@
 {
-  "crons": [
-    {
-      "path": "/api/cron/facturas-recurrentes",
-      "schedule": "0 2 * * *"
-    }
-  ],
+  // Cron jobs removed to avoid exceeding Vercel plan limits.
+  // If you want to enable scheduled jobs, either upgrade your Vercel plan
+  // or add the cron definitions later via the Vercel dashboard.
   "functions": {
     "app/**/*.ts": {
       "maxDuration": 30
