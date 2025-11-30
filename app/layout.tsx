@@ -2,6 +2,8 @@ import type React from "react"
 import type { Metadata } from "next"
 import { Suspense } from "react"
 import "./globals.css"
+// Import package CSS from JS to avoid browser @import limitations during build
+import "tw-animate-css"
 import { ToastProvider } from "@/components/toast-provider"
 
 export const metadata: Metadata = {
