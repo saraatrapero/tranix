@@ -28,7 +28,7 @@ export default function LoginPage() {
 
   const checkAdminExists = async () => {
     try {
-      const supabase = createClient()
+      const supabase = await createClient()
       const { data, error } = await supabase.from("profiles").select("id").eq("role", "admin").limit(1)
 
       if (error || !data || data.length === 0) {
@@ -41,7 +41,7 @@ export default function LoginPage() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
-    const supabase = createClient()
+    const supabase = await createClient()
     setIsLoading(true)
     setError(null)
 

@@ -13,7 +13,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("")
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault()

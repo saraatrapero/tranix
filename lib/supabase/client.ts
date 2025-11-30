@@ -1,25 +1,30 @@
 import { createBrowserClient } from "@supabase/ssr"
 
-// Try to keep a single client instance across module boundaries and bundles.
-// Some bundlers/next chunks can duplicate module scope which causes multiple
-// Supabase/GoTrue clients to be created and trigger the runtime warning.
+// Async singleton with a shared init promise stored on window to avoid
+// race conditions when multiple chunks try to create the client at the
+// same time. Callers should `await createClient()`.
 
 let client: ReturnType<typeof createBrowserClient> | null = null
 
-export function createClient() {
-  // If already initialized in this module, return it
+export async function createClient() {
   if (client) return client
 
-  // If running in the browser, check for a global instance attached to window
   if (typeof window !== "undefined") {
     const w = window as any
+    // If another chunk already created the client, reuse it
     if (w.__SUPABASE_CLIENT__) {
+      client = w.__SUPABASE_CLIENT__
+      return client
+    }
+
+    // If initialization is in progress in another chunk, wait for it
+    if (w.__SUPABASE_CLIENT_INIT_PROMISE__) {
+      await w.__SUPABASE_CLIENT_INIT_PROMISE__
       client = w.__SUPABASE_CLIENT__
       return client
     }
   }
 
-  // En el navegador solo están disponibles las variables NEXT_PUBLIC_*
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
@@ -28,12 +33,26 @@ export function createClient() {
     throw new Error("Supabase environment variables not configured. Check NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY")
   }
 
-  client = createBrowserClient(supabaseUrl, supabaseAnonKey)
-
-  // Store on window to avoid duplicate clients across bundles
+  // Create and store an init promise on window so concurrent chunks await the same initialization
   if (typeof window !== "undefined") {
-    ;(window as any).__SUPABASE_CLIENT__ = client
+    const w = window as any
+    w.__SUPABASE_CLIENT_INIT_PROMISE__ = (async () => {
+      client = createBrowserClient(supabaseUrl, supabaseAnonKey)
+      w.__SUPABASE_CLIENT__ = client
+      return client
+    })()
+
+    try {
+      await w.__SUPABASE_CLIENT_INIT_PROMISE__
+    } finally {
+      // Leave the client on window, remove the init promise
+      delete w.__SUPABASE_CLIENT_INIT_PROMISE__
+    }
+
+    return client!
   }
 
+  // Fallback for non-window environments (shouldn't be used in browser)
+  client = createBrowserClient(supabaseUrl, supabaseAnonKey)
   return client
 }
