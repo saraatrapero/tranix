@@ -4,7 +4,8 @@ import { Suspense } from "react"
 import "./globals.css"
 // Import package CSS from JS to avoid browser @import limitations during build
 // Import explicit CSS file to avoid blob/MIME issues in preview builders
-import "tw-animate-css/dist/tw-animate.min.css"
+// Use a CDN <link> to load the stylesheet to avoid preview blob/MIME issues.
+// If you prefer a local copy, copy the CSS into `styles/` and import it from JS.
 import { ToastProvider } from "@/components/toast-provider"
 
 export const metadata: Metadata = {
@@ -23,6 +24,8 @@ export default function RootLayout({
       <head>
         <link rel="icon" href="/favicon.svg" />
         <link rel="shortcut icon" href="/favicon.ico" />
+        {/* Load tw-animate-css from CDN to avoid preview blob/MIME issues */}
+        <link rel="stylesheet" href="https://unpkg.com/tw-animate-css@1.4.0/dist/tw-animate.min.css" />
       </head>
       <body className="font-sans antialiased min-h-screen flex bg-gray-50 text-gray-900">
         <ToastProvider>
