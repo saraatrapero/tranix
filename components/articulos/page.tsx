@@ -13,11 +13,10 @@ export default function LoginPage() {
   const [password, setPassword] = useState("")
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
-  const supabase = await createClient()
-
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
+    const supabase = await createClient()
     // Aquí iría la lógica de login con supabase
     // Ejemplo:
     // const { error } = await supabase.auth.signInWithPassword({ email, password })
