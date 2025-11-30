@@ -109,12 +109,12 @@ export function Sidebar() {
 
     // Verificar si el usuario tiene permiso para ver este módulo
     const moduloPermiso = user?.permisos?.[item.moduleName]
-    const tienePermiso = moduloPermiso?.puede_ver || user?.roles?.includes("admin")
+    const tienePermiso = Boolean(moduloPermiso?.puede_ver || user?.roles?.includes("admin"))
 
     console.log(`[Sidebar] Checking access for "${item.name}":`, {
       moduleName: item.moduleName,
-      userRoles: user?.roles,
-      moduloPermiso,
+      userRoles: user?.roles ?? "not-loaded",
+      moduloPermiso: moduloPermiso ?? null,
       tienePermiso,
     })
 
