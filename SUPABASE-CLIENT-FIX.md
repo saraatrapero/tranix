@@ -57,7 +57,7 @@ export function createServerClient() {
 
 **Clientes con autenticación de usuario** usan `storageKey: 'sb-auth-token'`:
 
-```typescript
+\`\`\`typescript
 createSupabaseServerClient(url, key, {
   // ...
   auth: {
@@ -65,11 +65,11 @@ createSupabaseServerClient(url, key, {
     flowType: 'pkce',
   },
 })
-```
+\`\`\`
 
 **Admin client** desactiva storage (no necesita gestionar sesiones):
 
-```typescript
+\`\`\`typescript
 createSupabaseClient(url, serviceRoleKey, {
   auth: {
     autoRefreshToken: false,
@@ -77,7 +77,7 @@ createSupabaseClient(url, serviceRoleKey, {
     storage: undefined, // ✅ Sin storage = sin GoTrueClient storage instance
   },
 })
-```
+\`\`\`
 
 Esto se aplicó en:
 - ✅ `lib/supabase/server.ts` - `createServerClient()`, `createAuthClient()`, `createClient()` usan storageKey
