@@ -4,11 +4,11 @@
 
 Se estaban creando múltiples instancias de `GoTrueClient` (el cliente de autenticación de Supabase) en el mismo contexto, generando el warning:
 
-```
+\`\`\`
 Multiple GoTrueClient instances detected in the same browser context. 
 It is not an error, but this should be avoided as it may produce 
 undefined behavior when used concurrently under the same storage key.
-```
+\`\`\`
 
 ## Causas
 
@@ -30,7 +30,7 @@ undefined behavior when used concurrently under the same storage key.
 
 Cada función de creación de cliente ahora mantiene una instancia singleton **usando `globalThis`** para garantizar persistencia entre módulos y hot-reloads:
 
-```typescript
+\`\`\`typescript
 // Usar globalThis para singletons verdaderos que persisten entre módulos
 const globalForSupabase = globalThis as unknown as {
   serverClientInstance?: ReturnType<typeof createSupabaseServerClient>
@@ -46,7 +46,7 @@ export function createServerClient() {
   }
   // ... crear y guardar en globalForSupabase
 }
-```
+\`\`\`
 
 **¿Por qué `globalThis`?**
 - Las variables de módulo (`let` en el scope del módulo) se pueden resetear entre imports
@@ -57,7 +57,7 @@ export function createServerClient() {
 
 **Todos los clientes** ahora usan la misma `storageKey: 'sb-auth-token'`:
 
-```typescript
+\`\`\`typescript
 createSupabaseServerClient(url, key, {
   // ...
   auth: {
@@ -65,7 +65,7 @@ createSupabaseServerClient(url, key, {
     flowType: 'pkce',
   },
 })
-```
+\`\`\`
 
 Esto se aplicó en:
 - ✅ `lib/supabase/server.ts` (todas las funciones)
@@ -76,7 +76,7 @@ Esto se aplicó en:
 
 Agregada en `lib/supabase/server.ts`:
 
-```typescript
+\`\`\`typescript
 /**
  * Resetea todos los singletons de clientes Supabase.
  * Útil en desarrollo o testing cuando necesitas crear clientes frescos.
@@ -87,7 +87,7 @@ export function resetSupabaseClients(): void {
   generalClientInstance = null
   adminClient = null
 }
-```
+\`\`\`
 
 ## Beneficios
 
@@ -134,9 +134,9 @@ Los logs ahora solo mostrarán información útil:
 ## Testing
 
 1. Reinicia el servidor de desarrollo:
-   ```bash
+   \`\`\`bash
    npm run dev
-   ```
+   \`\`\`
 
 2. Abre la consola del browser y verifica que no aparezcan warnings de `GoTrueClient`
 
