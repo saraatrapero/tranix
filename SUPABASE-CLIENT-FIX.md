@@ -53,11 +53,11 @@ export function createServerClient() {
 - `globalThis` garantiza que el singleton persiste entre todos los módulos y requests
 - Funciona en desarrollo (con hot-reload) y producción
 
-### 2. StorageKey Consistente
+### 2. StorageKey Consistente + Storage Desactivado en Admin Client
 
-**Todos los clientes** ahora usan la misma `storageKey: 'sb-auth-token'`:
+**Clientes con autenticación de usuario** usan `storageKey: 'sb-auth-token'`:
 
-\`\`\`typescript
+```typescript
 createSupabaseServerClient(url, key, {
   // ...
   auth: {
@@ -65,12 +65,25 @@ createSupabaseServerClient(url, key, {
     flowType: 'pkce',
   },
 })
-\`\`\`
+```
+
+**Admin client** desactiva storage (no necesita gestionar sesiones):
+
+```typescript
+createSupabaseClient(url, serviceRoleKey, {
+  auth: {
+    autoRefreshToken: false,
+    persistSession: false,
+    storage: undefined, // ✅ Sin storage = sin GoTrueClient storage instance
+  },
+})
+```
 
 Esto se aplicó en:
-- ✅ `lib/supabase/server.ts` (todas las funciones)
-- ✅ `lib/supabase/client.ts` (cliente del browser)
-- ✅ `lib/supabase/middleware.ts` (middleware de autenticación)
+- ✅ `lib/supabase/server.ts` - `createServerClient()`, `createAuthClient()`, `createClient()` usan storageKey
+- ✅ `lib/supabase/server.ts` - `createAdminClient()` desactiva storage
+- ✅ `lib/supabase/client.ts` (cliente del browser) usa storageKey
+- ✅ `lib/supabase/middleware.ts` (middleware de autenticación) usa storageKey
 
 ### 3. Función de Utilidad para Reset
 
@@ -115,6 +128,7 @@ export function resetSupabaseClients(): void {
 ### `createAdminClient()`
 - Usa `SUPABASE_SERVICE_ROLE_KEY`
 - Bypassa RLS (Row Level Security)
+- **Storage desactivado** (no necesita gestionar sesiones de usuario)
 - Singleton global compartido entre requests
 
 ### Browser Client (`lib/supabase/client.ts`)
@@ -157,12 +171,14 @@ El error inicial indicaba "Multiple GoTrueClient instances" porque:
 1. **Cada módulo que importaba** `createAdminClient()` potencialmente creaba una nueva instancia
 2. **Variables de módulo locales** (`let adminClient = null`) se reseteaban entre diferentes imports
 3. **Sin storageKey consistente**, cada instancia usaba keys basadas en project ID
+4. **Admin client con storage activo** creaba instancia de GoTrueClient innecesaria
 
-Con `globalThis`:
+Con `globalThis` + storage optimizado:
 - ✅ Una sola instancia por tipo de cliente en todo el proceso
 - ✅ Compartida entre todos los módulos que la importen
 - ✅ Persiste entre hot-reloads en desarrollo
-- ✅ StorageKey consistente ('sb-auth-token') en todas las instancias
+- ✅ StorageKey consistente ('sb-auth-token') en clientes con autenticación de usuario
+- ✅ Admin client sin storage (no necesita GoTrueClient storage instance)
 
 ## Referencias
 

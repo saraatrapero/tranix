@@ -187,7 +187,7 @@ export function createAdminClient() {
       auth: {
         autoRefreshToken: false,
         persistSession: false,
-        storageKey: 'sb-auth-token', // Usar la misma clave para evitar múltiples instancias
+        storage: undefined, // Desactivar storage para admin client (no necesita auth state)
       },
       // Agregar configuración para timeouts más cortos
       global: {
