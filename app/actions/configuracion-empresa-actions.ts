@@ -2,6 +2,7 @@
 
 import { createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
+import { logger } from "@/lib/logger"
 
 export interface ConfiguracionEmpresa {
   id?: string
@@ -44,21 +45,21 @@ export async function getConfiguracionEmpresa() {
       .maybeSingle()
 
     if (error) {
-      console.error("[ConfigEmpresa] Error al obtener configuración:", error)
+      logger.error("[ConfigEmpresa] Error al obtener configuración:", error)
       return { success: true, data: mockConfig }
     }
 
     // Si no hay datos, devolver mock
     if (!data) {
-      console.log("[ConfigEmpresa] No se encontró configuración, usando mock")
+      logger.log("[ConfigEmpresa] No se encontró configuración, usando mock")
       return { success: true, data: mockConfig }
     }
 
     return { success: true, data: data as ConfiguracionEmpresa }
   } catch (error: any) {
-    console.error("[ConfigEmpresa] Error al obtener configuración:", error)
-    console.error("[ConfigEmpresa] Tipo de error:", error.name)
-    console.error("[ConfigEmpresa] Mensaje:", error.message)
+    logger.error("[ConfigEmpresa] Error al obtener configuración:", error)
+    logger.error("[ConfigEmpresa] Tipo de error:", error.name)
+    logger.error("[ConfigEmpresa] Mensaje:", error.message)
     
     // En caso de cualquier error (incluido NetworkError), devolver mock
     return { success: true, data: mockConfig }
@@ -85,7 +86,7 @@ export async function updateConfiguracionEmpresa(config: Partial<ConfiguracionEm
       .maybeSingle()
 
     if (selectError) {
-      console.error("[ConfigEmpresa] Error al buscar config:", selectError)
+      logger.error("[ConfigEmpresa] Error al buscar config:", selectError)
       throw selectError
     }
 
@@ -118,9 +119,9 @@ export async function updateConfiguracionEmpresa(config: Partial<ConfiguracionEm
     revalidatePath("/")
     return { success: true, data: data as ConfiguracionEmpresa }
   } catch (error: any) {
-    console.error("[ConfigEmpresa] Error al actualizar:", error)
-    console.error("[ConfigEmpresa] Tipo de error:", error.name)
-    console.error("[ConfigEmpresa] Mensaje:", error.message)
+    logger.error("[ConfigEmpresa] Error al actualizar:", error)
+    logger.error("[ConfigEmpresa] Tipo de error:", error.name)
+    logger.error("[ConfigEmpresa] Mensaje:", error.message)
     return { success: false, error: error.message }
   }
 }

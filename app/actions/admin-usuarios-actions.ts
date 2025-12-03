@@ -3,6 +3,7 @@
 import { createAdminClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import bcrypt from "bcryptjs"
+import { logger } from "@/lib/logger"
 
 export async function getAdminUsuarios() {
   const supabase = createAdminClient()
@@ -25,10 +26,10 @@ export async function getAdminUsuarios() {
 
     if (error) throw error
 
-    console.log("[v0] Admin usuarios obtenidos:", data?.length || 0)
+    logger.log("[v0] Admin usuarios obtenidos:", data?.length || 0)
     return { success: true, data: data || [] }
   } catch (error: any) {
-    console.error("[v0] Error obteniendo admin usuarios:", error)
+    logger.error("[v0] Error obteniendo admin usuarios:", error)
     // Si el error es por duplicado (trigger viejo), mostrar mensaje accionable
     if (error?.code === "23505") {
       return {
@@ -58,11 +59,11 @@ export async function updateUsuarioRole(userId: string, role: string) {
 
     if (error) throw error
 
-    console.log("[v0] Usuario role actualizado:", data)
+    logger.log("[v0] Usuario role actualizado:", data)
     revalidatePath("/admin/usuarios")
     return { success: true, data }
-  } catch (error) {
-    console.error("[v0] Error actualizando role:", error)
+  } catch (error: any) {
+    logger.error("[v0] Error actualizando role:", error)
     return { success: false, error: "Error al actualizar role" }
   }
 }
@@ -84,11 +85,11 @@ export async function deleteAdminUsuario(userId: string) {
 
     if (authError) throw authError
 
-    console.log("[v0] Usuario eliminado:", userId)
+    logger.log("[v0] Usuario eliminado:", userId)
     revalidatePath("/admin/usuarios")
     return { success: true }
   } catch (error) {
-    console.error("[v0] Error eliminando usuario:", error)
+    logger.error("[v0] Error eliminando usuario:", error)
     return { success: false, error: "Error al eliminar usuario" }
   }
 }
@@ -149,16 +150,16 @@ export async function createAdminUsuario(formData: {
 
     if (profileError) {
       // Si falla crear el perfil, intentar eliminar el usuario auth creado
-      console.error("[v0] Error creando perfil, limpiando usuario auth:", profileError)
+      logger.error("[v0] Error creando perfil, limpiando usuario auth:", profileError)
       await supabase.auth.admin.deleteUser(authData.user.id)
       throw profileError
     }
 
-    console.log("[v0] Usuario creado exitosamente:", profileData)
+    logger.log("[v0] Usuario creado exitosamente:", profileData)
     revalidatePath("/admin/usuarios")
     return { success: true, data: profileData }
   } catch (error: any) {
-    console.error("[v0] Error creando usuario:", error)
+    logger.error("[v0] Error creando usuario:", error)
     return { success: false, error: error.message || "Error al crear usuario" }
   }
 }
@@ -188,14 +189,14 @@ export async function getUsuariosByPerfil(perfil: string) {
       .order("full_name", { ascending: true })
 
     if (error) {
-      console.error(`[v0] Error obteniendo usuarios con role '${perfil}':`, error.message)
+      logger.error(`[v0] Error obteniendo usuarios con role '${perfil}':`, error.message)
       throw error
     }
 
-    console.log(`[v0] Usuarios con role '${perfil}' obtenidos:`, data?.length || 0)
+    logger.log(`[v0] Usuarios con role '${perfil}' obtenidos:`, data?.length || 0)
     return { success: true, data: data || [] }
   } catch (error: any) {
-    console.error(`[v0] Error obteniendo usuarios con role '${perfil}':`, error)
+    logger.error(`[v0] Error obteniendo usuarios con role '${perfil}':`, error)
     
     // Fallback con datos mock para conductores
     if (perfil === "conductor") {
@@ -230,10 +231,10 @@ export async function getUsuarioById(userId: string) {
 
     if (error) throw error
 
-    console.log("[Admin] Usuario obtenido:", data?.email)
+    logger.log("[Admin] Usuario obtenido:", data?.email)
     return { success: true, data }
   } catch (error: any) {
-    console.error("[Admin] Error obteniendo usuario:", error)
+    logger.error("[Admin] Error obteniendo usuario:", error)
     return { success: false, data: null, error: "Error al obtener usuario" }
   }
 }
@@ -280,11 +281,11 @@ export async function updateUsuarioCompleto(userId: string, formData: {
 
     if (error) throw error
 
-    console.log("[Admin] Usuario actualizado:", data?.email)
+    logger.log("[Admin] Usuario actualizado:", data?.email)
     revalidatePath("/admin/usuarios")
     return { success: true, data }
   } catch (error: any) {
-    console.error("[Admin] Error actualizando usuario:", error)
+    logger.error("[Admin] Error actualizando usuario:", error)
     return { success: false, error: error.message || "Error al actualizar usuario" }
   }
 }
@@ -309,10 +310,10 @@ export async function updateUsuarioPassword(userId: string, newPassword: string)
 
     if (error) throw error
 
-    console.log("[Admin] Contraseña actualizada para usuario:", userId)
+    logger.log("[Admin] Contraseña actualizada para usuario:", userId)
     return { success: true }
   } catch (error: any) {
-    console.error("[Admin] Error actualizando contraseña:", error)
+    logger.error("[Admin] Error actualizando contraseña:", error)
     return { success: false, error: "Error al actualizar contraseña" }
   }
 }
@@ -360,14 +361,14 @@ export async function getUsuariosPorRol(nombreRol: string) {
       .order("nombre", { ascending: true })
 
     if (error) {
-      console.error(`[getUsuariosPorRol] Error obteniendo usuarios con rol '${nombreRol}':`, error)
+      logger.error(`[getUsuariosPorRol] Error obteniendo usuarios con rol '${nombreRol}':`, error)
       throw error
     }
 
-    console.log(`[getUsuariosPorRol] Usuarios con rol '${nombreRol}' encontrados:`, data?.length || 0)
+    logger.log(`[getUsuariosPorRol] Usuarios con rol '${nombreRol}' encontrados:`, data?.length || 0)
     return { success: true, data: data || [] }
   } catch (error: any) {
-    console.error(`[getUsuariosPorRol] Error:`, error)
+    logger.error(`[getUsuariosPorRol] Error:`, error)
     
     // Fallback con datos mock para conductores
     if (nombreRol === "conductor") {

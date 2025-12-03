@@ -3,10 +3,11 @@
 import { shouldUseSupabase, createAdminClient } from "@/lib/supabase/server"
 import { mockStore } from "@/lib/mock-data-store"
 import { revalidatePath } from "next/cache"
+import { logger } from "@/lib/logger"
 
 export async function getClientes(filters?: { search?: string; tipo?: string }) {
   if (!shouldUseSupabase()) {
-    console.log("[v0] Usando datos mock para clientes")
+    logger.log("[v0] Usando datos mock para clientes")
     let clientes = mockStore.getClientes()
 
     if (filters?.search) {
@@ -40,7 +41,7 @@ export async function getClientes(filters?: { search?: string; tipo?: string }) 
 
     if (error) throw error
 
-    console.log("[v0] Clientes obtenidos:", data?.length || 0)
+    logger.log("[v0] Clientes obtenidos:", data?.length || 0)
     
     // Mapear observaciones → notas para todos los clientes
     const clientesConNotas = data?.map(cliente => ({
@@ -50,7 +51,7 @@ export async function getClientes(filters?: { search?: string; tipo?: string }) 
     
     return { success: true, data: clientesConNotas }
   } catch (error) {
-    console.error("[v0] Error obteniendo clientes:", error)
+    logger.error("[v0] Error obteniendo clientes:", error)
     return { success: false, data: [], error: "Error al obtener clientes" }
   }
 }
@@ -85,7 +86,7 @@ export async function createCliente(formData: {
   }
 
   try {
-    console.log("[v0] Creating cliente with data:", formData)
+    logger.log("[v0] Creating cliente with data:", formData)
 
     // Mapear al esquema real de "usuarios" (usa "apellidos" plural y "nif")
     // Mapear notas → observaciones
@@ -106,18 +107,18 @@ export async function createCliente(formData: {
     const { data, error } = await supabase.from("clientes").insert([insertData]).select().single()
 
     if (error) {
-      console.error("[v0] Error from Supabase:", error)
+      logger.error("[v0] Error from Supabase:", error)
       throw error
     }
 
-    console.log("[v0] Cliente created successfully:", data)
+    logger.log("[v0] Cliente created successfully:", data)
     revalidatePath("/clientes")
     
     // Mapear observaciones → notas para el frontend
     const dataConNotas = data ? { ...data, notas: data.observaciones || "" } : data
     return { success: true, data: dataConNotas }
   } catch (error) {
-    console.error("[v0] Error creando cliente:", error)
+    logger.error("[v0] Error creando cliente:", error)
     return { success: false, error: "Error al crear cliente" }
   }
 }
@@ -154,7 +155,7 @@ export async function updateCliente(id: string, formData: any) {
       datosParaDB.observaciones = formData.notas
     }
     
-    console.log("[v0] updateCliente - Datos a guardar:", datosParaDB)
+    logger.log("[v0] updateCliente - Datos a guardar:", datosParaDB)
     
     const { data, error } = await supabase.from("clientes").update(datosParaDB).eq("id", id).select().single()
 
@@ -166,7 +167,7 @@ export async function updateCliente(id: string, formData: any) {
     const dataConNotas = data ? { ...data, notas: data.observaciones || "" } : data
     return { success: true, data: dataConNotas }
   } catch (error) {
-    console.error("[v0] Error actualizando cliente:", error)
+    logger.error("[v0] Error actualizando cliente:", error)
     return { success: false, error: "Error al actualizar cliente" }
   }
 }
@@ -182,12 +183,12 @@ export async function deleteCliente(id: string) {
   }
 
   try {
-    console.log("[deleteCliente] Intentando eliminar cliente:", id)
+    logger.log("[deleteCliente] Intentando eliminar cliente:", id)
     
     const { error } = await supabase.from("clientes").delete().eq("id", id)
 
     if (error) {
-      console.error("[deleteCliente] Error de Supabase:", error)
+      logger.error("[deleteCliente] Error de Supabase:", error)
       
       // Detectar si es un error de foreign key
       if (error.code === '23503') {
@@ -200,21 +201,21 @@ export async function deleteCliente(id: string) {
       throw error
     }
 
-    console.log("[deleteCliente] Cliente eliminado exitosamente:", id)
+    logger.log("[deleteCliente] Cliente eliminado exitosamente:", id)
     revalidatePath("/clientes")
     revalidatePath(`/clientes/${id}`)
     return { success: true }
   } catch (error: any) {
-    console.error("[deleteCliente] Error eliminando cliente:", error)
+    logger.error("[deleteCliente] Error eliminando cliente:", error)
     return { success: false, error: error.message || "Error al eliminar cliente" }
   }
 }
 
 export async function getClienteById(id: string) {
-  console.log("[v0] getClienteById - INICIO - ID:", id, "- Usar Supabase:", shouldUseSupabase())
+  logger.log("[v0] getClienteById - INICIO - ID:", id, "- Usar Supabase:", shouldUseSupabase())
   
   if (!shouldUseSupabase()) {
-    console.log("[v0] getClienteById - Usando MOCK DATA")
+    logger.log("[v0] getClienteById - Usando MOCK DATA")
     // Mock data para desarrollo
     const mockClientes = [
       {
@@ -259,17 +260,17 @@ export async function getClienteById(id: string) {
   }
 
   try {
-    console.log("[v0] getClienteById - Buscando cliente:", id)
+    logger.log("[v0] getClienteById - Buscando cliente:", id)
     const { data, error } = await supabase.from("clientes").select("*").eq("id", id).maybeSingle()
 
     if (error) {
-      console.error("[v0] getClienteById - Error de Supabase:", error)
+      logger.error("[v0] getClienteById - Error de Supabase:", error)
       throw error
     }
     
     if (!data) {
-      console.log("[v0] getClienteById - Cliente no encontrado en Supabase")
-      console.log("[v0] getClienteById - Intentando con datos mock como fallback")
+      logger.log("[v0] getClienteById - Cliente no encontrado en Supabase")
+      logger.log("[v0] getClienteById - Intentando con datos mock como fallback")
       
       // Fallback a mock data
       const mockClientes = [
@@ -304,17 +305,17 @@ export async function getClienteById(id: string) {
       ]
       const mockCliente = mockClientes.find((c) => c.id === id)
       if (mockCliente) {
-        console.log("[v0] getClienteById - Cliente encontrado en mock data:", mockCliente)
+        logger.log("[v0] getClienteById - Cliente encontrado en mock data:", mockCliente)
         return { success: true, data: mockCliente }
       }
       
       return { success: false, error: "Cliente no encontrado" }
     }
 
-    console.log("[v0] getClienteById - Cliente encontrado:", data)
-    console.log("[v0] getClienteById - Campos del cliente:", Object.keys(data))
-    console.log("[v0] getClienteById - Tiene calle?:", !!data.calle, "- Valor:", data.calle)
-    console.log("[v0] getClienteById - Tiene observaciones?:", !!data.observaciones, "- Valor:", data.observaciones)
+    logger.log("[v0] getClienteById - Cliente encontrado:", data)
+    logger.log("[v0] getClienteById - Campos del cliente:", Object.keys(data))
+    logger.log("[v0] getClienteById - Tiene calle?:", !!data.calle, "- Valor:", data.calle)
+    logger.log("[v0] getClienteById - Tiene observaciones?:", !!data.observaciones, "- Valor:", data.observaciones)
     
     // Mapear observaciones → notas para compatibilidad con el frontend
     const clienteConNotas = {
@@ -324,7 +325,7 @@ export async function getClienteById(id: string) {
     
     return { success: true, data: clienteConNotas }
   } catch (error) {
-    console.error("[v0] Error obteniendo cliente:", error)
+    logger.error("[v0] Error obteniendo cliente:", error)
     return { success: false, error: "Error al obtener cliente" }
   }
 }
@@ -350,7 +351,7 @@ export async function getClientePedidos(clienteId: string) {
 
     return { success: true, data: data || [] }
   } catch (error) {
-    console.error("[v0] Error obteniendo pedidos del cliente:", error)
+    logger.error("[v0] Error obteniendo pedidos del cliente:", error)
     return { success: false, data: [], error: "Error al obtener pedidos" }
   }
 }
@@ -393,7 +394,7 @@ export async function getClientesConPedidosConfirmados() {
 
     return { success: true, data: clientes || [] }
   } catch (error) {
-    console.error("[v0] Error obteniendo clientes con pedidos:", error)
+    logger.error("[v0] Error obteniendo clientes con pedidos:", error)
     return { success: false, data: [], error: "Error al obtener clientes" }
   }
 }
