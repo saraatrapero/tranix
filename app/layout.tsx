@@ -2,10 +2,6 @@ import type React from "react"
 import type { Metadata } from "next"
 import { Suspense } from "react"
 import "./globals.css"
-// Import package CSS from JS to avoid browser @import limitations during build
-// Import explicit CSS file to avoid blob/MIME issues in preview builders
-// Use a CDN <link> to load the stylesheet to avoid preview blob/MIME issues.
-// If you prefer a local copy, copy the CSS into `styles/` and import it from JS.
 import { ToastProvider } from "@/components/toast-provider"
 
 export const metadata: Metadata = {
