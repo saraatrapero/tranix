@@ -26,24 +26,32 @@ undefined behavior when used concurrently under the same storage key.
 
 ## Solución Implementada
 
-### 1. Singleton Pattern en Server (`lib/supabase/server.ts`)
+### 1. Singleton Pattern con `globalThis` en Server (`lib/supabase/server.ts`)
 
-Cada función de creación de cliente ahora mantiene una instancia singleton:
+Cada función de creación de cliente ahora mantiene una instancia singleton **usando `globalThis`** para garantizar persistencia entre módulos y hot-reloads:
 
 ```typescript
-// Singletons
-let serverClientInstance: ReturnType<typeof createSupabaseServerClient> | null = null
-let authClientInstance: ReturnType<typeof createSupabaseServerClient> | null = null
-let generalClientInstance: ReturnType<typeof createSupabaseServerClient> | null = null
-let adminClient: ReturnType<typeof createSupabaseClient> | null = null
+// Usar globalThis para singletons verdaderos que persisten entre módulos
+const globalForSupabase = globalThis as unknown as {
+  serverClientInstance?: ReturnType<typeof createSupabaseServerClient>
+  authClientInstance?: ReturnType<typeof createSupabaseServerClient>
+  generalClientInstance?: ReturnType<typeof createSupabaseServerClient>
+  adminClient?: ReturnType<typeof createSupabaseClient>
+}
 
 export function createServerClient() {
-  if (serverClientInstance) {
-    return serverClientInstance
+  // Reutilizar instancia guardada en globalThis
+  if (globalForSupabase.serverClientInstance) {
+    return globalForSupabase.serverClientInstance
   }
-  // ... crear y guardar instancia
+  // ... crear y guardar en globalForSupabase
 }
 ```
+
+**¿Por qué `globalThis`?**
+- Las variables de módulo (`let` en el scope del módulo) se pueden resetear entre imports
+- `globalThis` garantiza que el singleton persiste entre todos los módulos y requests
+- Funciona en desarrollo (con hot-reload) y producción
 
 ### 2. StorageKey Consistente
 
@@ -136,9 +144,25 @@ Los logs ahora solo mostrarán información útil:
 
 ## Notas Importantes
 
-- Los singletons en Node.js persisten durante el ciclo de vida del proceso, pero Next.js puede reiniciar el servidor en desarrollo cuando detecta cambios
-- En producción, cada worker de Vercel tendrá sus propias instancias singleton
+- **`globalThis` vs variables de módulo**: Usamos `globalThis` porque las variables de módulo pueden resetearse entre imports. `globalThis` garantiza persistencia verdadera
+- Los singletons persisten durante el ciclo de vida del proceso Node.js
+- En desarrollo, persisten incluso con hot-reload de Next.js
+- En producción (Vercel), cada worker tendrá sus propias instancias singleton (aisladas por proceso)
 - La función `resetSupabaseClients()` es solo para desarrollo/testing, **no es necesaria en producción**
+
+## Solución Detallada del Problema
+
+El error inicial indicaba "Multiple GoTrueClient instances" porque:
+
+1. **Cada módulo que importaba** `createAdminClient()` potencialmente creaba una nueva instancia
+2. **Variables de módulo locales** (`let adminClient = null`) se reseteaban entre diferentes imports
+3. **Sin storageKey consistente**, cada instancia usaba keys basadas en project ID
+
+Con `globalThis`:
+- ✅ Una sola instancia por tipo de cliente en todo el proceso
+- ✅ Compartida entre todos los módulos que la importen
+- ✅ Persiste entre hot-reloads en desarrollo
+- ✅ StorageKey consistente ('sb-auth-token') en todas las instancias
 
 ## Referencias
 

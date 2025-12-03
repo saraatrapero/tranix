@@ -9,9 +9,17 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js"
  * para evitar múltiples instancias de GoTrueClient y prevenir el warning:
  * "Multiple GoTrueClient instances detected in the same browser context"
  * 
- * Los singletons se mantienen en memoria durante el ciclo de vida del servidor
- * y se comparten entre requests en el mismo proceso Node.js.
+ * Usa globalThis para mantener singletons verdaderos que persisten
+ * entre hot-reloads en desarrollo y entre requests en producción.
  */
+
+// Usar globalThis para singletons verdaderos que persisten entre módulos
+const globalForSupabase = globalThis as unknown as {
+  serverClientInstance?: ReturnType<typeof createSupabaseServerClient>
+  authClientInstance?: ReturnType<typeof createSupabaseServerClient>
+  generalClientInstance?: ReturnType<typeof createSupabaseServerClient>
+  adminClient?: ReturnType<typeof createSupabaseClient>
+}
 
 export function shouldUseSupabase(): boolean {
   return process.env.NEXT_PUBLIC_USE_SUPABASE_TABLES === "true"
@@ -26,17 +34,14 @@ export function markTablesAsNonExistent(): void {
   // In a real implementation, you might want to cache this information
 }
 
-// Singleton para el server client
-let serverClientInstance: ReturnType<typeof createSupabaseServerClient> | null = null
-
 export function createServerClient() {
   if (!shouldUseSupabase()) {
     return null
   }
 
-  // Reutilizar instancia existente en el mismo request context
-  if (serverClientInstance) {
-    return serverClientInstance
+  // Reutilizar instancia existente guardada en globalThis
+  if (globalForSupabase.serverClientInstance) {
+    return globalForSupabase.serverClientInstance
   }
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL
@@ -48,7 +53,7 @@ export function createServerClient() {
     return null
   }
 
-  serverClientInstance = createSupabaseServerClient(supabaseUrl, supabaseAnonKey, {
+  globalForSupabase.serverClientInstance = createSupabaseServerClient(supabaseUrl, supabaseAnonKey, {
     cookies: {
       async getAll() {
         const cookieStore = await cookies()
@@ -71,17 +76,14 @@ export function createServerClient() {
     },
   })
 
-  return serverClientInstance
+  return globalForSupabase.serverClientInstance
 }
-
-// Singleton para el auth client
-let authClientInstance: ReturnType<typeof createSupabaseServerClient> | null = null
 
 // Función específica para autenticación - siempre usa Supabase sin importar NEXT_PUBLIC_USE_SUPABASE_TABLES
 export function createAuthClient() {
-  // Reutilizar instancia existente en el mismo request context
-  if (authClientInstance) {
-    return authClientInstance
+  // Reutilizar instancia existente guardada en globalThis
+  if (globalForSupabase.authClientInstance) {
+    return globalForSupabase.authClientInstance
   }
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL
@@ -92,7 +94,7 @@ export function createAuthClient() {
     return null
   }
 
-  authClientInstance = createSupabaseServerClient(supabaseUrl, supabaseAnonKey, {
+  globalForSupabase.authClientInstance = createSupabaseServerClient(supabaseUrl, supabaseAnonKey, {
     cookies: {
       async getAll() {
         const cookieStore = await cookies()
@@ -115,16 +117,13 @@ export function createAuthClient() {
     },
   })
 
-  return authClientInstance
+  return globalForSupabase.authClientInstance
 }
 
-// Singleton para el general client
-let generalClientInstance: ReturnType<typeof createSupabaseServerClient> | null = null
-
 export async function createClient() {
-  // Reutilizar instancia existente en el mismo request context
-  if (generalClientInstance) {
-    return generalClientInstance
+  // Reutilizar instancia existente guardada en globalThis
+  if (globalForSupabase.generalClientInstance) {
+    return globalForSupabase.generalClientInstance
   }
 
   const cookieStore = await cookies()
@@ -137,7 +136,7 @@ export async function createClient() {
     throw new Error("Supabase environment variables not configured")
   }
 
-  generalClientInstance = createSupabaseServerClient(supabaseUrl, supabaseAnonKey, {
+  globalForSupabase.generalClientInstance = createSupabaseServerClient(supabaseUrl, supabaseAnonKey, {
     cookies: {
       getAll() {
         return cookieStore.getAll()
@@ -158,15 +157,13 @@ export async function createClient() {
     },
   })
 
-  return generalClientInstance
+  return globalForSupabase.generalClientInstance
 }
 
-let adminClient: ReturnType<typeof createSupabaseClient> | null = null
-
 export function createAdminClient() {
-  // Return existing client if already created
-  if (adminClient) {
-    return adminClient
+  // Return existing client guardado en globalThis
+  if (globalForSupabase.adminClient) {
+    return globalForSupabase.adminClient
   }
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL
@@ -186,7 +183,7 @@ export function createAdminClient() {
 
   try {
     // Create admin client with service role key to bypass RLS
-    adminClient = createSupabaseClient(supabaseUrl, supabaseServiceRoleKey, {
+    globalForSupabase.adminClient = createSupabaseClient(supabaseUrl, supabaseServiceRoleKey, {
       auth: {
         autoRefreshToken: false,
         persistSession: false,
@@ -200,7 +197,7 @@ export function createAdminClient() {
       },
     })
 
-    return adminClient
+    return globalForSupabase.adminClient
   } catch (error) {
     console.error("[createAdminClient] Error creating client:", error)
     return null
@@ -213,8 +210,8 @@ export function createAdminClient() {
  * NO es necesario llamar esto en producción - Next.js maneja el lifecycle.
  */
 export function resetSupabaseClients(): void {
-  serverClientInstance = null
-  authClientInstance = null
-  generalClientInstance = null
-  adminClient = null
+  globalForSupabase.serverClientInstance = undefined
+  globalForSupabase.authClientInstance = undefined
+  globalForSupabase.generalClientInstance = undefined
+  globalForSupabase.adminClient = undefined
 }
