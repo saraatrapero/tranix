@@ -3,7 +3,6 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "preinstall": "node -e \"try { require('fs').unlinkSync('pnpm-lock.yaml') } catch(e) {}\"",
     "build": "next build",
     "dev": "next dev",
     "lint": "eslint .",
