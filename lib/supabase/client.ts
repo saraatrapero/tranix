@@ -1,8 +1,16 @@
 import { createBrowserClient } from "@supabase/ssr"
 
-// Async singleton with a shared init promise stored on window to avoid
-// race conditions when multiple chunks try to create the client at the
-// same time. Callers should `await createClient()`.
+/**
+ * Browser-side Supabase client with singleton pattern.
+ * 
+ * IMPORTANTE: Usa la misma storageKey ('sb-auth-token') que los clientes del servidor
+ * para evitar múltiples instancias de GoTrueClient y prevenir el warning:
+ * "Multiple GoTrueClient instances detected in the same browser context"
+ * 
+ * Este singleton usa un shared init promise almacenado en window para evitar
+ * race conditions cuando múltiples chunks intentan crear el cliente al mismo tiempo.
+ * Los llamadores deben hacer `await createClient()`.
+ */
 
 let client: ReturnType<typeof createBrowserClient> | null = null
 
@@ -37,7 +45,12 @@ export async function createClient() {
   if (typeof window !== "undefined") {
     const w = window as any
     w.__SUPABASE_CLIENT_INIT_PROMISE__ = (async () => {
-      client = createBrowserClient(supabaseUrl, supabaseAnonKey)
+      client = createBrowserClient(supabaseUrl, supabaseAnonKey, {
+        auth: {
+          storageKey: 'sb-auth-token', // Usar clave consistente con server
+          flowType: 'pkce',
+        },
+      })
       w.__SUPABASE_CLIENT__ = client
       return client
     })()
@@ -53,6 +66,11 @@ export async function createClient() {
   }
 
   // Fallback for non-window environments (shouldn't be used in browser)
-  client = createBrowserClient(supabaseUrl, supabaseAnonKey)
+  client = createBrowserClient(supabaseUrl, supabaseAnonKey, {
+    auth: {
+      storageKey: 'sb-auth-token', // Usar clave consistente con server
+      flowType: 'pkce',
+    },
+  })
   return client
 }

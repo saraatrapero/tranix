@@ -22,6 +22,10 @@ export async function updateSession(request: NextRequest) {
           cookiesToSet.forEach(({ name, value, options }) => supabaseResponse.cookies.set(name, value, options))
         },
       },
+      auth: {
+        storageKey: 'sb-auth-token', // Usar clave consistente con server.ts
+        flowType: 'pkce',
+      },
     },
   )
 
