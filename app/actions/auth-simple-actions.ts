@@ -89,15 +89,15 @@ export async function loginSimple(username: string, password: string): Promise<L
     console.log('[Login] Consulta de usuario completada en:', (performance.now() - queryStartTime).toFixed(2), 'ms')
 
     if (queryError) {
-      console.error("[Login] Error en query:", {
-        code: queryError.code,
-        message: queryError.message,
-        details: queryError.details,
-        hint: queryError.hint
-      })
+      // Convertir error a string seguro sin acceder a propiedades que puedan hacer JSON.parse
+      const errorString = String(queryError)
+      console.error("[Login] Error en query:", errorString)
 
       // Si la tabla no existe, usar modo demo
-      if (queryError.code === '42P01' || queryError.message?.includes('does not exist')) {
+      const errorCode = (queryError as any).code
+      const errorMessage = (queryError as any).message || ''
+      
+      if (errorCode === '42P01' || errorMessage.includes('does not exist')) {
         console.log('[Login] Tabla usuarios_sistema no existe, usando modo demo')
         if (username === "admin" && password === "admin123") {
           const mockUser = {
