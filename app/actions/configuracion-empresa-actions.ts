@@ -45,10 +45,14 @@ export async function getConfiguracionEmpresa() {
       .maybeSingle()
 
     if (error) {
-      // Extraer propiedades del error de forma segura
-      const errorMsg = error.message || String(error)
-      const errorCode = (error as any).code
-      logger.error("[ConfigEmpresa] Error al obtener configuración:", `Code: ${errorCode || 'N/A'}, Message: ${errorMsg}`)
+      // Extraer propiedades del error de forma segura sin acceder a propiedades que puedan lanzar JSON.parse
+      try {
+        const errorMsg = error.message || 'Error desconocido'
+        const errorCode = (error as any).code
+        logger.error("[ConfigEmpresa] Error al obtener configuración:", `Code: ${errorCode || 'N/A'}, Message: ${errorMsg}`)
+      } catch (logError) {
+        logger.error("[ConfigEmpresa] Error al obtener configuración (sin detalles)")
+      }
       return { success: true, data: mockConfig }
     }
 
@@ -60,8 +64,13 @@ export async function getConfiguracionEmpresa() {
 
     return { success: true, data: data as ConfiguracionEmpresa }
   } catch (error: any) {
-    const errorMsg = error?.message || String(error)
-    logger.error("[ConfigEmpresa] Error al obtener configuración:", `Tipo: ${error?.name || 'N/A'}, Mensaje: ${errorMsg}`)
+    // Capturar cualquier error sin intentar acceder a sus propiedades
+    try {
+      const errorMsg = error?.message || 'Error desconocido'
+      logger.error("[ConfigEmpresa] Error al obtener configuración:", errorMsg)
+    } catch (logError) {
+      logger.error("[ConfigEmpresa] Error al obtener configuración (captura genérica)")
+    }
     
     // En caso de cualquier error (incluido NetworkError), devolver mock
     return { success: true, data: mockConfig }
