@@ -16,6 +16,13 @@ module.exports = {
         black: '#000000',
         white: '#ffffff',
 
+        // Silenciar warnings de colores deprecados
+        sky: 'lightBlue',
+        stone: 'warmGray',
+        neutral: 'trueGray',
+        gray: 'coolGray',
+        slate: 'blueGray',
+
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',
