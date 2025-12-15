@@ -195,7 +195,8 @@ export function createAdminClient() {
   }
 
   // Validar longitud de service key (JWT típicamente > 50 caracteres)
-  if (supabaseServiceRoleKey.length < 50) {
+  const MIN_SERVICE_KEY_LENGTH = 50
+  if (supabaseServiceRoleKey.length < MIN_SERVICE_KEY_LENGTH) {
     console.error('[createAdminClient] Service role key parece demasiado corta (¿configuración incorrecta?):', supabaseServiceRoleKey.length, 'caracteres')
     return null
   }

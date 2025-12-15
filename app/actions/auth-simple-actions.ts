@@ -105,18 +105,22 @@ export async function loginSimple(username: string, password: string): Promise<L
       usuarios = result.data
       queryError = result.error
       console.log('[Login] Consulta de usuario completada en:', (performance.now() - queryStartTime).toFixed(2), 'ms')
-    } catch (networkError: any) {
+    } catch (networkError: unknown) {
       // Capturar errores de red, JSON parsing, timeout, etc.
+      const errorMessage = networkError instanceof Error ? networkError.message : String(networkError)
+      const errorName = networkError instanceof Error ? networkError.name : 'UnknownError'
+      const errorStack = networkError instanceof Error ? networkError.stack?.split('\n')[0] : undefined
+      
       console.error('[Login] Error de red/parsing en query:', {
-        name: networkError?.name,
-        message: networkError?.message,
-        stack: networkError?.stack?.split('\n')[0]
+        name: errorName,
+        message: errorMessage,
+        stack: errorStack
       })
       
       // Tratar errores de parsing JSON como configuración incorrecta
-      if (networkError?.message?.includes('JSON.parse') || 
-          networkError?.message?.includes('unexpected character') ||
-          networkError?.message?.includes('Unexpected token')) {
+      if (errorMessage.includes('JSON.parse') || 
+          errorMessage.includes('unexpected character') ||
+          errorMessage.includes('Unexpected token')) {
         console.log('[Login] Error de JSON parsing detectado - Supabase mal configurado, usando modo demo')
         const demoResult = tryDemoLogin(username, password, startTime, 'fallback por error de parsing')
         if (demoResult) {
