@@ -10,14 +10,10 @@ module.exports = {
   future: {
     hoverOnlyWhenSupported: true,
     respectDefaultRingColorOpacity: true,
+    purgeLayersByDefault: true,
+    removeDeprecatedGapUtilities: true,
   },
   theme: {
-    // Deshabilitar colores deprecados para silenciar warnings
-    lightBlue: undefined,
-    warmGray: undefined,
-    trueGray: undefined,
-    coolGray: undefined,
-    blueGray: undefined,
     extend: {
       // Colores personalizados, compatibles con Tailwind y variables CSS
       colors: {
