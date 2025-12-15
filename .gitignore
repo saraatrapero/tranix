@@ -16,6 +16,11 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
+# lockfiles
+pnpm-lock.yaml
+package-lock.json
+yarn.lock
+
 # env files
 .env*
 !.env.example
