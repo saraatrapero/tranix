@@ -45,7 +45,10 @@ export async function getConfiguracionEmpresa() {
       .maybeSingle()
 
     if (error) {
-      logger.error("[ConfigEmpresa] Error al obtener configuración:", error)
+      // Extraer propiedades del error de forma segura
+      const errorMsg = error.message || String(error)
+      const errorCode = (error as any).code
+      logger.error("[ConfigEmpresa] Error al obtener configuración:", `Code: ${errorCode || 'N/A'}, Message: ${errorMsg}`)
       return { success: true, data: mockConfig }
     }
 
@@ -57,9 +60,8 @@ export async function getConfiguracionEmpresa() {
 
     return { success: true, data: data as ConfiguracionEmpresa }
   } catch (error: any) {
-    logger.error("[ConfigEmpresa] Error al obtener configuración:", error)
-    logger.error("[ConfigEmpresa] Tipo de error:", error.name)
-    logger.error("[ConfigEmpresa] Mensaje:", error.message)
+    const errorMsg = error?.message || String(error)
+    logger.error("[ConfigEmpresa] Error al obtener configuración:", `Tipo: ${error?.name || 'N/A'}, Mensaje: ${errorMsg}`)
     
     // En caso de cualquier error (incluido NetworkError), devolver mock
     return { success: true, data: mockConfig }
@@ -86,7 +88,8 @@ export async function updateConfiguracionEmpresa(config: Partial<ConfiguracionEm
       .maybeSingle()
 
     if (selectError) {
-      logger.error("[ConfigEmpresa] Error al buscar config:", selectError)
+      const errorMsg = selectError.message || String(selectError)
+      logger.error("[ConfigEmpresa] Error al buscar config:", errorMsg)
       throw selectError
     }
 
@@ -119,9 +122,8 @@ export async function updateConfiguracionEmpresa(config: Partial<ConfiguracionEm
     revalidatePath("/")
     return { success: true, data: data as ConfiguracionEmpresa }
   } catch (error: any) {
-    logger.error("[ConfigEmpresa] Error al actualizar:", error)
-    logger.error("[ConfigEmpresa] Tipo de error:", error.name)
-    logger.error("[ConfigEmpresa] Mensaje:", error.message)
-    return { success: false, error: error.message }
+    const errorMsg = error?.message || String(error)
+    logger.error("[ConfigEmpresa] Error al actualizar:", `Tipo: ${error?.name || 'N/A'}, Mensaje: ${errorMsg}`)
+    return { success: false, error: errorMsg }
   }
 }
