@@ -194,7 +194,7 @@ export function createAdminClient() {
     return null
   }
 
-  // Validar longitud de service key (JWT típicamente > 100 caracteres)
+  // Validar longitud de service key (JWT típicamente > 50 caracteres)
   if (supabaseServiceRoleKey.length < 50) {
     console.error('[createAdminClient] Service role key parece demasiado corta (¿configuración incorrecta?):', supabaseServiceRoleKey.length, 'caracteres')
     return null
@@ -220,9 +220,14 @@ export function createAdminClient() {
           const controller = new AbortController()
           const timeoutId = setTimeout(() => controller.abort(), 10000)
           
+          // Combinar con signal existente si hay uno
+          const signal = options.signal 
+            ? AbortSignal.any ? AbortSignal.any([controller.signal, options.signal]) : controller.signal
+            : controller.signal
+          
           return fetch(url, {
             ...options,
-            signal: controller.signal,
+            signal,
           }).finally(() => clearTimeout(timeoutId))
         },
       },
@@ -268,7 +273,7 @@ export async function verificarTabla(tableName: string): Promise<{
     // Intentar hacer una query simple a la tabla
     const { error } = await supabase
       .from(tableName)
-      .select('*')
+      .select('id')
       .limit(1)
 
     if (error) {

@@ -19,6 +19,44 @@ interface LoginResult {
 }
 
 /**
+ * Helper function: Intenta login en modo demo con credenciales admin
+ */
+function tryDemoLogin(username: string, password: string, startTime: number, reason: string): LoginResult | null {
+  if (username === "admin" && password === "admin123") {
+    const mockUser = {
+      id: "00000000-0000-0000-0000-000000000000",
+      email: "admin@empresa.com",
+      nombre: "Admin",
+      apellidos: "Sistema",
+      full_name: "Admin Sistema",
+      perfil: "admin",
+      role: "admin",
+      modulos_permitidos: ["todos"],
+    }
+
+    cookies().set("user_session", JSON.stringify({
+      userId: mockUser.id,
+      username: username,
+      email: mockUser.email,
+      nombre: mockUser.nombre,
+      apellidos: mockUser.apellidos,
+      roles: ["admin"],
+      timestamp: Date.now(),
+    }), {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 60 * 60 * 24 * 7,
+    })
+
+    console.log(`[Login] Login demo exitoso (${reason}) en:`, (performance.now() - startTime).toFixed(2), 'ms')
+    return { success: true, user: mockUser }
+  }
+  
+  return null
+}
+
+/**
  * Login simple usando tabla usuarios_sistema
  */
 export async function loginSimple(username: string, password: string): Promise<LoginResult> {
@@ -32,36 +70,9 @@ export async function loginSimple(username: string, password: string): Promise<L
     if (!supabase) {
       console.log('[Login] Supabase no configurado, usando modo demo')
       // Modo demo sin BD - usuario admin por defecto
-      if (username === "admin" && password === "admin123") {
-        const mockUser = {
-          id: "00000000-0000-0000-0000-000000000000",
-          email: "admin@empresa.com",
-          nombre: "Admin",
-          apellidos: "Sistema",
-          full_name: "Admin Sistema",
-          perfil: "admin",
-          role: "admin",
-          modulos_permitidos: ["todos"],
-        }
-
-        // Guardar sesión en cookie
-        cookies().set("user_session", JSON.stringify({
-          userId: mockUser.id,
-          username: username,
-          email: mockUser.email,
-          nombre: mockUser.nombre,
-          apellidos: mockUser.apellidos,
-          roles: ["admin"],
-          timestamp: Date.now(),
-        }), {
-          httpOnly: true,
-          secure: process.env.NODE_ENV === "production",
-          sameSite: "lax",
-          maxAge: 60 * 60 * 24 * 7, // 7 días
-        })
-
-        console.log('[Login] Login demo exitoso en:', (performance.now() - startTime).toFixed(2), 'ms')
-        return { success: true, user: mockUser }
+      const demoResult = tryDemoLogin(username, password, startTime, 'Supabase no configurado')
+      if (demoResult) {
+        return demoResult
       }
 
       return { success: false, error: "Credenciales incorrectas" }
@@ -107,68 +118,16 @@ export async function loginSimple(username: string, password: string): Promise<L
           networkError?.message?.includes('unexpected character') ||
           networkError?.message?.includes('Unexpected token')) {
         console.log('[Login] Error de JSON parsing detectado - Supabase mal configurado, usando modo demo')
-        if (username === "admin" && password === "admin123") {
-          const mockUser = {
-            id: "00000000-0000-0000-0000-000000000000",
-            email: "admin@empresa.com",
-            nombre: "Admin",
-            apellidos: "Sistema",
-            full_name: "Admin Sistema",
-            perfil: "admin",
-            role: "admin",
-            modulos_permitidos: ["todos"],
-          }
-
-          cookies().set("user_session", JSON.stringify({
-            userId: mockUser.id,
-            username: username,
-            email: mockUser.email,
-            nombre: mockUser.nombre,
-            apellidos: mockUser.apellidos,
-            roles: ["admin"],
-            timestamp: Date.now(),
-          }), {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === "production",
-            sameSite: "lax",
-            maxAge: 60 * 60 * 24 * 7,
-          })
-
-          console.log('[Login] Login demo exitoso (fallback por error de parsing) en:', (performance.now() - startTime).toFixed(2), 'ms')
-          return { success: true, user: mockUser }
+        const demoResult = tryDemoLogin(username, password, startTime, 'fallback por error de parsing')
+        if (demoResult) {
+          return demoResult
         }
       }
       
       // Error de red sin parsing - usar modo demo como fallback
-      if (username === "admin" && password === "admin123") {
-        const mockUser = {
-          id: "00000000-0000-0000-0000-000000000000",
-          email: "admin@empresa.com",
-          nombre: "Admin",
-          apellidos: "Sistema",
-          full_name: "Admin Sistema",
-          perfil: "admin",
-          role: "admin",
-          modulos_permitidos: ["todos"],
-        }
-
-        cookies().set("user_session", JSON.stringify({
-          userId: mockUser.id,
-          username: username,
-          email: mockUser.email,
-          nombre: mockUser.nombre,
-          apellidos: mockUser.apellidos,
-          roles: ["admin"],
-          timestamp: Date.now(),
-        }), {
-          httpOnly: true,
-          secure: process.env.NODE_ENV === "production",
-          sameSite: "lax",
-          maxAge: 60 * 60 * 24 * 7,
-        })
-
-        console.log('[Login] Login demo exitoso (fallback por error de red) en:', (performance.now() - startTime).toFixed(2), 'ms')
-        return { success: true, user: mockUser }
+      const demoResult = tryDemoLogin(username, password, startTime, 'fallback por error de red')
+      if (demoResult) {
+        return demoResult
       }
       
       return { success: false, error: "Error de conexión con la base de datos. Intente nuevamente." }
@@ -193,35 +152,9 @@ export async function loginSimple(username: string, password: string): Promise<L
       
       if (errorCode === '42P01' || errorMessage.includes('does not exist')) {
         console.log('[Login] Tabla usuarios_sistema no existe, usando modo demo')
-        if (username === "admin" && password === "admin123") {
-          const mockUser = {
-            id: "00000000-0000-0000-0000-000000000000",
-            email: "admin@empresa.com",
-            nombre: "Admin",
-            apellidos: "Sistema",
-            full_name: "Admin Sistema",
-            perfil: "admin",
-            role: "admin",
-            modulos_permitidos: ["todos"],
-          }
-
-          cookies().set("user_session", JSON.stringify({
-            userId: mockUser.id,
-            username: username,
-            email: mockUser.email,
-            nombre: mockUser.nombre,
-            apellidos: mockUser.apellidos,
-            roles: ["admin"],
-            timestamp: Date.now(),
-          }), {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === "production",
-            sameSite: "lax",
-            maxAge: 60 * 60 * 24 * 7,
-          })
-
-          console.log('[Login] Login demo exitoso (fallback por tabla no existe) en:', (performance.now() - startTime).toFixed(2), 'ms')
-          return { success: true, user: mockUser }
+        const demoResult = tryDemoLogin(username, password, startTime, 'fallback por tabla no existe')
+        if (demoResult) {
+          return demoResult
         }
       }
 
@@ -333,35 +266,10 @@ export async function loginSimple(username: string, password: string): Promise<L
     console.error("[Login] Error general en login:", error, "- Tiempo total:", (performance.now() - startTime).toFixed(2), 'ms')
 
     // Si hay cualquier error de conexión, usar modo demo como fallback
-    if (username === "admin" && password === "admin123") {
-      console.log('[Login] Error de conexión, usando modo demo como fallback')
-      const mockUser = {
-        id: "00000000-0000-0000-0000-000000000000",
-        email: "admin@empresa.com",
-        nombre: "Admin",
-        apellidos: "Sistema",
-        full_name: "Admin Sistema",
-        perfil: "admin",
-        role: "admin",
-        modulos_permitidos: ["todos"],
-      }
-
-      cookies().set("user_session", JSON.stringify({
-        userId: mockUser.id,
-        username: username,
-        email: mockUser.email,
-        nombre: mockUser.nombre,
-        apellidos: mockUser.apellidos,
-        roles: ["admin"],
-        timestamp: Date.now(),
-      }), {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        maxAge: 60 * 60 * 24 * 7,
-      })
-
-      return { success: true, user: mockUser }
+    console.log('[Login] Error de conexión, usando modo demo como fallback')
+    const demoResult = tryDemoLogin(username, password, startTime, 'fallback por error general')
+    if (demoResult) {
+      return demoResult
     }
 
     return { success: false, error: "Error al iniciar sesión. Verifique su conexión." }
