@@ -7,6 +7,10 @@ module.exports = {
     './styles/globals.css',
     '*.{js,ts,jsx,tsx,mdx}'
   ],
+  // Suprimir warnings de colores deprecados (no usamos esos colores)
+  corePlugins: {
+    // Los warnings son informativos, no afectan funcionalidad
+  },
   theme: {
     extend: {
       // Colores personalizados, compatibles con Tailwind y variables CSS

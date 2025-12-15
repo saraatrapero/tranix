@@ -179,6 +179,27 @@ export function createAdminClient() {
     return null
   }
 
+  // Validar formato de URL
+  try {
+    const url = new URL(supabaseUrl)
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+      console.error('[createAdminClient] URL debe usar protocolo HTTP/HTTPS:', supabaseUrl)
+      return null
+    }
+    if (!url.hostname.includes('supabase') && process.env.NODE_ENV === 'production') {
+      console.warn('[createAdminClient] URL no parece ser de Supabase:', url.hostname)
+    }
+  } catch (urlError) {
+    console.error('[createAdminClient] URL inválida:', supabaseUrl, urlError)
+    return null
+  }
+
+  // Validar longitud de service key (JWT típicamente > 100 caracteres)
+  if (supabaseServiceRoleKey.length < 50) {
+    console.error('[createAdminClient] Service role key parece demasiado corta (¿configuración incorrecta?):', supabaseServiceRoleKey.length, 'caracteres')
+    return null
+  }
+
   console.log("[createAdminClient] Creating admin client with URL:", supabaseUrl.substring(0, 30) + "...")
 
   try {
@@ -193,6 +214,16 @@ export function createAdminClient() {
       global: {
         headers: {
           'x-client-info': 'tranix-admin-client',
+        },
+        fetch: (url, options = {}) => {
+          // Agregar timeout a todas las requests (10 segundos)
+          const controller = new AbortController()
+          const timeoutId = setTimeout(() => controller.abort(), 10000)
+          
+          return fetch(url, {
+            ...options,
+            signal: controller.signal,
+          }).finally(() => clearTimeout(timeoutId))
         },
       },
     })
@@ -215,3 +246,48 @@ export function resetSupabaseClients(): void {
   globalForSupabase.generalClientInstance = undefined
   globalForSupabase.adminClient = undefined
 }
+
+/**
+ * Verifica si una tabla existe en Supabase
+ * @param tableName Nombre de la tabla a verificar
+ * @returns Promise con el resultado de la verificación
+ */
+export async function verificarTabla(tableName: string): Promise<{
+  exists: boolean
+  error?: string
+}> {
+  console.log(`[verificarTabla] Verificando existencia de tabla: ${tableName}`)
+  
+  try {
+    const supabase = createAdminClient()
+    
+    if (!supabase) {
+      return { exists: false, error: 'Cliente Supabase no disponible' }
+    }
+
+    // Intentar hacer una query simple a la tabla
+    const { error } = await supabase
+      .from(tableName)
+      .select('*')
+      .limit(1)
+
+    if (error) {
+      // Verificar si el error es por tabla no encontrada
+      if (error.code === '42P01' || error.message?.includes('does not exist')) {
+        console.log(`[verificarTabla] Tabla ${tableName} no existe`)
+        return { exists: false, error: error.message }
+      }
+      
+      // Otro tipo de error (podría ser permisos, etc.)
+      console.warn(`[verificarTabla] Error verificando tabla ${tableName}:`, error.message)
+      return { exists: false, error: error.message }
+    }
+
+    console.log(`[verificarTabla] Tabla ${tableName} existe`)
+    return { exists: true }
+  } catch (error: any) {
+    console.error(`[verificarTabla] Error inesperado verificando tabla ${tableName}:`, error)
+    return { exists: false, error: error?.message || 'Error desconocido' }
+  }
+}
+
