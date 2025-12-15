@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { AlertCircle, LogIn, Settings } from "lucide-react"
-import { loginSimple, ensureAdminUser } from "@/app/actions/auth-simple-actions"
+import { loginSimple, ensureAdminUser, diagnosticarConfiguracion } from "@/app/actions/auth-simple-actions"
 
 export default function LoginPage() {
   const router = useRouter()
@@ -39,13 +39,26 @@ export default function LoginPage() {
 
     try {
       console.log("[Diagnóstico] Verificando configuración del sistema...")
-      const result = await ensureAdminUser()
-
-      if (result.success) {
-        setError(`✅ ${result.message}`)
-      } else {
-        setError(`⚠️ ${result.message}`)
+      
+      // Primero ejecutar el diagnóstico de configuración
+      const configDiag = await diagnosticarConfiguracion()
+      console.log("[Diagnóstico] Resultado:", configDiag)
+      
+      let mensaje = "Diagnóstico de Configuración:\n"
+      mensaje += `✓ URL Supabase: ${configDiag.supabase_url ? '✅' : '❌'}\n`
+      mensaje += `✓ Key Supabase: ${configDiag.supabase_key ? '✅' : '❌'}\n`
+      mensaje += `✓ Cliente creado: ${configDiag.cliente_creado ? '✅' : '❌'}\n`
+      mensaje += `✓ Conexión exitosa: ${configDiag.conexion_exitosa ? '✅' : '❌'}\n`
+      
+      if (configDiag.error) {
+        mensaje += `⚠️ Error: ${configDiag.error}\n`
       }
+      
+      // Luego verificar el usuario admin
+      const result = await ensureAdminUser()
+      mensaje += `\nUsuario Admin: ${result.success ? '✅' : '⚠️'} ${result.message}`
+
+      setError(mensaje)
     } catch (err) {
       console.error("[Diagnóstico] Error:", err)
       setError("Error ejecutando diagnóstico")
@@ -91,7 +104,7 @@ export default function LoginPage() {
             {error && (
               <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
-                <AlertDescription>{error}</AlertDescription>
+                <AlertDescription className="whitespace-pre-line">{error}</AlertDescription>
               </Alert>
             )}
 
