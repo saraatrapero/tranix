@@ -89,9 +89,17 @@ export async function loginSimple(username: string, password: string): Promise<L
     console.log('[Login] Consulta de usuario completada en:', (performance.now() - queryStartTime).toFixed(2), 'ms')
 
     if (queryError) {
-      // Convertir error a string seguro sin acceder a propiedades que puedan hacer JSON.parse
-      const errorString = String(queryError)
-      console.error("[Login] Error en query:", errorString)
+      // Extraer propiedades del error de forma segura
+      let errorInfo = 'Error desconocido'
+      try {
+        const errorCode = (queryError as any).code
+        const errorMessage = (queryError as any).message
+        const errorDetails = (queryError as any).details
+        errorInfo = `Code: ${errorCode || 'N/A'}, Message: ${errorMessage || 'N/A'}, Details: ${errorDetails || 'N/A'}`
+      } catch (e) {
+        errorInfo = String(queryError)
+      }
+      console.error("[Login] Error en query:", errorInfo)
 
       // Si la tabla no existe, usar modo demo
       const errorCode = (queryError as any).code
