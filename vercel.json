@@ -4,6 +4,5 @@
       "maxDuration": 30
     }
   },
-  "regions": ["iad1"],
-  "installCommand": "pnpm install --no-frozen-lockfile"
+  "regions": ["iad1"]
 }
