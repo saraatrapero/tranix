@@ -101,11 +101,14 @@ export async function loginSimple(username: string, password: string): Promise<L
       }
       console.error("[Login] Error en query:", errorInfo)
 
-      // Si la tabla no existe, usar modo demo
+      // Si la tabla no existe o hay error de parsing JSON (Supabase mal configurado), usar modo demo
       const errorCode = (queryError as any).code
       const errorMessage = (queryError as any).message || ''
       
-      if (errorCode === '42P01' || errorMessage.includes('does not exist')) {
+      if (errorCode === '42P01' || 
+          errorMessage.includes('does not exist') || 
+          errorMessage.includes('JSON.parse') ||
+          errorMessage.includes('unexpected character')) {
         console.log('[Login] Tabla usuarios_sistema no existe, usando modo demo')
         if (username === "admin" && password === "admin123") {
           const mockUser = {
