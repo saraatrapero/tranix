@@ -548,7 +548,7 @@ export async function diagnosticarConfiguracion() {
     
     if (supabase) {
       // Intentar una query simple para verificar conexión
-      const { error } = await supabase.from('usuarios_sistema').select('count').limit(1)
+      const { error } = await supabase.from('usuarios_sistema').select('id').limit(1)
       diagnostico.conexion_exitosa = !error
       if (error) {
         diagnostico.error = error.message
