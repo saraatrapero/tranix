@@ -90,25 +90,33 @@ export async function loginSimple(username: string, password: string): Promise<L
 
     if (queryError) {
       // Extraer propiedades del error de forma segura
-      let errorInfo = 'Error desconocido'
+      let errorInfo = 'Error al consultar base de datos'
+      let hasJsonParseError = false
+      let hasTableNotFoundError = false
+      let hasServerError = false
+      
       try {
         const errorCode = (queryError as any).code
-        const errorMessage = (queryError as any).message
+        const errorMessage = (queryError as any).message || ''
         const errorDetails = (queryError as any).details
-        errorInfo = `Code: ${errorCode || 'N/A'}, Message: ${errorMessage || 'N/A'}, Details: ${errorDetails || 'N/A'}`
+        
+        hasTableNotFoundError = errorCode === '42P01'
+        hasJsonParseError = errorMessage.includes('JSON.parse') || errorMessage.includes('unexpected character')
+        hasServerError = errorMessage.includes('<!DOCTYPE') || errorMessage.includes('Web server is down') || errorMessage.includes('Error code 5')
+        
+        // Truncar mensajes largos (probablemente HTML)
+        const truncatedMessage = errorMessage.length > 200 ? errorMessage.substring(0, 200) + '... (truncated)' : errorMessage
+        
+        errorInfo = `Code: ${errorCode || 'N/A'}, Message: ${truncatedMessage}, Details: ${errorDetails || 'N/A'}`
       } catch (e) {
-        errorInfo = String(queryError)
+        // Si falla al extraer info, asumir que es error de conexión
+        hasJsonParseError = true
       }
+      
       console.error("[Login] Error en query:", errorInfo)
 
-      // Si la tabla no existe o hay error de parsing JSON (Supabase mal configurado), usar modo demo
-      const errorCode = (queryError as any).code
-      const errorMessage = (queryError as any).message || ''
-      
-      if (errorCode === '42P01' || 
-          errorMessage.includes('does not exist') || 
-          errorMessage.includes('JSON.parse') ||
-          errorMessage.includes('unexpected character')) {
+      // Si la tabla no existe, hay error de parsing JSON o el servidor está caído, usar modo demo
+      if (hasTableNotFoundError || hasJsonParseError || hasServerError) {
         console.log('[Login] Tabla usuarios_sistema no existe, usando modo demo')
         if (username === "admin" && password === "admin123") {
           const mockUser = {
