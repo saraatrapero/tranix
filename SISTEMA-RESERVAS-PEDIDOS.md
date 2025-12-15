@@ -19,7 +19,7 @@
 ## 🔄 Flujos de Trabajo
 
 ### Flujo 1: Reserva → Pedido
-\`\`\`
+```
 1. Cliente crea RESERVA (estado: provisional)
    ↓
 2. Admin revisa disponibilidad
@@ -27,16 +27,16 @@
 3. Admin convierte RESERVA en PEDIDO (estado: confirmado)
    ↓
 4. Reserva pasa a estado: convertida_a_pedido
-\`\`\`
+```
 
 ### Flujo 2: Pedido Directo
-\`\`\`
+```
 1. Cliente o Admin crea PEDIDO directamente (estado: confirmado)
    ↓
 2. No hay reserva previa
    ↓
 3. tipo_origen: 'directo'
-\`\`\`
+```
 
 ## 🗄️ Estructura de Base de Datos
 
@@ -95,10 +95,10 @@
 ## 🚀 Implementación
 
 ### 1. Ejecutar SQL
-\`\`\`bash
+```bash
 # En Supabase SQL Editor, ejecutar:
 scripts/17-separar-reservas-pedidos.sql
-\`\`\`
+```
 
 Este script:
 - ✅ Crea tabla `reservas`
@@ -110,7 +110,7 @@ Este script:
 
 ### 2. Usar las Acciones
 
-\`\`\`typescript
+```typescript
 import { 
   createReserva, 
   convertirReservaAPedido, 
@@ -140,7 +140,7 @@ const pedido = await convertirReservaAPedido(reservaId)
 
 // Cancelar
 await cancelarReserva(reservaId, "Cliente canceló")
-\`\`\`
+```
 
 ### 3. UI Recomendada
 
@@ -159,14 +159,14 @@ await cancelarReserva(reservaId, "Cliente canceló")
 ## 🎨 Sugerencias de UI
 
 ### Badges de Estado (Reservas)
-\`\`\`tsx
+```tsx
 const estadoColors = {
   provisional: "bg-yellow-100 text-yellow-800",
   expirada: "bg-red-100 text-red-800",
   cancelada: "bg-gray-100 text-gray-800",
   convertida_a_pedido: "bg-green-100 text-green-800",
 }
-\`\`\`
+```
 
 ### Iconos
 - 📅 Reserva provisional
@@ -177,11 +177,11 @@ const estadoColors = {
 ## 📊 Reportes
 
 Vista combinada para análisis:
-\`\`\`sql
+```sql
 SELECT * FROM vista_reservas_pedidos
 WHERE fecha_inicio >= '2025-11-01'
 ORDER BY created_at DESC;
-\`\`\`
+```
 
 Muestra tanto reservas como pedidos en una sola vista.
 

@@ -4,10 +4,10 @@
 
 Ejecuta PRIMERO este script:
 
-\`\`\`sql
+```sql
 -- En Supabase SQL Editor - EJECUTAR PRIMERO SIEMPRE
 \i scripts/00-setup-inicial-obligatorio.sql
-\`\`\`
+```
 
 Este script crea las tablas básicas con `categoria_id`. **SIN ESTO, NINGÚN OTRO SCRIPT FUNCIONARÁ.**
 
@@ -15,10 +15,10 @@ Este script crea las tablas básicas con `categoria_id`. **SIN ESTO, NINGÚN OTR
 
 Si es tu primera instalación, ejecuta este único script que hace todo automáticamente:
 
-\`\`\`sql
+```sql
 -- En Supabase SQL Editor - UNA SOLA EJECUCIÓN
 \i scripts/55-inicio-rapido-facturacion-recurrente.sql
-\`\`\`
+```
 
 Este script ejecuta todos los pasos en orden correcto y proporciona feedback detallado.
 
@@ -27,16 +27,16 @@ Este script ejecuta todos los pasos en orden correcto y proporciona feedback det
 Si prefieres control manual o tienes problemas específicos:
 
 ### 1. Scripts Base (OBLIGATORIOS - Ejecutar primero)
-\`\`\`sql
+```sql
 -- ⚠️ IMPORTANTE: Ejecutar en este orden exacto
 \i scripts/00-setup-inicial-obligatorio.sql  -- ✅ Crea tablas básicas con categoria_id
 \i scripts/02-seed-data.sql                  -- ✅ Inserta datos usando categoria_id
 \i scripts/22-create-extras-tables.sql       -- ✅ Sistema de extras
 \i scripts/23-create-facturacion-recurrente.sql  -- ✅ Base facturación recurrente
-\`\`\`
+```
 
 ### 2. Scripts de Facturación Recurrente
-\`\`\`sql
+```sql
 -- 🔍 DIAGNOSTICAR primero si hay problemas
 \i scripts/54-diagnostico-tablas-columnas.sql
 
@@ -54,7 +54,7 @@ Si prefieres control manual o tienes problemas específicos:
 
 -- Corregir facturas existentes (si es necesario)
 \i scripts/52-correcion-facturas-recurrentes-sin-extras.sql
-\`\`\`
+```
 
 ## 🔍 Solución de Problemas
 
@@ -90,7 +90,7 @@ Después de ejecutar todos los scripts:
 
 Ejecutar esta consulta para verificar que todo funciona:
 
-\`\`\`sql
+```sql
 -- Ver totales de pedidos con extras
 SELECT
   p.numero_pedido,
@@ -117,7 +117,7 @@ FROM facturas_recurrentes fr
 JOIN facturacion_recurrente f ON fr.facturacion_recurrente_id = f.id
 JOIN pedidos p ON f.pedido_id = p.id
 ORDER BY fr.created_at DESC;
-\`\`\`
+```
 
 ## 🚀 Próximos Pasos
 

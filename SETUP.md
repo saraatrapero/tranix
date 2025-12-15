@@ -12,15 +12,15 @@
 Ejecuta los siguientes scripts en el SQL Editor de Supabase **en este orden**:
 
 #### Script 1: Configuración Inicial
-\`\`\`bash
+```bash
 scripts/00-setup-database.sql
-\`\`\`
+```
 Este script crea todas las tablas necesarias y configura Row Level Security.
 
 #### Script 2: Datos de Ejemplo (Opcional)
-\`\`\`bash
+```bash
 scripts/02-seed-data.sql
-\`\`\`
+```
 Este script añade datos de ejemplo para probar la aplicación.
 
 ### 1.3 Configurar Storage
@@ -36,12 +36,12 @@ Este script añade datos de ejemplo para probar la aplicación.
 
 Las variables ya están configuradas en tu proyecto v0. Si despliegas en otro lugar, necesitarás:
 
-\`\`\`env
+```env
 SUPABASE_SUPABASE_NEXT_PUBLIC_SUPABASE_URL=tu-url-de-supabase
 SUPABASE_NEXT_PUBLIC_SUPABASE_ANON_KEY_ANON_KEY=tu-anon-key
 SUPABASE_SUPABASE_SERVICE_ROLE_KEY=tu-service-role-key
 NEXT_PUBLIC_USE_SUPABASE_TABLES=true
-\`\`\`
+```
 
 ## Paso 3: Crear Usuario Administrador
 
@@ -56,12 +56,12 @@ NEXT_PUBLIC_USE_SUPABASE_TABLES=true
 4. Haz clic en **"Create user"**
 5. Ve al **SQL Editor** y ejecuta:
 
-\`\`\`sql
+```sql
 -- Actualizar el perfil del usuario para darle rol de admin
 UPDATE profiles 
 SET role = 'admin', full_name = 'Administrador'
 WHERE id = (SELECT id FROM auth.users WHERE email = 'admin@empresa.com');
-\`\`\`
+```
 
 ### Método 2: Usando Script Node.js
 
@@ -69,16 +69,16 @@ Si prefieres usar el script automatizado:
 
 1. Configura las variables de entorno localmente
 2. Ejecuta:
-\`\`\`bash
+```bash
 node scripts/create-admin-user.mjs
-\`\`\`
+```
 
 ## Paso 4: Verificar Instalación
 
 1. Inicia la aplicación:
-\`\`\`bash
+```bash
 npm run dev
-\`\`\`
+```
 
 2. Verifica que:
    - ✅ La aplicación carga sin errores
@@ -92,7 +92,7 @@ npm run dev
 
 Ejecuta este SQL para configurar horarios:
 
-\`\`\`sql
+```sql
 -- Horario de lunes a viernes: 9:00 - 18:00
 INSERT INTO horarios_operacion (dia_semana, abierto, hora_inicio, hora_fin)
 VALUES 
@@ -103,18 +103,18 @@ VALUES
   (5, true, '09:00', '18:00'),  -- Viernes
   (6, false, NULL, NULL),        -- Sábado cerrado
   (0, false, NULL, NULL);        -- Domingo cerrado
-\`\`\`
+```
 
 ### Añadir Categorías Personalizadas
 
-\`\`\`sql
+```sql
 INSERT INTO categorias (nombre, descripcion)
 VALUES 
   ('Iluminación', 'Equipos de iluminación profesional'),
   ('Mobiliario', 'Mesas, sillas y mobiliario para eventos'),
   ('Audio', 'Equipos de sonido y audio'),
   ('Decoración', 'Elementos decorativos');
-\`\`\`
+```
 
 ## Solución de Problemas Comunes
 

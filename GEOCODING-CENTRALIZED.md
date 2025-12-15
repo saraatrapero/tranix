@@ -36,29 +36,29 @@ Componente completo con:
 - Sugerencias en tiempo real
 
 **Uso:**
-\`\`\`tsx
+```tsx
 <DireccionAutocomplete
   value={{ calle, codigoPostal, municipio, provincia }}
   onChange={(data) => setDireccion(data)}
   disabled={false}
 />
-\`\`\`
+```
 
 ### 2. `components/ui/direccion-autocomplete.tsx`
 Versión simplificada para formularios básicos.
 
 **Uso:**
-\`\`\`tsx
+```tsx
 <DireccionAutocomplete
   value={direccion}
   onChange={setDireccion}
   onSelect={(data) => console.log(data)}
 />
-\`\`\`
+```
 
 ## 🛠️ Funciones Auxiliares
 
-\`\`\`typescript
+```typescript
 // Construir URL de búsqueda
 buildNominatimSearchUrl(query: string, limit?: number): string
 
@@ -73,7 +73,7 @@ isValidSpanishPostalCode(cp: string): boolean
 
 // Normalizar CP
 normalizePostalCode(cp: string): string
-\`\`\`
+```
 
 ## ✅ Ventajas
 
@@ -108,7 +108,7 @@ Si necesitas ampliar a otros países:
 
 ## 📝 Ejemplo Completo
 
-\`\`\`typescript
+```typescript
 import { 
   GEOCODING_CONFIG,
   buildNominatimSearchUrl,
@@ -125,7 +125,7 @@ const response = await fetch(url, {
 if (isValidSpanishPostalCode("28013")) {
   // Código válido
 }
-\`\`\`
+```
 
 ## ⚠️ Límites de Rate
 

@@ -41,13 +41,13 @@ El estado del albarán padre se calcula automáticamente basado en sus subalbara
 ### 3. Interfaz de Usuario
 
 #### Vista de Lista
-\`\`\`
+```
 📦 ALB-2025-001 (Entrega)     Estado: 🟡 Parcial (50%)     [+]
   └─ 🚚 ALB-2025-001-S1 (Transporte Ida)      ✓ Firmado
   └─ 🔧 ALB-2025-001-S2 (Montaje)             Pendiente
   └─ 🧹 ALB-2025-001-S3 (Limpieza #1)         ✓ Firmado
   └─ 🧹 ALB-2025-001-S4 (Limpieza #2)         Pendiente
-\`\`\`
+```
 
 - **Botón [+]**: Expande/colapsa los subalbaranes
 - **Indicador visual**: Muestra X/Y servicios completados
@@ -69,7 +69,7 @@ El estado del albarán padre se calcula automáticamente basado en sus subalbara
 
 ### Tabla `albaranes`
 
-\`\`\`sql
+```sql
 CREATE TABLE albaranes (
   id UUID PRIMARY KEY,
   numero_albaran TEXT NOT NULL,
@@ -99,7 +99,7 @@ CREATE TABLE albaranes (
 CREATE INDEX idx_albaranes_padre ON albaranes(albaran_padre_id);
 CREATE INDEX idx_albaranes_es_subalbaran ON albaranes(es_subalbaran);
 CREATE INDEX idx_albaranes_tipo_servicio ON albaranes(tipo_servicio);
-\`\`\`
+```
 
 ## 🔧 Funciones SQL
 
@@ -107,7 +107,7 @@ CREATE INDEX idx_albaranes_tipo_servicio ON albaranes(tipo_servicio);
 
 Función principal que crea la jerarquía completa de albaranes:
 
-\`\`\`sql
+```sql
 SELECT * FROM crear_albaranes_completos('pedido-uuid-here');
 
 -- Retorna:
@@ -117,7 +117,7 @@ SELECT * FROM crear_albaranes_completos('pedido-uuid-here');
 --   "subalbaranes_ids": ["uuid1", "uuid2", "uuid3"],
 --   "total_subalbaranes": 3
 -- }
-\`\`\`
+```
 
 **Lógica de creación:**
 1. Crea albarán de ENTREGA (padre)
@@ -133,16 +133,16 @@ SELECT * FROM crear_albaranes_completos('pedido-uuid-here');
 
 Calcula el estado de un albarán padre:
 
-\`\`\`sql
+```sql
 SELECT calcular_estado_albaran_padre('padre-uuid-here');
 -- Retorna: 'pendiente' | 'parcial' | 'completado'
-\`\`\`
+```
 
 ### `get_resumen_albaran(albaran_uuid)`
 
 Devuelve un resumen completo del albarán con progreso de subalbaranes:
 
-\`\`\`sql
+```sql
 SELECT * FROM get_resumen_albaran('albaran-uuid-here');
 
 -- Retorna JSON:
@@ -160,7 +160,7 @@ SELECT * FROM get_resumen_albaran('albaran-uuid-here');
 --     "lista": [...]
 --   }
 -- }
-\`\`\`
+```
 
 ## 🎨 Componentes Frontend
 
@@ -168,7 +168,7 @@ SELECT * FROM get_resumen_albaran('albaran-uuid-here');
 
 Componente expandible que muestra un albarán padre y sus subalbaranes:
 
-\`\`\`tsx
+```tsx
 <AlbaranConSubalbaranes
   albaran={albaran}
   onSignSubalbaran={(sub) => handleSign(sub)}
@@ -176,7 +176,7 @@ Componente expandible que muestra un albarán padre y sus subalbaranes:
 >
   {/* Contenido de la fila principal */}
 </AlbaranConSubalbaranes>
-\`\`\`
+```
 
 **Props:**
 - `albaran`: Objeto con datos del albarán padre y array `subalbaranes`
@@ -188,7 +188,7 @@ Componente expandible que muestra un albarán padre y sus subalbaranes:
 
 Lista principal con estado visual mejorado:
 
-\`\`\`tsx
+```tsx
 // Lógica de estado
 const subalbaranes = albaran.subalbaranes || []
 const totalSub = subalbaranes.length
@@ -199,13 +199,13 @@ const porcentaje = Math.round((firmadosSub / totalSub) * 100)
 {firmadosSub === 0 && <Badge className="bg-red-500">Pendiente</Badge>}
 {firmadosSub > 0 && firmadosSub < totalSub && <Badge className="bg-yellow-500">Parcial ({porcentaje}%)</Badge>}
 {firmadosSub === totalSub && <Badge className="bg-green-500">Completado</Badge>}
-\`\`\`
+```
 
 ## 🚀 Flujo de Trabajo Completo
 
 ### 1. Creación de Pedido con Extras
 
-\`\`\`typescript
+```typescript
 // El usuario crea un pedido con:
 const pedido = {
   cliente_id: "cliente-uuid",
@@ -221,11 +221,11 @@ const pedido = {
 
 // Automáticamente se llama:
 await crearAlbaranesPedido(pedido.id, pedido)
-\`\`\`
+```
 
 ### 2. Generación de Albaranes
 
-\`\`\`
+```
 Pedido creado → crearAlbaranesPedido() → crear_albaranes_completos() SQL
 
 Resultado:
@@ -237,21 +237,21 @@ Resultado:
     
   📦 ALB-2025-002 (Recogida) - Estado: ROJO
     └─ 🚚 ALB-2025-002-S1 (Transporte Vuelta)
-\`\`\`
+```
 
 ### 3. Firma de Subalbaranes
 
-\`\`\`
+```
 Usuario firma ALB-2025-001-S1 (Transporte Ida)
   ↓
 Trigger actualiza estado del padre
   ↓
 ALB-2025-001 cambia a AMARILLO (25% completado)
-\`\`\`
+```
 
 ### 4. Facturación
 
-\`\`\`
+```
 Usuario crea nueva factura
   ↓
 Sistema muestra solo subalbaranes firmados y no facturados
@@ -263,7 +263,7 @@ Usuario selecciona:
 Factura generada → Subalbaranes marcados como facturados
   ↓
 No pueden volver a seleccionarse
-\`\`\`
+```
 
 ## 📊 Vistas SQL
 
@@ -271,26 +271,26 @@ No pueden volver a seleccionarse
 
 Vista optimizada para consultas rápidas:
 
-\`\`\`sql
+```sql
 SELECT * FROM vista_albaranes_jerarquia
 WHERE pedido_id = 'pedido-uuid'
 ORDER BY COALESCE(albaran_padre_id, id), es_subalbaran;
 
 -- Devuelve:
 -- id | numero_albaran | tipo | tipo_servicio | descripcion_tipo | total_subalbaranes | subalbaranes_firmados
-\`\`\`
+```
 
 ## 🔐 Triggers y Automatización
 
 ### `trigger_actualizar_estado_padre`
 
-\`\`\`sql
+```sql
 CREATE TRIGGER trigger_actualizar_estado_padre
   AFTER INSERT OR UPDATE OF firma_cliente
   ON albaranes
   FOR EACH ROW
   EXECUTE FUNCTION actualizar_estado_padre_al_firmar();
-\`\`\`
+```
 
 **Funcionalidad:**
 - Se ejecuta automáticamente al insertar o actualizar `firma_cliente`
@@ -303,7 +303,7 @@ CREATE TRIGGER trigger_actualizar_estado_padre
 ### Consultas útiles
 
 **Albaranes con progreso incompleto:**
-\`\`\`sql
+```sql
 SELECT 
   a.numero_albaran,
   a.estado,
@@ -314,10 +314,10 @@ LEFT JOIN albaranes sub ON sub.albaran_padre_id = a.id
 WHERE a.es_subalbaran = false
 GROUP BY a.id, a.numero_albaran, a.estado
 HAVING COUNT(sub.id) > 0 AND SUM(CASE WHEN sub.firma_cliente IS NOT NULL THEN 1 ELSE 0 END) < COUNT(sub.id);
-\`\`\`
+```
 
 **Servicios pendientes por tipo:**
-\`\`\`sql
+```sql
 SELECT 
   tipo_servicio,
   COUNT(*) as total_pendientes
@@ -326,19 +326,19 @@ WHERE es_subalbaran = true
   AND firma_cliente IS NULL
 GROUP BY tipo_servicio
 ORDER BY total_pendientes DESC;
-\`\`\`
+```
 
 ## 🔍 Debugging
 
 ### Verificar jerarquía de un pedido
 
-\`\`\`sql
+```sql
 SELECT * FROM get_resumen_albaran('albaran-padre-uuid');
-\`\`\`
+```
 
 ### Ver todos los subalbaranes de un padre
 
-\`\`\`sql
+```sql
 SELECT * FROM albaranes
 WHERE albaran_padre_id = 'padre-uuid'
 ORDER BY 
@@ -351,7 +351,7 @@ ORDER BY
     ELSE 6
   END,
   numero_limpieza;
-\`\`\`
+```
 
 ## ⚠️ Consideraciones Importantes
 
@@ -365,11 +365,11 @@ ORDER BY
 
 Si ya tienes albaranes creados con el sistema anterior:
 
-\`\`\`sql
+```sql
 -- Los albaranes existentes sin albaran_padre_id se consideran padres
 -- Los nuevos pedidos usarán automáticamente el sistema mejorado
 -- No es necesario migrar datos antiguos
-\`\`\`
+```
 
 ## 📚 Referencias
 

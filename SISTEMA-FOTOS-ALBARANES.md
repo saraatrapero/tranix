@@ -19,33 +19,33 @@ Sistema de captura y almacenamiento temporal de fotos para albaranes (entrega/re
 
 Ejecutar `scripts/30-add-fotos-albaranes.sql` en Supabase SQL Editor:
 
-\`\`\`sql
+```sql
 -- Añade columnas:
 -- - foto_entrega: URL de la foto
 -- - foto_fecha: Fecha de captura (para limpieza automática)
 
 -- Función: limpiar_fotos_albaranes_antiguas()
 -- Vista: fotos_albaranes_proximas_eliminar
-\`\`\`
+```
 
 ### 2. API Endpoints
 
 #### Subir foto
-\`\`\`
+```
 POST /api/albaranes/[id]/foto
 Content-Type: multipart/form-data
 
 Body: { photo: File }
 
 Response: { success: true, url: string }
-\`\`\`
+```
 
 #### Eliminar foto
-\`\`\`
+```
 DELETE /api/albaranes/[id]/foto
 
 Response: { success: true }
-\`\`\`
+```
 
 ### 3. Interfaz de usuario
 
@@ -61,12 +61,12 @@ La página de firma de albaranes (`/facturacion/albaran/firmar/[id]`) incluye:
 
 Configurado en `vercel.json`:
 
-\`\`\`json
+```json
 {
   "path": "/api/cron/limpiar-fotos-albaranes",
   "schedule": "0 3 1 * *"  // Cada día 1 del mes a las 03:00
 }
-\`\`\`
+```
 
 El cron:
 1. Busca albaranes con fotos de más de 4 meses
@@ -78,11 +78,11 @@ El cron:
 
 Asegúrate de tener configurado:
 
-\`\`\`env
+```env
 CRON_SECRET=tu-secreto-aleatorio
 NEXT_PUBLIC_SUPABASE_URL=tu-url
 SUPABASE_SERVICE_ROLE_KEY=tu-service-role-key
-\`\`\`
+```
 
 ## Uso
 
@@ -102,15 +102,15 @@ La foto se sube automáticamente al hacer clic en "Aceptar y firmar".
 
 Ver fotos próximas a eliminar:
 
-\`\`\`sql
+```sql
 SELECT * FROM fotos_albaranes_proximas_eliminar;
-\`\`\`
+```
 
 Limpiar fotos manualmente (sin esperar al cron):
 
-\`\`\`sql
+```sql
 SELECT * FROM limpiar_fotos_albaranes_antiguas();
-\`\`\`
+```
 
 ## Consideraciones
 
@@ -124,23 +124,23 @@ SELECT * FROM limpiar_fotos_albaranes_antiguas();
 
 ### Ver próximas fotos a eliminar (< 15 días)
 
-\`\`\`sql
+```sql
 SELECT 
   numero_albaran,
   foto_fecha,
   dias_hasta_eliminar
 FROM fotos_albaranes_proximas_eliminar;
-\`\`\`
+```
 
 ### Estadísticas de almacenamiento
 
-\`\`\`sql
+```sql
 SELECT 
   COUNT(*) as total_fotos,
   COUNT(*) FILTER (WHERE foto_fecha < NOW() - INTERVAL '3 months') as proximas_eliminar
 FROM albaranes
 WHERE foto_entrega IS NOT NULL;
-\`\`\`
+```
 
 ## Troubleshooting
 

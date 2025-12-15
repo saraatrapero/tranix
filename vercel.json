@@ -5,5 +5,5 @@
     }
   },
   "regions": ["iad1"],
-  "installCommand": "npm install"
+  "installCommand": "pnpm install --no-frozen-lockfile"
 }

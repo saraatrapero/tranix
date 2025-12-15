@@ -12,7 +12,7 @@ Sistema implementado para controlar la disponibilidad de artículos en función 
 **Propósito**: Verificar si hay stock disponible para un artículo en un rango de fechas específico.
 
 **Parámetros**:
-\`\`\`typescript
+```typescript
 {
   articulo_id: string
   cantidad_solicitada: number
@@ -21,10 +21,10 @@ Sistema implementado para controlar la disponibilidad de artículos en función 
   excluir_reserva_id?: string  // Para excluir al editar reserva
   excluir_pedido_id?: string
 }
-\`\`\`
+```
 
 **Retorna**:
-\`\`\`typescript
+```typescript
 {
   success: boolean
   disponible: number  // Cantidad disponible
@@ -34,7 +34,7 @@ Sistema implementado para controlar la disponibilidad de artículos en función 
   hayDisponibilidad: boolean
   mensaje: string
 }
-\`\`\`
+```
 
 **Lógica**:
 1. Consulta el artículo y sus entidades totales
@@ -45,10 +45,10 @@ Sistema implementado para controlar la disponibilidad de artículos en función 
 6. Valida: `hayDisponibilidad = disponible >= cantidad_solicitada`
 
 **Detección de solapamiento**:
-\`\`\`typescript
+```typescript
 // Dos rangos se solapan si:
 inicio1 <= fin2 && inicio2 <= fin1
-\`\`\`
+```
 
 Ejemplos:
 - Rango A: 10-15, Rango B: 12-18 → **SE SOLAPAN** ✅
@@ -67,7 +67,7 @@ Devuelve las entidades específicas (físicas) disponibles en un rango de fechas
 Componente individual que verifica un solo artículo.
 
 **Props**:
-\`\`\`typescript
+```typescript
 {
   articuloId: string
   articuloNombre: string
@@ -76,7 +76,7 @@ Componente individual que verifica un solo artículo.
   fechaFin: string
   onDisponibilidadChange?: (disponible: boolean) => void
 }
-\`\`\`
+```
 
 **Comportamiento**:
 - Se ejecuta automáticamente cuando cambian las props (useEffect)
@@ -99,16 +99,16 @@ Componente que verifica múltiples artículos y agrega el estado.
 #### `components/reservas/nueva-reserva-form.tsx`
 
 **State agregado**:
-\`\`\`typescript
+```typescript
 const [todosDisponibles, setTodosDisponibles] = useState(true)
-\`\`\`
+```
 
 **Ubicación del verificador**:
 Se muestra después de la lista de artículos seleccionados, solo cuando:
 - Hay fecha de inicio Y fecha de fin
 - Hay al menos 1 artículo seleccionado
 
-\`\`\`tsx
+```tsx
 {formData.fechaInicio && formData.fechaFin && articulosSeleccionados.length > 0 && (
   <VerificadorStockMultiple
     items={articulosSeleccionados.map(art => ({
@@ -121,10 +121,10 @@ Se muestra después de la lista de artículos seleccionados, solo cuando:
     onDisponibilidadChange={setTodosDisponibles}
   />
 )}
-\`\`\`
+```
 
 **Validación en botones**:
-\`\`\`tsx
+```tsx
 // Botón "Siguiente" (Paso 1)
 <Button 
   onClick={siguientePaso}
@@ -136,7 +136,7 @@ Se muestra después de la lista de artículos seleccionados, solo cuando:
   onClick={crearReserva}
   disabled={!todosDisponibles || articulosSeleccionados.length === 0}
 >
-\`\`\`
+```
 
 ## Flujo de Usuario
 
@@ -185,22 +185,22 @@ Reserva de 10-10 enero cuenta como 1 día de ocupación.
 - Se cuenta como solapamiento completo (ocupado durante todo el período)
 
 ### Múltiples Reservas Solapadas
-\`\`\`
+```
 Reserva A: 10-15 (2 unidades)
 Reserva B: 12-18 (1 unidad)
 Nueva: 13-14 (?)
 
 Ocupado = 2 + 1 = 3 unidades
-\`\`\`
+```
 
 ### Edición de Reserva
 Al editar una reserva existente, se excluye esa reserva del cálculo para no contarse a sí misma:
-\`\`\`typescript
+```typescript
 verificarDisponibilidad({
   ...
   excluir_reserva_id: reserva_actual.id
 })
-\`\`\`
+```
 
 ### Estados Considerados
 **Reservas**:
@@ -220,17 +220,17 @@ verificarDisponibilidad({
 ## Optimizaciones Futuras
 
 ### 1. Cache de Resultados
-\`\`\`typescript
+```typescript
 // Cachear por 30 segundos
 const cacheKey = `${articulo_id}_${fecha_inicio}_${fecha_fin}`
 if (cache.has(cacheKey) && cache.age < 30000) {
   return cache.get(cacheKey)
 }
-\`\`\`
+```
 
 ### 2. Verificación Batch
 En lugar de verificar artículo por artículo, enviar todos de una vez:
-\`\`\`typescript
+```typescript
 verificarDisponibilidadMultiple({
   items: [
     { articulo_id: '1', cantidad: 2 },
@@ -239,23 +239,23 @@ verificarDisponibilidadMultiple({
   fecha_inicio: '2025-01-10',
   fecha_fin: '2025-01-15'
 })
-\`\`\`
+```
 
 ### 3. Índices de Base de Datos
-\`\`\`sql
+```sql
 -- Acelerar búsquedas de solapamiento
 CREATE INDEX idx_reservas_fechas ON reservas(fecha_inicio, fecha_fin, estado);
 CREATE INDEX idx_items_reserva_articulo ON items_reserva(articulo_id, reserva_id);
 CREATE INDEX idx_pedidos_fechas ON pedidos(fecha_inicio, fecha_fin, estado);
-\`\`\`
+```
 
 ### 4. WebSocket para Updates en Tiempo Real
 Si otro usuario reserva mientras este está en el formulario, notificar:
-\`\`\`typescript
+```typescript
 socket.on('stock_changed', ({ articulo_id }) => {
   revalidarStockArticulo(articulo_id)
 })
-\`\`\`
+```
 
 ## Testing
 

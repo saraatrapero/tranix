@@ -21,14 +21,14 @@ Sistema completo para agregar servicios adicionales (transporte, mantenimiento, 
 6. **Limpieza post-evento** (€80 fijo)
 
 #### Ejemplo de Uso:
-\`\`\`
+```
 Reserva: 10-15 Nov (5 días)
 - Transporte Entrega: €50 x 1 = €50
 - Mantenimiento: €30 x 5 días = €150
 - Transporte Recogida: €50 x 1 = €50
 -----------------------------------------
 Total Extras: €250
-\`\`\`
+```
 
 ---
 
@@ -56,7 +56,7 @@ Sistema automático para generar facturas mensuales en pedidos de más de 30 dí
    - Factura 3: 01 Mar - 31 Mar (31 días)
 
 3. **Cálculo de cada factura**:
-   \`\`\`
+   ```
    Total Pedido: €3,000
    Días totales: 90 días
    Precio por día: €3,000 / 90 = €33.33/día
@@ -64,7 +64,7 @@ Sistema automático para generar facturas mensuales en pedidos de más de 30 dí
    Factura Enero (31 días): €33.33 x 31 = €1,033.33 + IVA
    Factura Febrero (28 días): €33.33 x 28 = €933.24 + IVA
    Factura Marzo (31 días): €33.33 x 31 = €1,033.33 + IVA
-   \`\`\`
+   ```
 
 ---
 
@@ -103,16 +103,16 @@ Sistema automático para generar facturas mensuales en pedidos de más de 30 dí
 
 ### 1. Ejecutar Scripts SQL (en orden):
 
-\`\`\`bash
+```bash
 # En Supabase SQL Editor:
 1. Ejecutar: 22-create-extras-tables.sql
 2. Ejecutar: 23-create-facturacion-recurrente.sql
-\`\`\`
+```
 
 ### 2. Integrar Componentes en Páginas Existentes
 
 #### En Página de Detalles de Reserva:
-\`\`\`tsx
+```tsx
 import { ExtrasReservaManager } from "@/components/reservas/extras-reserva-manager"
 
 // Dentro del componente:
@@ -122,10 +122,10 @@ import { ExtrasReservaManager } from "@/components/reservas/extras-reserva-manag
   fechaFin={reserva.fecha_fin}
   onUpdate={() => cargarReserva()} // Recargar datos después de cambios
 />
-\`\`\`
+```
 
 #### En Página de Detalles de Pedido:
-\`\`\`tsx
+```tsx
 import { ExtrasPedidoManager } from "@/components/pedidos/extras-pedido-manager"
 
 // Dentro del componente:
@@ -135,11 +135,11 @@ import { ExtrasPedidoManager } from "@/components/pedidos/extras-pedido-manager"
   fechaFin={pedido.fecha_fin}
   onUpdate={() => cargarPedido()}
 />
-\`\`\`
+```
 
 ### 3. Activar Facturación Recurrente (Programáticamente)
 
-\`\`\`tsx
+```tsx
 import { 
   verificarRequiereFacturacionRecurrente,
   activarFacturacionRecurrente 
@@ -157,13 +157,13 @@ if (verificacion.requiere) {
     notas: 'Facturación automática mensual'
   })
 }
-\`\`\`
+```
 
 ### 4. Procesar Facturas Pendientes (Tarea Diaria)
 
 Crear un endpoint API para ejecutar diariamente:
 
-\`\`\`tsx
+```tsx
 // app/api/cron/facturas-recurrentes/route.ts
 import { procesarFacturasRecurrentesPendientes } from "@/app/actions/facturacion-recurrente-actions"
 
@@ -175,10 +175,10 @@ export async function GET() {
     errores: resultado.data?.errores || 0
   })
 }
-\`\`\`
+```
 
 Configurar en Vercel Cron:
-\`\`\`json
+```json
 // vercel.json
 {
   "crons": [{
@@ -186,35 +186,35 @@ Configurar en Vercel Cron:
     "schedule": "0 2 * * *"
   }]
 }
-\`\`\`
+```
 
 ---
 
 ## 📊 Funciones SQL Útiles
 
 ### Verificar si un pedido necesita facturación recurrente:
-\`\`\`sql
+```sql
 SELECT pedido_requiere_facturacion_recurrente('pedido-uuid-aqui');
-\`\`\`
+```
 
 ### Activar facturación recurrente manualmente:
-\`\`\`sql
+```sql
 SELECT activar_facturacion_recurrente(
   'pedido-uuid-aqui',
   'mensual',  -- frecuencia
   1           -- día de facturación
 );
-\`\`\`
+```
 
 ### Generar factura del periodo actual:
-\`\`\`sql
+```sql
 SELECT generar_factura_periodo('facturacion-recurrente-uuid-aqui');
-\`\`\`
+```
 
 ### Procesar todas las facturas pendientes:
-\`\`\`sql
+```sql
 SELECT * FROM procesar_facturas_recurrentes_pendientes();
-\`\`\`
+```
 
 ---
 

@@ -31,12 +31,12 @@
 
 ### 1. Ejecutar Scripts SQL en Supabase
 
-\`\`\`bash
+```bash
 # Accede a Supabase SQL Editor y ejecuta en orden:
 
 1. scripts/22-create-extras-tables.sql
 2. scripts/23-create-facturacion-recurrente.sql
-\`\`\`
+```
 
 Verás mensajes de confirmación al final de cada script.
 
@@ -44,20 +44,20 @@ Verás mensajes de confirmación al final de cada script.
 
 Agrega esta variable de entorno en tu proyecto de Vercel:
 
-\`\`\`bash
+```bash
 # Generar un secreto aleatorio
 openssl rand -base64 32
 
 # Agregar en Vercel:
 # Settings → Environment Variables
 CRON_SECRET=tu_secreto_generado
-\`\`\`
+```
 
 O en tu archivo `.env.local` para desarrollo:
 
-\`\`\`bash
+```bash
 CRON_SECRET=desarrollo-local-secret
-\`\`\`
+```
 
 ### 3. Verificar la Integración
 
@@ -80,7 +80,7 @@ CRON_SECRET=desarrollo-local-secret
 
 **Crear un pedido de prueba (>30 días):**
 
-\`\`\`sql
+```sql
 -- En Supabase SQL Editor:
 INSERT INTO pedidos (
   numero_pedido,
@@ -101,11 +101,11 @@ INSERT INTO pedidos (
   630,
   3630
 );
-\`\`\`
+```
 
 **Activar facturación recurrente desde código:**
 
-\`\`\`typescript
+```typescript
 import { 
   activarFacturacionRecurrente,
   verificarRequiereFacturacionRecurrente 
@@ -123,18 +123,18 @@ if (requiere) {
     notas: 'Facturación automática mensual'
   })
 }
-\`\`\`
+```
 
 **Probar el Cron manualmente:**
 
-\`\`\`bash
+```bash
 # En desarrollo:
 curl http://localhost:3000/api/cron/facturas-recurrentes
 
 # En producción (con autenticación):
 curl -H "Authorization: Bearer TU_CRON_SECRET" \
   https://tu-dominio.vercel.app/api/cron/facturas-recurrentes
-\`\`\`
+```
 
 ### 4. Verificar que Funciona
 
@@ -165,7 +165,7 @@ curl -H "Authorization: Bearer TU_CRON_SECRET" \
 
 Edita `vercel.json`:
 
-\`\`\`json
+```json
 {
   "crons": [
     {
@@ -174,7 +174,7 @@ Edita `vercel.json`:
     }
   ]
 }
-\`\`\`
+```
 
 **Ejemplos de programación:**
 
@@ -187,7 +187,7 @@ Edita `vercel.json`:
 
 Edita `app/api/cron/facturas-recurrentes/route.ts`:
 
-\`\`\`typescript
+```typescript
 if (resultado.success) {
   // Enviar email con resumen
   await enviarEmailResumen({
@@ -197,13 +197,13 @@ if (resultado.success) {
   
   return NextResponse.json({ ... })
 }
-\`\`\`
+```
 
 ### Crear Tipos de Extras Personalizados
 
 Desde Supabase SQL Editor:
 
-\`\`\`sql
+```sql
 INSERT INTO tipos_extras (
   nombre,
   descripcion,
@@ -217,7 +217,7 @@ INSERT INTO tipos_extras (
   150.00,
   true
 );
-\`\`\`
+```
 
 ---
 
@@ -233,7 +233,7 @@ INSERT INTO tipos_extras (
 
 ### Consultar Facturas Generadas
 
-\`\`\`sql
+```sql
 -- Ver facturas recurrentes pendientes
 SELECT 
   fr.*,
@@ -253,11 +253,11 @@ FROM facturacion_recurrente fc
 JOIN pedidos p ON fc.pedido_id = p.id
 WHERE fc.activa = true
 ORDER BY fc.fecha_proxima_factura;
-\`\`\`
+```
 
 ### Dashboard de Estadísticas
 
-\`\`\`sql
+```sql
 -- Resumen de facturación recurrente
 SELECT 
   COUNT(*) as total_configuraciones,
@@ -275,7 +275,7 @@ LEFT JOIN extras_pedido ep ON te.id = ep.tipo_extra_id
 GROUP BY te.id, te.nombre
 ORDER BY veces_usado DESC
 LIMIT 10;
-\`\`\`
+```
 
 ---
 
@@ -296,13 +296,13 @@ LIMIT 10;
 **Síntoma:** El Cron devuelve 401
 
 **Solución:**
-\`\`\`bash
+```bash
 # Verifica que la variable esté configurada
 vercel env ls
 
 # Si falta, agrégala:
 vercel env add CRON_SECRET
-\`\`\`
+```
 
 ### 3. Los extras no actualizan el total
 
@@ -310,21 +310,21 @@ vercel env add CRON_SECRET
 
 **Soluciones:**
 - Verifica que los triggers estén creados:
-  \`\`\`sql
+  ```sql
   SELECT * FROM pg_trigger 
   WHERE tgname LIKE '%extras%';
-  \`\`\`
+  ```
 - Ejecuta manualmente:
-  \`\`\`sql
+  ```sql
   SELECT recalcular_total_pedido_con_extras('pedido-id');
-  \`\`\`
+  ```
 
 ### 4. Error al activar facturación recurrente
 
 **Síntoma:** "El pedido no requiere facturación recurrente"
 
 **Solución:**
-\`\`\`sql
+```sql
 -- Verifica la duración del pedido
 SELECT 
   numero_pedido,
@@ -336,7 +336,7 @@ FROM pedidos
 WHERE id = 'tu-pedido-id';
 
 -- Debe ser > 30 días
-\`\`\`
+```
 
 ### 5. El componente de extras no aparece
 
@@ -347,10 +347,10 @@ WHERE id = 'tu-pedido-id';
 - Refresca la página (Ctrl+R o Cmd+R)
 - Verifica la consola del navegador para errores
 - Comprueba que las tablas existan:
-  \`\`\`sql
+  ```sql
   SELECT * FROM tipos_extras LIMIT 1;
   SELECT * FROM extras_pedido LIMIT 1;
-  \`\`\`
+  ```
 
 ---
 
