@@ -1,4 +1,13 @@
 /** @type {import('tailwindcss').Config} */
+const colors = require('tailwindcss/colors');
+
+// Eliminar colores deprecados
+delete colors.lightBlue;
+delete colors.warmGray;
+delete colors.trueGray;
+delete colors.coolGray;
+delete colors.blueGray;
+
 module.exports = {
   content: [
     './app/**/*.{js,ts,jsx,tsx,mdx}',
@@ -14,6 +23,7 @@ module.exports = {
     removeDeprecatedGapUtilities: true,
   },
   theme: {
+    colors: colors,
     extend: {
       // Colores personalizados, compatibles con Tailwind y variables CSS
       colors: {
