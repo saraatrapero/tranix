@@ -89,7 +89,7 @@ export async function loginSimple(username: string, password: string): Promise<L
     console.log('[Login] Consulta de usuario completada en:', (performance.now() - queryStartTime).toFixed(2), 'ms')
 
     if (queryError) {
-      console.error("[Login] Error en query:", queryError)
+      console.error("[Login] Error en query:", JSON.stringify(queryError, null, 2))
 
       // Si la tabla no existe, usar modo demo
       if (queryError.code === '42P01' || queryError.message?.includes('does not exist')) {
