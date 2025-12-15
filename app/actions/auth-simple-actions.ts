@@ -19,6 +19,44 @@ interface LoginResult {
 }
 
 /**
+ * Helper function: Intenta login en modo demo con credenciales admin
+ */
+function tryDemoLogin(username: string, password: string, startTime: number, reason: string): LoginResult | null {
+  if (username === "admin" && password === "admin123") {
+    const mockUser = {
+      id: "00000000-0000-0000-0000-000000000000",
+      email: "admin@empresa.com",
+      nombre: "Admin",
+      apellidos: "Sistema",
+      full_name: "Admin Sistema",
+      perfil: "admin",
+      role: "admin",
+      modulos_permitidos: ["todos"],
+    }
+
+    cookies().set("user_session", JSON.stringify({
+      userId: mockUser.id,
+      username: username,
+      email: mockUser.email,
+      nombre: mockUser.nombre,
+      apellidos: mockUser.apellidos,
+      roles: ["admin"],
+      timestamp: Date.now(),
+    }), {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 60 * 60 * 24 * 7,
+    })
+
+    console.log(`[Login] Login demo exitoso (${reason}) en:`, (performance.now() - startTime).toFixed(2), 'ms')
+    return { success: true, user: mockUser }
+  }
+  
+  return null
+}
+
+/**
  * Login simple usando tabla usuarios_sistema
  */
 export async function loginSimple(username: string, password: string): Promise<LoginResult> {
@@ -32,36 +70,9 @@ export async function loginSimple(username: string, password: string): Promise<L
     if (!supabase) {
       console.log('[Login] Supabase no configurado, usando modo demo')
       // Modo demo sin BD - usuario admin por defecto
-      if (username === "admin" && password === "admin123") {
-        const mockUser = {
-          id: "00000000-0000-0000-0000-000000000000",
-          email: "admin@empresa.com",
-          nombre: "Admin",
-          apellidos: "Sistema",
-          full_name: "Admin Sistema",
-          perfil: "admin",
-          role: "admin",
-          modulos_permitidos: ["todos"],
-        }
-
-        // Guardar sesión en cookie
-        cookies().set("user_session", JSON.stringify({
-          userId: mockUser.id,
-          username: username,
-          email: mockUser.email,
-          nombre: mockUser.nombre,
-          apellidos: mockUser.apellidos,
-          roles: ["admin"],
-          timestamp: Date.now(),
-        }), {
-          httpOnly: true,
-          secure: process.env.NODE_ENV === "production",
-          sameSite: "lax",
-          maxAge: 60 * 60 * 24 * 7, // 7 días
-        })
-
-        console.log('[Login] Login demo exitoso en:', (performance.now() - startTime).toFixed(2), 'ms')
-        return { success: true, user: mockUser }
+      const demoResult = tryDemoLogin(username, password, startTime, 'Supabase no configurado')
+      if (demoResult) {
+        return demoResult
       }
 
       return { success: false, error: "Credenciales incorrectas" }
@@ -70,23 +81,61 @@ export async function loginSimple(username: string, password: string): Promise<L
     console.log('[Login] Buscando usuario en base de datos...')
 
     // Buscar usuario por username en usuarios_sistema (case-insensitive)
+    // Envolver en try-catch para capturar errores de JSON parsing y de red
     const queryStartTime = performance.now()
-    const { data: usuarios, error: queryError } = await supabase
-      .from("usuarios_sistema")
-      .select(`
-        id,
-        username,
-        email,
-        password_hash,
-        nombre,
-        apellidos,
-        telefono,
-        activo
-      `)
-      .ilike("username", username)
-      .eq("activo", true)
-
-    console.log('[Login] Consulta de usuario completada en:', (performance.now() - queryStartTime).toFixed(2), 'ms')
+    let usuarios: any[] | null = null
+    let queryError: any = null
+    
+    try {
+      const result = await supabase
+        .from("usuarios_sistema")
+        .select(`
+          id,
+          username,
+          email,
+          password_hash,
+          nombre,
+          apellidos,
+          telefono,
+          activo
+        `)
+        .ilike("username", username)
+        .eq("activo", true)
+      
+      usuarios = result.data
+      queryError = result.error
+      console.log('[Login] Consulta de usuario completada en:', (performance.now() - queryStartTime).toFixed(2), 'ms')
+    } catch (networkError: unknown) {
+      // Capturar errores de red, JSON parsing, timeout, etc.
+      const errorMessage = networkError instanceof Error ? networkError.message : String(networkError)
+      const errorName = networkError instanceof Error ? networkError.name : 'UnknownError'
+      const errorStack = networkError instanceof Error ? networkError.stack?.split('\n')[0] : undefined
+      
+      console.error('[Login] Error de red/parsing en query:', {
+        name: errorName,
+        message: errorMessage,
+        stack: errorStack
+      })
+      
+      // Tratar errores de parsing JSON como configuración incorrecta
+      if (errorMessage.includes('JSON.parse') || 
+          errorMessage.includes('unexpected character') ||
+          errorMessage.includes('Unexpected token')) {
+        console.log('[Login] Error de JSON parsing detectado - Supabase mal configurado, usando modo demo')
+        const demoResult = tryDemoLogin(username, password, startTime, 'fallback por error de parsing')
+        if (demoResult) {
+          return demoResult
+        }
+      }
+      
+      // Error de red sin parsing - usar modo demo como fallback
+      const demoResult = tryDemoLogin(username, password, startTime, 'fallback por error de red')
+      if (demoResult) {
+        return demoResult
+      }
+      
+      return { success: false, error: "Error de conexión con la base de datos. Intente nuevamente." }
+    }
 
     if (queryError) {
       // Extraer propiedades del error de forma segura
@@ -101,48 +150,19 @@ export async function loginSimple(username: string, password: string): Promise<L
       }
       console.error("[Login] Error en query:", errorInfo)
 
-      // Si la tabla no existe o hay error de parsing JSON (Supabase mal configurado), usar modo demo
+      // Si la tabla no existe, usar modo demo
       const errorCode = (queryError as any).code
       const errorMessage = (queryError as any).message || ''
       
-      if (errorCode === '42P01' || 
-          errorMessage.includes('does not exist') || 
-          errorMessage.includes('JSON.parse') ||
-          errorMessage.includes('unexpected character')) {
+      if (errorCode === '42P01' || errorMessage.includes('does not exist')) {
         console.log('[Login] Tabla usuarios_sistema no existe, usando modo demo')
-        if (username === "admin" && password === "admin123") {
-          const mockUser = {
-            id: "00000000-0000-0000-0000-000000000000",
-            email: "admin@empresa.com",
-            nombre: "Admin",
-            apellidos: "Sistema",
-            full_name: "Admin Sistema",
-            perfil: "admin",
-            role: "admin",
-            modulos_permitidos: ["todos"],
-          }
-
-          cookies().set("user_session", JSON.stringify({
-            userId: mockUser.id,
-            username: username,
-            email: mockUser.email,
-            nombre: mockUser.nombre,
-            apellidos: mockUser.apellidos,
-            roles: ["admin"],
-            timestamp: Date.now(),
-          }), {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === "production",
-            sameSite: "lax",
-            maxAge: 60 * 60 * 24 * 7,
-          })
-
-          console.log('[Login] Login demo exitoso (fallback) en:', (performance.now() - startTime).toFixed(2), 'ms')
-          return { success: true, user: mockUser }
+        const demoResult = tryDemoLogin(username, password, startTime, 'fallback por tabla no existe')
+        if (demoResult) {
+          return demoResult
         }
       }
 
-      return { success: false, error: "Error al buscar usuario" }
+      return { success: false, error: "Error al buscar usuario en la base de datos" }
     }
 
     if (!usuarios || usuarios.length === 0) {
@@ -250,35 +270,10 @@ export async function loginSimple(username: string, password: string): Promise<L
     console.error("[Login] Error general en login:", error, "- Tiempo total:", (performance.now() - startTime).toFixed(2), 'ms')
 
     // Si hay cualquier error de conexión, usar modo demo como fallback
-    if (username === "admin" && password === "admin123") {
-      console.log('[Login] Error de conexión, usando modo demo como fallback')
-      const mockUser = {
-        id: "00000000-0000-0000-0000-000000000000",
-        email: "admin@empresa.com",
-        nombre: "Admin",
-        apellidos: "Sistema",
-        full_name: "Admin Sistema",
-        perfil: "admin",
-        role: "admin",
-        modulos_permitidos: ["todos"],
-      }
-
-      cookies().set("user_session", JSON.stringify({
-        userId: mockUser.id,
-        username: username,
-        email: mockUser.email,
-        nombre: mockUser.nombre,
-        apellidos: mockUser.apellidos,
-        roles: ["admin"],
-        timestamp: Date.now(),
-      }), {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        maxAge: 60 * 60 * 24 * 7,
-      })
-
-      return { success: true, user: mockUser }
+    console.log('[Login] Error de conexión, usando modo demo como fallback')
+    const demoResult = tryDemoLogin(username, password, startTime, 'fallback por error general')
+    if (demoResult) {
+      return demoResult
     }
 
     return { success: false, error: "Error al iniciar sesión. Verifique su conexión." }
@@ -521,3 +516,89 @@ export async function setUserPassword(userId: string, newPassword: string) {
     return { success: false, error: "Error al establecer contraseña" }
   }
 }
+
+/**
+ * Función de diagnóstico para verificar la configuración de Supabase
+ * Útil para detectar problemas de conexión, configuración incorrecta, etc.
+ */
+export async function diagnosticarSupabase(): Promise<{
+  success: boolean
+  diagnostico: {
+    supabaseConfigurado: boolean
+    urlValida: boolean
+    serviceKeyConfigured: boolean
+    tablaUsuariosExiste: boolean | null
+    errorDetalles?: string
+  }
+}> {
+  console.log('[Diagnostico] Iniciando diagnóstico de Supabase...')
+  
+  const diagnostico = {
+    supabaseConfigurado: false,
+    urlValida: false,
+    serviceKeyConfigured: false,
+    tablaUsuariosExiste: null as boolean | null,
+    errorDetalles: undefined as string | undefined
+  }
+
+  try {
+    // Verificar variables de entorno
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL
+    const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+
+    diagnostico.supabaseConfigurado = !!(supabaseUrl && supabaseServiceKey)
+    diagnostico.serviceKeyConfigured = !!supabaseServiceKey
+
+    if (supabaseUrl) {
+      // Validar formato de URL
+      try {
+        const url = new URL(supabaseUrl)
+        diagnostico.urlValida = url.protocol === 'https:' && url.hostname.includes('supabase')
+      } catch {
+        diagnostico.urlValida = false
+        diagnostico.errorDetalles = 'URL de Supabase tiene formato inválido'
+      }
+    }
+
+    if (!diagnostico.supabaseConfigurado) {
+      diagnostico.errorDetalles = 'Variables de entorno de Supabase no configuradas'
+      console.log('[Diagnostico] Supabase no configurado')
+      return { success: false, diagnostico }
+    }
+
+    // Intentar crear cliente y verificar tabla
+    const supabase = createAdminClient()
+    
+    if (!supabase) {
+      diagnostico.errorDetalles = 'No se pudo crear cliente de Supabase'
+      console.log('[Diagnostico] No se pudo crear cliente')
+      return { success: false, diagnostico }
+    }
+
+    // Verificar si la tabla usuarios_sistema existe
+    try {
+      const { error: tableError } = await supabase
+        .from("usuarios_sistema")
+        .select("id")
+        .limit(1)
+
+      if (tableError) {
+        diagnostico.tablaUsuariosExiste = false
+        diagnostico.errorDetalles = `Error en tabla: ${tableError.code} - ${tableError.message}`
+      } else {
+        diagnostico.tablaUsuariosExiste = true
+      }
+    } catch (error: any) {
+      diagnostico.tablaUsuariosExiste = false
+      diagnostico.errorDetalles = `Error de conexión: ${error?.message || 'Desconocido'}`
+    }
+
+    console.log('[Diagnostico] Resultado:', diagnostico)
+    return { success: true, diagnostico }
+  } catch (error: any) {
+    console.error('[Diagnostico] Error:', error)
+    diagnostico.errorDetalles = error?.message || 'Error desconocido'
+    return { success: false, diagnostico }
+  }
+}
+
