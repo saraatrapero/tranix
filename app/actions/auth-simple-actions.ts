@@ -24,6 +24,48 @@ interface LoginResult {
 export async function loginSimple(username: string, password: string): Promise<LoginResult> {
   const startTime = performance.now()
   console.log('[Login] Iniciando proceso de login para:', username)
+  console.log('[Login] Configuración:', {
+    hasSupabaseUrl: !!process.env.NEXT_PUBLIC_SUPABASE_URL,
+    hasSupabaseKey: !!process.env.SUPABASE_SERVICE_ROLE_KEY,
+    nodeEnv: process.env.NODE_ENV
+  })
+
+  // Verificar que la configuración de Supabase es válida
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    console.error('[Login] Variables de entorno de Supabase no configuradas')
+    // Intentar modo demo
+    if (username === "admin" && password === "admin123") {
+      console.log('[Login] Usando modo demo por falta de configuración')
+      const mockUser = {
+        id: "00000000-0000-0000-0000-000000000000",
+        email: "admin@empresa.com",
+        nombre: "Admin",
+        apellidos: "Sistema",
+        full_name: "Admin Sistema",
+        perfil: "admin",
+        role: "admin",
+        modulos_permitidos: ["todos"],
+      }
+
+      cookies().set("user_session", JSON.stringify({
+        userId: mockUser.id,
+        username: username,
+        email: mockUser.email,
+        nombre: mockUser.nombre,
+        apellidos: mockUser.apellidos,
+        roles: ["admin"],
+        timestamp: Date.now(),
+      }), {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        maxAge: 60 * 60 * 24 * 7,
+      })
+
+      return { success: true, user: mockUser }
+    }
+    return { success: false, error: "Error de configuración. Contacte al administrador." }
+  }
 
   try {
     const supabase = createAdminClient()
@@ -71,25 +113,90 @@ export async function loginSimple(username: string, password: string): Promise<L
 
     // Buscar usuario por username en usuarios_sistema (case-insensitive)
     const queryStartTime = performance.now()
-    const { data: usuarios, error: queryError } = await supabase
-      .from("usuarios_sistema")
-      .select(`
-        id,
-        username,
-        email,
-        password_hash,
-        nombre,
-        apellidos,
-        telefono,
-        activo
-      `)
-      .ilike("username", username)
-      .eq("activo", true)
+    
+    let usuarios: any[] | null = null
+    let queryError: any = null
+    
+    try {
+      const result = await supabase
+        .from("usuarios_sistema")
+        .select(`
+          id,
+          username,
+          email,
+          password_hash,
+          nombre,
+          apellidos,
+          telefono,
+          activo
+        `)
+        .ilike("username", username)
+        .eq("activo", true)
+      
+      usuarios = result.data
+      queryError = result.error
+      console.log('[Login] Consulta de usuario completada en:', (performance.now() - queryStartTime).toFixed(2), 'ms')
+    } catch (parseError: any) {
+      console.error('[Login] Error de parsing/conexión:', {
+        message: parseError.message,
+        name: parseError.name
+      })
+      
+      // Activar modo demo como fallback
+      if (username === "admin" && password === "admin123") {
+        console.log('[Login] Error de conexión, usando modo demo como fallback')
+        const mockUser = {
+          id: "00000000-0000-0000-0000-000000000000",
+          email: "admin@empresa.com",
+          nombre: "Admin",
+          apellidos: "Sistema",
+          full_name: "Admin Sistema",
+          perfil: "admin",
+          role: "admin",
+          modulos_permitidos: ["todos"],
+        }
 
-    console.log('[Login] Consulta de usuario completada en:', (performance.now() - queryStartTime).toFixed(2), 'ms')
+        cookies().set("user_session", JSON.stringify({
+          userId: mockUser.id,
+          username: username,
+          email: mockUser.email,
+          nombre: mockUser.nombre,
+          apellidos: mockUser.apellidos,
+          roles: ["admin"],
+          timestamp: Date.now(),
+        }), {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
+          sameSite: "lax",
+          maxAge: 60 * 60 * 24 * 7,
+        })
+
+        return { success: true, user: mockUser }
+      }
+      
+      return { 
+        success: false, 
+        error: "Error de conexión con la base de datos. Verifique la configuración de Supabase." 
+      }
+    }
 
     if (queryError) {
-      console.error("[Login] Error en query:", JSON.stringify(queryError, null, 2))
+      console.error("[Login] Error en query:", {
+        message: queryError.message,
+        code: queryError.code,
+        details: queryError.details,
+        hint: queryError.hint,
+        name: queryError.name
+      })
+      
+      // Determinar si es un error de conexión o configuración
+      const isConnectionError = queryError.message?.includes('fetch') || 
+                               queryError.message?.includes('network') ||
+                               queryError.message?.includes('JSON.parse')
+      
+      if (isConnectionError) {
+        console.error('[Login] Error de conexión con Supabase - Verificar configuración')
+      }
 
       // Si la tabla no existe, usar modo demo
       if (queryError.code === '42P01' || queryError.message?.includes('does not exist')) {
@@ -420,6 +527,38 @@ export async function logoutSimple() {
     console.error("[Logout] Error:", error)
     return { success: false, error: "Error al cerrar sesión" }
   }
+}
+
+/**
+ * Diagnosticar la configuración de Supabase
+ * Útil para identificar problemas de conexión y configuración
+ */
+export async function diagnosticarConfiguracion() {
+  const diagnostico = {
+    supabase_url: !!process.env.NEXT_PUBLIC_SUPABASE_URL,
+    supabase_key: !!process.env.SUPABASE_SERVICE_ROLE_KEY,
+    cliente_creado: false,
+    conexion_exitosa: false,
+    error: null as string | null
+  }
+  
+  try {
+    const supabase = createAdminClient()
+    diagnostico.cliente_creado = !!supabase
+    
+    if (supabase) {
+      // Intentar una query simple para verificar conexión
+      const { error } = await supabase.from('usuarios_sistema').select('count').limit(1)
+      diagnostico.conexion_exitosa = !error
+      if (error) {
+        diagnostico.error = error.message
+      }
+    }
+  } catch (error: any) {
+    diagnostico.error = error.message
+  }
+  
+  return diagnostico
 }
 
 /**
