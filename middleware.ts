@@ -15,19 +15,12 @@ export async function middleware(request: NextRequest) {
 
   // Rutas públicas que no requieren autenticación
   const publicPaths = [
-    "/login-sistema",
-    "/login",
     "/login-simple",
-    "/api/login",
     "/api/setup-admin",
-    "/api/init-admin", // Inicializar admin
-    "/api/get-hash", // Generar hash bcrypt
-    "/api/generate-hash", // Generar hash bcrypt
-    "/api/test-hash", // Probar hash bcrypt
-    "/api/albaranes", // Para firmas de albaranes
-    "/facturacion/albaran/firmar", // Firma pública de albaranes
-    "/reservas/presupuesto/firmar", // Firma pública de presupuestos de reservas
-    "/pedidos/presupuesto/firmar", // Firma pública de presupuestos de pedidos
+    "/api/albaranes",
+    "/facturacion/albaran/firmar",
+    "/reservas/presupuesto/firmar",
+    "/pedidos/presupuesto/firmar",
   ]
   const isPublicPath = publicPaths.some((path) => pathname.startsWith(path))
 
