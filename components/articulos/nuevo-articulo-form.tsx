@@ -880,18 +880,19 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
                         type="number"
                         step="0.01"
                         min="0"
-                        value={config.valor}
+                        value={config.valor || 0}
                         onChange={(e) => {
+                          const nuevoValor = e.target.value === '' ? 0 : Number.parseFloat(e.target.value)
                           setPrecios({
                             ...precios,
-                            [tipo]: { ...config, valor: Number.parseFloat(e.target.value) || 0 },
+                            [tipo]: { ...config, valor: nuevoValor },
                           })
                           if (errors.precios) {
                             setErrors({ ...errors, precios: undefined })
                           }
                         }}
                         className="w-24"
-                        required
+                        placeholder="0.00"
                       />
                     </div>
                   )}

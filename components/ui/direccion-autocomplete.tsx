@@ -99,7 +99,7 @@ export function DireccionAutocomplete({
       {loading && <div className="text-xs text-muted-foreground">Buscando...</div>}
       {error && <div className="text-xs text-red-600">{error}</div>}
       {results.length > 0 && (
-        <div className="border rounded bg-white shadow p-2 max-h-56 overflow-auto z-10">
+        <div className="border rounded bg-white shadow p-2 max-h-56 overflow-auto z-[9999]">
           {results.map((r, idx) => (
             <button
               key={idx}
