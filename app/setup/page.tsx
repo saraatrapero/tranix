@@ -32,7 +32,7 @@ export default function SetupPage() {
         setSuccess(true)
         // Redirect to login after 2 seconds
         setTimeout(() => {
-          window.location.href = "/login"
+          window.location.href = "/login-simple"
         }, 2000)
       } else {
         setError(result.error || "Error al crear el usuario")
@@ -120,7 +120,7 @@ export default function SetupPage() {
 
               <div className="text-center text-sm text-muted-foreground">
                 ¿Ya tienes cuenta?{" "}
-                <a href="/login" className="text-primary hover:underline">
+                <a href="/login-simple" className="text-primary hover:underline">
                   Iniciar sesión
                 </a>
               </div>
