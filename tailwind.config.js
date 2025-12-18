@@ -7,6 +7,9 @@ module.exports = {
     './styles/globals.css',
     '*.{js,ts,jsx,tsx,mdx}'
   ],
+  future: {
+    hoverOnlyWhenSupported: true,
+  },
   theme: {
     extend: {
       // Colores simplificados sin HSL para mejorar rendimiento
