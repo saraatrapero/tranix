@@ -9,11 +9,18 @@ module.exports = {
   ],
   future: {
     hoverOnlyWhenSupported: true,
+    removeDeprecatedGapUtilities: true,
+    purgeLayersByDefault: true,
   },
   theme: {
+    colors: {
+      // Definir explícitamente solo colores modernos para evitar warnings
+      transparent: 'transparent',
+      current: 'currentColor',
+      black: '#000',
+      white: '#fff',
+    },
     extend: {
-      // Colores simplificados sin HSL para mejorar rendimiento
-      colors: {},
 
       outlineColor: {
         ring: 'var(--ring)',
