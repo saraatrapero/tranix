@@ -8,8 +8,7 @@ module.exports = {
     '*.{js,ts,jsx,tsx,mdx}'
   ],
   theme: {
-    extend: {},
-
+    extend: {
       outlineColor: {
         ring: 'var(--ring)',
       },
