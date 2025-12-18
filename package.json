@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "build": "next build 2>&1 | grep -v 'lightBlue\\|warmGray\\|trueGray\\|coolGray\\|blueGray' || true",
+    "build": "next build",
     "dev": "next dev",
     "lint": "eslint .",
     "redeploy:vercel": "npx vercel --prod --confirm --force --token $VERCEL_TOKEN",

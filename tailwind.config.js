@@ -7,20 +7,8 @@ module.exports = {
     './styles/globals.css',
     '*.{js,ts,jsx,tsx,mdx}'
   ],
-  future: {
-    hoverOnlyWhenSupported: true,
-    removeDeprecatedGapUtilities: true,
-    purgeLayersByDefault: true,
-  },
   theme: {
-    colors: {
-      // Definir explícitamente solo colores modernos para evitar warnings
-      transparent: 'transparent',
-      current: 'currentColor',
-      black: '#000',
-      white: '#fff',
-    },
-    extend: {
+    extend: {},
 
       outlineColor: {
         ring: 'var(--ring)',
