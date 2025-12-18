@@ -3,6 +3,7 @@ import { useEffect, useState } from "react"
 import { getDepartamentos, createDepartamento } from "@/app/actions/configuracion-actions"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
 export function DepartamentoCombobox({ value, onChange }: { value?: string; onChange: (id: string) => void }) {
   const [departamentos, setDepartamentos] = useState<Array<{ id: string; nombre: string }>>([])
@@ -29,16 +30,18 @@ export function DepartamentoCombobox({ value, onChange }: { value?: string; onCh
 
   return (
     <div className="space-y-2">
-      <select
-        className="w-full border rounded px-2 py-1"
-        value={value || ""}
-        onChange={(e) => onChange(e.target.value)}
-      >
-        <option value="">Selecciona departamento…</option>
-        {departamentos.map((d) => (
-          <option key={d.id} value={d.id}>{d.nombre}</option>
-        ))}
-      </select>
+      <Select value={value || ""} onValueChange={onChange}>
+        <SelectTrigger className="w-full">
+          <SelectValue placeholder="Selecciona departamento…" />
+        </SelectTrigger>
+        <SelectContent>
+          {departamentos.map((d) => (
+            <SelectItem key={d.id} value={d.id}>
+              {d.nombre}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
       <div className="flex gap-2">
         <Input
           value={nuevoNombre}

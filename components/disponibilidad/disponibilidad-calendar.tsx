@@ -316,7 +316,7 @@ export function DisponibilidadCalendar({
             {/* Timeline grid */}
             <div className="relative flex-1 overflow-hidden">
               {/* Header de horas */}
-              <div className="flex border-b bg-muted/25 sticky top-0 z-10">
+              <div className="flex border-b bg-muted/25 sticky top-0 z-[100]">
                 <div className="w-32 p-2 border-r bg-background flex items-center justify-center">
                   <span className="text-xs font-medium text-muted-foreground">Artículo</span>
                 </div>
@@ -402,7 +402,7 @@ export function DisponibilidadCalendar({
 
               {/* Línea de tiempo actual */}
               <div 
-                className="absolute top-[60px] w-0.5 h-full bg-blue-500 z-20 pointer-events-none"
+                className="absolute top-[60px] w-0.5 h-full bg-blue-500 z-[200] pointer-events-none"
                 style={{ left: `calc(8rem + ${(new Date().getHours() / 24) * 100}%)` }}
               >
                 <div className="absolute -top-1 -left-1 w-3 h-3 bg-blue-500 rounded-full animate-pulse"></div>

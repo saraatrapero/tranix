@@ -206,9 +206,8 @@ export function DireccionSearch({ value, onChange, disabled }: DireccionSearchPr
 
         {/* Sugerencias */}
         {mostrarSugerencias && sugerencias.length > 0 && (
-          <div className="relative z-50">
-            <div className="absolute w-full mt-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-md shadow-lg max-h-[300px] overflow-auto">
-              {sugerencias.map((resultado, index) => (
+          <div className="relative z-[9999]">
+            <div className="absolute z-[9999] w-full mt-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-md shadow-lg max-h-[300px] overflow-auto">{sugerencias.map((resultado, index) => (
                 <button
                   key={index}
                   type="button"
