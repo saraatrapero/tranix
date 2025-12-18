@@ -54,6 +54,7 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
   const [uploadingImages, setUploadingImages] = useState(false)
   const [errors, setErrors] = useState<ValidationErrors>({})
   const [categorias, setCategorias] = useState<Array<{id: string, nombre: string, valor: string}>>([])
+  const datosInicialCargados = useRef(false)
 
   const [nombre, setNombre] = useState(articulo?.nombre || "")
   const [categoria, setCategoria] = useState(articulo?.categoria || "")
@@ -94,8 +95,11 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
   })
 
   // Actualizar todos los estados cuando cambia el artículo (importante para edición)
+  // Solo se ejecuta UNA VEZ cuando se carga el artículo por primera vez
   useEffect(() => {
-    if (isEditing && articulo) {
+    if (isEditing && articulo && !datosInicialCargados.current) {
+      datosInicialCargados.current = true
+      
       setNombre(articulo.nombre || "")
       setCategoria(articulo.categoria || "")
       setSubtitulo(articulo.subtitulo || "")
