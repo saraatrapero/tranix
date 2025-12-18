@@ -93,6 +93,42 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
     mes: { activo: false, valor: 0 },
   })
 
+  // Actualizar todos los estados cuando cambia el artículo (importante para edición)
+  useEffect(() => {
+    if (isEditing && articulo) {
+      setNombre(articulo.nombre || "")
+      setCategoria(articulo.categoria || "")
+      setSubtitulo(articulo.subtitulo || "")
+      setDescripcion(articulo.descripcion || "")
+      setCantidad(articulo.stock_total || articulo.cantidad || 1)
+      setPrefijo(articulo.prefijo || "ART")
+      setEntidades(articulo.entidades || [])
+      
+      // Datos de ubicación
+      setDireccion(articulo.direccion || articulo.calle || "")
+      setPoblacion(articulo.poblacion || articulo.ciudad || "")
+      setCodigoPostal(articulo.codigo_postal || articulo.codigoPostal || "")
+      setTransporte(articulo.transporte || "")
+      setHorarioDesde(articulo.horario_desde || articulo.horarioDesde || "")
+      setHorarioHasta(articulo.horario_hasta || articulo.horarioHasta || "")
+      
+      // Precios
+      if (articulo.precios) {
+        setPrecios(articulo.precios)
+      } else if (articulo.precio_dia) {
+        setPrecios({
+          metro: { activo: false, valor: 0 },
+          hora: { activo: false, valor: 0 },
+          dia: { activo: true, valor: articulo.precio_dia },
+          diaCalendario: { activo: false, valor: 0 },
+          noche: { activo: false, valor: 0 },
+          evento: { activo: false, valor: 0 },
+          mes: { activo: false, valor: 0 },
+        })
+      }
+    }
+  }, [isEditing, articulo])
+
     // Cargar imágenes existentes cuando se está editando
   useEffect(() => {
     if (isEditing && articulo?.imagenes && Array.isArray(articulo.imagenes)) {

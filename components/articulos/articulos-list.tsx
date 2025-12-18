@@ -189,8 +189,8 @@ export function ArticulosList({ searchQuery = "" }: ArticulosListProps) {
 
 function ArticuloGridItem({ articulo, onEliminar, onDuplicar }: { articulo: Articulo; onEliminar: (id: string) => void; onDuplicar: (articulo: Articulo) => void }) {
   return (
-    <Card className="overflow-hidden hover:shadow-lg transition-shadow rounded-xl">
-      <div className="aspect-square relative">
+    <Card className="hover:shadow-lg transition-shadow rounded-xl">
+      <div className="aspect-square relative overflow-hidden">
         <Image src={getImageUrl(articulo, 400, 400)} alt={articulo.nombre} fill className="object-cover rounded-t-xl" />
         <div className="absolute top-2 right-2">
           <ArticuloAcciones articulo={articulo} onEliminar={onEliminar} onDuplicar={onDuplicar} />

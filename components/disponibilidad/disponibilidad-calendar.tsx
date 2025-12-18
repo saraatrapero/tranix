@@ -208,7 +208,7 @@ export function DisponibilidadCalendar({
               const isExpanded = expandedArticulos.includes(articulo.id)
               const entidades = articulo.entidades || []
               return (
-                <Card key={articulo.id} className="overflow-hidden">
+                <Card key={articulo.id} className="">
                   <CardContent className="p-0">
                     <div
                       className="flex items-center gap-3 p-3 cursor-pointer hover:bg-muted/50"
