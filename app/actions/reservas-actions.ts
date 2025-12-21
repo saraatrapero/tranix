@@ -46,7 +46,7 @@ export async function getReservas(filters?: {
 
     if (filters?.search) {
       query = query.or(
-        `numero_reserva.ilike.%${filters.search}%,cliente_nombre.ilike.%${filters.search}%,cliente_email.ilike.%${filters.search}%`
+        `numero_reserva.ilike.%${filters.search}%,cliente_nombre.ilike.%${filters.search}%,cliente_email.ilike.%${filters.search}%,nombre_evento.ilike.%${filters.search}%`
       )
     }
 
@@ -129,6 +129,7 @@ export async function updateReserva(id: string, datos: {
   calle?: string
   codigo_postal?: string
   ciudad?: string
+  nombre_evento?: string
   items?: Array<{
     id: string
     cantidad: number
@@ -312,6 +313,7 @@ export async function createReserva(formData: {
   cliente_nif?: string
   fecha_inicio: string
   fecha_fin: string
+  nombre_evento?: string
   calle?: string
   codigo_postal?: string
   ciudad?: string
@@ -398,6 +400,7 @@ export async function createReserva(formData: {
         fecha_inicio: formData.fecha_inicio,
         fecha_fin: formData.fecha_fin,
         fecha_expiracion: fechaExpiracion.toISOString(),
+        nombre_evento: formData.nombre_evento,
         calle: formData.calle,
         codigo_postal: formData.codigo_postal,
         ciudad: formData.ciudad,

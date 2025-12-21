@@ -48,6 +48,7 @@ export default function EditarReservaPage() {
     cliente_nombre: "",
     cliente_email: "",
     cliente_telefono: "",
+    nombre_evento: "",
   })
 
   useEffect(() => {
@@ -78,6 +79,7 @@ export default function EditarReservaPage() {
           cliente_nombre: resultado.data.cliente_nombre || "",
           cliente_email: resultado.data.cliente_email || "",
           cliente_telefono: resultado.data.cliente_telefono || "",
+          nombre_evento: resultado.data.nombre_evento || "",
         })
       } else {
         console.error('Error al cargar reserva:', resultado.error)
@@ -293,6 +295,19 @@ export default function EditarReservaPage() {
                         required
                       />
                     </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="nombre_evento">Nombre del Evento</Label>
+                    <Input
+                      id="nombre_evento"
+                      value={formData.nombre_evento}
+                      onChange={(e) => setFormData({ ...formData, nombre_evento: e.target.value })}
+                      placeholder="Ej: Boda García-López, Feria de Abril..."
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Identificador del evento para búsquedas posteriores
+                    </p>
                   </div>
 
                   <div className="space-y-2">

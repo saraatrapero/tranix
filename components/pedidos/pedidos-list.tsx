@@ -333,6 +333,9 @@ export function PedidosList() {
                   <div className="flex items-center gap-3">
                     <div>
                       <h3 className="font-semibold text-lg">{numeroPedido}</h3>
+                      {pedido.nombre_evento && (
+                        <p className="text-sm font-medium text-primary">{pedido.nombre_evento}</p>
+                      )}
                       <div className="flex items-center gap-2 text-sm text-muted-foreground">
                         <User className="w-4 h-4" />
                         <span>{nombreCliente}</span>

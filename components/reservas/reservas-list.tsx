@@ -151,6 +151,9 @@ export function ReservasList() {
                     <div className="flex items-center gap-3">
                       <div>
                         <h3 className="font-semibold text-lg">{reserva.numero_reserva}</h3>
+                        {reserva.nombre_evento && (
+                          <p className="text-sm font-medium text-primary">{reserva.nombre_evento}</p>
+                        )}
                         <div className="flex items-center gap-2 text-sm text-muted-foreground">
                           <User className="w-4 h-4" />
                           <span>{reserva.cliente_nombre}</span>

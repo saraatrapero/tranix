@@ -74,7 +74,7 @@ export async function getPedidos(filters?: {
     }
 
     if (filters?.search) {
-      query = query.or(`numero_pedido.ilike.%${filters.search}%,cliente_nombre.ilike.%${filters.search}%`)
+      query = query.or(`numero_pedido.ilike.%${filters.search}%,cliente_nombre.ilike.%${filters.search}%,nombre_evento.ilike.%${filters.search}%`)
     }
 
     if (filters?.fechaDesde) {
@@ -153,6 +153,7 @@ export async function createPedido(formData: {
   fecha_pedido?: string
   fecha_entrega?: string
   fecha_devolucion?: string
+  nombre_evento?: string
   calle?: string
   codigo_postal?: string
   ciudad?: string
@@ -273,6 +274,7 @@ export async function createPedido(formData: {
           cliente_telefono: formData.cliente_telefono || telefono,
           cliente_empresa: formData.cliente_empresa || empresa,
           cliente_nif: formData.cliente_nif || idFiscal,
+          nombre_evento: formData.nombre_evento,
           calle: formData.calle,
           codigo_postal: formData.codigo_postal,
           ciudad: formData.ciudad,

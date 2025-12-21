@@ -198,6 +198,9 @@ export function ReservaDetalles({ reservaId }: ReservaDetallesProps) {
           </Button>
           <div>
             <h1 className="text-3xl font-bold">Reserva #{reserva.numero_reserva}</h1>
+            {reserva.nombre_evento && (
+              <p className="text-lg font-semibold text-primary">{reserva.nombre_evento}</p>
+            )}
             <p className="text-muted-foreground">
               Creada el {formatearFecha(reserva.created_at)}
             </p>

@@ -82,6 +82,7 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
     telefono: "",
     empresa: "",
     idFiscal: "",
+    nombreEvento: "",
   })
   
   const [direccionEvento, setDireccionEvento] = useState({
@@ -270,6 +271,7 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
         cliente_nif: formData.idFiscal,
         fecha_inicio: formData.fechaInicio,
         fecha_fin: formData.fechaFin,
+        nombre_evento: formData.nombreEvento,
         direccion_entrega: direccionCompleta,
         items: articulosSeleccionados.map((art) => ({
           articulo_id: art.id,
@@ -573,9 +575,22 @@ function PasoPrincipal({
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
       <Card>
         <CardHeader>
-          <CardTitle>Fechas y Dirección del Evento</CardTitle>
+          <CardTitle>Datos del Evento</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="nombre-evento">Nombre del Evento</Label>
+            <Input
+              id="nombre-evento"
+              placeholder="Ej: Boda García-López, Feria de Abril, Cumpleaños 50..."
+              value={formData.nombreEvento}
+              onChange={(e) => setFormData({ ...formData, nombreEvento: e.target.value })}
+            />
+            <p className="text-xs text-muted-foreground">
+              Nombre identificativo para buscar esta reserva fácilmente
+            </p>
+          </div>
+
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="fecha-inicio">Fecha de Inicio</Label>
