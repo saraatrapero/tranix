@@ -18,13 +18,27 @@
 [role="menu"],
 [role="listbox"] {
   z-index: 99999 !important;
+  background-color: white !important;
 }
 
-/* Asegurar que los contenidos de Select, Popover, DropdownMenu estén al frente */
+/* Asegurar que los contenidos de Select, Popover, DropdownMenu estén al frente con fondo opaco */
 [data-slot="select-content"],
 [data-slot="popover-content"],
-[data-slot="dropdown-menu-content"] {
+[data-slot="dropdown-menu-content"],
+[data-slot="command"] {
   z-index: 99999 !important;
+  background-color: white !important;
+}
+
+/* Dark mode support */
+.dark [role="dialog"],
+.dark [role="menu"],
+.dark [role="listbox"],
+.dark [data-slot="select-content"],
+.dark [data-slot="popover-content"],
+.dark [data-slot="dropdown-menu-content"],
+.dark [data-slot="command"] {
+  background-color: #030712 !important;
 }
 
 /* Aislar el sidebar para que no interfiera con los portales */

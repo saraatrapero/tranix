@@ -201,7 +201,7 @@ export function DireccionAutocomplete({ value, onChange, disabled }: DireccionAu
           {/* Sugerencias de direcciones */}
           {showSuggestions && searchResults.length > 0 && (
             <div className="relative">
-              <Command className="absolute top-1 left-0 right-0 z-[99999] border rounded-md shadow-lg bg-popover">
+              <Command className="absolute top-1 left-0 right-0 z-[99999] border rounded-md shadow-lg bg-white dark:bg-gray-950">
                 <CommandList>
                   <CommandEmpty>No se encontraron resultados</CommandEmpty>
                   <CommandGroup>
