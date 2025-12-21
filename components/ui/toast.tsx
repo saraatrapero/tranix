@@ -57,7 +57,7 @@ export function ToastContainer({
   onClose: (id: string) => void
 }) {
   return (
-    <div className="fixed bottom-0 right-0 z-[10000] p-4 space-y-4 pointer-events-none">
+    <div className="fixed bottom-0 right-0 z-[100000] p-4 space-y-4 pointer-events-none">
       {toasts.map((toast) => (
         <Toast key={toast.id} {...toast} onClose={onClose} />
       ))}
