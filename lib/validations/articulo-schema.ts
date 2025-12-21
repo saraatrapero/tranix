@@ -43,7 +43,8 @@ export const articuloSchema = z.object({
     .refine(
       (precios) => {
         // Al menos un precio debe estar activo con valor mayor a 0
-        return Object.values(precios).some((precio) => precio.activo && precio.valor > 0)
+        // O al menos uno debe tener un valor > 0 (aunque no esté activo explícitamente)
+        return Object.values(precios).some((precio) => (precio.activo && precio.valor > 0) || precio.valor > 0)
       },
       {
         message: "Debes configurar al menos un precio mayor a 0",
