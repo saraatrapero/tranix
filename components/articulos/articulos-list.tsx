@@ -80,10 +80,15 @@ export function ArticulosList({ searchQuery = "" }: ArticulosListProps) {
   const [loading, setLoading] = useState(true)
 
   const cargarArticulos = useCallback(async () => {
+    console.log("[ArticulosList] Iniciando carga de artículos...")
     setLoading(true)
     const result = await getArticulos()
+    console.log("[ArticulosList] Resultado:", result)
     if (result.success) {
+      console.log("[ArticulosList] Artículos cargados:", result.data.length)
       setArticulos(result.data)
+    } else {
+      console.error("[ArticulosList] Error cargando artículos:", result.error)
     }
     setLoading(false)
   }, [])
@@ -149,6 +154,17 @@ export function ArticulosList({ searchQuery = "" }: ArticulosListProps) {
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
           <p className="text-gray-500">Cargando artículos...</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (articulos.length === 0) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <div className="text-center">
+          <p className="text-gray-500 text-lg mb-4">No hay artículos disponibles</p>
+          <Button onClick={() => router.push('/articulos/nuevo')}>Crear primer artículo</Button>
         </div>
       </div>
     )

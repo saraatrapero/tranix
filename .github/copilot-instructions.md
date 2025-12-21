@@ -1,35 +1,149 @@
-# Instrucciones rápidas para agentes AI
+# Tranix - AI Agent Instructions
 
- Breve: este repo es una aplicación Next.js (App Router) que puede usar Supabase en producción o un mock en memoria en modo demo. Las decisiones clave (autenticación, acceso a datos, generación de PDFs y uploads) están centralizadas y siguen patrones repetibles.
+Next.js 15 App Router application for rental equipment management with dual-mode data access (Supabase or in-memory mock).
 
- - **Estructura principal**: `app/` (páginas y API routes), `components/` (UI), `app/actions/` (mutaciones/queries por dominio), `lib/` (helpers: `database.ts`, `supabase/`, `mock-data-store.ts`).
+## Architecture & Data Flow
 
- - **Modo dual de datos**: controla con `NEXT_PUBLIC_USE_SUPABASE_TABLES`. En server code use `lib/supabase/server.ts` (`createServerClient()`, `createAdminClient()`, `shouldUseSupabase()`) y en cliente `utils/supabase/client.ts` (`createClient()`). Fallback pattern: `if (!shouldUseSupabase()) return mockStore.*()` y tratar `isTableNotFoundError` como señal para caer a mock. Ejemplo: `app/actions/articulos-actions.ts`.
+**Dual-mode data system**: Toggle with `NEXT_PUBLIC_USE_SUPABASE_TABLES`
+- **Production**: Supabase (PostgreSQL + Storage)
+- **Demo/Dev**: In-memory mock (`lib/mock-data-store.ts`)
 
- - **Autenticación**: cookie-based (no Supabase Auth). Ver `middleware.ts` y rutas de login en `app/login-simple/`. Cookie: `user_session`. Roles: `admin`, `empleado`, `conductor`. `DEVELOPMENT_MODE = true` bypass auth (útil en dev).
+**Data access pattern** (reference: `app/actions/articulos-actions.ts`):
+```typescript
+if (!shouldUseSupabase()) return { success: true, data: mockStore.get() }
+const supabase = createServerClient()
+if (!supabase) return mockStore fallback
+try {
+  const { data, error } = await supabase.from("table").select()
+  if (isTableNotFoundError(error)) return mockStore fallback
+  return { success: true, data }
+} catch { return mockStore fallback }
+```
 
- - **Patrones de acciones**: todas las acciones devuelven `{ success: boolean, data?: T, error?: string }`. Tras mutaciones, ejecutar `revalidatePath()` para invalidar caché/SSR (ver `articulos-actions.ts`).
+**Server vs Client Supabase**:
+- Server: `lib/supabase/server.ts` → `createServerClient()`, `createAdminClient()`
+- Client: `utils/supabase/client.ts` → `createClient()`
+- ⚠️ Never use client in Server Components - causes singleton conflicts
 
- - **Storage**: bucket `imagenes`. Subidas en `app/actions/upload-actions.ts` — devolver siempre `publicUrl` y guardar `path` interno para borrados posteriores.
+## Authentication
 
- - **PDFs y firma digital**: albaranes se generan en `app/api/albaranes/[id]/pdf/route.ts` con `pdf-lib` y deben excluir información económica (solo código/nombre/cantidad). Firmas: `components/facturacion/signature-modal.tsx` y la ruta pública `/facturacion/albaran/firmar/[id]` usan `react-signature-canvas` y guardan `{ firma: dataURL, nombre, dni }`.
+**Cookie-based (NOT Supabase Auth)**: `user_session` cookie
+- Login: `app/login-simple/` (main entry)
+- Middleware: `middleware.ts` validates session (7-day expiry)
+- Roles: `admin`, `empleado`, `conductor`
+- Dev bypass: `DEVELOPMENT_MODE=true`
 
- - **Flujo de desarrollador**: recomendado `pnpm` (hay `pnpm-lock.yaml`), pero `npm` funciona. Comandos habituales:
-   - `npm run dev` (Next 15)
-   - `npm run build`
-   - `npm start`
-   - `npm run lint`
- Reiniciar el servidor dev tras cambios en `app/api/*` para que Next recargue routes.
+## Server Actions Pattern
 
- - **Base de datos & bootstrap**: scripts SQL en `scripts/` — ejecutar en orden (ver `SETUP.md`): `00-setup-database.sql`, luego `18-create-config-tables.sql`, luego `02-seed-data.sql`, etc. Para crear admin inicial usar `GET /api/setup-admin` o `scripts/003_setup_admin_user.sql`.
+All actions return `{ success: boolean, data?: T, error?: string }`:
+```typescript
+export async function updateArticulo(id: string, formData) {
+  // ...mutation
+  revalidatePath("/articulos")  // ⚠️ CRITICAL: Invalidate cache
+  revalidatePath(`/articulos/${id}`)
+  return { success: true, data }
+}
+```
 
- - **Dónde tocar**: para añadir un dominio nuevo, crea `app/actions/<dominio>-actions.ts` siguiendo el patrón dual-mode + `revalidatePath()`. Para UI: `components/**`. Para utilidades compartidas: `lib/**`.
+## Storage & Uploads
 
- - **Precauciones inmediatas**:
-   - No usar el cliente de Supabase en Server Components; usar `createServerClient()`.
-   - Asegurar `NEXT_PUBLIC_*` para variables accesibles desde el browser.
-   - `next.config.mjs` puede omitir errores TS/ESLint en build; verifica runtime.
+**Bucket**: `imagenes` (public in Supabase)
+**Pattern** (`app/actions/upload-actions.ts`):
+- Returns `{ publicUrl, path }`
+- Store `path` for deletions, `publicUrl` for display
+- Arrays in `articulos.imagenes` (JSONB)
 
- Ejemplos para revisar rápido: `app/actions/articulos-actions.ts`, `lib/supabase/server.ts`, `lib/mock-data-store.ts`, `app/api/albaranes/[id]/pdf/route.ts`, `middleware.ts`, `app/actions/upload-actions.ts`.
+## PDFs & Digital Signatures
 
- ¿Quieres que ajuste el tono (más breve o con más ejemplos de código) o que añada una checklist para PRs/commits?
+**Albaranes**: `app/api/albaranes/[id]/pdf/route.ts` (uses `pdf-lib`)
+- ⚠️ NO economic data (only code/name/quantity)
+- Signatures: `react-signature-canvas` → public route `/facturacion/albaran/firmar/[id]`
+- Data: `{ firma: dataURL, nombre, dni }`
+
+## UI Components (Radix UI)
+
+**Z-index hierarchy** (Portal-based):
+```
+z-[10000] → Toasts (always top)
+z-[9999]  → Dropdowns, Popovers, Selects, Dialogs
+z-[9998]  → Modal overlays
+```
+
+⚠️ **NEVER** add `overflow-hidden` to Cards with dropdowns - breaks Portal rendering
+✅ Use `overflow-x-auto overflow-y-visible` for tables
+
+**Form patterns** (see `components/articulos/nuevo-articulo-form.tsx`):
+```typescript
+const datosInicialCargados = useRef(false)  // Prevent re-init on prop changes
+useEffect(() => {
+  if (isEditing && articulo && !datosInicialCargados.current) {
+    datosInicialCargados.current = true
+    // Load initial data once
+  }
+}, [isEditing, articulo])
+```
+
+## Development Workflow
+
+```powershell
+npm run dev              # Next.js 15 dev server
+npm run build            # Production build
+npm run lint             # ESLint check
+```
+
+**Database setup** (Supabase SQL Editor, in order):
+1. `scripts/00-setup-database.sql` - Tables + RLS
+2. `scripts/02-seed-data.sql` - Sample data
+3. Admin user: `GET /api/setup-admin` or `scripts/003_setup_admin_user.sql`
+
+⚠️ Restart dev server after `app/api/*` changes
+
+## File Structure
+
+```
+app/
+  actions/           # Server actions by domain
+  api/              # Route handlers (PDFs, setup)
+  [feature]/        # Feature pages
+components/
+  ui/               # Radix UI wrappers (z-index configured)
+  [feature]/        # Feature components
+lib/
+  supabase/         # Client utilities
+  mock-data-store.ts # Fallback data
+  validations/      # Zod schemas
+scripts/            # SQL migrations (numbered)
+```
+
+## Common Pitfalls
+
+1. ❌ Supabase client in Server Components → ✅ Use `createServerClient()`
+2. ❌ Forget `revalidatePath()` → ✅ Always call after mutations
+3. ❌ `overflow-hidden` on Cards with dropdowns → ✅ Move to inner containers only
+4. ❌ `useEffect` with `articulo` dependency → ✅ Use `useRef` flag for one-time init
+5. ❌ Missing `shouldUseSupabase()` check → ✅ Handle both modes
+6. ❌ Catch `isTableNotFoundError` → ✅ Fallback to mock gracefully
+7. ❌ Missing `NEXT_PUBLIC_*` prefix → ✅ Required for client-side env vars
+
+## Domain Context
+
+**Business**: Equipment rental company
+- **Artículos**: Inventory (stock tracking, multi-modal pricing)
+- **Reservas**: Bookings/rentals (date ranges)
+- **Pedidos**: Orders/fulfillment
+- **Albaranes**: Delivery notes (NO pricing)
+- **Facturas**: Invoices (WITH pricing)
+- **Clientes**: Customers (particular/empresa/autonomo)
+
+**Pricing**: JSONB `precios` field - metro/hora/dia/evento/mes with active flags
+
+## Quick Reference Files
+
+- Dual-mode pattern: `app/actions/articulos-actions.ts`
+- Supabase setup: `lib/supabase/server.ts`
+- Mock data: `lib/mock-data-store.ts`
+- PDF generation: `app/api/albaranes/[id]/pdf/route.ts`
+- Auth flow: `middleware.ts`, `app/login-simple/`
+- Upload pattern: `app/actions/upload-actions.ts`
+- Form pattern: `components/articulos/nuevo-articulo-form.tsx`
+- Z-index: `components/ui/select.tsx`, `components/ui/dropdown-menu.tsx`

@@ -6,8 +6,11 @@ import { revalidatePath } from "next/cache"
 
 // ... (la función getArticulos no cambia) ...
 export async function getArticulos(filters?: { categoria?: string; estado?: string; search?: string }) {
+  console.log("[getArticulos] Iniciando - shouldUseSupabase:", shouldUseSupabase())
+  
   if (!shouldUseSupabase()) {
     let articulos = mockStore.getArticulos()
+    console.log("[getArticulos] Usando mock store, artículos:", articulos.length)
 
     if (filters?.search) {
       const searchLower = filters.search.toLowerCase()
