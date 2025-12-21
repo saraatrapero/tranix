@@ -1,19 +1,14 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
 
 @layer base {
-  /* Fix global para dropdowns de Radix UI */
   body {
     position: relative;
   }
   
-  /* Asegurar que todos los portales estén en la capa superior */
   [data-radix-popper-content-wrapper] {
     z-index: 9999 !important;
   }
   
-  /* Portales de Radix UI - todos los roles y estados */
   [role="dialog"],
   [role="menu"],
   [role="listbox"],
@@ -21,16 +16,7 @@
     z-index: 9999 !important;
     position: fixed !important;
   }
-  
-  /* Evitar que contenedores con transform interfieran */
-  * {
-    /* Los portales de Radix UI se renderizan fuera del flujo normal */
-  }
 }
-
-/* Note: Global CSS variables live in `styles/globals.css`. This file is the one
-	imported by `app/layout.tsx` and must contain the Tailwind directives so Next
-	processes Tailwind for the App Router. */
 
 
 /* Note: Global CSS variables live in `styles/globals.css`. This file is the one
