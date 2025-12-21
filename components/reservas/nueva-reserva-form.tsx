@@ -1271,7 +1271,7 @@ function PasoDatosContacto({ formData, setFormData }: { formData: any; setFormDa
           </div>
 
           {mostrarSugerencias && (clientesFiltrados.length > 0 || mostrarCrearCliente) && (
-            <div className="absolute z-[9999] w-full mt-1 bg-background border rounded-lg shadow-lg max-h-60 overflow-y-auto">
+            <div className="absolute z-[99999] w-full mt-1 bg-background border rounded-lg shadow-lg max-h-60 overflow-y-auto">
               {clientesFiltrados.map((cliente) => (
                 <button
                   key={cliente.id}
