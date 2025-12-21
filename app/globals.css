@@ -2,25 +2,37 @@
 @tailwind components;
 @tailwind utilities;
 
-@layer base {
-  body {
-    position: relative;
-  }
-  
-  [data-radix-popper-content-wrapper] {
-    z-index: 9999 !important;
-  }
-  
-  [role="dialog"],
-  [role="menu"],
-  [role="listbox"],
-  [data-radix-portal] {
-    z-index: 9999 !important;
-    position: fixed !important;
-  }
+/* Fix global para dropdowns de Radix UI */
+/* Usar !important para asegurar que los portales siempre estén encima */
+
+[data-radix-popper-content-wrapper] {
+  z-index: 99999 !important;
+  position: fixed !important;
 }
 
+[data-radix-portal] {
+  z-index: 99999 !important;
+}
 
-/* Note: Global CSS variables live in `styles/globals.css`. This file is the one
-	imported by `app/layout.tsx` and must contain the Tailwind directives so Next
-	processes Tailwind for the App Router. */
+[role="dialog"],
+[role="menu"],
+[role="listbox"] {
+  z-index: 99999 !important;
+}
+
+/* Asegurar que los contenidos de Select, Popover, DropdownMenu estén al frente */
+[data-slot="select-content"],
+[data-slot="popover-content"],
+[data-slot="dropdown-menu-content"] {
+  z-index: 99999 !important;
+}
+
+/* Aislar el sidebar para que no interfiera con los portales */
+aside {
+  isolation: isolate;
+}
+
+/* Aislar main para que no interfiera */
+main {
+  isolation: isolate;
+}
