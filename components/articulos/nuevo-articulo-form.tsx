@@ -237,7 +237,7 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
       setErrors({})
       return true
     } catch (error) {
-      if (error instanceof z.ZodError) {
+      if (error instanceof z.ZodError && error.errors) {
         error.errors.forEach((err) => {
           const path = err.path.join(".")
           if (path.startsWith("precios")) {
@@ -246,6 +246,9 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
             newErrors[path as keyof ValidationErrors] = err.message
           }
         })
+      } else {
+        console.error("Error de validación:", error)
+        newErrors.general = "Error al validar el formulario"
       }
       setErrors(newErrors)
       return false
@@ -487,9 +490,8 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
 
         // Pequeño delay para mostrar el toast antes de navegar
         setTimeout(() => {
-          router.push("/articulos")
-          router.refresh()
-        }, 500)
+          window.location.href = "/articulos"
+        }, 800)
       } else {
         throw new Error(result.error || `Error al ${isEditing ? 'actualizar' : 'crear'} artículo`)
       }
@@ -745,13 +747,12 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
           </Card>
         </TabsContent>
 
-        <TabsContent value="compra" className="space-y-6">
+        <TabsContent value="compra" className="space-y-6 overflow-visible">
           <Card>
             <CardHeader>
               <CardTitle>Información de Compra</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
-              {/* Total de Compra */}
+            <CardContent className="space-y-4 overflow-visible">{/* Total de Compra */}
               <div className="p-4 bg-blue-50 dark:bg-blue-950 rounded-lg border-2 border-blue-200 dark:border-blue-800">
                 <div className="flex justify-between items-center">
                   <span className="text-sm font-medium text-blue-900 dark:text-blue-100">Coste Total de Compra</span>
@@ -1057,12 +1058,12 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
           </Card>
         </TabsContent>
 
-        <TabsContent value="ubicacion" className="space-y-6">
+        <TabsContent value="ubicacion" className="space-y-6 overflow-visible">
           <Card>
             <CardHeader>
               <CardTitle>Ubicación de Servicio</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="space-y-4 overflow-visible">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="direccion">Dirección</Label>
