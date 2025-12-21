@@ -9,7 +9,7 @@ Next.js 15 App Router application for rental equipment management with dual-mode
 - **Demo/Dev**: In-memory mock (`lib/mock-data-store.ts`)
 
 **Data access pattern** (reference: `app/actions/articulos-actions.ts`):
-```typescript
+\`\`\`typescript
 if (!shouldUseSupabase()) return { success: true, data: mockStore.get() }
 const supabase = createServerClient()
 if (!supabase) return mockStore fallback
@@ -18,7 +18,7 @@ try {
   if (isTableNotFoundError(error)) return mockStore fallback
   return { success: true, data }
 } catch { return mockStore fallback }
-```
+\`\`\`
 
 **Server vs Client Supabase**:
 - Server: `lib/supabase/server.ts` → `createServerClient()`, `createAdminClient()`
@@ -36,14 +36,14 @@ try {
 ## Server Actions Pattern
 
 All actions return `{ success: boolean, data?: T, error?: string }`:
-```typescript
+\`\`\`typescript
 export async function updateArticulo(id: string, formData) {
   // ...mutation
   revalidatePath("/articulos")  // ⚠️ CRITICAL: Invalidate cache
   revalidatePath(`/articulos/${id}`)
   return { success: true, data }
 }
-```
+\`\`\`
 
 ## Storage & Uploads
 
@@ -63,17 +63,17 @@ export async function updateArticulo(id: string, formData) {
 ## UI Components (Radix UI)
 
 **Z-index hierarchy** (Portal-based):
-```
+\`\`\`
 z-[10000] → Toasts (always top)
 z-[9999]  → Dropdowns, Popovers, Selects, Dialogs
 z-[9998]  → Modal overlays
-```
+\`\`\`
 
 ⚠️ **NEVER** add `overflow-hidden` to Cards with dropdowns - breaks Portal rendering
 ✅ Use `overflow-x-auto overflow-y-visible` for tables
 
 **Form patterns** (see `components/articulos/nuevo-articulo-form.tsx`):
-```typescript
+\`\`\`typescript
 const datosInicialCargados = useRef(false)  // Prevent re-init on prop changes
 useEffect(() => {
   if (isEditing && articulo && !datosInicialCargados.current) {
@@ -81,15 +81,15 @@ useEffect(() => {
     // Load initial data once
   }
 }, [isEditing, articulo])
-```
+\`\`\`
 
 ## Development Workflow
 
-```powershell
+\`\`\`powershell
 npm run dev              # Next.js 15 dev server
 npm run build            # Production build
 npm run lint             # ESLint check
-```
+\`\`\`
 
 **Database setup** (Supabase SQL Editor, in order):
 1. `scripts/00-setup-database.sql` - Tables + RLS
@@ -100,7 +100,7 @@ npm run lint             # ESLint check
 
 ## File Structure
 
-```
+\`\`\`
 app/
   actions/           # Server actions by domain
   api/              # Route handlers (PDFs, setup)
@@ -113,7 +113,7 @@ lib/
   mock-data-store.ts # Fallback data
   validations/      # Zod schemas
 scripts/            # SQL migrations (numbered)
-```
+\`\`\`
 
 ## Common Pitfalls
 

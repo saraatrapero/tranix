@@ -19,10 +19,10 @@ Necesitas agregar las siguientes variables de entorno en tu proyecto de Vercel:
 2. Ve a Settings → Environment Variables
 3. Agrega estas dos variables:
 
-```
+\`\`\`
 NEXT_PUBLIC_SUPABASE_URL=tu-url-de-supabase
 NEXT_PUBLIC_SUPABASE_ANON_KEY=tu-anon-key-de-supabase
-```
+\`\`\`
 
 Puedes obtener estos valores de:
 - Tu dashboard de Supabase → Project Settings → API

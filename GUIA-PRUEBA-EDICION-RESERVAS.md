@@ -21,25 +21,25 @@ La funcionalidad de edición de reservas está completamente implementada:
 ## 🧪 Pasos para Probar
 
 ### 1. Ver Lista de Reservas
-```
+\`\`\`
 Navegar a: /reservas
-```
+\`\`\`
 - Debería mostrar todas las reservas existentes
 - Cada reserva tiene su número, cliente y estado
 
 ### 2. Ver Detalles de una Reserva
-```
+\`\`\`
 Click en cualquier reserva → Ver detalles
-```
+\`\`\`
 - Muestra información completa
 - Artículos incluidos
 - Fechas, cliente, dirección
 - **Botón "Editar"** visible en el header
 
 ### 3. Editar la Reserva
-```
+\`\`\`
 Click en "Editar" → Se abre formulario de edición
-```
+\`\`\`
 
 **Campos editables**:
 - ✏️ Fecha de Inicio
@@ -53,9 +53,9 @@ Click en "Editar" → Se abre formulario de edición
 - Artículos (para cambiar artículos, crear nueva reserva)
 
 ### 4. Guardar Cambios
-```
+\`\`\`
 Modificar algún campo → Click "Guardar Cambios"
-```
+\`\`\`
 
 **Resultado esperado**:
 - ✅ Alert: "Reserva actualizada correctamente"
@@ -63,9 +63,9 @@ Modificar algún campo → Click "Guardar Cambios"
 - ✅ Cambios reflejados inmediatamente
 
 ### 5. Cancelar Edición
-```
+\`\`\`
 Click "Cancelar" → Vuelve a detalles sin guardar
-```
+\`\`\`
 
 ## 🔍 Casos de Prueba
 
