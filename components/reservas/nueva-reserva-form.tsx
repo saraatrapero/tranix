@@ -106,6 +106,9 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
     transporteVuelta: { activo: false, precio: 0 },
   })
 
+  // Estado para prevenir doble envío
+  const [guardando, setGuardando] = useState(false)
+
   const siguientePaso = () => {
     console.log("[NuevaReservaForm] Intentando siguiente paso. todosDisponibles:", todosDisponibles, "artículos:", articulosSeleccionados.length)
     if (pasoActual < pasos.length) {
@@ -187,6 +190,14 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
   }
 
   const crearReserva = async () => {
+    // Prevenir doble envío
+    if (guardando) {
+      console.log("[DEBUG] Ya hay una creación en proceso, ignorando clic")
+      return
+    }
+    
+    setGuardando(true)
+    
     try {
       console.log(`[DEBUG] Iniciando creación de ${tipo}...`)
       console.log("[DEBUG] Cantidad de artículos seleccionados:", articulosSeleccionados.length)
@@ -218,6 +229,7 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
 
       if (articulosMapeados.length === 0) {
         alert(`⚠️ No hay artículos seleccionados. Por favor, selecciona al menos un artículo antes de crear ${tipo === 'reserva' ? 'la reserva' : 'el pedido'}.`)
+        setGuardando(false)
         return
       }
 
@@ -310,10 +322,12 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
       } else {
         console.error(`[v0] Error al crear ${tipo}:`, resultado.error)
         alert(`Error al crear ${tipo === 'reserva' ? 'la reserva' : 'el pedido'}: ` + resultado.error)
+        setGuardando(false)
       }
     } catch (error) {
       console.error(`[v0] Error al crear ${tipo}:`, error)
       alert(`Error al crear ${tipo === 'reserva' ? 'la reserva' : 'el pedido'}`)
+      setGuardando(false)
     }
   }
 
@@ -411,11 +425,12 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
                 <Button 
                   onClick={crearReserva}
                   disabled={
+                    guardando ||
                     articulosSeleccionados.length === 0 ||
                     (formData.fechaInicio && formData.fechaFin && !todosDisponibles)
                   }
                 >
-                  {tipo === 'reserva' ? 'Crear Reserva' : 'Crear Pedido'}
+                  {guardando ? 'Guardando...' : (tipo === 'reserva' ? 'Crear Reserva' : 'Crear Pedido')}
                 </Button>
               )}
             </div>
