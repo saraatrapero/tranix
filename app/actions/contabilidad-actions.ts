@@ -205,13 +205,13 @@ export async function guardarConfiguracionFiscal(config: Partial<ConfiguracionFi
 // VERIFACTU - GENERACIÓN DE HASH Y QR
 // ============================================
 
-export function generarHashFactura(
+export async function generarHashFactura(
   nifEmisor: string,
   numeroFactura: string,
   fechaExpedicion: string,
   total: number,
   hashAnterior?: string
-): string {
+): Promise<string> {
   // Construir cadena según especificación Verifactu
   const cadena = `${nifEmisor}|${numeroFactura}|${fechaExpedicion}|${total.toFixed(2)}|${hashAnterior || 'INICIO'}`
   
@@ -219,13 +219,13 @@ export function generarHashFactura(
   return crypto.createHash('sha256').update(cadena).digest('hex')
 }
 
-export function generarCodigoQRVerifactu(
+export async function generarCodigoQRVerifactu(
   nifEmisor: string,
   numeroFactura: string,
   fecha: string,
   total: number,
   hash: string
-): string {
+): Promise<string> {
   // URL de verificación de la AEAT (formato oficial)
   const baseUrl = 'https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarQR'
   const params = new URLSearchParams({
