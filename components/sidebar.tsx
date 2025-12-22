@@ -62,7 +62,7 @@ export function Sidebar() {
   const [isLoggingOut, setIsLoggingOut] = useState(false)
   const [logoUrl, setLogoUrl] = useState<string | null>(null)
   const [empresaNombre, setEmpresaNombre] = useState<string>("Tranix")
-  const [isExpanded, setIsExpanded] = useState(true)
+  const [isHovered, setIsHovered] = useState(false)
 
   useEffect(() => {
     loadUser()
@@ -125,14 +125,16 @@ export function Sidebar() {
   return (
     <aside
       className={cn(
-        "flex-shrink-0 border-r bg-background flex flex-col transition-all duration-300",
-        "w-64", // Always expanded
+        "flex-shrink-0 border-r bg-background flex flex-col transition-all duration-300 fixed left-0 top-0 h-full z-50",
+        isHovered ? "w-64" : "w-16",
       )}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
     >
       {/* Header con logo */}
       <div className="p-3 border-b flex items-center justify-center min-h-[100px]">
         {logoUrl ? (
-          <div className="relative w-32 h-32">
+          <div className={cn("relative transition-all duration-300", isHovered ? "w-32 h-32" : "w-10 h-10")}>
             <Image src={logoUrl || "/placeholder.svg"} alt={empresaNombre} fill className="object-contain" />
           </div>
         ) : (
@@ -141,7 +143,7 @@ export function Sidebar() {
           </div>
         )}
       </div>
-      <nav className="flex-1 px-2 py-4 space-y-1 overflow-y-auto">
+      <nav className="flex-1 px-2 py-4 space-y-1 overflow-y-auto overflow-x-hidden">
         {filteredNavigation.map((item) => (
           <Link
             key={item.name}
@@ -154,7 +156,10 @@ export function Sidebar() {
             )}
           >
             <item.icon className="h-4 w-4 flex-shrink-0" />
-            <span className="opacity-100 whitespace-nowrap overflow-hidden">{item.name}</span>
+            <span className={cn(
+              "whitespace-nowrap overflow-hidden transition-all duration-300",
+              isHovered ? "opacity-100 w-auto" : "opacity-0 w-0"
+            )}>{item.name}</span>
           </Link>
         ))}
       </nav>
@@ -167,7 +172,10 @@ export function Sidebar() {
                   <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
                     <User className="h-4 w-4 text-primary" />
                   </div>
-                  <div className="flex-1 text-left overflow-hidden opacity-100">
+                  <div className={cn(
+                    "flex-1 text-left overflow-hidden transition-all duration-300",
+                    isHovered ? "opacity-100 w-auto" : "opacity-0 w-0"
+                  )}>
                     <p className="text-sm font-medium truncate">
                       {user.nombre} {user.apellidos}
                     </p>
@@ -195,7 +203,10 @@ export function Sidebar() {
         ) : (
           <div className="flex items-center gap-3 px-3 py-2 h-[48px]">
             <div className="h-8 w-8 rounded-full bg-muted animate-pulse flex items-center justify-center flex-shrink-0" />
-            <div className="flex-1 text-left overflow-hidden opacity-100">
+            <div className={cn(
+              "flex-1 text-left overflow-hidden transition-all duration-300",
+              isHovered ? "opacity-100 w-auto" : "opacity-0 w-0"
+            )}>
               <p className="text-sm font-medium truncate bg-muted rounded animate-pulse mb-1 w-24 h-4" />
               <p className="text-xs text-muted-foreground bg-muted rounded animate-pulse w-16 h-3" />
             </div>

@@ -23,7 +23,7 @@ export default function RootLayout({
         {/* Load tw-animate-css from CDN to avoid preview blob/MIME issues */}
         <link rel="stylesheet" href="https://unpkg.com/tw-animate-css@1.4.0/dist/tw-animate.min.css" />
       </head>
-      <body className="font-sans antialiased min-h-screen flex bg-gray-50 text-gray-900 relative">
+      <body className="font-sans antialiased min-h-screen flex bg-gray-50 text-gray-900 relative pl-16">
         <ToastProvider>
           <Suspense fallback={<div className="flex items-center justify-center min-h-screen w-full">Cargando...</div>}>
             <div className="flex w-full min-h-screen relative">
