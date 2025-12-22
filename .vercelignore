@@ -1,0 +1,10 @@
+# Scripts de desarrollo y SQL - no necesarios para el deployment
+scripts/
+
+# Archivos de documentación
+*.md
+!README.md
+
+# Archivos de desarrollo local
+dev.ps1
+test-component.js
