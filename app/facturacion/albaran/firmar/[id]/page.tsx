@@ -1,13 +1,13 @@
 "use client"
 
 import { useParams, useRouter } from "next/navigation"
-import { useRef, useState, useEffect } from "react"
+import { useRef, useState } from "react"
 import SignatureCanvas from "react-signature-canvas"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-import { Check, Eraser, Camera, X, Upload, ImageIcon, Video } from "lucide-react"
+import { Check, Eraser, Camera, X, Upload } from "lucide-react"
 import { updateAlbaranFirma } from "@/app/actions/albaranes-actions"
 import Image from "next/image"
 
@@ -17,8 +17,6 @@ export default function FirmarAlbaranPage() {
   const albaranId = params.id
   const sigCanvas = useRef<SignatureCanvas>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const cameraInputRef = useRef<HTMLInputElement>(null)
-  const videoRef = useRef<HTMLVideoElement>(null)
   const [nombre, setNombre] = useState("")
   const [dni, setDni] = useState("")
   const [observaciones, setObservaciones] = useState("")
@@ -27,73 +25,8 @@ export default function FirmarAlbaranPage() {
   const [photo, setPhoto] = useState<File | null>(null)
   const [photoPreview, setPhotoPreview] = useState<string | null>(null)
   const [uploadingPhoto, setUploadingPhoto] = useState(false)
-  const [showCamera, setShowCamera] = useState(false)
-  const [stream, setStream] = useState<MediaStream | null>(null)
-
-  // Limpiar stream al desmontar
-  useEffect(() => {
-    return () => {
-      if (stream) {
-        stream.getTracks().forEach(track => track.stop())
-      }
-    }
-  }, [stream])
 
   const clearSignature = () => sigCanvas.current?.clear()
-
-  // Abrir cámara nativa del navegador
-  const openCamera = async () => {
-    try {
-      const mediaStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment" }, // Cámara trasera
-        audio: false
-      })
-      setStream(mediaStream)
-      setShowCamera(true)
-      
-      // Esperar a que el video esté listo
-      setTimeout(() => {
-        if (videoRef.current) {
-          videoRef.current.srcObject = mediaStream
-        }
-      }, 100)
-    } catch (error: any) {
-      console.error("Error accediendo a la cámara:", error)
-      // Si falla el acceso a la cámara, usar el input nativo
-      cameraInputRef.current?.click()
-    }
-  }
-
-  // Capturar foto desde el stream de video
-  const capturePhoto = () => {
-    if (!videoRef.current || !stream) return
-
-    const video = videoRef.current
-    const canvas = document.createElement("canvas")
-    canvas.width = video.videoWidth
-    canvas.height = video.videoHeight
-    const ctx = canvas.getContext("2d")
-    if (ctx) {
-      ctx.drawImage(video, 0, 0)
-      canvas.toBlob((blob) => {
-        if (blob) {
-          const file = new File([blob], `foto-albaran-${Date.now()}.jpg`, { type: "image/jpeg" })
-          setPhoto(file)
-          setPhotoPreview(canvas.toDataURL("image/jpeg"))
-        }
-      }, "image/jpeg", 0.8)
-    }
-    closeCamera()
-  }
-
-  // Cerrar cámara
-  const closeCamera = () => {
-    if (stream) {
-      stream.getTracks().forEach(track => track.stop())
-      setStream(null)
-    }
-    setShowCamera(false)
-  }
 
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -263,130 +196,51 @@ export default function FirmarAlbaranPage() {
           {/* Sección de foto */}
           <div className="space-y-2">
             <label className="text-sm font-medium">Foto de la entrega/recogida (opcional)</label>
-            
-            {/* Vista de cámara */}
-            {showCamera && (
-              <div className="relative w-full rounded-md overflow-hidden border bg-black">
-                <video
-                  ref={videoRef}
-                  autoPlay
-                  playsInline
-                  muted
-                  className="w-full h-64 object-cover"
-                />
-                <div className="absolute bottom-2 left-0 right-0 flex justify-center gap-2">
-                  <Button
-                    type="button"
-                    onClick={capturePhoto}
-                    className="bg-white text-black hover:bg-gray-200"
-                  >
-                    <Camera className="w-5 h-5 mr-2" />
-                    Capturar
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    onClick={closeCamera}
-                  >
-                    <X className="w-5 h-5 mr-2" />
-                    Cancelar
-                  </Button>
-                </div>
-              </div>
-            )}
-
-            {/* Botones de selección */}
-            {!showCamera && !photoPreview && (
-              <div className="flex flex-col sm:flex-row gap-2">
-                {/* Input oculto para cámara (fallback móvil) */}
-                <input
-                  ref={cameraInputRef}
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  onChange={handlePhotoChange}
-                  className="hidden"
-                />
-                {/* Input oculto para galería */}
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handlePhotoChange}
-                  className="hidden"
-                />
+            <div className="flex gap-2">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={handlePhotoChange}
+                className="hidden"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploadingPhoto}
+                className="flex-1"
+              >
+                <Camera className="w-4 h-4 mr-2" />
+                {photoPreview ? "Cambiar foto" : "Tomar/Subir foto"}
+              </Button>
+              {photoPreview && (
                 <Button
                   type="button"
-                  variant="default"
-                  onClick={openCamera}
+                  variant="destructive"
+                  size="icon"
+                  onClick={removePhoto}
                   disabled={uploadingPhoto}
-                  className="flex-1 bg-blue-600 hover:bg-blue-700"
                 >
-                  <Camera className="w-4 h-4 mr-2" />
-                  Hacer foto
+                  <X className="w-4 h-4" />
                 </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={uploadingPhoto}
-                  className="flex-1"
-                >
-                  <ImageIcon className="w-4 h-4 mr-2" />
-                  Galería
-                </Button>
+              )}
+            </div>
+            {photoPreview && (
+              <div className="relative w-full h-48 rounded-md overflow-hidden border">
+                <Image
+                  src={photoPreview}
+                  alt="Preview"
+                  fill
+                  className="object-contain"
+                />
               </div>
             )}
-
-            {/* Preview de foto */}
-            {photoPreview && !showCamera && (
-              <>
-                <div className="relative w-full h-48 rounded-md overflow-hidden border">
-                  <Image
-                    src={photoPreview}
-                    alt="Preview"
-                    fill
-                    className="object-contain"
-                  />
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    size="icon"
-                    onClick={removePhoto}
-                    disabled={uploadingPhoto}
-                    className="absolute top-2 right-2"
-                  >
-                    <X className="w-4 h-4" />
-                  </Button>
-                </div>
-                <div className="flex gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={openCamera}
-                    disabled={uploadingPhoto}
-                    className="flex-1"
-                    size="sm"
-                  >
-                    <Camera className="w-4 h-4 mr-2" />
-                    Nueva foto
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={uploadingPhoto}
-                    className="flex-1"
-                    size="sm"
-                  >
-                    <ImageIcon className="w-4 h-4 mr-2" />
-                    Desde galería
-                  </Button>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Esta foto se guardará durante 4 meses y luego se eliminará automáticamente.
-                </p>
-              </>
+            {photoPreview && (
+              <p className="text-xs text-muted-foreground">
+                Esta foto se guardará durante 4 meses y luego se eliminará automáticamente.
+              </p>
             )}
           </div>
 

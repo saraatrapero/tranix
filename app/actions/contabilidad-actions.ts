@@ -432,12 +432,12 @@ export async function registrarFacturaVerifactu(facturaId: string) {
     // Calcular base imponible e IVA
     const baseImponible = factura.subtotal || 0
     const cuotaIva = factura.iva || 0
-    const tipoIva = baseImponible > 0 ? Math.round((cuotaIva / baseImponible) * 100) : config.tipo_iva_general
+    const tipoIva = baseImponible > 0 ? (cuotaIva / baseImponible) * 100 : config.tipo_iva_general
     const totalFactura = factura.total || 0
 
-    // Generar hash (await porque es async)
+    // Generar hash
     const fechaExpedicion = factura.fecha_emision
-    const hash = await generarHashFactura(
+    const hash = generarHashFactura(
       config.nif_empresa,
       factura.numero_factura,
       fechaExpedicion,
@@ -445,8 +445,8 @@ export async function registrarFacturaVerifactu(facturaId: string) {
       hashAnterior
     )
 
-    // Generar código QR (await porque es async)
-    const codigoQR = await generarCodigoQRVerifactu(
+    // Generar código QR
+    const codigoQR = generarCodigoQRVerifactu(
       config.nif_empresa,
       factura.numero_factura,
       fechaExpedicion,
@@ -534,91 +534,6 @@ export async function registrarFacturaVerifactu(facturaId: string) {
     }
   } catch (error: any) {
     console.error("[Verifactu] Error registrando factura:", error)
-    return { success: false, error: error.message }
-  }
-}
-
-// Obtener detalles completos de un registro Verifactu con la factura y sus líneas
-export async function getDetalleRegistroVerifactu(registroId: string) {
-  const supabase = createAdminClient()
-  if (!supabase) {
-    return { success: false, error: "Supabase no configurado" }
-  }
-
-  try {
-    // Obtener el registro con la factura relacionada
-    const { data: registro, error: regError } = await supabase
-      .from("registro_verifactu")
-      .select("*")
-      .eq("id", registroId)
-      .single()
-
-    if (regError) throw regError
-    if (!registro) return { success: false, error: "Registro no encontrado" }
-
-    // Obtener la factura con todos sus detalles
-    const { data: factura, error: factError } = await supabase
-      .from("facturas")
-      .select(`
-        *,
-        cliente:clientes (
-          id, nombre, apellidos, empresa, nif, email, telefono, direccion
-        ),
-        reserva:reservas (
-          id, codigo, notas
-        )
-      `)
-      .eq("id", registro.factura_id)
-      .single()
-
-    if (factError) throw factError
-
-    // Obtener las líneas de la factura
-    const { data: lineas, error: lineasError } = await supabase
-      .from("lineas_factura")
-      .select("*")
-      .eq("factura_id", registro.factura_id)
-      .order("created_at", { ascending: true })
-
-    // Si no hay tabla lineas_factura, intentar con otra estructura
-    let servicios: any[] = lineas || []
-    
-    // Si no encontramos líneas, buscar en articulos_factura o conceptos
-    if (servicios.length === 0) {
-      const { data: articulosFactura } = await supabase
-        .from("articulos_factura")
-        .select("*")
-        .eq("factura_id", registro.factura_id)
-      
-      if (articulosFactura && articulosFactura.length > 0) {
-        servicios = articulosFactura
-      }
-    }
-
-    // Obtener información de la empresa emisora
-    const { data: configFiscal } = await supabase
-      .from("configuracion_fiscal")
-      .select("*")
-      .limit(1)
-      .maybeSingle()
-
-    const { data: configEmpresa } = await supabase
-      .from("configuracion_empresa")
-      .select("*")
-      .limit(1)
-      .maybeSingle()
-
-    return { 
-      success: true, 
-      data: {
-        registro,
-        factura,
-        lineas: servicios,
-        empresa: configFiscal || configEmpresa
-      }
-    }
-  } catch (error: any) {
-    console.error("[Verifactu] Error obteniendo detalle:", error)
     return { success: false, error: error.message }
   }
 }
