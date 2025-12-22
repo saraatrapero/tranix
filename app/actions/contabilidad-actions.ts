@@ -152,28 +152,33 @@ export async function getConfiguracionFiscal() {
   }
 
   try {
+    // Primero obtener datos de configuracion_empresa como base
+    const { data: configEmpresa } = await supabase
+      .from("configuracion_empresa")
+      .select("*")
+      .limit(1)
+      .maybeSingle()
+
+    // Intentar obtener configuracion_fiscal
     let { data, error } = await supabase
       .from("configuracion_fiscal")
       .select("*")
       .limit(1)
       .maybeSingle()
 
-    if (error && error.code !== 'PGRST116') throw error
-
-    // Si no hay configuración, intentar crearla desde configuracion_empresa
-    if (!data) {
-      const { data: configEmpresa } = await supabase
-        .from("configuracion_empresa")
-        .select("*")
-        .limit(1)
-        .maybeSingle()
-
+    // Si hay error (tabla no existe) o no hay datos, crear config desde empresa
+    if (error || !data) {
       if (configEmpresa) {
-        // Crear configuración fiscal con datos de empresa
-        const nuevaConfig: Partial<ConfiguracionFiscal> = {
+        // Construir objeto de configuración fiscal desde empresa
+        const configDesdeEmpresa: ConfiguracionFiscal = {
+          id: "temp-" + Date.now(),
           nif_empresa: configEmpresa.nif || "",
           razon_social: configEmpresa.nombre_empresa || "",
           direccion_fiscal: configEmpresa.direccion || "",
+          codigo_postal: "00000",
+          ciudad: "Sin especificar",
+          provincia: "Sin especificar",
+          pais: "ES",
           email_fiscal: configEmpresa.email || "",
           telefono: configEmpresa.telefono || "",
           verifactu_activo: false,
@@ -185,19 +190,41 @@ export async function getConfiguracionFiscal() {
           retencion_irpf_defecto: 15
         }
 
-        const { data: created, error: createError } = await supabase
-          .from("configuracion_fiscal")
-          .insert([nuevaConfig])
-          .select()
-          .single()
+        // Intentar crear en la tabla si existe
+        if (!error || error.code === 'PGRST116') { // PGRST116 = no rows returned
+          const { data: created, error: createError } = await supabase
+            .from("configuracion_fiscal")
+            .insert([{
+              nif_empresa: configDesdeEmpresa.nif_empresa,
+              razon_social: configDesdeEmpresa.razon_social,
+              direccion_fiscal: configDesdeEmpresa.direccion_fiscal,
+              codigo_postal: configDesdeEmpresa.codigo_postal,
+              ciudad: configDesdeEmpresa.ciudad,
+              provincia: configDesdeEmpresa.provincia,
+              pais: configDesdeEmpresa.pais,
+              email_fiscal: configDesdeEmpresa.email_fiscal,
+              telefono: configDesdeEmpresa.telefono,
+              verifactu_activo: configDesdeEmpresa.verifactu_activo,
+              verifactu_modo: configDesdeEmpresa.verifactu_modo,
+              serie_facturas_defecto: configDesdeEmpresa.serie_facturas_defecto,
+              tipo_iva_general: configDesdeEmpresa.tipo_iva_general,
+              tipo_iva_reducido: configDesdeEmpresa.tipo_iva_reducido,
+              tipo_iva_superreducido: configDesdeEmpresa.tipo_iva_superreducido,
+              retencion_irpf_defecto: configDesdeEmpresa.retencion_irpf_defecto
+            }])
+            .select()
+            .single()
 
-        if (!createError && created) {
-          data = created
-        } else {
-          // Si falla la inserción (tabla no existe), devolver mock
-          return { success: true, data: nuevaConfig as ConfiguracionFiscal }
+          if (!createError && created) {
+            return { success: true, data: created }
+          }
         }
+
+        // Si no se pudo crear, devolver el objeto construido
+        return { success: true, data: configDesdeEmpresa }
       }
+
+      return { success: false, error: "No hay configuración de empresa" }
     }
 
     return { success: true, data }
@@ -314,13 +341,20 @@ export async function registrarFacturaVerifactu(facturaId: string) {
         .maybeSingle()
 
       if (configEmpresa && configEmpresa.nif) {
-        // Crear configuración fiscal automáticamente
+        // Extraer código postal, ciudad y provincia de la dirección si es posible
+        const direccion = configEmpresa.direccion || ""
+        
+        // Crear configuración fiscal automáticamente con todos los campos requeridos
         const { data: nuevaConfig, error: createError } = await supabase
           .from("configuracion_fiscal")
           .insert([{
             nif_empresa: configEmpresa.nif,
             razon_social: configEmpresa.nombre_empresa,
-            direccion_fiscal: configEmpresa.direccion || "",
+            direccion_fiscal: direccion,
+            codigo_postal: "00000", // Valor por defecto - el usuario debe actualizarlo
+            ciudad: "Sin especificar",
+            provincia: "Sin especificar",
+            pais: "ES",
             email_fiscal: configEmpresa.email || "",
             telefono: configEmpresa.telefono || "",
             verifactu_activo: false,
@@ -334,7 +368,29 @@ export async function registrarFacturaVerifactu(facturaId: string) {
           .select()
           .single()
 
-        if (!createError && nuevaConfig) {
+        if (createError) {
+          console.error("[Verifactu] Error creando config fiscal:", createError)
+          // Si no se puede insertar pero tenemos datos de empresa, usar config temporal
+          config = {
+            id: "temp",
+            nif_empresa: configEmpresa.nif,
+            razon_social: configEmpresa.nombre_empresa,
+            direccion_fiscal: configEmpresa.direccion || "",
+            codigo_postal: "00000",
+            ciudad: "Sin especificar",
+            provincia: "Sin especificar",
+            pais: "ES",
+            email_fiscal: configEmpresa.email || "",
+            telefono: configEmpresa.telefono || "",
+            verifactu_activo: false,
+            verifactu_modo: "test",
+            serie_facturas_defecto: "F",
+            tipo_iva_general: 21,
+            tipo_iva_reducido: 10,
+            tipo_iva_superreducido: 4,
+            retencion_irpf_defecto: 15
+          }
+        } else if (nuevaConfig) {
           config = nuevaConfig
         }
       }
