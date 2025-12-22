@@ -1,13 +1,4 @@
 /** @type {import('tailwindcss').Config} */
-const colors = require('tailwindcss/colors')
-
-// Eliminar colores deprecados para evitar warnings
-delete colors['lightBlue']
-delete colors['warmGray']
-delete colors['trueGray']
-delete colors['coolGray']
-delete colors['blueGray']
-
 module.exports = {
   content: [
     './app/**/*.{js,ts,jsx,tsx,mdx}',
@@ -17,9 +8,6 @@ module.exports = {
     '*.{js,ts,jsx,tsx,mdx}'
   ],
   theme: {
-    colors: {
-      ...colors,
-    },
     extend: {
       outlineColor: {
         ring: 'var(--ring)',
