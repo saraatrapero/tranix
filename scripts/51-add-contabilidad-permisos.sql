@@ -4,29 +4,37 @@
 -- Añadir módulo de contabilidad a la tabla de módulos si existe
 DO $$
 BEGIN
-  -- Verificar si existe la tabla modulos_permisos
+  -- Verificar si existe la tabla modulos_permisos (estructura antigua)
   IF EXISTS (
     SELECT FROM information_schema.tables 
     WHERE table_schema = 'public' 
     AND table_name = 'modulos_permisos'
   ) THEN
-    -- Insertar módulo contabilidad si no existe
-    INSERT INTO modulos_permisos (nombre, descripcion, activo)
-    VALUES ('contabilidad', 'Módulo de Contabilidad y Verifactu', true)
-    ON CONFLICT (nombre) DO NOTHING;
-    
+    -- Verificar estructura de la tabla
+    IF EXISTS (
+      SELECT FROM information_schema.columns 
+      WHERE table_name = 'modulos_permisos' AND column_name = 'descripcion'
+    ) THEN
+      INSERT INTO modulos_permisos (nombre, descripcion, activo)
+      VALUES ('contabilidad', 'Módulo de Contabilidad y Verifactu', true)
+      ON CONFLICT (nombre) DO NOTHING;
+    ELSE
+      INSERT INTO modulos_permisos (nombre, activo)
+      VALUES ('contabilidad', true)
+      ON CONFLICT (nombre) DO NOTHING;
+    END IF;
     RAISE NOTICE 'Módulo contabilidad añadido a modulos_permisos';
   END IF;
 
-  -- Verificar si existe la tabla modulos
+  -- Verificar si existe la tabla modulos (estructura nueva)
   IF EXISTS (
     SELECT FROM information_schema.tables 
     WHERE table_schema = 'public' 
     AND table_name = 'modulos'
   ) THEN
-    -- Insertar módulo contabilidad si no existe
-    INSERT INTO modulos (nombre, descripcion, activo)
-    VALUES ('contabilidad', 'Módulo de Contabilidad y Verifactu', true)
+    -- Insertar módulo contabilidad con la estructura correcta
+    INSERT INTO modulos (nombre, nombre_display, ruta, icono, orden, activo)
+    VALUES ('contabilidad', 'Contabilidad', '/contabilidad', 'Calculator', 85, true)
     ON CONFLICT (nombre) DO NOTHING;
     
     RAISE NOTICE 'Módulo contabilidad añadido a modulos';
