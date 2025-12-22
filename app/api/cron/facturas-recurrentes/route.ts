@@ -62,6 +62,6 @@ export async function GET(request: Request) {
   }
 }
 
-// Permitir GET desde cualquier origen en desarrollo
-export const runtime = 'edge'
+// Node.js runtime requerido para Server Actions y revalidatePath
+export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
