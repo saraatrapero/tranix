@@ -21,7 +21,6 @@ import {
 import { Button } from "@/components/ui/button"
 import { useState, useEffect } from "react"
 import { getCurrentUserAction, logoutAction } from "@/app/actions/auth-sistema-actions"
-import { logger } from "@/lib/logger"
 import { getConfiguracionEmpresa } from "@/app/actions/configuracion-empresa-actions"
 import Image from "next/image"
 import {
@@ -86,10 +85,7 @@ export function Sidebar() {
   const loadUser = async () => {
     const usuario = await getCurrentUserAction()
     if (usuario) {
-      logger.log("[Sidebar] Usuario cargado:", usuario)
       setUser(usuario)
-    } else {
-      logger.log("[Sidebar] No hay usuario autenticado")
     }
   }
 
@@ -100,7 +96,7 @@ export function Sidebar() {
       // Redirigir al login simple desde el cliente
       router.push("/login-simple")
     } catch (error) {
-      logger.error("[Sidebar] Error al cerrar sesión:", error)
+      console.error("[Sidebar] Error al cerrar sesión:", error)
       setIsLoggingOut(false)
     }
   }
@@ -113,13 +109,6 @@ export function Sidebar() {
     // Verificar si el usuario tiene permiso para ver este módulo
     const moduloPermiso = user?.permisos?.[item.moduleName]
     const tienePermiso = Boolean(moduloPermiso?.puede_ver || user?.roles?.includes("admin"))
-
-    logger.log(`[Sidebar] Checking access for "${item.name}":`, {
-      moduleName: item.moduleName,
-      userRoles: user?.roles ?? "not-loaded",
-      moduloPermiso: moduloPermiso ?? null,
-      tienePermiso,
-    })
 
     return tienePermiso
   })

@@ -192,16 +192,12 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
   const crearReserva = async () => {
     // Prevenir doble envío
     if (guardando) {
-      console.log("[DEBUG] Ya hay una creación en proceso, ignorando clic")
       return
     }
     
     setGuardando(true)
     
     try {
-      console.log(`[DEBUG] Iniciando creación de ${tipo}...`)
-      console.log("[DEBUG] Cantidad de artículos seleccionados:", articulosSeleccionados.length)
-      console.log("[DEBUG] Artículos seleccionados completos:", JSON.stringify(articulosSeleccionados, null, 2))
 
       const direccionCompleta = direccionEvento 
         ? `${direccionEvento.calle || ''} ${direccionEvento.numero || ''}, ${direccionEvento.codigoPostal || ''} ${direccionEvento.ciudad || ''}, ${direccionEvento.provincia || ''}`.trim()
@@ -224,8 +220,6 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
         cantidad: art.cantidad,
         precio_unitario: art.precio_unitario,
       }))
-      
-      console.log("[DEBUG] Artículos mapeados para enviar:", JSON.stringify(articulosMapeados, null, 2))
 
       if (articulosMapeados.length === 0) {
         alert(`⚠️ No hay artículos seleccionados. Por favor, selecciona al menos un artículo antes de crear ${tipo === 'reserva' ? 'la reserva' : 'el pedido'}.`)

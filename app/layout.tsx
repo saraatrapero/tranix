@@ -7,7 +7,6 @@ import { ToastProvider } from "@/components/toast-provider"
 export const metadata: Metadata = {
   title: "Sistema de Alquiler",
   description: "Aplicación de gestión de alquiler de equipos",
-  generator: "v0.app",
 }
 
 export default function RootLayout({
@@ -20,8 +19,6 @@ export default function RootLayout({
       <head>
         <link rel="icon" href="/favicon.svg" />
         <link rel="shortcut icon" href="/favicon.ico" />
-        {/* Load tw-animate-css from CDN to avoid preview blob/MIME issues */}
-        <link rel="stylesheet" href="https://unpkg.com/tw-animate-css@1.4.0/dist/tw-animate.min.css" />
       </head>
       <body className="font-sans antialiased min-h-screen flex bg-gray-50 text-gray-900 relative pl-16">
         <ToastProvider>
