@@ -7,6 +7,7 @@ import { ToastProvider } from "@/components/toast-provider"
 export const metadata: Metadata = {
   title: "Sistema de Alquiler",
   description: "Aplicación de gestión de alquiler de equipos",
+    generator: 'v0.app'
 }
 
 export default function RootLayout({
