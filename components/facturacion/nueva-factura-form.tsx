@@ -82,39 +82,68 @@ export function NuevaFacturaForm() {
     setAgrupadosPorPadre(agrupados)
   }, [subalbaranes])
 
-  // Cargar líneas de artículos cuando cambian los subalbaranes seleccionados
+  // Cargar líneas de artículos cuando cambian los albaranes seleccionados
   useEffect(() => {
-    const cargarLineasDeSubalbaranes = async () => {
+    const cargarLineasDeAlbaranes = async () => {
       if (subalbaranesSeleccionados.length === 0) {
         setLineas([{ articulo: "", descripcion: "", cantidad: 1, precioUnitario: 0, descuento: 0 }])
         return
       }
 
-      console.log('[NuevaFactura] Cargando líneas de subalbaranes seleccionados:', subalbaranesSeleccionados)
+      console.log('[NuevaFactura] Cargando líneas de albaranes seleccionados:', subalbaranesSeleccionados)
 
       const lineasCargadas: any[] = []
+      const pedidosYaProcesados = new Set<string>()
 
-      for (const subalbaranId of subalbaranesSeleccionados) {
-        const subalbaran = subalbaranes.find(s => s.id === subalbaranId)
-        if (!subalbaran) continue
+      for (const albaranId of subalbaranesSeleccionados) {
+        const albaran = subalbaranes.find(s => s.id === albaranId)
+        if (!albaran) continue
 
-        // Añadir línea por el servicio del subalbaran
-        const info = servicioInfo[subalbaran.tipo_servicio] || { 
+        const pedidoId = albaran.pedido?.id || albaran.pedido_id
+        
+        // Cargar items del pedido si no se han procesado ya
+        if (pedidoId && !pedidosYaProcesados.has(pedidoId)) {
+          pedidosYaProcesados.add(pedidoId)
+          
+          try {
+            const itemsResult = await getItemsPedido(pedidoId)
+            if (itemsResult.success && itemsResult.data && itemsResult.data.length > 0) {
+              for (const item of itemsResult.data) {
+                lineasCargadas.push({
+                  articulo: item.articulo_id || '',
+                  descripcion: item.articulo_nombre || item.descripcion || 'Artículo',
+                  cantidad: item.cantidad || 1,
+                  precioUnitario: item.precio_unitario || 0,
+                  descuento: 0,
+                })
+              }
+            }
+          } catch (error) {
+            console.error('[NuevaFactura] Error cargando items del pedido:', pedidoId, error)
+          }
+        }
+
+        // Añadir línea por el tipo de albarán (entrega/recogida/limpieza)
+        const tipoAlbaran = albaran.tipo_servicio || albaran.tipo
+        const info = servicioInfo[tipoAlbaran] || { 
           icon: "📋", 
-          label: subalbaran.tipo_servicio || "Servicio", 
+          label: tipoAlbaran || "Servicio", 
           color: "" 
         }
         
-        lineasCargadas.push({
-          articulo: '',
-          descripcion: `${info.icon} ${info.label}${subalbaran.numero_limpieza ? ' #' + subalbaran.numero_limpieza : ''}`,
-          cantidad: 1,
-          precioUnitario: 0, // El usuario deberá especificar el precio
-          descuento: 0,
-        })
+        // Solo añadir servicio si tiene tipo
+        if (tipoAlbaran) {
+          lineasCargadas.push({
+            articulo: '',
+            descripcion: `${info.icon} ${info.label} - Albarán ${albaran.numero_albaran || ''}${albaran.numero_limpieza ? ' #' + albaran.numero_limpieza : ''}`,
+            cantidad: 1,
+            precioUnitario: 0, // El usuario puede especificar el precio del servicio
+            descuento: 0,
+          })
+        }
       }
 
-      console.log('[NuevaFactura] Total líneas cargadas:', lineasCargadas)
+      console.log('[NuevaFactura] Total líneas cargadas:', lineasCargadas.length)
 
       if (lineasCargadas.length > 0) {
         setLineas(lineasCargadas)
@@ -123,7 +152,7 @@ export function NuevaFacturaForm() {
       }
     }
 
-    cargarLineasDeSubalbaranes()
+    cargarLineasDeAlbaranes()
   }, [subalbaranesSeleccionados, subalbaranes])
 
   const cargarDatos = async () => {
@@ -196,7 +225,7 @@ export function NuevaFacturaForm() {
     if (filtroBusqueda) {
       const searchLower = filtroBusqueda.toLowerCase()
       const matchNumero = subalbaran.numero_albaran?.toLowerCase().includes(searchLower)
-      const matchTipo = subalbaran.tipo_servicio?.toLowerCase().includes(searchLower)
+      const matchTipo = (subalbaran.tipo_servicio || subalbaran.tipo)?.toLowerCase().includes(searchLower)
       const matchCliente = subalbaran.cliente?.nombre?.toLowerCase().includes(searchLower)
       const matchPadre = subalbaran.albaran_padre?.numero_albaran?.toLowerCase().includes(searchLower)
       
@@ -424,12 +453,13 @@ export function NuevaFacturaForm() {
                               </span>
                             </div>
                             
-                            {/* Subalbaranes del grupo */}
+                            {/* Albaranes del grupo */}
                             <div className="space-y-2 ml-4">
                               {subs.map((subalbaran) => {
-                                const info = servicioInfo[subalbaran.tipo_servicio] || { 
+                                const tipoAlbaran = subalbaran.tipo_servicio || subalbaran.tipo
+                                const info = servicioInfo[tipoAlbaran] || { 
                                   icon: "📋", 
-                                  label: subalbaran.tipo_servicio || "Servicio", 
+                                  label: tipoAlbaran || "Servicio", 
                                   color: "" 
                                 }
                                 
@@ -475,7 +505,8 @@ export function NuevaFacturaForm() {
                     <h4 className="font-medium text-sm mb-2">Resumen de selección:</h4>
                     <ul className="text-sm space-y-1">
                       {subalbaranesSeleccionadosData.map((sub) => {
-                        const info = servicioInfo[sub.tipo_servicio] || { icon: "📋", label: sub.tipo_servicio }
+                        const tipoAlbaran = sub.tipo_servicio || sub.tipo
+                        const info = servicioInfo[tipoAlbaran] || { icon: "📋", label: tipoAlbaran || "Servicio" }
                         return (
                           <li key={sub.id} className="flex items-center gap-2">
                             <Badge variant="outline" className="text-xs">
