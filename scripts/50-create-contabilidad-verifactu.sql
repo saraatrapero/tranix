@@ -625,6 +625,16 @@ ALTER TABLE lineas_asiento ENABLE ROW LEVEL SECURITY;
 ALTER TABLE movimientos_bancarios ENABLE ROW LEVEL SECURITY;
 ALTER TABLE declaraciones_fiscales ENABLE ROW LEVEL SECURITY;
 
+-- Eliminar políticas existentes antes de crear nuevas
+DROP POLICY IF EXISTS "Acceso total autenticados" ON configuracion_fiscal;
+DROP POLICY IF EXISTS "Acceso total autenticados" ON registro_verifactu;
+DROP POLICY IF EXISTS "Acceso total autenticados" ON libro_iva_emitidas;
+DROP POLICY IF EXISTS "Acceso total autenticados" ON libro_iva_recibidas;
+DROP POLICY IF EXISTS "Acceso total autenticados" ON asientos_contables;
+DROP POLICY IF EXISTS "Acceso total autenticados" ON lineas_asiento;
+DROP POLICY IF EXISTS "Acceso total autenticados" ON movimientos_bancarios;
+DROP POLICY IF EXISTS "Acceso total autenticados" ON declaraciones_fiscales;
+
 -- Políticas permisivas para usuarios autenticados
 CREATE POLICY "Acceso total autenticados" ON configuracion_fiscal FOR ALL USING (true);
 CREATE POLICY "Acceso total autenticados" ON registro_verifactu FOR ALL USING (true);
