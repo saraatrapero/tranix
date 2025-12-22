@@ -44,7 +44,8 @@ import {
 import { 
   getRegistrosVerifactu, 
   enviarFacturaAEAT,
-  registrarFacturaVerifactu 
+  registrarFacturaVerifactu,
+  getDetalleRegistroVerifactu 
 } from "@/app/actions/contabilidad-actions"
 import { getFacturas } from "@/app/actions/facturacion-actions"
 
@@ -58,6 +59,8 @@ export function VerifactuPanel({ ejercicio }: VerifactuPanelProps) {
   const [loading, setLoading] = useState(true)
   const [filtroEstado, setFiltroEstado] = useState<string>("__todos__")
   const [registroSeleccionado, setRegistroSeleccionado] = useState<any | null>(null)
+  const [detalleCompleto, setDetalleCompleto] = useState<any | null>(null)
+  const [cargandoDetalle, setCargandoDetalle] = useState(false)
   const [busqueda, setBusqueda] = useState("")
   const [enviando, setEnviando] = useState<string | null>(null)
   const [registrando, setRegistrando] = useState<string | null>(null)
@@ -118,6 +121,23 @@ export function VerifactuPanel({ ejercicio }: VerifactuPanelProps) {
       alert("Error: " + result.error)
     }
     setRegistrando(null)
+  }
+
+  const verDetalle = async (registro: any) => {
+    setRegistroSeleccionado(registro)
+    setCargandoDetalle(true)
+    setDetalleCompleto(null)
+    
+    const result = await getDetalleRegistroVerifactu(registro.id)
+    if (result.success && result.data) {
+      setDetalleCompleto(result.data)
+    }
+    setCargandoDetalle(false)
+  }
+
+  const cerrarDetalle = () => {
+    setRegistroSeleccionado(null)
+    setDetalleCompleto(null)
   }
 
   const getEstadoBadge = (estado: string) => {
@@ -313,7 +333,7 @@ export function VerifactuPanel({ ejercicio }: VerifactuPanelProps) {
                           <Button 
                             size="sm" 
                             variant="ghost"
-                            onClick={() => setRegistroSeleccionado(registro)}
+                            onClick={() => verDetalle(registro)}
                           >
                             <Eye className="w-4 h-4" />
                           </Button>
@@ -329,8 +349,8 @@ export function VerifactuPanel({ ejercicio }: VerifactuPanelProps) {
       </Card>
 
       {/* Diálogo de detalles del registro */}
-      <Dialog open={!!registroSeleccionado} onOpenChange={(open) => !open && setRegistroSeleccionado(null)}>
-        <DialogContent className="max-w-2xl">
+      <Dialog open={!!registroSeleccionado} onOpenChange={(open) => !open && cerrarDetalle()}>
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <QrCode className="w-5 h-5" />
@@ -341,102 +361,203 @@ export function VerifactuPanel({ ejercicio }: VerifactuPanelProps) {
             </DialogDescription>
           </DialogHeader>
           
-          {registroSeleccionado && (
+          {cargandoDetalle ? (
+            <div className="flex items-center justify-center py-8">
+              <RefreshCw className="w-6 h-6 animate-spin text-muted-foreground" />
+              <span className="ml-2 text-muted-foreground">Cargando detalles...</span>
+            </div>
+          ) : registroSeleccionado && (
             <div className="space-y-4">
-              {/* Info básica */}
-              <div className="grid grid-cols-2 gap-4">
+              {/* Datos de la empresa emisora */}
+              {detalleCompleto?.empresa && (
+                <div className="border rounded-lg p-4 bg-blue-50">
+                  <h4 className="font-medium mb-2 text-blue-800">Emisor</h4>
+                  <div className="grid grid-cols-2 gap-2 text-sm">
+                    <div>
+                      <p className="text-muted-foreground">Empresa</p>
+                      <p className="font-medium">{detalleCompleto.empresa.razon_social || detalleCompleto.empresa.nombre_empresa}</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">NIF</p>
+                      <p className="font-medium">{detalleCompleto.empresa.nif_empresa || detalleCompleto.empresa.nif}</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Info básica de la factura */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div>
                   <p className="text-sm text-muted-foreground">Factura</p>
                   <p className="font-medium">{registroSeleccionado.numero_factura}</p>
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">Serie</p>
+                  <p className="font-medium">{registroSeleccionado.serie_factura || 'F'}</p>
                 </div>
                 <div>
                   <p className="text-sm text-muted-foreground">Fecha</p>
                   <p className="font-medium">{formatDate(registroSeleccionado.fecha_expedicion)}</p>
                 </div>
                 <div>
-                  <p className="text-sm text-muted-foreground">Destinatario</p>
-                  <p className="font-medium">{registroSeleccionado.nombre_destinatario || 'Sin nombre'}</p>
-                  <p className="text-sm text-muted-foreground">{registroSeleccionado.nif_destinatario || 'Sin NIF'}</p>
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">Total</p>
-                  <p className="font-medium text-lg">{formatCurrency(registroSeleccionado.total_factura)}</p>
+                  <p className="text-sm text-muted-foreground">Tipo</p>
+                  <p className="font-medium">{registroSeleccionado.tipo_factura || 'F1'} - Factura</p>
                 </div>
               </div>
 
-              {/* Desglose */}
-              <div className="border rounded-lg p-4 bg-muted/50">
-                <h4 className="font-medium mb-2">Desglose</h4>
-                <div className="grid grid-cols-3 gap-4 text-sm">
+              {/* Destinatario */}
+              <div className="border rounded-lg p-4">
+                <h4 className="font-medium mb-2">Destinatario</h4>
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <p className="text-muted-foreground">Nombre/Empresa</p>
+                    <p className="font-medium">{registroSeleccionado.nombre_destinatario || 'Sin nombre'}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">NIF/CIF</p>
+                    <p className="font-medium">{registroSeleccionado.nif_destinatario || 'Sin NIF'}</p>
+                  </div>
+                  {detalleCompleto?.factura?.cliente?.email && (
+                    <div>
+                      <p className="text-muted-foreground">Email</p>
+                      <p className="font-medium">{detalleCompleto.factura.cliente.email}</p>
+                    </div>
+                  )}
+                  {detalleCompleto?.factura?.cliente?.telefono && (
+                    <div>
+                      <p className="text-muted-foreground">Teléfono</p>
+                      <p className="font-medium">{detalleCompleto.factura.cliente.telefono}</p>
+                    </div>
+                  )}
+                  {detalleCompleto?.factura?.cliente?.direccion && (
+                    <div className="col-span-2">
+                      <p className="text-muted-foreground">Dirección</p>
+                      <p className="font-medium">{detalleCompleto.factura.cliente.direccion}</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Servicios/Conceptos */}
+              {detalleCompleto?.lineas && detalleCompleto.lineas.length > 0 && (
+                <div className="border rounded-lg p-4">
+                  <h4 className="font-medium mb-2">Conceptos / Servicios</h4>
+                  <div className="space-y-2">
+                    {detalleCompleto.lineas.map((linea: any, idx: number) => (
+                      <div key={idx} className="flex justify-between items-center text-sm border-b pb-2 last:border-0">
+                        <div className="flex-1">
+                          <p className="font-medium">{linea.concepto || linea.descripcion || linea.nombre || `Artículo ${idx + 1}`}</p>
+                          {(linea.cantidad || linea.unidades) && (
+                            <p className="text-muted-foreground text-xs">
+                              {linea.cantidad || linea.unidades} x {formatCurrency(linea.precio_unitario || linea.precio || 0)}
+                            </p>
+                          )}
+                        </div>
+                        <p className="font-medium">{formatCurrency(linea.total || linea.importe || linea.subtotal || 0)}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Descripción de la operación (si existe) */}
+              {(registroSeleccionado.descripcion_operacion || detalleCompleto?.factura?.concepto) && (
+                <div className="border rounded-lg p-4">
+                  <h4 className="font-medium mb-2">Descripción de la operación</h4>
+                  <p className="text-sm">{registroSeleccionado.descripcion_operacion || detalleCompleto?.factura?.concepto}</p>
+                </div>
+              )}
+
+              {/* Desglose económico */}
+              <div className="border rounded-lg p-4 bg-green-50">
+                <h4 className="font-medium mb-2 text-green-800">Desglose económico</h4>
+                <div className="grid grid-cols-4 gap-4 text-sm">
                   <div>
                     <p className="text-muted-foreground">Base Imponible</p>
-                    <p className="font-medium">{formatCurrency(registroSeleccionado.base_imponible)}</p>
+                    <p className="font-medium text-lg">{formatCurrency(registroSeleccionado.base_imponible)}</p>
                   </div>
                   <div>
                     <p className="text-muted-foreground">Tipo IVA</p>
-                    <p className="font-medium">{registroSeleccionado.tipo_iva}%</p>
+                    <p className="font-medium text-lg">{Math.round(registroSeleccionado.tipo_iva)}%</p>
                   </div>
                   <div>
                     <p className="text-muted-foreground">Cuota IVA</p>
-                    <p className="font-medium">{formatCurrency(registroSeleccionado.cuota_iva)}</p>
+                    <p className="font-medium text-lg">{formatCurrency(registroSeleccionado.cuota_iva)}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Total Factura</p>
+                    <p className="font-bold text-xl text-green-700">{formatCurrency(registroSeleccionado.total_factura)}</p>
                   </div>
                 </div>
               </div>
 
               {/* Hash y QR */}
-              <div className="border rounded-lg p-4 space-y-3">
-                <h4 className="font-medium">Hash y Verificación</h4>
+              <div className="border rounded-lg p-4 space-y-3 bg-gray-50">
+                <h4 className="font-medium">Hash y Verificación Verifactu</h4>
                 
                 <div>
                   <p className="text-sm text-muted-foreground mb-1">Hash de la factura (SHA-256)</p>
                   <div className="flex items-center gap-2">
-                    <code className="text-xs bg-muted px-2 py-1 rounded flex-1 overflow-hidden text-ellipsis">
-                      {registroSeleccionado.hash_factura}
+                    <code className="text-xs bg-white border px-2 py-1 rounded flex-1 overflow-hidden text-ellipsis font-mono">
+                      {registroSeleccionado.hash_factura || 'No generado'}
                     </code>
-                    <Button 
-                      size="sm" 
-                      variant="outline"
-                      onClick={() => {
-                        navigator.clipboard.writeText(registroSeleccionado.hash_factura)
-                        alert("Hash copiado al portapapeles")
-                      }}
-                    >
-                      <Copy className="w-4 h-4" />
-                    </Button>
+                    {registroSeleccionado.hash_factura && (
+                      <Button 
+                        size="sm" 
+                        variant="outline"
+                        onClick={() => {
+                          navigator.clipboard.writeText(registroSeleccionado.hash_factura)
+                          alert("Hash copiado al portapapeles")
+                        }}
+                      >
+                        <Copy className="w-4 h-4" />
+                      </Button>
+                    )}
                   </div>
                 </div>
 
-                {registroSeleccionado.hash_anterior && (
-                  <div>
-                    <p className="text-sm text-muted-foreground mb-1">Hash anterior (encadenamiento)</p>
-                    <code className="text-xs bg-muted px-2 py-1 rounded block overflow-hidden text-ellipsis">
-                      {registroSeleccionado.hash_anterior}
-                    </code>
-                  </div>
-                )}
+                <div>
+                  <p className="text-sm text-muted-foreground mb-1">Hash anterior (encadenamiento)</p>
+                  <code className="text-xs bg-white border px-2 py-1 rounded block overflow-hidden text-ellipsis font-mono">
+                    {registroSeleccionado.hash_anterior || 'INICIO (Primera factura de la cadena)'}
+                  </code>
+                </div>
 
                 <div>
-                  <p className="text-sm text-muted-foreground mb-1">URL de verificación (QR)</p>
+                  <p className="text-sm text-muted-foreground mb-1">URL de verificación AEAT (QR)</p>
                   <div className="flex items-center gap-2">
-                    <code className="text-xs bg-muted px-2 py-1 rounded flex-1 overflow-hidden text-ellipsis">
-                      {registroSeleccionado.codigo_qr}
+                    <code className="text-xs bg-white border px-2 py-1 rounded flex-1 overflow-x-auto whitespace-nowrap font-mono">
+                      {registroSeleccionado.codigo_qr || 'No generado'}
                     </code>
-                    <Button 
-                      size="sm" 
-                      variant="outline"
-                      onClick={() => window.open(registroSeleccionado.codigo_qr, '_blank')}
-                    >
-                      <ExternalLink className="w-4 h-4" />
-                    </Button>
+                    {registroSeleccionado.codigo_qr && (
+                      <Button 
+                        size="sm" 
+                        variant="outline"
+                        onClick={() => {
+                          // Nota: Esta URL es de prueba - en producción apunta a la AEAT real
+                          alert("Nota: El sistema Verifactu de la AEAT estará operativo en 2026.\n\nLa URL generada sigue el formato oficial pero el endpoint de verificación aún no está activo.")
+                        }}
+                        title="Ver información sobre la URL"
+                      >
+                        <ExternalLink className="w-4 h-4" />
+                      </Button>
+                    )}
                   </div>
+                  <p className="text-xs text-amber-600 mt-1">
+                    ⚠️ El sistema Verifactu de la AEAT entrará en vigor en 2026. La URL sigue el formato oficial.
+                  </p>
                 </div>
               </div>
 
-              {/* Estado */}
+              {/* Estado y metadatos */}
               <div className="flex items-center justify-between border-t pt-4">
                 <div>
                   <p className="text-sm text-muted-foreground">Estado del envío</p>
                   <div className="mt-1">{getEstadoBadge(registroSeleccionado.estado_envio)}</div>
+                </div>
+                <div className="text-right">
+                  <p className="text-sm text-muted-foreground">ID Registro</p>
+                  <p className="font-mono text-xs">{registroSeleccionado.id_registro}</p>
                 </div>
                 {registroSeleccionado.csv_aeat && (
                   <div className="text-right">
