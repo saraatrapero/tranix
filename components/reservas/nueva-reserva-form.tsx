@@ -380,6 +380,7 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
                 formData={formData} 
                 setFormData={setFormData} 
                 articulosSeleccionados={articulosSeleccionados}
+                extras={extras}
                 tipo={tipo}
               />
             )}
@@ -1121,19 +1122,6 @@ function PasoEnvioEntrega({
             </div>
           </div>
         </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="nombre-evento-paso3">Nombre del Evento</Label>
-          <Input 
-            id="nombre-evento-paso3" 
-            placeholder="Ej: Boda García-López, Feria de Abril, Cumpleaños 50..." 
-            value={formData.nombreEvento}
-            onChange={(e) => setFormData({ ...formData, nombreEvento: e.target.value })}
-          />
-          <p className="text-xs text-muted-foreground">
-            Nombre identificativo para buscar esta reserva fácilmente
-          </p>
-        </div>
       </CardContent>
     </Card>
   )
@@ -1468,11 +1456,17 @@ function PasoPagos({
   formData,
   setFormData,
   articulosSeleccionados,
+  extras,
   tipo = "reserva",
 }: {
   formData: any
   setFormData: any
   articulosSeleccionados: Array<{ id: string; nombre: string; cantidad: number; precio_unitario: number; tipo_facturacion?: string; unidad_facturacion?: string }>
+  extras: {
+    limpieza: { activo: boolean; cantidad: number; precio: number }
+    transporteIda: { activo: boolean; precio: number }
+    transporteVuelta: { activo: boolean; precio: number }
+  }
   tipo?: "reserva" | "pedido"
 }) {
   const dias =
@@ -1487,9 +1481,20 @@ function PasoPagos({
 
   // Para pedidos no se multiplica por días, solo para reservas
   const multiplicador = tipo === 'pedido' ? 1 : dias
-  const subtotal = articulosSeleccionados.reduce((sum, art) => sum + art.cantidad * art.precio_unitario * multiplicador, 0)
+  const subtotalArticulos = articulosSeleccionados.reduce((sum, art) => sum + art.cantidad * art.precio_unitario * multiplicador, 0)
+  
+  // Calcular total de extras
+  const totalExtras = 
+    (extras.limpieza.activo ? extras.limpieza.cantidad * extras.limpieza.precio : 0) +
+    (extras.transporteIda.activo ? extras.transporteIda.precio : 0) +
+    (extras.transporteVuelta.activo ? extras.transporteVuelta.precio : 0)
+  
+  const subtotal = subtotalArticulos + totalExtras
   const iva = subtotal * 0.21
   const total = subtotal + iva
+
+  // Verificar si hay extras activos
+  const hayExtras = extras.limpieza.activo || extras.transporteIda.activo || extras.transporteVuelta.activo
 
   return (
     <div className="space-y-6">
@@ -1500,7 +1505,7 @@ function PasoPagos({
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-3">
-              {articulosSeleccionados.length === 0 ? (
+              {articulosSeleccionados.length === 0 && !hayExtras ? (
                 <p className="text-sm text-muted-foreground text-center py-4">No hay artículos seleccionados</p>
               ) : (
                 <>
@@ -1512,6 +1517,33 @@ function PasoPagos({
                       <span>{formatCurrency(articulo.cantidad * articulo.precio_unitario * multiplicador)}</span>
                     </div>
                   ))}
+                  
+                  {/* Servicios adicionales (extras) */}
+                  {hayExtras && (
+                    <>
+                      <Separator />
+                      <p className="text-sm font-medium text-muted-foreground">Servicios adicionales</p>
+                      {extras.limpieza.activo && (
+                        <div className="flex justify-between text-sm">
+                          <span>Limpieza ({extras.limpieza.cantidad}x)</span>
+                          <span>{formatCurrency(extras.limpieza.cantidad * extras.limpieza.precio)}</span>
+                        </div>
+                      )}
+                      {extras.transporteIda.activo && (
+                        <div className="flex justify-between text-sm">
+                          <span>Transporte de ida</span>
+                          <span>{formatCurrency(extras.transporteIda.precio)}</span>
+                        </div>
+                      )}
+                      {extras.transporteVuelta.activo && (
+                        <div className="flex justify-between text-sm">
+                          <span>Transporte de vuelta</span>
+                          <span>{formatCurrency(extras.transporteVuelta.precio)}</span>
+                        </div>
+                      )}
+                    </>
+                  )}
+                  
                   <Separator />
                   <div className="flex justify-between">
                     <span>Subtotal</span>
