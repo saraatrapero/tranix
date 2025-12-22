@@ -1123,8 +1123,16 @@ function PasoEnvioEntrega({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="direccion-evento">Dirección del Evento</Label>
-          <Textarea id="direccion-evento" placeholder="Dirección completa del evento..." rows={3} />
+          <Label htmlFor="nombre-evento-paso3">Nombre del Evento</Label>
+          <Input 
+            id="nombre-evento-paso3" 
+            placeholder="Ej: Boda García-López, Feria de Abril, Cumpleaños 50..." 
+            value={formData.nombreEvento}
+            onChange={(e) => setFormData({ ...formData, nombreEvento: e.target.value })}
+          />
+          <p className="text-xs text-muted-foreground">
+            Nombre identificativo para buscar esta reserva fácilmente
+          </p>
         </div>
       </CardContent>
     </Card>
