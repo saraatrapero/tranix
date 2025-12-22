@@ -20,6 +20,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { 
   QrCode, 
   Send, 
@@ -30,7 +37,9 @@ import {
   Search,
   RefreshCw,
   Eye,
-  FileText
+  FileText,
+  Copy,
+  ExternalLink
 } from "lucide-react"
 import { 
   getRegistrosVerifactu, 
@@ -48,6 +57,7 @@ export function VerifactuPanel({ ejercicio }: VerifactuPanelProps) {
   const [facturasNoRegistradas, setFacturasNoRegistradas] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [filtroEstado, setFiltroEstado] = useState<string>("__todos__")
+  const [registroSeleccionado, setRegistroSeleccionado] = useState<any | null>(null)
   const [busqueda, setBusqueda] = useState("")
   const [enviando, setEnviando] = useState<string | null>(null)
   const [registrando, setRegistrando] = useState<string | null>(null)
@@ -300,7 +310,11 @@ export function VerifactuPanel({ ejercicio }: VerifactuPanelProps) {
                               )}
                             </Button>
                           )}
-                          <Button size="sm" variant="ghost">
+                          <Button 
+                            size="sm" 
+                            variant="ghost"
+                            onClick={() => setRegistroSeleccionado(registro)}
+                          >
                             <Eye className="w-4 h-4" />
                           </Button>
                         </div>
@@ -313,6 +327,128 @@ export function VerifactuPanel({ ejercicio }: VerifactuPanelProps) {
           )}
         </CardContent>
       </Card>
+
+      {/* Diálogo de detalles del registro */}
+      <Dialog open={!!registroSeleccionado} onOpenChange={(open) => !open && setRegistroSeleccionado(null)}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <QrCode className="w-5 h-5" />
+              Detalles del Registro Verifactu
+            </DialogTitle>
+            <DialogDescription>
+              Información completa del registro de factura para la AEAT
+            </DialogDescription>
+          </DialogHeader>
+          
+          {registroSeleccionado && (
+            <div className="space-y-4">
+              {/* Info básica */}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <p className="text-sm text-muted-foreground">Factura</p>
+                  <p className="font-medium">{registroSeleccionado.numero_factura}</p>
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">Fecha</p>
+                  <p className="font-medium">{formatDate(registroSeleccionado.fecha_expedicion)}</p>
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">Destinatario</p>
+                  <p className="font-medium">{registroSeleccionado.nombre_destinatario || 'Sin nombre'}</p>
+                  <p className="text-sm text-muted-foreground">{registroSeleccionado.nif_destinatario || 'Sin NIF'}</p>
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">Total</p>
+                  <p className="font-medium text-lg">{formatCurrency(registroSeleccionado.total_factura)}</p>
+                </div>
+              </div>
+
+              {/* Desglose */}
+              <div className="border rounded-lg p-4 bg-muted/50">
+                <h4 className="font-medium mb-2">Desglose</h4>
+                <div className="grid grid-cols-3 gap-4 text-sm">
+                  <div>
+                    <p className="text-muted-foreground">Base Imponible</p>
+                    <p className="font-medium">{formatCurrency(registroSeleccionado.base_imponible)}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Tipo IVA</p>
+                    <p className="font-medium">{registroSeleccionado.tipo_iva}%</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Cuota IVA</p>
+                    <p className="font-medium">{formatCurrency(registroSeleccionado.cuota_iva)}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Hash y QR */}
+              <div className="border rounded-lg p-4 space-y-3">
+                <h4 className="font-medium">Hash y Verificación</h4>
+                
+                <div>
+                  <p className="text-sm text-muted-foreground mb-1">Hash de la factura (SHA-256)</p>
+                  <div className="flex items-center gap-2">
+                    <code className="text-xs bg-muted px-2 py-1 rounded flex-1 overflow-hidden text-ellipsis">
+                      {registroSeleccionado.hash_factura}
+                    </code>
+                    <Button 
+                      size="sm" 
+                      variant="outline"
+                      onClick={() => {
+                        navigator.clipboard.writeText(registroSeleccionado.hash_factura)
+                        alert("Hash copiado al portapapeles")
+                      }}
+                    >
+                      <Copy className="w-4 h-4" />
+                    </Button>
+                  </div>
+                </div>
+
+                {registroSeleccionado.hash_anterior && (
+                  <div>
+                    <p className="text-sm text-muted-foreground mb-1">Hash anterior (encadenamiento)</p>
+                    <code className="text-xs bg-muted px-2 py-1 rounded block overflow-hidden text-ellipsis">
+                      {registroSeleccionado.hash_anterior}
+                    </code>
+                  </div>
+                )}
+
+                <div>
+                  <p className="text-sm text-muted-foreground mb-1">URL de verificación (QR)</p>
+                  <div className="flex items-center gap-2">
+                    <code className="text-xs bg-muted px-2 py-1 rounded flex-1 overflow-hidden text-ellipsis">
+                      {registroSeleccionado.codigo_qr}
+                    </code>
+                    <Button 
+                      size="sm" 
+                      variant="outline"
+                      onClick={() => window.open(registroSeleccionado.codigo_qr, '_blank')}
+                    >
+                      <ExternalLink className="w-4 h-4" />
+                    </Button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Estado */}
+              <div className="flex items-center justify-between border-t pt-4">
+                <div>
+                  <p className="text-sm text-muted-foreground">Estado del envío</p>
+                  <div className="mt-1">{getEstadoBadge(registroSeleccionado.estado_envio)}</div>
+                </div>
+                {registroSeleccionado.csv_aeat && (
+                  <div className="text-right">
+                    <p className="text-sm text-muted-foreground">CSV AEAT</p>
+                    <p className="font-mono font-medium">{registroSeleccionado.csv_aeat}</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Info sobre el hash encadenado */}
       <Card>
