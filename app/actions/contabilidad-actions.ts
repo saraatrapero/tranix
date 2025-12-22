@@ -528,8 +528,14 @@ export async function getLibroIVAEmitidas(ejercicio: number, periodo?: string) {
       .eq("ejercicio", ejercicio)
       .order("fecha_expedicion", { ascending: false })
 
+    // Soportar múltiples períodos separados por coma
     if (periodo) {
-      query = query.eq("periodo", periodo)
+      const periodos = periodo.split(",").map(p => p.trim())
+      if (periodos.length === 1) {
+        query = query.eq("periodo", periodos[0])
+      } else {
+        query = query.in("periodo", periodos)
+      }
     }
 
     const { data, error } = await query
@@ -556,8 +562,14 @@ export async function getLibroIVARecibidas(ejercicio: number, periodo?: string) 
       .eq("ejercicio", ejercicio)
       .order("fecha_expedicion", { ascending: false })
 
+    // Soportar múltiples períodos separados por coma
     if (periodo) {
-      query = query.eq("periodo", periodo)
+      const periodos = periodo.split(",").map(p => p.trim())
+      if (periodos.length === 1) {
+        query = query.eq("periodo", periodos[0])
+      } else {
+        query = query.in("periodo", periodos)
+      }
     }
 
     const { data, error } = await query
@@ -630,14 +642,19 @@ export async function getResumenIVA(ejercicio: number, periodo?: string): Promis
   }
 
   try {
+    // Parsear múltiples períodos
+    const periodos = periodo ? periodo.split(",").map(p => p.trim()) : []
+
     // Obtener IVA repercutido (facturas emitidas)
     let queryEmitidas = supabase
       .from("libro_iva_emitidas")
       .select("total_cuota")
       .eq("ejercicio", ejercicio)
 
-    if (periodo) {
-      queryEmitidas = queryEmitidas.eq("periodo", periodo)
+    if (periodos.length === 1) {
+      queryEmitidas = queryEmitidas.eq("periodo", periodos[0])
+    } else if (periodos.length > 1) {
+      queryEmitidas = queryEmitidas.in("periodo", periodos)
     }
 
     const { data: emitidas, error: emError } = await queryEmitidas
@@ -650,8 +667,10 @@ export async function getResumenIVA(ejercicio: number, periodo?: string): Promis
       .select("cuota_deducible")
       .eq("ejercicio", ejercicio)
 
-    if (periodo) {
-      queryRecibidas = queryRecibidas.eq("periodo", periodo)
+    if (periodos.length === 1) {
+      queryRecibidas = queryRecibidas.eq("periodo", periodos[0])
+    } else if (periodos.length > 1) {
+      queryRecibidas = queryRecibidas.in("periodo", periodos)
     }
 
     const { data: recibidas, error: recError } = await queryRecibidas
@@ -661,11 +680,19 @@ export async function getResumenIVA(ejercicio: number, periodo?: string): Promis
     const ivaRepercutido = emitidas?.reduce((sum, e) => sum + (e.total_cuota || 0), 0) || 0
     const ivaSoportado = recibidas?.reduce((sum, r) => sum + (r.cuota_deducible || 0), 0) || 0
 
+    // Generar etiqueta de período
+    let periodoLabel = 'anual'
+    if (periodos.length === 1) {
+      periodoLabel = periodos[0]
+    } else if (periodos.length > 1) {
+      periodoLabel = periodos.join(", ")
+    }
+
     return {
       success: true,
       data: {
         ejercicio,
-        periodo: periodo || 'anual',
+        periodo: periodoLabel,
         iva_repercutido: ivaRepercutido,
         iva_soportado: ivaSoportado,
         resultado: ivaRepercutido - ivaSoportado,

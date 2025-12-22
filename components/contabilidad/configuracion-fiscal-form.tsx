@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Separator } from "@/components/ui/separator"
 import { Badge } from "@/components/ui/badge"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import {
   Select,
   SelectContent,
@@ -22,9 +23,13 @@ import {
   Shield,
   AlertCircle,
   CheckCircle2,
-  RefreshCw
+  RefreshCw,
+  ExternalLink,
+  Info
 } from "lucide-react"
 import { guardarConfiguracionFiscal, ConfiguracionFiscal } from "@/app/actions/contabilidad-actions"
+import { getConfiguracionEmpresa, ConfiguracionEmpresa } from "@/app/actions/configuracion-empresa-actions"
+import Link from "next/link"
 
 interface ConfiguracionFiscalFormProps {
   configuracion: ConfiguracionFiscal | null
@@ -33,17 +38,10 @@ interface ConfiguracionFiscalFormProps {
 
 export function ConfiguracionFiscalForm({ configuracion, onSave }: ConfiguracionFiscalFormProps) {
   const [guardando, setGuardando] = useState(false)
+  const [configEmpresa, setConfigEmpresa] = useState<ConfiguracionEmpresa | null>(null)
+  const [cargando, setCargando] = useState(true)
+  
   const [formData, setFormData] = useState<Partial<ConfiguracionFiscal>>({
-    nif_empresa: configuracion?.nif_empresa || "",
-    razon_social: configuracion?.razon_social || "",
-    nombre_comercial: configuracion?.nombre_comercial || "",
-    direccion_fiscal: configuracion?.direccion_fiscal || "",
-    codigo_postal: configuracion?.codigo_postal || "",
-    ciudad: configuracion?.ciudad || "",
-    provincia: configuracion?.provincia || "",
-    pais: configuracion?.pais || "ES",
-    email_fiscal: configuracion?.email_fiscal || "",
-    telefono: configuracion?.telefono || "",
     verifactu_activo: configuracion?.verifactu_activo || false,
     verifactu_modo: configuracion?.verifactu_modo || "test",
     serie_facturas_defecto: configuracion?.serie_facturas_defecto || "F",
@@ -53,6 +51,19 @@ export function ConfiguracionFiscalForm({ configuracion, onSave }: Configuracion
     retencion_irpf_defecto: configuracion?.retencion_irpf_defecto || 15,
   })
 
+  useEffect(() => {
+    cargarConfigEmpresa()
+  }, [])
+
+  const cargarConfigEmpresa = async () => {
+    setCargando(true)
+    const result = await getConfiguracionEmpresa()
+    if (result.success && result.data) {
+      setConfigEmpresa(result.data)
+    }
+    setCargando(false)
+  }
+
   const handleChange = (field: keyof ConfiguracionFiscal, value: any) => {
     setFormData(prev => ({ ...prev, [field]: value }))
   }
@@ -60,13 +71,24 @@ export function ConfiguracionFiscalForm({ configuracion, onSave }: Configuracion
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     
-    if (!formData.nif_empresa || !formData.razon_social || !formData.direccion_fiscal) {
-      alert("Por favor, complete los campos obligatorios: NIF, Razón Social y Dirección Fiscal")
+    if (!configEmpresa?.nif || !configEmpresa?.nombre_empresa) {
+      alert("Por favor, configure primero los datos de la empresa en Configuración → Empresa")
       return
     }
 
     setGuardando(true)
-    const result = await guardarConfiguracionFiscal(formData)
+    
+    // Combinar datos de empresa con configuración fiscal
+    const datosCompletos: Partial<ConfiguracionFiscal> = {
+      ...formData,
+      nif_empresa: configEmpresa.nif || "",
+      razon_social: configEmpresa.nombre_empresa,
+      direccion_fiscal: configEmpresa.direccion || "",
+      email_fiscal: configEmpresa.email || "",
+      telefono: configEmpresa.telefono || "",
+    }
+    
+    const result = await guardarConfiguracionFiscal(datosCompletos)
     
     if (result.success) {
       alert("Configuración guardada correctamente")
@@ -77,19 +99,18 @@ export function ConfiguracionFiscalForm({ configuracion, onSave }: Configuracion
     setGuardando(false)
   }
 
-  const provincias = [
-    "Álava", "Albacete", "Alicante", "Almería", "Asturias", "Ávila", "Badajoz", "Barcelona",
-    "Burgos", "Cáceres", "Cádiz", "Cantabria", "Castellón", "Ciudad Real", "Córdoba", "Cuenca",
-    "Gerona", "Granada", "Guadalajara", "Guipúzcoa", "Huelva", "Huesca", "Islas Baleares",
-    "Jaén", "La Coruña", "La Rioja", "Las Palmas", "León", "Lérida", "Lugo", "Madrid",
-    "Málaga", "Murcia", "Navarra", "Orense", "Palencia", "Pontevedra", "Salamanca",
-    "Santa Cruz de Tenerife", "Segovia", "Sevilla", "Soria", "Tarragona", "Teruel", "Toledo",
-    "Valencia", "Valladolid", "Vizcaya", "Zamora", "Zaragoza", "Ceuta", "Melilla"
-  ]
+  if (cargando) {
+    return (
+      <div className="flex items-center justify-center p-8">
+        <RefreshCw className="w-6 h-6 animate-spin mr-2" />
+        <span>Cargando configuración...</span>
+      </div>
+    )
+  }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
-      {/* Datos de la empresa */}
+      {/* Datos de la empresa - Solo lectura desde Configuración */}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -97,123 +118,78 @@ export function ConfiguracionFiscalForm({ configuracion, onSave }: Configuracion
             Datos de la Empresa
           </CardTitle>
           <CardDescription>
-            Información fiscal obligatoria para la emisión de facturas
+            Información obtenida de la configuración general
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <Label htmlFor="nif_empresa">NIF/CIF *</Label>
-              <Input
-                id="nif_empresa"
-                placeholder="B12345678"
-                value={formData.nif_empresa}
-                onChange={(e) => handleChange("nif_empresa", e.target.value)}
-                required
-              />
-            </div>
-            <div>
-              <Label htmlFor="razon_social">Razón Social *</Label>
-              <Input
-                id="razon_social"
-                placeholder="Mi Empresa S.L."
-                value={formData.razon_social}
-                onChange={(e) => handleChange("razon_social", e.target.value)}
-                required
-              />
-            </div>
-          </div>
+          {configEmpresa ? (
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <Label className="text-muted-foreground">NIF/CIF</Label>
+                  <div className="p-2 bg-muted rounded-md font-medium">
+                    {configEmpresa.nif || <span className="text-red-500">No configurado</span>}
+                  </div>
+                </div>
+                <div>
+                  <Label className="text-muted-foreground">Razón Social</Label>
+                  <div className="p-2 bg-muted rounded-md font-medium">
+                    {configEmpresa.nombre_empresa}
+                  </div>
+                </div>
+              </div>
 
-          <div>
-            <Label htmlFor="nombre_comercial">Nombre Comercial</Label>
-            <Input
-              id="nombre_comercial"
-              placeholder="Nombre comercial (opcional)"
-              value={formData.nombre_comercial || ""}
-              onChange={(e) => handleChange("nombre_comercial", e.target.value)}
-            />
-          </div>
+              <div>
+                <Label className="text-muted-foreground">Dirección</Label>
+                <div className="p-2 bg-muted rounded-md">
+                  {configEmpresa.direccion || <span className="text-muted-foreground italic">No especificada</span>}
+                </div>
+              </div>
 
-          <div>
-            <Label htmlFor="direccion_fiscal">Dirección Fiscal *</Label>
-            <Input
-              id="direccion_fiscal"
-              placeholder="Calle Principal, 123"
-              value={formData.direccion_fiscal}
-              onChange={(e) => handleChange("direccion_fiscal", e.target.value)}
-              required
-            />
-          </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <Label className="text-muted-foreground">Email</Label>
+                  <div className="p-2 bg-muted rounded-md">
+                    {configEmpresa.email || <span className="text-muted-foreground italic">No especificado</span>}
+                  </div>
+                </div>
+                <div>
+                  <Label className="text-muted-foreground">Teléfono</Label>
+                  <div className="p-2 bg-muted rounded-md">
+                    {configEmpresa.telefono || <span className="text-muted-foreground italic">No especificado</span>}
+                  </div>
+                </div>
+              </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div>
-              <Label htmlFor="codigo_postal">Código Postal *</Label>
-              <Input
-                id="codigo_postal"
-                placeholder="28001"
-                value={formData.codigo_postal}
-                onChange={(e) => handleChange("codigo_postal", e.target.value)}
-                required
-              />
-            </div>
-            <div>
-              <Label htmlFor="ciudad">Ciudad *</Label>
-              <Input
-                id="ciudad"
-                placeholder="Madrid"
-                value={formData.ciudad}
-                onChange={(e) => handleChange("ciudad", e.target.value)}
-                required
-              />
-            </div>
-            <div>
-              <Label htmlFor="provincia">Provincia *</Label>
-              <Select 
-                value={formData.provincia} 
-                onValueChange={(v) => handleChange("provincia", v)}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Seleccionar" />
-                </SelectTrigger>
-                <SelectContent className="max-h-60">
-                  {provincias.map(p => (
-                    <SelectItem key={p} value={p}>{p}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label htmlFor="pais">País</Label>
-              <Input
-                id="pais"
-                value={formData.pais || "ES"}
-                onChange={(e) => handleChange("pais", e.target.value)}
-                disabled
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <Label htmlFor="email_fiscal">Email fiscal</Label>
-              <Input
-                id="email_fiscal"
-                type="email"
-                placeholder="facturacion@miempresa.com"
-                value={formData.email_fiscal || ""}
-                onChange={(e) => handleChange("email_fiscal", e.target.value)}
-              />
-            </div>
-            <div>
-              <Label htmlFor="telefono">Teléfono</Label>
-              <Input
-                id="telefono"
-                placeholder="912345678"
-                value={formData.telefono || ""}
-                onChange={(e) => handleChange("telefono", e.target.value)}
-              />
-            </div>
-          </div>
+              {(!configEmpresa.nif || !configEmpresa.direccion) && (
+                <Alert>
+                  <Info className="w-4 h-4" />
+                  <AlertDescription className="flex items-center justify-between">
+                    <span>Faltan datos fiscales obligatorios para Verifactu</span>
+                    <Link href="/configuracion">
+                      <Button variant="outline" size="sm" className="ml-2">
+                        <ExternalLink className="w-4 h-4 mr-1" />
+                        Ir a Configuración
+                      </Button>
+                    </Link>
+                  </AlertDescription>
+                </Alert>
+              )}
+            </>
+          ) : (
+            <Alert variant="destructive">
+              <AlertCircle className="w-4 h-4" />
+              <AlertDescription className="flex items-center justify-between">
+                <span>No se ha configurado la información de la empresa</span>
+                <Link href="/configuracion">
+                  <Button variant="outline" size="sm" className="ml-2">
+                    <ExternalLink className="w-4 h-4 mr-1" />
+                    Configurar Empresa
+                  </Button>
+                </Link>
+              </AlertDescription>
+            </Alert>
+          )}
         </CardContent>
       </Card>
 

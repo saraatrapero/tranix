@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Checkbox } from "@/components/ui/checkbox"
 import {
   Table,
   TableBody,
@@ -31,6 +32,11 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
 import { 
   FileText, 
   Receipt, 
@@ -40,7 +46,10 @@ import {
   Calculator,
   TrendingUp,
   TrendingDown,
-  Upload
+  Upload,
+  Calendar,
+  Check,
+  X
 } from "lucide-react"
 import { 
   getLibroIVAEmitidas, 
@@ -53,15 +62,31 @@ interface LibroIVAPanelProps {
   ejercicio: number
 }
 
+const MESES = [
+  { value: "01", label: "Enero", short: "Ene" },
+  { value: "02", label: "Febrero", short: "Feb" },
+  { value: "03", label: "Marzo", short: "Mar" },
+  { value: "04", label: "Abril", short: "Abr" },
+  { value: "05", label: "Mayo", short: "May" },
+  { value: "06", label: "Junio", short: "Jun" },
+  { value: "07", label: "Julio", short: "Jul" },
+  { value: "08", label: "Agosto", short: "Ago" },
+  { value: "09", label: "Septiembre", short: "Sep" },
+  { value: "10", label: "Octubre", short: "Oct" },
+  { value: "11", label: "Noviembre", short: "Nov" },
+  { value: "12", label: "Diciembre", short: "Dic" },
+]
+
 export function LibroIVAPanel({ ejercicio }: LibroIVAPanelProps) {
   const [activeTab, setActiveTab] = useState("emitidas")
-  const [periodo, setPeriodo] = useState<string>("__todos__")
+  const [mesesSeleccionados, setMesesSeleccionados] = useState<string[]>([])
   const [emitidas, setEmitidas] = useState<any[]>([])
   const [recibidas, setRecibidas] = useState<any[]>([])
   const [resumen, setResumen] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [guardando, setGuardando] = useState(false)
+  const [popoverOpen, setPopoverOpen] = useState(false)
 
   // Form para nueva factura recibida
   const [nuevaFactura, setNuevaFactura] = useState({
@@ -77,12 +102,13 @@ export function LibroIVAPanel({ ejercicio }: LibroIVAPanelProps) {
 
   useEffect(() => {
     cargarDatos()
-  }, [ejercicio, periodo])
+  }, [ejercicio, mesesSeleccionados])
 
   const cargarDatos = async () => {
     setLoading(true)
     
-    const periodoParam = periodo !== "__todos__" ? periodo : undefined
+    // Si no hay meses seleccionados, cargar todo el año
+    const periodoParam = mesesSeleccionados.length > 0 ? mesesSeleccionados.join(",") : undefined
     
     const [emitidasResult, recibidasResult, resumenResult] = await Promise.all([
       getLibroIVAEmitidas(ejercicio, periodoParam),
@@ -95,6 +121,39 @@ export function LibroIVAPanel({ ejercicio }: LibroIVAPanelProps) {
     if (resumenResult.success) setResumen(resumenResult.data)
     
     setLoading(false)
+  }
+
+  const toggleMes = (mes: string) => {
+    setMesesSeleccionados(prev => 
+      prev.includes(mes) 
+        ? prev.filter(m => m !== mes) 
+        : [...prev, mes].sort()
+    )
+  }
+
+  const seleccionarTodos = () => {
+    setMesesSeleccionados(MESES.map(m => m.value))
+  }
+
+  const limpiarSeleccion = () => {
+    setMesesSeleccionados([])
+  }
+
+  const seleccionarTrimestre = (trimestre: number) => {
+    const mesesTrimestre = MESES.slice((trimestre - 1) * 3, trimestre * 3).map(m => m.value)
+    setMesesSeleccionados(mesesTrimestre)
+  }
+
+  const getMesesLabel = () => {
+    if (mesesSeleccionados.length === 0) return "Todo el año"
+    if (mesesSeleccionados.length === 12) return "Todo el año"
+    if (mesesSeleccionados.length === 1) {
+      return MESES.find(m => m.value === mesesSeleccionados[0])?.label || ""
+    }
+    if (mesesSeleccionados.length <= 3) {
+      return mesesSeleccionados.map(m => MESES.find(mes => mes.value === m)?.short).join(", ")
+    }
+    return `${mesesSeleccionados.length} meses`
   }
 
   const handleNuevaFacturaChange = (field: string, value: any) => {
@@ -153,22 +212,6 @@ export function LibroIVAPanel({ ejercicio }: LibroIVAPanelProps) {
   const formatDate = (dateStr: string) => {
     return new Date(dateStr).toLocaleDateString('es-ES')
   }
-
-  const periodos = [
-    { value: "__todos__", label: "Todo el año" },
-    { value: "01", label: "Enero" },
-    { value: "02", label: "Febrero" },
-    { value: "03", label: "Marzo" },
-    { value: "04", label: "Abril" },
-    { value: "05", label: "Mayo" },
-    { value: "06", label: "Junio" },
-    { value: "07", label: "Julio" },
-    { value: "08", label: "Agosto" },
-    { value: "09", label: "Septiembre" },
-    { value: "10", label: "Octubre" },
-    { value: "11", label: "Noviembre" },
-    { value: "12", label: "Diciembre" },
-  ]
 
   return (
     <div className="space-y-6">
@@ -229,16 +272,103 @@ export function LibroIVAPanel({ ejercicio }: LibroIVAPanelProps) {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <Select value={periodo} onValueChange={setPeriodo}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {periodos.map(p => (
-                  <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
+              <PopoverTrigger asChild>
+                <Button variant="outline" className="w-full justify-between">
+                  <span className="flex items-center gap-2">
+                    <Calendar className="w-4 h-4" />
+                    {getMesesLabel()}
+                  </span>
+                  {mesesSeleccionados.length > 0 && mesesSeleccionados.length < 12 && (
+                    <Badge variant="secondary" className="ml-2">
+                      {mesesSeleccionados.length}
+                    </Badge>
+                  )}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-80 p-4" align="end">
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h4 className="font-medium">Seleccionar meses</h4>
+                    <div className="flex gap-1">
+                      <Button 
+                        variant="ghost" 
+                        size="sm" 
+                        onClick={seleccionarTodos}
+                        className="h-7 text-xs"
+                      >
+                        Todos
+                      </Button>
+                      <Button 
+                        variant="ghost" 
+                        size="sm" 
+                        onClick={limpiarSeleccion}
+                        className="h-7 text-xs"
+                      >
+                        Ninguno
+                      </Button>
+                    </div>
+                  </div>
+                  
+                  {/* Botones de trimestre */}
+                  <div className="flex gap-2">
+                    {[1, 2, 3, 4].map(t => (
+                      <Button
+                        key={t}
+                        variant="outline"
+                        size="sm"
+                        onClick={() => seleccionarTrimestre(t)}
+                        className="flex-1 h-8 text-xs"
+                      >
+                        Q{t}
+                      </Button>
+                    ))}
+                  </div>
+
+                  {/* Grid de meses */}
+                  <div className="grid grid-cols-3 gap-2">
+                    {MESES.map(mes => (
+                      <label
+                        key={mes.value}
+                        className={`flex items-center gap-2 p-2 rounded-md border cursor-pointer transition-colors ${
+                          mesesSeleccionados.includes(mes.value)
+                            ? 'bg-primary/10 border-primary'
+                            : 'hover:bg-muted'
+                        }`}
+                      >
+                        <Checkbox
+                          checked={mesesSeleccionados.includes(mes.value)}
+                          onCheckedChange={() => toggleMes(mes.value)}
+                        />
+                        <span className="text-sm">{mes.short}</span>
+                      </label>
+                    ))}
+                  </div>
+
+                  {/* Meses seleccionados */}
+                  {mesesSeleccionados.length > 0 && (
+                    <div className="pt-2 border-t">
+                      <p className="text-xs text-muted-foreground mb-2">
+                        Seleccionados: {mesesSeleccionados.length} {mesesSeleccionados.length === 1 ? 'mes' : 'meses'}
+                      </p>
+                      <div className="flex flex-wrap gap-1">
+                        {mesesSeleccionados.map(m => (
+                          <Badge 
+                            key={m} 
+                            variant="secondary"
+                            className="cursor-pointer hover:bg-destructive hover:text-destructive-foreground"
+                            onClick={() => toggleMes(m)}
+                          >
+                            {MESES.find(mes => mes.value === m)?.short}
+                            <X className="w-3 h-3 ml-1" />
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </PopoverContent>
+            </Popover>
           </CardContent>
         </Card>
       </div>
