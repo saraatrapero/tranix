@@ -1,9 +1,4 @@
 /** @type {import('tailwindcss').Config} */
-
-// Importar colores y eliminar los deprecados ANTES de que Tailwind los procese
-const defaultColors = require('tailwindcss/colors')
-const { lightBlue, warmGray, trueGray, coolGray, blueGray, ...colors } = defaultColors
-
 module.exports = {
   content: [
     './app/**/*.{js,ts,jsx,tsx,mdx}',
@@ -13,15 +8,6 @@ module.exports = {
     '*.{js,ts,jsx,tsx,mdx}'
   ],
   theme: {
-    colors: {
-      ...colors,
-      // Asegurar que los nuevos nombres estén disponibles
-      sky: defaultColors.sky,
-      stone: defaultColors.stone,
-      neutral: defaultColors.neutral,
-      gray: defaultColors.gray,
-      slate: defaultColors.slate,
-    },
     extend: {
       outlineColor: {
         ring: 'var(--ring)',
