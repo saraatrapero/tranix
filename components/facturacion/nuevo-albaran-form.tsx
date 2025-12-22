@@ -205,7 +205,6 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
 
       // Crear albaranes para cada pedido seleccionado
       const resultados = []
-      let contadorAlbaran = 1
     
     for (const pedidoId of formData.pedidosIds) {
       // Buscar el pedido para obtener sus datos
@@ -229,7 +228,7 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
 
       // Crear albarán de ENTREGA
       const resultEntrega = await createAlbaran({
-        numero_albaran: `${formData.numeroAlbaran}-${contadorAlbaran}`,
+        numero_albaran: `${formData.numeroAlbaran}-E`,
         pedido_id: pedidoId,
         tipo: "entrega",
         fecha_emision: formData.fechaEmision,
@@ -247,11 +246,10 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
       }
       
       resultados.push(resultEntrega)
-      contadorAlbaran++
 
       // Crear albarán de RECOGIDA
       const resultRecogida = await createAlbaran({
-        numero_albaran: `${formData.numeroAlbaran}-${contadorAlbaran}`,
+        numero_albaran: `${formData.numeroAlbaran}-R`,
         pedido_id: pedidoId,
         tipo: "recogida",
         fecha_emision: formData.fechaEmision,
@@ -269,34 +267,34 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
       }
       
       resultados.push(resultRecogida)
-      contadorAlbaran++
 
       // Crear albaranes de LIMPIEZA (uno por cada unidad de limpieza del pedido)
       // Si hay un extra de limpieza con cantidad 10, se crean 10 albaranes
+      let contadorLimpieza = 1
       for (const limpieza of limpiezas) {
         const cantidadLimpiezas = limpieza.cantidad || 1
         
         for (let i = 0; i < cantidadLimpiezas; i++) {
           const resultLimpieza = await createAlbaran({
-            numero_albaran: `${formData.numeroAlbaran}-${contadorAlbaran}`,
+            numero_albaran: `${formData.numeroAlbaran}-L${contadorLimpieza}`,
             pedido_id: pedidoId,
             tipo: "limpieza",
             fecha_emision: formData.fechaEmision,
             fecha_entrega: pedido.fecha_fin || formData.fechaEntrega,
             direccion_entrega: formData.direccionEntrega,
             responsable_entrega: formData.responsableEntrega,
-            observaciones: `Limpieza ${i + 1} de ${cantidadLimpiezas}: ${limpieza.nombre || 'Limpieza post-evento'}${formData.observaciones ? ' - ' + formData.observaciones : ''}`.trim(),
+            observaciones: `Limpieza ${contadorLimpieza}: ${limpieza.nombre || 'Limpieza post-evento'}${formData.observaciones ? ' - ' + formData.observaciones : ''}`.trim(),
             estado: "pendiente",
           })
           
           if (!resultLimpieza.success) {
-            console.error(`Error creando albarán de limpieza ${i + 1}/${cantidadLimpiezas} para pedido ${pedidoId}:`, resultLimpieza.error)
+            console.error(`Error creando albarán de limpieza L${contadorLimpieza} para pedido ${pedidoId}:`, resultLimpieza.error)
           } else {
-            console.log(`Albarán de limpieza ${i + 1}/${cantidadLimpiezas} creado:`, resultLimpieza.data)
+            console.log(`Albarán de limpieza L${contadorLimpieza} creado:`, resultLimpieza.data)
           }
           
           resultados.push(resultLimpieza)
-          contadorAlbaran++
+          contadorLimpieza++
         }
       }
 
