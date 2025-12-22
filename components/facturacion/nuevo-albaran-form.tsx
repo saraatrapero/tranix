@@ -271,33 +271,38 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
       resultados.push(resultRecogida)
       contadorAlbaran++
 
-      // Crear albaranes de LIMPIEZA (uno por cada limpieza del pedido)
-      for (let i = 0; i < limpiezas.length; i++) {
-        const limpieza = limpiezas[i]
+      // Crear albaranes de LIMPIEZA (uno por cada unidad de limpieza del pedido)
+      // Si hay un extra de limpieza con cantidad 10, se crean 10 albaranes
+      for (const limpieza of limpiezas) {
+        const cantidadLimpiezas = limpieza.cantidad || 1
         
-        const resultLimpieza = await createAlbaran({
-          numero_albaran: `${formData.numeroAlbaran}-${contadorAlbaran}`,
-          pedido_id: pedidoId,
-          tipo: "limpieza",
-          fecha_emision: formData.fechaEmision,
-          fecha_entrega: pedido.fecha_fin || formData.fechaEntrega,
-          direccion_entrega: formData.direccionEntrega,
-          responsable_entrega: formData.responsableEntrega,
-          observaciones: `Limpieza: ${limpieza.nombre || 'Limpieza post-evento'} - ${formData.observaciones}`.trim(),
-          estado: "pendiente",
-        })
-        
-        if (!resultLimpieza.success) {
-          console.error(`Error creando albarán de limpieza ${i + 1} para pedido ${pedidoId}:`, resultLimpieza.error)
-        } else {
-          console.log(`Albarán de limpieza ${i + 1} creado:`, resultLimpieza.data)
+        for (let i = 0; i < cantidadLimpiezas; i++) {
+          const resultLimpieza = await createAlbaran({
+            numero_albaran: `${formData.numeroAlbaran}-${contadorAlbaran}`,
+            pedido_id: pedidoId,
+            tipo: "limpieza",
+            fecha_emision: formData.fechaEmision,
+            fecha_entrega: pedido.fecha_fin || formData.fechaEntrega,
+            direccion_entrega: formData.direccionEntrega,
+            responsable_entrega: formData.responsableEntrega,
+            observaciones: `Limpieza ${i + 1} de ${cantidadLimpiezas}: ${limpieza.nombre || 'Limpieza post-evento'}${formData.observaciones ? ' - ' + formData.observaciones : ''}`.trim(),
+            estado: "pendiente",
+          })
+          
+          if (!resultLimpieza.success) {
+            console.error(`Error creando albarán de limpieza ${i + 1}/${cantidadLimpiezas} para pedido ${pedidoId}:`, resultLimpieza.error)
+          } else {
+            console.log(`Albarán de limpieza ${i + 1}/${cantidadLimpiezas} creado:`, resultLimpieza.data)
+          }
+          
+          resultados.push(resultLimpieza)
+          contadorAlbaran++
         }
-        
-        resultados.push(resultLimpieza)
-        contadorAlbaran++
       }
 
-      console.log(`Pedido ${pedidoId} completado: 1 entrega + 1 recogida + ${limpiezas.length} limpiezas`)
+      // Calcular total de limpiezas creadas
+      const totalLimpiezas = limpiezas.reduce((sum: number, l: any) => sum + (l.cantidad || 1), 0)
+      console.log(`Pedido ${pedidoId} completado: 1 entrega + 1 recogida + ${totalLimpiezas} limpiezas`)
     }
 
     const exitosos = resultados.filter(r => r.success).length
@@ -461,6 +466,17 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
                   {formData.pedidosIds.map((pedidoId) => {
                     const pedido = pedidosPendientes.find((p) => p.id === pedidoId)
                     if (!pedido) return null
+                    
+                    // Calcular limpiezas para este pedido desde extrasResumen
+                    const limpiezasDelPedido = extrasResumen.filter((extra: any) => {
+                      if (extra.pedido_id !== pedidoId) return false
+                      const nombreMatch = extra.nombre?.toLowerCase().includes('limpieza')
+                      const tipoMatch = extra.tipo_extra?.toLowerCase().includes('limpieza')
+                      const descripcionMatch = extra.descripcion?.toLowerCase().includes('limpieza')
+                      return nombreMatch || tipoMatch || descripcionMatch
+                    })
+                    const totalLimpiezas = limpiezasDelPedido.reduce((sum: number, l: any) => sum + (l.cantidad || 1), 0)
+                    
                     return (
                       <div key={pedidoId} className="border-l-4 border-blue-400 pl-3 py-2 bg-white rounded">
                         <p className="font-semibold text-blue-900 mb-2">{pedido.numero_pedido}</p>
@@ -487,18 +503,44 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
                               }) : 'Fecha no disponible'}
                             </span>
                           </div>
+                          {totalLimpiezas > 0 && (
+                            <div className="flex items-center gap-2">
+                              <span className="bg-purple-100 text-purple-800 px-2 py-0.5 rounded font-medium">🧹 LIMPIEZA</span>
+                              <span className="text-gray-700">
+                                {totalLimpiezas} {totalLimpiezas === 1 ? 'albarán' : 'albaranes'} de limpieza
+                              </span>
+                            </div>
+                          )}
                         </div>
                       </div>
                     )
                   })}
                 </div>
                 <div className="mt-3 pt-3 border-t border-blue-200">
-                  <p className="text-sm font-semibold text-blue-900">
-                    Total: {formData.pedidosIds.length * 2} albaranes 
-                    <span className="text-blue-700 font-normal">
-                      ({formData.pedidosIds.length} de entrega + {formData.pedidosIds.length} de recogida)
-                    </span>
-                  </p>
+                  {(() => {
+                    // Calcular total de limpiezas de todos los pedidos seleccionados
+                    const totalLimpiezasGlobal = extrasResumen
+                      .filter((extra: any) => {
+                        if (!formData.pedidosIds.includes(extra.pedido_id)) return false
+                        const nombreMatch = extra.nombre?.toLowerCase().includes('limpieza')
+                        const tipoMatch = extra.tipo_extra?.toLowerCase().includes('limpieza')
+                        const descripcionMatch = extra.descripcion?.toLowerCase().includes('limpieza')
+                        return nombreMatch || tipoMatch || descripcionMatch
+                      })
+                      .reduce((sum: number, l: any) => sum + (l.cantidad || 1), 0)
+                    
+                    const totalAlbaranes = (formData.pedidosIds.length * 2) + totalLimpiezasGlobal
+                    
+                    return (
+                      <p className="text-sm font-semibold text-blue-900">
+                        Total: {totalAlbaranes} albaranes 
+                        <span className="text-blue-700 font-normal">
+                          ({formData.pedidosIds.length} entrega + {formData.pedidosIds.length} recogida
+                          {totalLimpiezasGlobal > 0 && ` + ${totalLimpiezasGlobal} limpieza`})
+                        </span>
+                      </p>
+                    )
+                  })()}
                 </div>
               </div>
             )}
