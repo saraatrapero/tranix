@@ -1,9 +1,14 @@
 /** @type {import('tailwindcss').Config} */
+const colors = require('tailwindcss/colors')
+
+// Eliminar colores deprecados para evitar warnings
+delete colors['lightBlue']
+delete colors['warmGray']
+delete colors['trueGray']
+delete colors['coolGray']
+delete colors['blueGray']
+
 module.exports = {
-  // Usar los nuevos nombres de colores y deshabilitar los deprecados
-  future: {
-    hoverOnlyWhenSupported: true,
-  },
   content: [
     './app/**/*.{js,ts,jsx,tsx,mdx}',
     './pages/**/*.{js,ts,jsx,tsx,mdx}',
@@ -12,16 +17,10 @@ module.exports = {
     '*.{js,ts,jsx,tsx,mdx}'
   ],
   theme: {
+    colors: {
+      ...colors,
+    },
     extend: {
-      // Definir explícitamente los colores con nombres actuales para evitar warnings
-      colors: {
-        // Reemplazos de colores deprecados
-        sky: require('tailwindcss/colors').sky,
-        stone: require('tailwindcss/colors').stone,
-        neutral: require('tailwindcss/colors').neutral,
-        gray: require('tailwindcss/colors').gray,
-        slate: require('tailwindcss/colors').slate,
-      },
       outlineColor: {
         ring: 'var(--ring)',
       },
