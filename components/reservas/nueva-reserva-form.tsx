@@ -692,69 +692,86 @@ function PasoPrincipal({
                     </div>
                     </div>
                     
-                    {/* Selector de tipo de facturación */}
-                    {articulo.precios_disponibles && Object.keys(articulo.precios_disponibles).length > 0 && (
-                      <div className="flex items-center gap-2 text-xs">
-                        <Label htmlFor={`tipo-facturacion-${articulo.id}`} className="text-xs whitespace-nowrap">
-                          Facturar:
-                        </Label>
-                        <Select
-                          value={articulo.tipo_facturacion}
-                          onValueChange={(value) => {
-                            const precioConfig = articulo.precios_disponibles[value]
-                            if (precioConfig && precioConfig.activo) {
-                              const unidadTexto = {
-                                metro: 'por metro',
-                                hora: 'por hora',
-                                dia: 'por día',
-                                diaCalendario: 'por día calendario',
-                                noche: 'por noche',
-                                evento: 'por evento',
-                                mes: 'por mes'
-                              }
-                              setArticulosSeleccionados(
-                                articulosSeleccionados.map((a) =>
-                                  a.id === articulo.id
-                                    ? {
-                                        ...a,
-                                        tipo_facturacion: value,
-                                        precio_unitario: precioConfig.valor,
-                                        unidad_facturacion: unidadTexto[value as keyof typeof unidadTexto] || 'por unidad'
-                                      }
-                                    : a
-                                )
-                              )
-                            }
-                          }}
-                        >
-                          <SelectTrigger id={`tipo-facturacion-${articulo.id}`} className="h-7 text-xs">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {Object.entries(articulo.precios_disponibles).map(([tipo, config]: any) => {
-                              if (!config.activo || config.valor <= 0) return null
-                              const etiquetas: Record<string, string> = {
-                                metro: 'Por metro',
-                                hora: 'Por hora',
-                                dia: 'Por día',
-                                diaCalendario: 'Por día calendario',
-                                noche: 'Por noche',
-                                evento: 'Por evento',
-                                mes: 'Por mes'
-                              }
-                              return (
-                                <SelectItem key={tipo} value={tipo}>
-                                  {etiquetas[tipo] || tipo} - {formatCurrency(config.valor)}
-                                </SelectItem>
-                              )
-                            })}
-                          </SelectContent>
-                        </Select>
-                        <span className="text-muted-foreground ml-auto font-medium">
-                          {formatCurrency(articulo.precio_unitario)} {articulo.unidad_facturacion}
-                        </span>
-                      </div>
-                    )}
+                    {/* Selector de tipo de facturación - solo si hay más de 1 opción activa */}
+                    {(() => {
+                      // Contar opciones de facturación activas
+                      const preciosActivos = articulo.precios_disponibles 
+                        ? Object.entries(articulo.precios_disponibles).filter(
+                            ([_, config]: any) => config.activo && config.valor > 0
+                          )
+                        : []
+                      
+                      if (preciosActivos.length > 1) {
+                        return (
+                          <div className="flex items-center gap-2 text-xs">
+                            <Label htmlFor={`tipo-facturacion-${articulo.id}`} className="text-xs whitespace-nowrap">
+                              Facturar:
+                            </Label>
+                            <Select
+                              value={articulo.tipo_facturacion}
+                              onValueChange={(value) => {
+                                const precioConfig = articulo.precios_disponibles[value]
+                                if (precioConfig && precioConfig.activo) {
+                                  const unidadTexto = {
+                                    metro: 'por metro',
+                                    hora: 'por hora',
+                                    dia: 'por día',
+                                    diaCalendario: 'por día calendario',
+                                    noche: 'por noche',
+                                    evento: 'por evento',
+                                    mes: 'por mes'
+                                  }
+                                  setArticulosSeleccionados(
+                                    articulosSeleccionados.map((a) =>
+                                      a.id === articulo.id
+                                        ? {
+                                            ...a,
+                                            tipo_facturacion: value,
+                                            precio_unitario: precioConfig.valor,
+                                            unidad_facturacion: unidadTexto[value as keyof typeof unidadTexto] || 'por unidad'
+                                          }
+                                        : a
+                                    )
+                                  )
+                                }
+                              }}
+                            >
+                              <SelectTrigger id={`tipo-facturacion-${articulo.id}`} className="h-7 text-xs w-48">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {preciosActivos.map(([tipo, config]: any) => {
+                                  const etiquetas: Record<string, string> = {
+                                    metro: 'Por metro',
+                                    hora: 'Por hora',
+                                    dia: 'Por día',
+                                    diaCalendario: 'Por día calendario',
+                                    noche: 'Por noche',
+                                    evento: 'Por evento',
+                                    mes: 'Por mes'
+                                  }
+                                  return (
+                                    <SelectItem key={tipo} value={tipo}>
+                                      {etiquetas[tipo] || tipo} - {formatCurrency(config.valor)}
+                                    </SelectItem>
+                                  )
+                                })}
+                              </SelectContent>
+                            </Select>
+                            <span className="text-muted-foreground ml-auto font-medium">
+                              {formatCurrency(articulo.precio_unitario)} {articulo.unidad_facturacion}
+                            </span>
+                          </div>
+                        )
+                      } else {
+                        // Solo 1 opción o ninguna, mostrar el precio sin selector
+                        return (
+                          <div className="text-xs text-muted-foreground">
+                            {formatCurrency(articulo.precio_unitario)} {articulo.unidad_facturacion}
+                          </div>
+                        )
+                      }
+                    })()}
                   </div>
                 ))}
               </div>
