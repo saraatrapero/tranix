@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
-import { Eraser, Check } from "lucide-react"
+import { Eraser, Check, Camera, X, Image as ImageIcon } from "lucide-react"
 import { updateAlbaranFirma } from "@/app/actions/albaranes-actions"
 
 export function SignatureModal({
@@ -25,9 +25,38 @@ export function SignatureModal({
   const [dni, setDni] = useState("")
   const [observaciones, setObservaciones] = useState("")
   const [isSaving, setIsSaving] = useState(false)
+  const [fotos, setFotos] = useState<string[]>([])
   const sigCanvas = useRef<SignatureCanvas>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const clearSignature = () => sigCanvas.current?.clear()
+
+  const handleCapturePhoto = () => {
+    fileInputRef.current?.click()
+  }
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files
+    if (!files || files.length === 0) return
+
+    Array.from(files).forEach((file) => {
+      const reader = new FileReader()
+      reader.onload = (event) => {
+        const result = event.target?.result as string
+        if (result) {
+          setFotos((prev) => [...prev, result])
+        }
+      }
+      reader.readAsDataURL(file)
+    })
+    
+    // Limpiar input para permitir seleccionar la misma foto de nuevo
+    e.target.value = ""
+  }
+
+  const removePhoto = (index: number) => {
+    setFotos((prev) => prev.filter((_, i) => i !== index))
+  }
 
   const handleSave = async () => {
     if (!nombre || !dni) {
@@ -88,6 +117,7 @@ export function SignatureModal({
         dni,
         firma: signatureImageBase64,
         observaciones,
+        fotos: fotos.length > 0 ? fotos : undefined,
       })
 
       alert(`Albarán firmado con éxito por ${nombre}.`)
@@ -126,6 +156,52 @@ export function SignatureModal({
               onChange={(e) => setObservaciones(e.target.value)}
               rows={3}
             />
+
+            {/* Sección de fotos */}
+            <div className="border border-input rounded-lg overflow-hidden">
+              <div className="p-2 bg-gray-50 flex justify-between items-center">
+                <span className="text-sm font-medium text-gray-700">
+                  <ImageIcon className="w-4 h-4 inline mr-1" />
+                  Fotos de entrega (opcional)
+                </span>
+                <Button variant="outline" size="sm" onClick={handleCapturePhoto} type="button">
+                  <Camera className="w-4 h-4 mr-1" /> Añadir foto
+                </Button>
+              </div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                multiple
+                onChange={handleFileChange}
+                className="hidden"
+              />
+              {fotos.length > 0 ? (
+                <div className="p-2 grid grid-cols-3 gap-2">
+                  {fotos.map((foto, index) => (
+                    <div key={index} className="relative group">
+                      <img
+                        src={foto}
+                        alt={`Foto ${index + 1}`}
+                        className="w-full h-20 object-cover rounded"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removePhoto(index)}
+                        className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="p-4 text-center text-gray-400 text-sm">
+                  Pulsa "Añadir foto" para capturar imágenes de la entrega
+                </div>
+              )}
+            </div>
 
             <div className="border border-input rounded-lg overflow-hidden">
               <div className="p-2 bg-gray-50 flex justify-between items-center">

@@ -567,9 +567,9 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
                 <SelectContent>
                   {conductores.map((conductor) => (
                     <SelectItem key={conductor.id} value={conductor.id}>
-                      {conductor.nombre && conductor.apellidos 
-                        ? `${conductor.nombre} ${conductor.apellidos} (${conductor.username})`
-                        : conductor.username || conductor.email}
+                      {conductor.full_name || conductor.nombre 
+                        ? (conductor.full_name || `${conductor.nombre} ${conductor.apellidos || ''}`.trim())
+                        : conductor.email || conductor.id}
                     </SelectItem>
                   ))}
                 </SelectContent>

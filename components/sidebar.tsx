@@ -125,7 +125,7 @@ export function Sidebar() {
   return (
     <aside
       className={cn(
-        "flex-shrink-0 border-r bg-background flex flex-col transition-all duration-300 fixed left-0 top-0 h-full z-50",
+        "flex-shrink-0 border-r bg-white flex flex-col transition-all duration-300 fixed left-0 top-0 h-full z-50",
         isHovered ? "w-64" : "w-16",
       )}
       onMouseEnter={() => setIsHovered(true)}

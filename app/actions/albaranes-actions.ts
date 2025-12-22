@@ -229,6 +229,7 @@ export async function updateAlbaranFirma(
     dni: string
     firma: string
     observaciones?: string
+    fotos?: string[] // Array de fotos en base64
   },
 ): Promise<void> {
   console.log('[updateAlbaranFirma] Iniciando actualización:', {
@@ -236,7 +237,8 @@ export async function updateAlbaranFirma(
     nombre: firmaData.nombre,
     dni: firmaData.dni,
     tieneObservaciones: !!firmaData.observaciones,
-    firmaLength: firmaData.firma?.length || 0
+    firmaLength: firmaData.firma?.length || 0,
+    numFotos: firmaData.fotos?.length || 0
   })
 
   const supabase = createAdminClient()
@@ -245,10 +247,46 @@ export async function updateAlbaranFirma(
     throw new Error("Supabase no configurado")
   }
 
+  // Subir fotos al storage si existen
+  let fotosUrls: string[] = []
+  if (firmaData.fotos && firmaData.fotos.length > 0) {
+    for (let i = 0; i < firmaData.fotos.length; i++) {
+      const fotoBase64 = firmaData.fotos[i]
+      const base64Data = fotoBase64.replace(/^data:image\/\w+;base64,/, '')
+      const buffer = Buffer.from(base64Data, 'base64')
+      const fileName = `albaranes/${albaranId}/foto_${Date.now()}_${i}.jpg`
+      
+      const { data: uploadData, error: uploadError } = await supabase.storage
+        .from('imagenes')
+        .upload(fileName, buffer, {
+          contentType: 'image/jpeg',
+          upsert: true
+        })
+      
+      if (uploadError) {
+        console.error('[updateAlbaranFirma] Error subiendo foto:', uploadError)
+      } else {
+        const { data: { publicUrl } } = supabase.storage
+          .from('imagenes')
+          .getPublicUrl(fileName)
+        fotosUrls.push(publicUrl)
+      }
+    }
+  }
+
   const updateData: any = {
-    firma_cliente: JSON.stringify(firmaData),
+    firma_cliente: JSON.stringify({
+      ...firmaData,
+      fotos: fotosUrls.length > 0 ? fotosUrls : undefined
+    }),
     estado: "entregado",
     fecha_entrega: new Date().toISOString().split("T")[0],
+  }
+
+  // Si hay fotos, guardar la primera como foto_entrega y la fecha
+  if (fotosUrls.length > 0) {
+    updateData.foto_entrega = fotosUrls[0]
+    updateData.foto_fecha = new Date().toISOString()
   }
 
   // Si hay observaciones, actualizarlas
@@ -558,11 +596,10 @@ export async function crearAlbaranesPedido(pedidoId: string, pedidoData: any) {
 }
 
 /**
- * Obtener subalbaranes disponibles para facturar
- * Solo devuelve subalbaranes que:
+ * Obtener subalbaranes y albaranes disponibles para facturar.
+ * Solo devuelve albaranes que:
  * - Están firmados (firma_cliente IS NOT NULL)
  * - No han sido facturados (no están en facturas_albaranes)
- * - Son subalbaranes (es_subalbaran = true)
  */
 export async function getSubalbaranesParaFacturar(filtros?: { clienteId?: string }): Promise<any[]> {
   const supabase = createAdminClient()
@@ -571,14 +608,14 @@ export async function getSubalbaranesParaFacturar(filtros?: { clienteId?: string
   }
 
   try {
-    // Obtener IDs de subalbaranes ya facturados
+    // Obtener IDs de albaranes ya facturados
     const { data: facturados } = await supabase
       .from("facturas_albaranes")
       .select("albaran_id")
     
     const idsFacturados = facturados?.map(f => f.albaran_id) || []
 
-    // Query de subalbaranes disponibles
+    // Query de albaranes disponibles (firmados y no facturados)
     let query = supabase
       .from("albaranes")
       .select(`
@@ -596,24 +633,27 @@ export async function getSubalbaranesParaFacturar(filtros?: { clienteId?: string
           tipo
         )
       `)
-      .eq("es_subalbaran", true)
       .not("firma_cliente", "is", null)
-      .not("id", "in", `(${idsFacturados.length > 0 ? idsFacturados.join(',') : 'null'})`)
       .order("fecha_emision", { ascending: false })
 
-    const { data: subalbaranesData, error: subalbaranesError } = await query
+    // Excluir los ya facturados
+    if (idsFacturados.length > 0) {
+      query = query.not("id", "in", `(${idsFacturados.join(',')})`)
+    }
 
-    if (subalbaranesError) {
-      console.error("[v0] Error al obtener subalbaranes:", subalbaranesError)
+    const { data: albaranesData, error: albaranesError } = await query
+
+    if (albaranesError) {
+      console.error("[v0] Error al obtener albaranes:", albaranesError)
       return []
     }
 
-    if (!subalbaranesData || subalbaranesData.length === 0) {
+    if (!albaranesData || albaranesData.length === 0) {
       return []
     }
 
     // Obtener IDs únicos de clientes desde los pedidos
-    const clienteIds = subalbaranesData
+    const clienteIds = albaranesData
       .map((a: any) => a.pedido?.cliente_id)
       .filter((id): id is string => Boolean(id))
       .filter((id, index, self) => self.indexOf(id) === index) // únicos
@@ -632,12 +672,12 @@ export async function getSubalbaranesParaFacturar(filtros?: { clienteId?: string
       }
     }
 
-    // Mapear subalbaranes con sus clientes
-    const subalbaranes = subalbaranesData.map((subalbaran: any) => {
-      const cliente = clientesData.find((c: any) => c.id === subalbaran.pedido?.cliente_id)
+    // Mapear albaranes con sus clientes
+    const albaranesConCliente = albaranesData.map((albaran: any) => {
+      const cliente = clientesData.find((c: any) => c.id === albaran.pedido?.cliente_id)
 
       return {
-        ...subalbaran,
+        ...albaran,
         cliente: cliente ? {
           id: cliente.id,
           nombre: cliente.nombre || "Cliente desconocido",
@@ -655,10 +695,10 @@ export async function getSubalbaranesParaFacturar(filtros?: { clienteId?: string
 
     // Filtrar por cliente si se especifica
     if (filtros?.clienteId) {
-      return subalbaranes.filter(s => s.pedido?.cliente_id === filtros.clienteId)
+      return albaranesConCliente.filter(s => s.pedido?.cliente_id === filtros.clienteId)
     }
 
-    return subalbaranes
+    return albaranesConCliente
   } catch (error: any) {
     console.error("[v0] Error en getSubalbaranesParaFacturar:", error)
     return []
