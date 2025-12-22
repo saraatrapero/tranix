@@ -1,5 +1,9 @@
 # Scripts de desarrollo y SQL - no necesarios para el deployment
 scripts/
+scripts/**
+
+# Archivo problemático específico
+scripts/55-sc
 
 # Archivos de documentación
 *.md
@@ -8,3 +12,4 @@ scripts/
 # Archivos de desarrollo local
 dev.ps1
 test-component.js
+*.bak

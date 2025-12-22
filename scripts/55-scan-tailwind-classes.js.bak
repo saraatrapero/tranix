@@ -1,0 +1,14 @@
+// ARCHIVO DESHABILITADO - Script de desarrollo para escanear clases Tailwind
+// Renombrado para evitar warnings de deployment en Vercel
+// Original: 55-sc
+
+/*
+const fs = require('fs');
+const path = require('path');
+
+// Rutas donde buscar
+const folders = ['app', 'pages', 'components'];
+const extensions = ['.js', '.ts', '.jsx', '.tsx', '.mdx'];
+
+// ... resto del código original
+*/
