@@ -2,7 +2,15 @@
 
 import { createAdminClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
-import crypto from 'crypto'
+
+// Función auxiliar para generar SHA-256 compatible con Edge/Vercel
+async function sha256(message: string): Promise<string> {
+  const encoder = new TextEncoder()
+  const data = encoder.encode(message)
+  const hashBuffer = await globalThis.crypto.subtle.digest('SHA-256', data)
+  const hashArray = Array.from(new Uint8Array(hashBuffer))
+  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('')
+}
 
 // ============================================
 // TIPOS
@@ -255,8 +263,8 @@ export async function generarHashFactura(
   // Construir cadena según especificación Verifactu
   const cadena = `${nifEmisor}|${numeroFactura}|${fechaExpedicion}|${total.toFixed(2)}|${hashAnterior || 'INICIO'}`
   
-  // Generar SHA-256
-  return crypto.createHash('sha256').update(cadena).digest('hex')
+  // Generar SHA-256 usando Web Crypto API (compatible con Edge/Vercel)
+  return sha256(cadena)
 }
 
 export async function generarCodigoQRVerifactu(
