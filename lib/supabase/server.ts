@@ -179,8 +179,6 @@ export function createAdminClient() {
     return null
   }
 
-  console.log("[createAdminClient] Creating admin client with URL:", supabaseUrl.substring(0, 30) + "...")
-
   try {
     // Create admin client with service role key to bypass RLS
     globalForSupabase.adminClient = createSupabaseClient(supabaseUrl, supabaseServiceRoleKey, {

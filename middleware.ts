@@ -31,11 +31,14 @@ function getModuloFromPath(pathname: string): string | null {
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
 
-  const DEVELOPMENT_MODE = process.env.DEVELOPMENT_MODE === "true"
-  const SKIP_AUTH = process.env.SKIP_AUTH === "true"
+  // IMPORTANTE: En producción SIEMPRE requerir autenticación
+  // Solo permitir bypass en desarrollo local (localhost)
+  const isLocalhost = request.headers.get("host")?.includes("localhost") || false
+  const DEVELOPMENT_MODE = process.env.DEVELOPMENT_MODE === "true" && isLocalhost
+  const SKIP_AUTH = process.env.SKIP_AUTH === "true" && isLocalhost
 
   if (DEVELOPMENT_MODE || SKIP_AUTH) {
-    console.log("[Middleware] Modo sin autenticación activo, permitiendo:", pathname)
+    console.log("[Middleware] Modo desarrollo LOCAL, permitiendo:", pathname)
     return NextResponse.next()
   }
 
