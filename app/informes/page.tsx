@@ -24,7 +24,8 @@ import {
   ArrowUpRight,
   ArrowDownRight,
   FileSpreadsheet,
-  Loader2
+  Loader2,
+  Truck
 } from "lucide-react"
 import {
   getEstadisticasGenerales,
@@ -41,6 +42,7 @@ import {
   InformeInventario,
   ResumenPeriodo
 } from "@/app/actions/informes-actions"
+import { InformeConductores } from "@/components/informes/informe-conductores"
 
 export default function InformesPage() {
   const [cargando, setCargando] = useState(true)
@@ -278,6 +280,10 @@ export default function InformesPage() {
                 <Users className="w-4 h-4 mr-2" />
                 Clientes
               </TabsTrigger>
+              <TabsTrigger value="conductores">
+                <Truck className="w-4 h-4 mr-2" />
+                Conductores
+              </TabsTrigger>
             </TabsList>
 
             {/* Tab Ventas */}
@@ -512,6 +518,11 @@ export default function InformesPage() {
                   </div>
                 </CardContent>
               </Card>
+            </TabsContent>
+
+            {/* Tab Conductores */}
+            <TabsContent value="conductores" className="space-y-4">
+              <InformeConductores />
             </TabsContent>
           </Tabs>
 

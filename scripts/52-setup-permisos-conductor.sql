@@ -2,16 +2,21 @@
 -- Los conductores solo deben ver el módulo de facturación con solo_asignados=true
 
 -- 1. Verificar que existe el módulo facturación
-INSERT INTO modulos (nombre, descripcion, activo)
-VALUES ('facturacion', 'Módulo de facturación y albaranes', true)
+INSERT INTO modulos (nombre, nombre_display, ruta, activo)
+VALUES ('facturacion', 'Facturación', '/facturacion', true)
 ON CONFLICT (nombre) DO NOTHING;
 
--- 2. Verificar que existe el rol conductor
+-- 2. Verificar que existe el módulo dashboard
+INSERT INTO modulos (nombre, nombre_display, ruta, activo)
+VALUES ('dashboard', 'Dashboard', '/', true)
+ON CONFLICT (nombre) DO NOTHING;
+
+-- 3. Verificar que existe el rol conductor
 INSERT INTO roles (nombre, descripcion, activo)
 VALUES ('conductor', 'Conductor - Solo ve albaranes asignados', true)
 ON CONFLICT (nombre) DO NOTHING;
 
--- 3. Asignar permiso de facturación al rol conductor con solo_asignados=true
+-- 4. Asignar permiso de facturación al rol conductor con solo_asignados=true
 INSERT INTO permisos_modulos (rol_id, modulo_id, puede_ver, puede_crear, puede_editar, puede_eliminar, solo_asignados)
 SELECT 
   r.id as rol_id,
@@ -30,7 +35,7 @@ ON CONFLICT (rol_id, modulo_id) DO UPDATE SET
   puede_eliminar = false,
   solo_asignados = true;
 
--- 4. Asignar permiso de dashboard al rol conductor
+-- 5. Asignar permiso de dashboard al rol conductor
 INSERT INTO permisos_modulos (rol_id, modulo_id, puede_ver, puede_crear, puede_editar, puede_eliminar, solo_asignados)
 SELECT 
   r.id as rol_id,
