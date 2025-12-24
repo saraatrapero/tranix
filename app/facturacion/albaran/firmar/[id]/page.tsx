@@ -384,47 +384,48 @@ export default function FirmarAlbaranPage() {
     <div className="min-h-screen flex items-center justify-center p-6">
       <Card className="w-full max-w-xl">
         <CardHeader>
-          <div className="flex items-start justify-between">
-            <div>
-              <CardTitle>Firmar Albarán</CardTitle>
-              <CardDescription>Introduce tus datos y firma. Una vez aceptado, este documento quedará bloqueado.</CardDescription>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setShowQR(!showQR)}
-              className="shrink-0"
-            >
-              <QrCode className="w-4 h-4 mr-1" />
-              QR
-            </Button>
-          </div>
-          
-          {/* QR Code para firmar desde otro dispositivo */}
-          {showQR && qrDataUrl && (
-            <div className="mt-4 p-4 bg-muted rounded-lg">
-              <div className="flex flex-col items-center gap-3">
-                <p className="text-sm text-muted-foreground text-center">
-                  <Share2 className="w-4 h-4 inline mr-1" />
-                  Escanea este QR para firmar desde otro dispositivo
-                </p>
-                <img src={qrDataUrl} alt="QR para firmar" className="bg-white p-2 rounded-lg shadow-sm" />
-                <div className="text-xs text-muted-foreground text-center break-all max-w-full">
-                  {signUrl}
-                </div>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    navigator.clipboard.writeText(signUrl)
-                    alert("Enlace copiado al portapapeles")
-                  }}
-                >
-                  Copiar enlace
-                </Button>
+          <div className="flex flex-col gap-2">
+            <div className="flex items-start justify-between w-full">
+              <div>
+                <CardTitle>Firmar Albarán</CardTitle>
+                <CardDescription>Introduce tus datos y firma. Una vez aceptado, este documento quedará bloqueado.</CardDescription>
               </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowQR(!showQR)}
+                className="shrink-0"
+              >
+                <QrCode className="w-4 h-4 mr-1" />
+                QR
+              </Button>
             </div>
-          )}
+            {/* QR Code para firmar desde otro dispositivo */}
+            {showQR && qrDataUrl && (
+              <div className="mt-2 p-4 bg-muted rounded-lg">
+                <div className="flex flex-col items-center gap-3">
+                  <p className="text-sm text-muted-foreground text-center">
+                    <Share2 className="w-4 h-4 inline mr-1" />
+                    Escanea este QR para firmar desde otro dispositivo
+                  </p>
+                  <img src={qrDataUrl} alt="QR para firmar" className="bg-white p-2 rounded-lg shadow-sm" />
+                  <div className="text-xs text-muted-foreground text-center break-all max-w-full">
+                    {signUrl}
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      navigator.clipboard.writeText(signUrl)
+                      alert("Enlace copiado al portapapeles")
+                    }}
+                  >
+                    Copiar enlace
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
         </CardHeader>
         <CardContent className="space-y-4">
           <Input placeholder="Nombre completo" value={nombre} onChange={(e) => setNombre(e.target.value)} />
