@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
-import { Check, Eraser, Camera, X, Upload, ImageIcon, Video, Mail, Loader2 } from "lucide-react"
+import { Check, Eraser, Camera, X, Upload, ImageIcon, Video, Mail, Loader2, QrCode, Share2 } from "lucide-react"
 import { updateAlbaranFirma } from "@/app/actions/albaranes-actions"
 import Image from "next/image"
 
@@ -38,6 +38,27 @@ export default function FirmarAlbaranPage() {
   const [enviandoEmail, setEnviandoEmail] = useState(false)
   const [emailEnviado, setEmailEnviado] = useState(false)
   const [emailError, setEmailError] = useState<string | null>(null)
+  
+  // Estado para QR
+  const [qrDataUrl, setQrDataUrl] = useState<string>("")
+  const [showQR, setShowQR] = useState(false)
+  const [signUrl, setSignUrl] = useState<string>("")
+
+  // Generar QR al cargar
+  useEffect(() => {
+    async function generateQR() {
+      try {
+        const QRCode = (await import("qrcode")).default
+        const url = `${window.location.origin}/facturacion/albaran/firmar/${albaranId}`
+        setSignUrl(url)
+        const dataUrl = await QRCode.toDataURL(url, { width: 200, margin: 1 })
+        setQrDataUrl(dataUrl)
+      } catch (e) {
+        console.error("Error generando QR:", e)
+      }
+    }
+    generateQR()
+  }, [albaranId])
 
   // Limpiar stream al desmontar
   useEffect(() => {
@@ -363,8 +384,47 @@ export default function FirmarAlbaranPage() {
     <div className="min-h-screen flex items-center justify-center p-6">
       <Card className="w-full max-w-xl">
         <CardHeader>
-          <CardTitle>Firmar Albarán</CardTitle>
-          <CardDescription>Introduce tus datos y firma para completar la entrega/recogida.</CardDescription>
+          <div className="flex items-start justify-between">
+            <div>
+              <CardTitle>Firmar Albarán</CardTitle>
+              <CardDescription>Introduce tus datos y firma. Una vez aceptado, este documento quedará bloqueado.</CardDescription>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowQR(!showQR)}
+              className="shrink-0"
+            >
+              <QrCode className="w-4 h-4 mr-1" />
+              QR
+            </Button>
+          </div>
+          
+          {/* QR Code para firmar desde otro dispositivo */}
+          {showQR && qrDataUrl && (
+            <div className="mt-4 p-4 bg-muted rounded-lg">
+              <div className="flex flex-col items-center gap-3">
+                <p className="text-sm text-muted-foreground text-center">
+                  <Share2 className="w-4 h-4 inline mr-1" />
+                  Escanea este QR para firmar desde otro dispositivo
+                </p>
+                <img src={qrDataUrl} alt="QR para firmar" className="bg-white p-2 rounded-lg shadow-sm" />
+                <div className="text-xs text-muted-foreground text-center break-all max-w-full">
+                  {signUrl}
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    navigator.clipboard.writeText(signUrl)
+                    alert("Enlace copiado al portapapeles")
+                  }}
+                >
+                  Copiar enlace
+                </Button>
+              </div>
+            </div>
+          )}
         </CardHeader>
         <CardContent className="space-y-4">
           <Input placeholder="Nombre completo" value={nombre} onChange={(e) => setNombre(e.target.value)} />
