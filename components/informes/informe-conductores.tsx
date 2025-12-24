@@ -328,6 +328,81 @@ export function InformeConductores() {
           </div>
         </CardHeader>
         <CardContent>
+          {/* Filtros rápidos de fecha */}
+          <div className="flex flex-wrap gap-2 mb-4">
+            <span className="text-sm text-muted-foreground self-center mr-2">Período:</span>
+            <Button
+              variant={filtros.fechaDesde === new Date().toISOString().split("T")[0] && filtros.fechaHasta === new Date().toISOString().split("T")[0] ? "default" : "outline"}
+              size="sm"
+              onClick={() => {
+                const hoy = new Date().toISOString().split("T")[0]
+                setFiltros(prev => ({ ...prev, fechaDesde: hoy, fechaHasta: hoy }))
+              }}
+            >
+              <Calendar className="w-3 h-3 mr-1" />
+              Hoy
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                const hoy = new Date()
+                const diaSemana = hoy.getDay()
+                // Lunes = 1, queremos ir al lunes de esta semana
+                const diffLunes = diaSemana === 0 ? -6 : 1 - diaSemana
+                const lunes = new Date(hoy)
+                lunes.setDate(hoy.getDate() + diffLunes)
+                const domingo = new Date(lunes)
+                domingo.setDate(lunes.getDate() + 6)
+                setFiltros(prev => ({ 
+                  ...prev, 
+                  fechaDesde: lunes.toISOString().split("T")[0], 
+                  fechaHasta: domingo.toISOString().split("T")[0] 
+                }))
+              }}
+            >
+              <Calendar className="w-3 h-3 mr-1" />
+              Esta semana
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                const hoy = new Date()
+                const primerDia = new Date(hoy.getFullYear(), hoy.getMonth(), 1)
+                const ultimoDia = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0)
+                setFiltros(prev => ({ 
+                  ...prev, 
+                  fechaDesde: primerDia.toISOString().split("T")[0], 
+                  fechaHasta: ultimoDia.toISOString().split("T")[0] 
+                }))
+              }}
+            >
+              <Calendar className="w-3 h-3 mr-1" />
+              Este mes
+            </Button>
+            <div className="border-l mx-2" />
+            <span className="text-sm text-muted-foreground self-center mr-2">Estado:</span>
+            <Button
+              variant={filtros.estado === "pendiente" ? "default" : "outline"}
+              size="sm"
+              className={filtros.estado === "pendiente" ? "bg-yellow-500 hover:bg-yellow-600" : "border-yellow-400 text-yellow-700 hover:bg-yellow-50"}
+              onClick={() => setFiltros(prev => ({ ...prev, estado: prev.estado === "pendiente" ? "" : "pendiente" }))}
+            >
+              <Clock className="w-3 h-3 mr-1" />
+              Pendientes
+            </Button>
+            <Button
+              variant={filtros.estado === "entregado" ? "default" : "outline"}
+              size="sm"
+              className={filtros.estado === "entregado" ? "bg-green-500 hover:bg-green-600" : "border-green-400 text-green-700 hover:bg-green-50"}
+              onClick={() => setFiltros(prev => ({ ...prev, estado: prev.estado === "entregado" ? "" : "entregado" }))}
+            >
+              <CheckCircle2 className="w-3 h-3 mr-1" />
+              Realizados
+            </Button>
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
             {/* Búsqueda */}
             <div className="lg:col-span-2">
@@ -469,10 +544,30 @@ export function InformeConductores() {
             </div>
           ) : (
             <div className="space-y-3">
-              {albaranesFiltrados.map(albaran => (
+              {albaranesFiltrados.map(albaran => {
+                // Colores según estado
+                const esEntregado = albaran.estado === "entregado"
+                const esPendiente = albaran.estado === "pendiente"
+                const esCancelado = albaran.estado === "cancelado"
+                
+                let borderColor = "border-gray-200"
+                let bgColor = "hover:bg-muted/50"
+                
+                if (esEntregado) {
+                  borderColor = "border-l-4 border-l-green-500 border-t border-r border-b border-green-200"
+                  bgColor = "bg-green-50/50 hover:bg-green-100/50"
+                } else if (esPendiente) {
+                  borderColor = "border-l-4 border-l-yellow-500 border-t border-r border-b border-yellow-200"
+                  bgColor = "bg-yellow-50/50 hover:bg-yellow-100/50"
+                } else if (esCancelado) {
+                  borderColor = "border-l-4 border-l-red-500 border-t border-r border-b border-red-200"
+                  bgColor = "bg-red-50/50 hover:bg-red-100/50"
+                }
+                
+                return (
                 <div 
                   key={albaran.id} 
-                  className="flex flex-col sm:flex-row sm:items-center gap-4 p-4 border rounded-lg hover:bg-muted/50 transition-colors"
+                  className={`flex flex-col sm:flex-row sm:items-center gap-4 p-4 rounded-lg transition-colors ${borderColor} ${bgColor}`}
                 >
                   {/* Info principal */}
                   <div className="flex-1 min-w-0">
@@ -520,7 +615,7 @@ export function InformeConductores() {
                     )}
                   </div>
                 </div>
-              ))}
+              )})}
             </div>
           )}
         </CardContent>
