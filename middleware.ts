@@ -1,12 +1,38 @@
 import type { NextRequest } from "next/server"
 import { NextResponse } from "next/server"
 
+// Mapeo de rutas a módulos
+const rutaAModulo: Record<string, string> = {
+  "/articulos": "articulos",
+  "/reservas": "reservas",
+  "/pedidos": "pedidos",
+  "/clientes": "clientes",
+  "/proveedores": "proveedores",
+  "/disponibilidad": "inventario",
+  "/facturacion": "facturacion",
+  "/contabilidad": "contabilidad",
+  "/informes": "informes",
+  "/configuracion": "configuracion",
+  "/admin": "admin_usuarios",
+  "/ventas": "ventas",
+}
+
+// Obtener módulo desde la ruta
+function getModuloFromPath(pathname: string): string | null {
+  for (const [ruta, modulo] of Object.entries(rutaAModulo)) {
+    if (pathname.startsWith(ruta)) {
+      return modulo
+    }
+  }
+  return null
+}
+
 // Middleware para autenticación y protección de rutas
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
 
-  const DEVELOPMENT_MODE = process.env.DEVELOPMENT_MODE === "false"
-  const SKIP_AUTH = process.env.SKIP_AUTH === "false"
+  const DEVELOPMENT_MODE = process.env.DEVELOPMENT_MODE === "true"
+  const SKIP_AUTH = process.env.SKIP_AUTH === "true"
 
   if (DEVELOPMENT_MODE || SKIP_AUTH) {
     console.log("[Middleware] Modo sin autenticación activo, permitiendo:", pathname)
@@ -35,7 +61,6 @@ export async function middleware(request: NextRequest) {
   if (!sessionCookie) {
     console.log("[Middleware] No hay sesión, redirigiendo a login:", pathname)
     const loginUrl = new URL("/login-simple", request.url)
-    // Forzar que sea la URL del servidor correcto
     loginUrl.protocol = request.nextUrl.protocol
     loginUrl.host = request.nextUrl.host
     return NextResponse.redirect(loginUrl)
@@ -64,7 +89,32 @@ export async function middleware(request: NextRequest) {
       return response
     }
 
-    // Sesión válida
+    // Dashboard siempre accesible para usuarios autenticados
+    if (pathname === "/" || pathname === "/dashboard") {
+      return NextResponse.next()
+    }
+
+    // Verificar permisos por módulo
+    const modulo = getModuloFromPath(pathname)
+    
+    if (modulo) {
+      // Si el usuario es admin, permitir todo
+      const roles = sessionData.roles || []
+      if (roles.includes("admin")) {
+        return NextResponse.next()
+      }
+
+      // Verificar si tiene permiso para el módulo
+      const permisos = sessionData.permisos || {}
+      const permisoModulo = permisos[modulo]
+
+      if (!permisoModulo?.puede_ver) {
+        console.log(`[Middleware] Usuario sin permiso para módulo '${modulo}', redirigiendo al dashboard`)
+        return NextResponse.redirect(new URL("/", request.url))
+      }
+    }
+
+    // Sesión válida y con permisos
     return NextResponse.next()
   } catch (error) {
     console.error("[Middleware] Error validando sesión:", error)

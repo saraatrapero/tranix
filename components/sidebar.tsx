@@ -135,24 +135,32 @@ export function Sidebar() {
         )}
       </div>
       <nav className="flex-1 px-2 py-4 space-y-1 overflow-y-auto overflow-x-hidden">
-        {filteredNavigation.map((item) => (
-          <Link
-            key={item.name}
-            href={item.href}
-            className={cn(
-              "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
-              pathname === item.href
-                ? "bg-primary text-primary-foreground"
-                : "hover:bg-muted text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <item.icon className="h-4 w-4 flex-shrink-0" />
-            <span className={cn(
-              "whitespace-nowrap overflow-hidden transition-all duration-300",
-              isHovered ? "opacity-100 w-auto" : "opacity-0 w-0"
-            )}>{item.name}</span>
-          </Link>
-        ))}
+        {filteredNavigation.map((item) => {
+          // Determinar si este item está activo
+          // Para "/" solo coincidencia exacta, para otros rutas que empiecen con el href
+          const isActive = item.href === "/" 
+            ? pathname === "/" 
+            : pathname === item.href || pathname.startsWith(item.href + "/")
+          
+          return (
+            <Link
+              key={item.name}
+              href={item.href}
+              className={cn(
+                "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+                isActive
+                  ? "bg-primary text-primary-foreground"
+                  : "hover:bg-muted text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <item.icon className="h-4 w-4 flex-shrink-0" />
+              <span className={cn(
+                "whitespace-nowrap overflow-hidden transition-all duration-300",
+                isHovered ? "opacity-100 w-auto" : "opacity-0 w-0"
+              )}>{item.name}</span>
+            </Link>
+          )
+        })}
       </nav>
       <div className="p-3 mt-auto border-t">
         {user ? (

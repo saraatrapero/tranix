@@ -274,12 +274,39 @@ export async function verificarCredenciales(
       .from("usuarios_sistema_roles")
       .select(`
         roles (
-          nombre
+          nombre,
+          permisos_modulos (
+            puede_ver,
+            puede_crear,
+            puede_editar,
+            puede_eliminar,
+            solo_asignados,
+            modulos (
+              nombre
+            )
+          )
         )
       `)
       .eq("usuario_id", usuario.id)
 
     const roles = rolesData?.map((r: any) => r.roles.nombre) || []
+
+    // Construir permisos
+    const permisos: Record<string, any> = {}
+    rolesData?.forEach((item: any) => {
+      item.roles?.permisos_modulos?.forEach((permiso: any) => {
+        const moduloNombre = permiso.modulos?.nombre
+        if (moduloNombre) {
+          permisos[moduloNombre] = {
+            puede_ver: permiso.puede_ver,
+            puede_crear: permiso.puede_crear,
+            puede_editar: permiso.puede_editar,
+            puede_eliminar: permiso.puede_eliminar,
+            solo_asignados: permiso.solo_asignados,
+          }
+        }
+      })
+    })
 
     return {
       success: true,
@@ -292,7 +319,7 @@ export async function verificarCredenciales(
         telefono: usuario.telefono,
         activo: usuario.activo,
         roles,
-        permisos: {}, // Se cargarán después si es necesario
+        permisos,
       },
     }
   } catch (error: any) {
@@ -304,11 +331,12 @@ export async function verificarCredenciales(
 /**
  * Crear sesión de usuario
  */
-export function crearSesion(usuarioId: string, username: string, roles: string[]) {
+export function crearSesion(usuarioId: string, username: string, roles: string[], permisos?: Record<string, any>) {
   const sessionData = {
     userId: usuarioId,
     username,
     roles,
+    permisos: permisos || {},
     timestamp: Date.now(),
   }
 

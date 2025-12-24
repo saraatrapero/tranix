@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { ArrowLeft, Save } from "lucide-react"
 import Link from "next/link"
 import { getClientesConPedidosConfirmados } from "@/app/actions/clientes-actions"
-import { getUsuariosByPerfil } from "@/app/actions/admin-usuarios-actions"
+import { getUsuariosPorRol } from "@/app/actions/admin-usuarios-actions"
 import { getPedidos } from "@/app/actions/pedidos-actions"
 import { getItemsPedido, getExtrasPedido } from "@/app/actions/pedidos-actions"
 import { createAlbaran } from "@/app/actions/albaranes-actions"
@@ -51,7 +51,7 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
         // Cargar datos iniciales en paralelo pero con un solo cliente por tipo
         const [resultClientes, resultConductores] = await Promise.all([
           getClientesConPedidosConfirmados(),
-          getUsuariosByPerfil("conductor")
+          getUsuariosPorRol("conductor")
         ])
 
         const afterParallelTime = performance.now()
@@ -562,18 +562,29 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
                 onValueChange={(value) => setFormData(prev => ({ ...prev, responsableEntrega: value }))}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder={loading ? "Cargando conductores..." : "Seleccionar conductor"} />
+                  <SelectValue placeholder={loading ? "Cargando conductores..." : conductores.length === 0 ? "No hay conductores disponibles" : "Seleccionar conductor"} />
                 </SelectTrigger>
                 <SelectContent>
-                  {conductores.map((conductor) => (
-                    <SelectItem key={conductor.id} value={conductor.id}>
-                      {conductor.full_name || conductor.nombre 
-                        ? (conductor.full_name || `${conductor.nombre} ${conductor.apellidos || ''}`.trim())
-                        : conductor.email || conductor.id}
+                  {conductores.length === 0 ? (
+                    <SelectItem value="no-conductores" disabled>
+                      No hay conductores registrados
                     </SelectItem>
-                  ))}
+                  ) : (
+                    conductores.map((conductor) => (
+                      <SelectItem key={conductor.id} value={conductor.id}>
+                        {conductor.full_name || conductor.nombre 
+                          ? (conductor.full_name || `${conductor.nombre} ${conductor.apellidos || ''}`.trim())
+                          : conductor.email || conductor.id}
+                      </SelectItem>
+                    ))
+                  )}
                 </SelectContent>
               </Select>
+              {conductores.length === 0 && !loading && (
+                <p className="text-xs text-amber-600 mt-1">
+                  No hay conductores registrados. Añade conductores en Administración → Usuarios con rol "conductor".
+                </p>
+              )}
             </div>
 
             <div>

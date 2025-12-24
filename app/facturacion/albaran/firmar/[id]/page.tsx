@@ -7,7 +7,9 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-import { Check, Eraser, Camera, X, Upload, ImageIcon, Video } from "lucide-react"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Label } from "@/components/ui/label"
+import { Check, Eraser, Camera, X, Upload, ImageIcon, Video, Mail, Loader2 } from "lucide-react"
 import { updateAlbaranFirma } from "@/app/actions/albaranes-actions"
 import Image from "next/image"
 
@@ -29,6 +31,13 @@ export default function FirmarAlbaranPage() {
   const [uploadingPhoto, setUploadingPhoto] = useState(false)
   const [showCamera, setShowCamera] = useState(false)
   const [stream, setStream] = useState<MediaStream | null>(null)
+  
+  // Estado para envío de email
+  const [enviarEmail, setEnviarEmail] = useState(false)
+  const [emailCliente, setEmailCliente] = useState("")
+  const [enviandoEmail, setEnviandoEmail] = useState(false)
+  const [emailEnviado, setEmailEnviado] = useState(false)
+  const [emailError, setEmailError] = useState<string | null>(null)
 
   // Limpiar stream al desmontar
   useEffect(() => {
@@ -66,24 +75,61 @@ export default function FirmarAlbaranPage() {
 
   // Capturar foto desde el stream de video
   const capturePhoto = () => {
-    if (!videoRef.current || !stream) return
+    if (!videoRef.current || !stream) {
+      console.error('[capturePhoto] No hay video o stream disponible')
+      alert('Error: No se pudo acceder a la cámara. Intenta usar "Galería".')
+      closeCamera()
+      return
+    }
 
     const video = videoRef.current
     const canvas = document.createElement("canvas")
-    canvas.width = video.videoWidth
-    canvas.height = video.videoHeight
+    
+    // Asegurarse de que el video tiene dimensiones válidas
+    const videoWidth = video.videoWidth || 640
+    const videoHeight = video.videoHeight || 480
+    
+    canvas.width = videoWidth
+    canvas.height = videoHeight
+    
     const ctx = canvas.getContext("2d")
-    if (ctx) {
-      ctx.drawImage(video, 0, 0)
-      canvas.toBlob((blob) => {
-        if (blob) {
-          const file = new File([blob], `foto-albaran-${Date.now()}.jpg`, { type: "image/jpeg" })
-          setPhoto(file)
-          setPhotoPreview(canvas.toDataURL("image/jpeg"))
-        }
-      }, "image/jpeg", 0.8)
+    if (!ctx) {
+      console.error('[capturePhoto] No se pudo obtener contexto 2D')
+      alert('Error al procesar la imagen. Intenta usar "Galería".')
+      closeCamera()
+      return
     }
-    closeCamera()
+    
+    try {
+      ctx.drawImage(video, 0, 0, videoWidth, videoHeight)
+      
+      // Usar toDataURL como método principal (más compatible con móviles)
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.8)
+      
+      if (!dataUrl || dataUrl === 'data:,') {
+        throw new Error('Canvas vacío')
+      }
+      
+      // Convertir dataURL a File
+      const byteString = atob(dataUrl.split(',')[1])
+      const mimeString = dataUrl.split(',')[0].split(':')[1].split(';')[0]
+      const ab = new ArrayBuffer(byteString.length)
+      const ia = new Uint8Array(ab)
+      for (let i = 0; i < byteString.length; i++) {
+        ia[i] = byteString.charCodeAt(i)
+      }
+      const blob = new Blob([ab], { type: mimeString })
+      const file = new File([blob], `foto-albaran-${Date.now()}.jpg`, { type: "image/jpeg" })
+      
+      setPhoto(file)
+      setPhotoPreview(dataUrl)
+      console.log('[capturePhoto] Foto capturada correctamente')
+    } catch (error) {
+      console.error('[capturePhoto] Error capturando foto:', error)
+      alert('Error al capturar la foto. Por favor, usa "Galería" para seleccionar una imagen.')
+    } finally {
+      closeCamera()
+    }
   }
 
   // Cerrar cámara
@@ -212,11 +258,48 @@ export default function FirmarAlbaranPage() {
       const firma = canvasElement.toDataURL('image/png')
       await updateAlbaranFirma(albaranId, { nombre, dni, firma, observaciones })
       setFirmado(true)
+      
+      // Enviar email si se ha marcado la opción
+      if (enviarEmail && emailCliente) {
+        await handleSendEmail()
+      }
     } catch (e: any) {
       console.error('[Firma] Error:', e)
       alert(`Error al firmar: ${e.message || 'Por favor, inténtalo de nuevo.'}`)
     } finally {
       setIsSaving(false)
+    }
+  }
+
+  // Función para enviar email con el PDF
+  const handleSendEmail = async () => {
+    if (!emailCliente) return
+    
+    setEnviandoEmail(true)
+    setEmailError(null)
+    
+    try {
+      const response = await fetch(`/api/albaranes/${albaranId}/send-email`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ email: emailCliente }),
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || "Error al enviar el email")
+      }
+
+      setEmailEnviado(true)
+      console.log("[Email] Enviado correctamente:", data.emailId)
+    } catch (error: any) {
+      console.error("[Email] Error:", error)
+      setEmailError(error.message || "Error al enviar el email")
+    } finally {
+      setEnviandoEmail(false)
     }
   }
 
@@ -234,6 +317,39 @@ export default function FirmarAlbaranPage() {
             <p className="text-muted-foreground">
               El documento ha sido firmado por <strong>{nombre}</strong>.
             </p>
+            
+            {/* Estado del envío de email */}
+            {enviarEmail && emailCliente && (
+              <div className="pt-2">
+                {enviandoEmail && (
+                  <div className="flex items-center justify-center gap-2 text-blue-600">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Enviando PDF a {emailCliente}...</span>
+                  </div>
+                )}
+                {emailEnviado && (
+                  <div className="flex items-center justify-center gap-2 text-green-600">
+                    <Mail className="w-4 h-4" />
+                    <span>PDF enviado a {emailCliente}</span>
+                  </div>
+                )}
+                {emailError && (
+                  <div className="space-y-2">
+                    <p className="text-red-600 text-sm">{emailError}</p>
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      onClick={handleSendEmail}
+                      disabled={enviandoEmail}
+                    >
+                      <Mail className="w-4 h-4 mr-2" />
+                      Reintentar envío
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+            
             <p className="text-sm text-muted-foreground">
               Puedes cerrar esta ventana.
             </p>
@@ -390,6 +506,41 @@ export default function FirmarAlbaranPage() {
             )}
           </div>
 
+          {/* Sección de envío por email */}
+          <div className="space-y-3 p-4 bg-muted/30 rounded-lg border">
+            <div className="flex items-center space-x-2">
+              <Checkbox 
+                id="enviarEmail" 
+                checked={enviarEmail} 
+                onCheckedChange={(checked) => setEnviarEmail(checked === true)}
+              />
+              <Label 
+                htmlFor="enviarEmail" 
+                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
+              >
+                <div className="flex items-center gap-2">
+                  <Mail className="w-4 h-4" />
+                  Enviar copia del albarán por email
+                </div>
+              </Label>
+            </div>
+            
+            {enviarEmail && (
+              <div className="space-y-2 pl-6">
+                <Input
+                  type="email"
+                  placeholder="Email del cliente"
+                  value={emailCliente}
+                  onChange={(e) => setEmailCliente(e.target.value)}
+                  className="max-w-sm"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Se enviará una copia del albarán en PDF al email indicado.
+                </p>
+              </div>
+            )}
+          </div>
+
           <div className="border rounded-md overflow-hidden">
             <div className="p-2 flex justify-between items-center bg-muted/50">
               <span className="text-sm">Área de firma</span>
@@ -405,8 +556,8 @@ export default function FirmarAlbaranPage() {
               maxWidth={2}
             />
           </div>
-          <Button onClick={handleSave} disabled={!nombre || !dni || isSaving || uploadingPhoto} className="w-full">
-            <Check className="w-4 h-4 mr-2" /> {isSaving ? "Guardando..." : uploadingPhoto ? "Subiendo foto..." : "Aceptar y firmar"}
+          <Button onClick={handleSave} disabled={!nombre || !dni || isSaving || uploadingPhoto || (enviarEmail && !emailCliente)} className="w-full">
+            <Check className="w-4 h-4 mr-2" /> {isSaving ? (enviarEmail ? "Firmando y enviando..." : "Guardando...") : uploadingPhoto ? "Subiendo foto..." : "Aceptar y firmar"}
           </Button>
         </CardContent>
       </Card>

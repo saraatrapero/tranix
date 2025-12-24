@@ -22,8 +22,13 @@ export async function loginAction(username: string, password: string) {
   const resultado = await verificarCredenciales(username, password)
 
   if (resultado.success && resultado.usuario) {
-    // Crear sesión
-    crearSesion(resultado.usuario.id, resultado.usuario.username, resultado.usuario.roles)
+    // Crear sesión con roles y permisos
+    crearSesion(
+      resultado.usuario.id, 
+      resultado.usuario.username, 
+      resultado.usuario.roles,
+      resultado.usuario.permisos
+    )
     
     return { success: true }
   }
