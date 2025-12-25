@@ -229,7 +229,7 @@ export async function updateAlbaranFirma(
     dni: string
     firma: string
     observaciones?: string
-    fotos?: string[] // Array de fotos en base64
+    fotos?: string[] // Array de URLs de fotos
   },
 ): Promise<void> {
   console.log('[updateAlbaranFirma] Iniciando actualización:', {
@@ -247,32 +247,8 @@ export async function updateAlbaranFirma(
     throw new Error("Supabase no configurado")
   }
 
-  // Subir fotos al storage si existen
-  let fotosUrls: string[] = []
-  if (firmaData.fotos && firmaData.fotos.length > 0) {
-    for (let i = 0; i < firmaData.fotos.length; i++) {
-      const fotoBase64 = firmaData.fotos[i]
-      const base64Data = fotoBase64.replace(/^data:image\/\w+;base64,/, '')
-      const buffer = Buffer.from(base64Data, 'base64')
-      const fileName = `albaranes/${albaranId}/foto_${Date.now()}_${i}.jpg`
-      
-      const { data: uploadData, error: uploadError } = await supabase.storage
-        .from('imagenes')
-        .upload(fileName, buffer, {
-          contentType: 'image/jpeg',
-          upsert: true
-        })
-      
-      if (uploadError) {
-        console.error('[updateAlbaranFirma] Error subiendo foto:', uploadError)
-      } else {
-        const { data: { publicUrl } } = supabase.storage
-          .from('imagenes')
-          .getPublicUrl(fileName)
-        fotosUrls.push(publicUrl)
-      }
-    }
-  }
+  // Las fotos ya están subidas y vienen como URLs
+  let fotosUrls: string[] = firmaData.fotos || []
 
   const updateData: any = {
     firma_cliente: JSON.stringify({
