@@ -237,27 +237,27 @@ export default function FirmarAlbaranPage() {
     setIsSaving(true)
 
     try {
-      // Subir foto si existe
+      // Subir foto si existe y obtener la URL
+      let fotoUrl = null
       if (photo) {
-        await uploadPhoto()
+        const uploadResult = await uploadPhoto()
+        if (uploadResult) {
+          fotoUrl = uploadResult
+        }
       }
 
       const componentInstance = sigCanvas.current as any
-      
       let canvasElement: HTMLCanvasElement | null = null
-      
       // 1. Intentar desde _sigPad._canvas
       if (componentInstance._sigPad && componentInstance._sigPad._canvas) {
         canvasElement = componentInstance._sigPad._canvas
         console.log('[FirmarAlbaran] Canvas desde _sigPad._canvas')
       }
-      
       // 2. Intentar desde _canvas directo
       if (!canvasElement && componentInstance._canvas) {
         canvasElement = componentInstance._canvas
         console.log('[FirmarAlbaran] Canvas desde _canvas')
       }
-      
       // 3. Buscar en DOM
       if (!canvasElement) {
         const canvasInDom = document.querySelector('.sigCanvas') as HTMLCanvasElement
@@ -266,7 +266,6 @@ export default function FirmarAlbaranPage() {
           console.log('[FirmarAlbaran] Canvas desde DOM')
         }
       }
-
       if (!canvasElement) {
         console.error('[FirmarAlbaran] No se encontró canvas:', {
           hasSigPad: !!componentInstance._sigPad,
@@ -275,11 +274,10 @@ export default function FirmarAlbaranPage() {
         })
         throw new Error('No se pudo acceder al canvas. Recarga la página e intenta de nuevo.')
       }
-
       const firma = canvasElement.toDataURL('image/png')
-      await updateAlbaranFirma(albaranId, { nombre, dni, firma, observaciones })
+      // Pasar la URL de la foto como array de strings si existe
+      await updateAlbaranFirma(albaranId, { nombre, dni, firma, observaciones, fotos: fotoUrl ? [fotoUrl] : [] })
       setFirmado(true)
-      
       // Enviar email si se ha marcado la opción
       if (enviarEmail && emailCliente) {
         await handleSendEmail()

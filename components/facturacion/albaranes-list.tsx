@@ -466,53 +466,55 @@ function AlbaranRow({
           {albaran.firma_cliente ? "✓ Firmado" : "Pendiente"}
         </Badge>
       </td>
-      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="h-8 w-8 p-0">
-              <MoreHorizontal className="h-4 w-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem
-              onClick={async () => {
-                const next = expandedId === albaran.id ? null : albaran.id
-                setExpandedId(next)
-                if (next && !detalles[albaran.id]) {
-                  const res = await getAlbaranDetalle(albaran.id)
-                  if (res.success) {
-                    setDetalles((d) => ({ ...d, [albaran.id]: res.data }))
+      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium relative">
+        <div style={{ position: 'relative', display: 'inline-block' }}>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" className="h-8 w-8 p-0">
+                <MoreHorizontal className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" sideOffset={8} style={{ minWidth: 180 }}>
+              <DropdownMenuItem
+                onClick={async () => {
+                  const next = expandedId === albaran.id ? null : albaran.id
+                  setExpandedId(next)
+                  if (next && !detalles[albaran.id]) {
+                    const res = await getAlbaranDetalle(albaran.id)
+                    if (res.success) {
+                      setDetalles((d) => ({ ...d, [albaran.id]: res.data }))
+                    }
                   }
-                }
-              }}
-            >
-              <Eye className="mr-2 h-4 w-4" />
-              {expandedId === albaran.id ? "Ocultar Detalles" : "Ver Detalles"}
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => handleEdit(albaran.id)} disabled={!!albaran.firma_cliente}>
-              <Edit className="mr-2 h-4 w-4" />
-              Editar {!albaran.firma_cliente ? "" : "(Bloqueado)"}
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <a 
-                href={`/api/albaranes/${albaran.id}/pdf`}
-                target="_blank"
-                rel="noopener noreferrer"
+                }}
               >
-                <Download className="mr-2 h-4 w-4" />
-                Ver PDF
-              </a>
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => handleSign(albaran)} disabled={!!albaran.firma_cliente}>
-              <Signature className="mr-2 h-4 w-4" />
-              Firmar {!albaran.firma_cliente ? "" : "(Firmado)"}
-            </DropdownMenuItem>
-            <DropdownMenuItem className="text-red-600">
-              <Trash2 className="mr-2 h-4 w-4" />
-              Eliminar
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+                <Eye className="mr-2 h-4 w-4" />
+                {expandedId === albaran.id ? "Ocultar Detalles" : "Ver Detalles"}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => handleEdit(albaran.id)} disabled={!!albaran.firma_cliente}>
+                <Edit className="mr-2 h-4 w-4" />
+                Editar {!albaran.firma_cliente ? "" : "(Bloqueado)"}
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <a 
+                  href={`/api/albaranes/${albaran.id}/pdf`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <Download className="mr-2 h-4 w-4" />
+                  Ver PDF
+                </a>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => handleSign(albaran)} disabled={!!albaran.firma_cliente}>
+                <Signature className="mr-2 h-4 w-4" />
+                Firmar {!albaran.firma_cliente ? "" : "(Firmado)"}
+              </DropdownMenuItem>
+              <DropdownMenuItem className="text-red-600">
+                <Trash2 className="mr-2 h-4 w-4" />
+                Eliminar
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </td>
     </tr>
   )
@@ -661,6 +663,12 @@ function AlbaranDetalleCard({ detalle }: { detalle: any }) {
                   ? `${window.location.origin}/facturacion/albaran/firmar/${albaran.id}`
                   : `/facturacion/albaran/firmar/${albaran.id}`}
               </a>
+            </div>
+            {/* Checkbox para enviar PDF por email */}
+            <div className="ml-4 flex items-center gap-2">
+              <input type="checkbox" id={`enviarEmail-${albaran.id}`} checked={false} onChange={() => {}} />
+              <label htmlFor={`enviarEmail-${albaran.id}`} className="text-xs">Enviar PDF al cliente por email</label>
+              {/* Aquí puedes añadir la lógica de envío real si lo deseas */}
             </div>
           </div>
         )}
