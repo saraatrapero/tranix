@@ -457,3 +457,6 @@ class MockDataStore {
 // Exportar instancia singleton
 export const mockStore = new MockDataStore()
 export const mockDataStore = mockStore
+
+// Exportación por defecto para compatibilidad
+export default mockDataStore

@@ -1,4 +1,0 @@
-packageManager=pnpm@9
-frozen-lockfile=false
-auto-install-peers=true
-strict-peer-dependencies=false
