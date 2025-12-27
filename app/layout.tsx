@@ -1,32 +1,13 @@
-import type { Metadata } from 'next'
-import { Geist, Geist_Mono } from 'next/font/google'
-import { Analytics } from '@vercel/analytics/next'
-import './globals.css'
-
-const _geist = Geist({ subsets: ["latin"] });
-const _geistMono = Geist_Mono({ subsets: ["latin"] });
+import type React from "react"
+import type { Metadata } from "next"
+import { Suspense } from "react"
+import "./globals.css"
+import { ToastProvider } from "@/components/toast-provider"
 
 export const metadata: Metadata = {
-  title: 'v0 App',
-  description: 'Created with v0',
-  generator: 'v0.app',
-  icons: {
-    icon: [
-      {
-        url: '/icon-light-32x32.png',
-        media: '(prefers-color-scheme: light)',
-      },
-      {
-        url: '/icon-dark-32x32.png',
-        media: '(prefers-color-scheme: dark)',
-      },
-      {
-        url: '/icon.svg',
-        type: 'image/svg+xml',
-      },
-    ],
-    apple: '/apple-icon.png',
-  },
+  title: "Sistema de Alquiler",
+  description: "Aplicación de gestión de alquiler de equipos",
+    generator: 'v0.app'
 }
 
 export default function RootLayout({
@@ -35,10 +16,20 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en">
-      <body className={`font-sans antialiased`}>
-        {children}
-        <Analytics />
+    <html lang="es" className="bg-gray-50">
+      <head>
+        <link rel="icon" href="/favicon.svg" />
+        <link rel="shortcut icon" href="/favicon.ico" />
+      </head>
+      <body className="font-sans antialiased min-h-screen flex bg-gray-50 text-gray-900 relative pl-16">
+        <ToastProvider>
+          <Suspense fallback={<div className="flex items-center justify-center min-h-screen w-full">Cargando...</div>}>
+            <div className="flex w-full min-h-screen relative">
+              {/* Sidebar y contenido principal */}
+              {children}
+            </div>
+          </Suspense>
+        </ToastProvider>
       </body>
     </html>
   )
