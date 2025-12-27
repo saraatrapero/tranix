@@ -41,7 +41,7 @@ export default function FirmarAlbaranPage() {
   
   // Estado para QR
   const [qrDataUrl, setQrDataUrl] = useState<string>("")
-  const [showQR, setShowQR] = useState(true)
+  const [showQR, setShowQR] = useState(false)
   const [signUrl, setSignUrl] = useState<string>("")
 
   // Generar QR al cargar

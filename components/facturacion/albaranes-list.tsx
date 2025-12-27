@@ -466,7 +466,7 @@ function AlbaranRow({
           {albaran.firma_cliente ? "✓ Firmado" : "Pendiente"}
         </Badge>
       </td>
-      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium relative z-10">
+      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium relative">
         <div style={{ position: 'relative', display: 'inline-block' }}>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -474,7 +474,7 @@ function AlbaranRow({
                 <MoreHorizontal className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" sideOffset={8} className="z-[100000]" style={{ minWidth: 180 }}>
+            <DropdownMenuContent align="end" sideOffset={8} style={{ minWidth: 180 }}>
               <DropdownMenuItem
                 onClick={async () => {
                   const next = expandedId === albaran.id ? null : albaran.id
