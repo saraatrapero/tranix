@@ -223,10 +223,10 @@ export function AlbaranesList() {
         <Button onClick={() => router.push("/facturacion/albaran/nuevo")}>Crear Nuevo Albarán</Button>
       </div>
 
-      <Card className="relative">
-        <CardContent className="p-0 relative">
-          <div className="overflow-x-auto" style={{ overflowX: 'auto', overflowY: 'visible' }}>
-            <table className="min-w-full divide-y divide-border" style={{ position: 'relative' }}>
+      <Card>
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-border">
               <thead className="bg-muted/50">
                 <tr>
                   <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
