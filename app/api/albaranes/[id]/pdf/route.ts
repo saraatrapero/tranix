@@ -527,9 +527,9 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
     }
   }
 
-  // FIRMA
+  // FIRMA Y FOTO
   y -= 30
-  if (y > 100) {
+  if (y > 150) {
     page.drawText("Firma del cliente:", {
       x: margin,
       y,
@@ -540,11 +540,28 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
     // Recuadro de la firma
     page.drawRectangle({
       x: margin,
-      y: y - 95,
+      y: y - 120,
       width: 200,
-      height: 85,
+      height: 110,
       borderColor: lightGray,
       borderWidth: 1,
+    })
+
+    // Recuadro de la foto (al lado de la firma)
+    page.drawRectangle({
+      x: margin + 220,
+      y: y - 120,
+      width: 150,
+      height: 110,
+      borderColor: lightGray,
+      borderWidth: 1,
+    })
+    
+    page.drawText("Foto del servicio:", {
+      x: margin + 220,
+      y,
+      size: 10,
+      font: fontBold,
     })
 
     try {
@@ -557,12 +574,98 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
           let img
           if (parsed.firma.includes("image/png")) img = await pdfDoc.embedPng(bin)
           else img = await pdfDoc.embedJpg(bin)
-          const dims = img.scale(0.25)
-          page.drawImage(img, { x: margin + 10, y: y - 65, width: dims.width, height: dims.height })
+          
+          // Calcular escala para que quepa en el recuadro
+          const maxWidth = 180
+          const maxHeight = 60
+          const scale = Math.min(maxWidth / img.width, maxHeight / img.height, 0.5)
+          const dims = img.scale(scale)
+          
+          page.drawImage(img, { 
+            x: margin + 10, 
+            y: y - 75, 
+            width: dims.width, 
+            height: dims.height 
+          })
+        }
+        
+        // Dibujar la foto si existe (puede ser URL o base64)
+        let fotoData = parsed?.foto || (parsed?.fotos && parsed.fotos[0])
+        
+        // Si no hay foto en firma_cliente, intentar cargar desde foto_entrega
+        if (!fotoData && albaran.foto_entrega) {
+          fotoData = albaran.foto_entrega
+        }
+        
+        if (fotoData) {
+          try {
+            let fotoBin: Buffer
+            
+            if (fotoData.startsWith("data:image/")) {
+              // Es base64
+              fotoBin = Buffer.from(fotoData.split(",")[1], "base64")
+            } else if (fotoData.startsWith("http")) {
+              // Es URL, descargar la imagen
+              const response = await fetch(fotoData)
+              const arrayBuffer = await response.arrayBuffer()
+              fotoBin = Buffer.from(arrayBuffer)
+            } else {
+              throw new Error("Formato de foto no reconocido")
+            }
+            
+            let fotoImg
+            if (fotoData.includes("image/png") || fotoData.includes(".png")) {
+              fotoImg = await pdfDoc.embedPng(fotoBin)
+            } else {
+              fotoImg = await pdfDoc.embedJpg(fotoBin)
+            }
+            
+            // Calcular escala para la foto
+            const maxFotoWidth = 130
+            const maxFotoHeight = 80
+            const fotoScale = Math.min(maxFotoWidth / fotoImg.width, maxFotoHeight / fotoImg.height)
+            const fotoDims = fotoImg.scale(fotoScale)
+            
+            page.drawImage(fotoImg, { 
+              x: margin + 230, 
+              y: y - 100, 
+              width: fotoDims.width, 
+              height: fotoDims.height 
+            })
+            
+            // Mostrar fecha de la foto si existe
+            if (albaran.foto_fecha) {
+              const fechaFoto = new Date(albaran.foto_fecha).toLocaleString('es-ES')
+              page.drawText(`Foto: ${fechaFoto}`, {
+                x: margin + 230,
+                y: y - 115,
+                size: 6,
+                font: font,
+                color: grayColor,
+              })
+            }
+          } catch (fotoError) {
+            console.error("[PDF] Error al cargar foto:", fotoError)
+            page.drawText("Foto no disponible", {
+              x: margin + 240,
+              y: y - 60,
+              size: 8,
+              font: font,
+              color: grayColor,
+            })
+          }
+        } else {
+          page.drawText("Sin foto", {
+            x: margin + 270,
+            y: y - 60,
+            size: 8,
+            font: font,
+            color: grayColor,
+          })
         }
         
         // Datos del firmante debajo de la firma
-        let yFirmante = y - 78
+        let yFirmante = y - 85
         
         if (parsed?.nombre) {
           page.drawText(`Nombre: ${parsed.nombre}`, {
@@ -583,13 +686,56 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
             font: font,
             color: grayColor,
           })
+          yFirmante -= 10
         }
+        
+        // Fecha y hora de la firma
+        if (parsed?.fechaHora) {
+          page.drawText(`Fecha/Hora: ${parsed.fechaHora}`, {
+            x: margin + 10,
+            y: yFirmante,
+            size: 7,
+            font: font,
+            color: grayColor,
+          })
+        } else if (parsed?.timestamp) {
+          const fechaFirma = new Date(parsed.timestamp).toLocaleString('es-ES')
+          page.drawText(`Fecha/Hora: ${fechaFirma}`, {
+            x: margin + 10,
+            y: yFirmante,
+            size: 7,
+            font: font,
+            color: grayColor,
+          })
+        }
+      } else {
+        page.drawText("Pendiente de firma", {
+          x: margin + 50,
+          y: y - 60,
+          size: 9,
+          font: font,
+          color: grayColor,
+        })
+        page.drawText("Sin foto", {
+          x: margin + 270,
+          y: y - 60,
+          size: 8,
+          font: font,
+          color: grayColor,
+        })
       }
     } catch (e) {
       console.error("[PDF] Error al cargar firma:", e)
+      page.drawText("Error al cargar firma", {
+        x: margin + 10,
+        y: y - 60,
+        size: 8,
+        font: font,
+        color: rgb(0.8, 0.2, 0.2),
+      })
     }
     
-    y -= 100
+    y -= 125
   }
 
   // Footer

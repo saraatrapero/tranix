@@ -201,18 +201,29 @@ export function InformeConductores() {
 
   // Exportar a CSV
   const exportarCSV = () => {
-    const headers = ["Albarán", "Tipo", "Fecha Emisión", "Fecha Entrega", "Conductor", "Cliente", "Dirección", "Estado", "Firmado"]
-    const rows = albaranesFiltrados.map(a => [
-      a.numero_albaran,
-      a.tipo,
-      a.fecha_emision,
-      a.fecha_entrega || "",
-      getNombreConductor(a.responsable_entrega),
-      a.cliente?.empresa || a.cliente?.nombre || "",
-      a.direccion_entrega || "",
-      a.estado,
-      a.firma_cliente ? "Sí" : "No"
-    ])
+    const headers = ["Albarán", "Tipo", "Fecha Emisión", "Fecha Entrega", "Conductor", "Cliente", "Dirección", "Estado", "Firmado", "Fecha/Hora Firma"]
+    const rows = albaranesFiltrados.map(a => {
+      let fechaHoraFirma = ""
+      if (a.firma_cliente) {
+        if (a.firma_cliente.fechaHora) {
+          fechaHoraFirma = a.firma_cliente.fechaHora
+        } else if (a.firma_cliente.timestamp) {
+          fechaHoraFirma = new Date(a.firma_cliente.timestamp).toLocaleString('es-ES')
+        }
+      }
+      return [
+        a.numero_albaran,
+        a.tipo,
+        a.fecha_emision,
+        a.fecha_entrega || "",
+        getNombreConductor(a.responsable_entrega),
+        a.cliente?.empresa || a.cliente?.nombre || "",
+        a.direccion_entrega || "",
+        a.estado,
+        a.firma_cliente ? "Sí" : "No",
+        fechaHoraFirma
+      ]
+    })
 
     const csv = [headers, ...rows].map(row => row.map(cell => `"${cell}"`).join(",")).join("\n")
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" })
@@ -576,9 +587,20 @@ export function InformeConductores() {
                       {getTipoBadge(albaran.tipo)}
                       {getEstadoBadge(albaran.estado)}
                       {albaran.firma_cliente && (
-                        <Badge className="bg-green-100 text-green-700">
+                        <Badge className="bg-green-100 text-green-700" title={
+                          albaran.firma_cliente?.fechaHora 
+                            ? `Firmado: ${albaran.firma_cliente.fechaHora}` 
+                            : albaran.firma_cliente?.timestamp 
+                              ? `Firmado: ${new Date(albaran.firma_cliente.timestamp).toLocaleString('es-ES')}`
+                              : undefined
+                        }>
                           <CheckCircle2 className="w-3 h-3 mr-1" />
                           Firmado
+                          {(albaran.firma_cliente?.fechaHora || albaran.firma_cliente?.timestamp) && (
+                            <span className="ml-1 text-xs opacity-75">
+                              ({albaran.firma_cliente.fechaHora || new Date(albaran.firma_cliente.timestamp).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })})
+                            </span>
+                          )}
                         </Badge>
                       )}
                     </div>

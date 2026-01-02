@@ -274,13 +274,26 @@ export async function updateAlbaranFirma(
     }
   }
 
+  const ahora = new Date()
+  const fechaHoraLegible = ahora.toLocaleString('es-ES', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit'
+  })
+
   const updateData: any = {
     firma_cliente: JSON.stringify({
       ...firmaData,
-      fotos: fotosUrls.length > 0 ? fotosUrls : undefined
+      fotos: fotosUrls.length > 0 ? fotosUrls : undefined,
+      foto: fotosUrls.length > 0 ? fotosUrls[0] : undefined, // Primera foto para mostrar en PDF
+      timestamp: ahora.toISOString(),
+      fechaHora: fechaHoraLegible
     }),
     estado: "entregado",
-    fecha_entrega: new Date().toISOString().split("T")[0],
+    fecha_entrega: ahora.toISOString().split("T")[0],
   }
 
   // Si hay fotos, guardar la primera como foto_entrega y la fecha

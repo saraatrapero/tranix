@@ -114,14 +114,20 @@ export function Sidebar() {
   })
 
   return (
-    <aside
-      className={cn(
-        "flex-shrink-0 border-r bg-white flex flex-col transition-all duration-300 fixed left-0 top-0 h-full z-50",
-        isHovered ? "w-64" : "w-16",
-      )}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-    >
+    <>
+      {/* Spacer para el contenido principal */}
+      <div className={cn(
+        "flex-shrink-0 transition-all duration-300",
+        isHovered ? "w-64" : "w-16"
+      )} />
+      <aside
+        className={cn(
+          "flex-shrink-0 border-r bg-white flex flex-col transition-all duration-300 fixed left-0 top-0 h-full z-50",
+          isHovered ? "w-64" : "w-16",
+        )}
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
+      >
       {/* Header con logo */}
       <div className="p-3 border-b flex items-center justify-center min-h-[100px]">
         {logoUrl ? (
@@ -147,13 +153,21 @@ export function Sidebar() {
               key={item.name}
               href={item.href}
               className={cn(
-                "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+                "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors relative",
                 isActive
                   ? "bg-primary text-primary-foreground"
                   : "hover:bg-muted text-muted-foreground hover:text-foreground",
               )}
+              title={!isHovered ? item.name : undefined}
             >
-              <item.icon className="h-4 w-4 flex-shrink-0" />
+              <item.icon className={cn(
+                "h-4 w-4 flex-shrink-0",
+                isActive && !isHovered && "scale-110"
+              )} />
+              {/* Indicador visual cuando está colapsado y activo */}
+              {isActive && !isHovered && (
+                <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-primary-foreground rounded-r" />
+              )}
               <span className={cn(
                 "whitespace-nowrap overflow-hidden transition-all duration-300",
                 isHovered ? "opacity-100 w-auto" : "opacity-0 w-0"
@@ -213,5 +227,6 @@ export function Sidebar() {
         )}
       </div>
     </aside>
+    </>
   )
 }
