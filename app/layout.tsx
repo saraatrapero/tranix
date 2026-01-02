@@ -1,35 +1,33 @@
-import type React from "react"
 import type { Metadata } from "next"
-import { Suspense } from "react"
+import { Inter } from "next/font/google"
 import "./globals.css"
-import { ToastProvider } from "@/components/toast-provider"
+import { ThemeProvider } from "@/components/theme-provider"
+import { Toaster } from "@/components/ui/sonner"
+
+const inter = Inter({ subsets: ["latin"], variable: "--font-sans" })
 
 export const metadata: Metadata = {
-  title: "Sistema de Alquiler",
-  description: "Aplicación de gestión de alquiler de equipos",
-    generator: 'v0.app'
+  title: "Tranix - Sistema de Gestión de Alquileres",
+  description: "Sistema de gestión de alquileres de artículos para eventos",
 }
 
 export default function RootLayout({
   children,
-}: Readonly<{
+}: {
   children: React.ReactNode
-}>) {
+}) {
   return (
-    <html lang="es" className="bg-gray-50">
-      <head>
-        <link rel="icon" href="/favicon.svg" />
-        <link rel="shortcut icon" href="/favicon.ico" />
-      </head>
-      <body className="font-sans antialiased min-h-screen flex bg-gray-50 text-gray-900 relative pl-16">
-        <ToastProvider>
-          <Suspense fallback={<div className="flex items-center justify-center min-h-screen w-full">Cargando...</div>}>
-            <div className="flex w-full min-h-screen relative">
-              {/* Sidebar y contenido principal */}
-              {children}
-            </div>
-          </Suspense>
-        </ToastProvider>
+    <html lang="es" suppressHydrationWarning>
+      <body className={`${inter.variable} font-sans antialiased`}>
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="light"
+          enableSystem={false}
+          disableTransitionOnChange
+        >
+          {children}
+          <Toaster />
+        </ThemeProvider>
       </body>
     </html>
   )
