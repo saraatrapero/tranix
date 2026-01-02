@@ -94,7 +94,7 @@ export function Sidebar() {
     try {
       await logoutAction()
       // Redirigir al login simple desde el cliente
-      router.push("/login-simple")
+      router.push("/login")
     } catch (error) {
       console.error("[Sidebar] Error al cerrar sesión:", error)
       setIsLoggingOut(false)

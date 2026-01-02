@@ -44,7 +44,7 @@ export async function middleware(request: NextRequest) {
 
   // Rutas públicas que no requieren autenticación
   const publicPaths = [
-    "/login-simple",
+    "/login",
     "/api/setup-admin",
     "/api/albaranes",
     "/facturacion/albaran/firmar",
@@ -63,7 +63,7 @@ export async function middleware(request: NextRequest) {
 
   if (!sessionCookie) {
     console.log("[Middleware] No hay sesión, redirigiendo a login:", pathname)
-    const loginUrl = new URL("/login-simple", request.url)
+    const loginUrl = new URL("/login", request.url)
     loginUrl.protocol = request.nextUrl.protocol
     loginUrl.host = request.nextUrl.host
     return NextResponse.redirect(loginUrl)
@@ -75,7 +75,7 @@ export async function middleware(request: NextRequest) {
 
     if (!sessionData.userId || !sessionData.timestamp) {
       console.log("[Middleware] Sesión inválida")
-      const loginUrl = new URL("/login-simple", request.url)
+      const loginUrl = new URL("/login", request.url)
       loginUrl.protocol = request.nextUrl.protocol
       loginUrl.host = request.nextUrl.host
       return NextResponse.redirect(loginUrl)
@@ -87,7 +87,7 @@ export async function middleware(request: NextRequest) {
 
     if (sessionAge > maxAge) {
       console.log("[Middleware] Sesión expirada")
-      const response = NextResponse.redirect(new URL("/login-simple", request.url))
+      const response = NextResponse.redirect(new URL("/login", request.url))
       response.cookies.delete("user_session")
       return response
     }
@@ -121,7 +121,7 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next()
   } catch (error) {
     console.error("[Middleware] Error validando sesión:", error)
-    const loginUrl = new URL("/login-simple", request.url)
+    const loginUrl = new URL("/login", request.url)
     loginUrl.protocol = request.nextUrl.protocol
     loginUrl.host = request.nextUrl.host
     return NextResponse.redirect(loginUrl)

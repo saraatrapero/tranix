@@ -10,7 +10,7 @@ export default async function FacturacionPage() {
   const usuario = await getUsuarioActual()
   
   if (!usuario) {
-    redirect("/login-simple")
+    redirect("/login")
   }
 
   // Verificar si tiene acceso al módulo de facturación
