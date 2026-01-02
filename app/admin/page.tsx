@@ -14,18 +14,18 @@ export default function AdminPage() {
     // Verificar sesión
     const session = localStorage.getItem("tranix_session")
     if (!session) {
-      router.push("/login-simple")
+      router.push("/login-sistema")
       return
     }
     try {
       const parsed = JSON.parse(session)
       if (!parsed.loggedIn) {
-        router.push("/login-simple")
+        router.push("/login-sistema")
         return
       }
       setIsAuthenticated(true)
     } catch {
-      router.push("/login-simple")
+      router.push("/login-sistema")
     }
   }, [router])
 
