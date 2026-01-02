@@ -9,6 +9,7 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-sans" })
 export const metadata: Metadata = {
   title: "Tranix - Sistema de Gestión de Alquileres",
   description: "Sistema de gestión de alquileres de artículos para eventos",
+    generator: 'v0.app'
 }
 
 export default function RootLayout({
