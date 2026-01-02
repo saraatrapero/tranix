@@ -65,7 +65,6 @@
 
 [data-radix-popper-content-wrapper] {
   z-index: 99999 !important;
-  position: fixed !important;
 }
 
 [data-radix-portal] {
@@ -108,13 +107,6 @@ aside {
 main {
   isolation: isolate;
 }
-/* Fix para evitar que los portales de Radix desplacen el contenido */
-[data-radix-popper-content-wrapper] {
-  /* Prevenir que el contenedor tenga transform que afecte a position: fixed hijos */
-  transform: none !important;
-}
 
-/* Asegurar que el contenido del Select se posicione correctamente */
-[data-radix-select-content] {
-  position: fixed !important;
-}
+/* Los portales de Radix necesitan su transform para posicionarse correctamente */
+/* No usar transform: none aquí ya que rompe el posicionamiento */
