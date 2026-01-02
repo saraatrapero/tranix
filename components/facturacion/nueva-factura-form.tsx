@@ -446,7 +446,7 @@ export function NuevaFacturaForm() {
                             {/* Cabecera del grupo (albarán padre) */}
                             <div className="font-medium text-sm text-gray-700 flex items-center gap-2">
                               <Badge variant="outline" className="text-xs">
-                                {padre?.numero_albaran || 'Albarán'} ({padre?.tipo === 'entrega' ? '📦 Entrega' : '🔄 Recogida'})
+                                {padre?.numero_albaran || 'Albarán'} ({padre?.tipo === 'entrega' ? '📦 Entrega' : padre?.tipo === 'limpieza' ? '🧹 Limpieza' : '🔄 Recogida'})
                               </Badge>
                               <span className="text-xs text-muted-foreground">
                                 {subs.length} servicio{subs.length > 1 ? 's' : ''}

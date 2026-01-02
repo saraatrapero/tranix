@@ -200,8 +200,8 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
   dataY -= 18
 
   // Tipo de albarán sin emojis (Helvetica no los soporta)
-  const tipoTexto = albaran.tipo === 'entrega' ? 'ENTREGA' : 'RECOGIDA'
-  const tipoColor = albaran.tipo === 'entrega' ? rgb(0.13, 0.55, 0.13) : rgb(0.85, 0.55, 0.1)
+  const tipoTexto = albaran.tipo === 'entrega' ? 'ENTREGA' : albaran.tipo === 'limpieza' ? 'LIMPIEZA' : 'RECOGIDA'
+  const tipoColor = albaran.tipo === 'entrega' ? rgb(0.13, 0.55, 0.13) : albaran.tipo === 'limpieza' ? rgb(0.55, 0.27, 0.68) : rgb(0.85, 0.55, 0.1)
   
   page.drawText(`Tipo: ${tipoTexto}`, {
     x: dataX,
