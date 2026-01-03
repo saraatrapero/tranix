@@ -68,29 +68,29 @@ Se mantienen los **últimos 8 backups** (~2 meses de histórico semanal).
 ### Crear Backup Manual
 
 **Opción 1: API (requiere admin)**
-```bash
+\`\`\`bash
 curl -X GET https://tu-dominio.com/api/backup \
   -H "Cookie: user_session=..."
-```
+\`\`\`
 
 **Opción 2: Desde Supabase SQL Editor**
-```sql
+\`\`\`sql
 -- Ver backups existentes
 SELECT id, created_at, tables_count, total_rows 
 FROM system_backups 
 ORDER BY created_at DESC;
-```
+\`\`\`
 
 ### Restaurar Backup
 
 ⚠️ **PRECAUCIÓN**: Restaurar sobrescribe datos existentes.
 
-```typescript
+\`\`\`typescript
 import { restoreBackup } from '@/lib/backup'
 
 // Restaurar backup específico
 await restoreBackup('backup_2026-01-03T03-00-00-000Z')
-```
+\`\`\`
 
 ---
 
@@ -100,9 +100,9 @@ await restoreBackup('backup_2026-01-03T03-00-00-000Z')
 
 En Supabase SQL Editor, ejecutar:
 
-```sql
+\`\`\`sql
 -- Archivo: scripts/40-security-backup-tables.sql
-```
+\`\`\`
 
 Este script crea:
 - Tabla `system_backups` para almacenar backups
@@ -111,15 +111,15 @@ Este script crea:
 
 ### 2. Variables de Entorno (Opcional)
 
-```env
+\`\`\`env
 # Secret para cron jobs (generar string aleatorio)
 CRON_SECRET=tu-secret-aleatorio-aqui
-```
+\`\`\`
 
 ### 3. Verificar Cron en Vercel
 
 Los backups automáticos están configurados en `vercel.json`:
-```json
+\`\`\`json
 {
   "crons": [
     {
@@ -128,7 +128,7 @@ Los backups automáticos están configurados en `vercel.json`:
     }
   ]
 }
-```
+\`\`\`
 
 Nota: Los cron jobs solo funcionan en Vercel Pro/Enterprise.
 
@@ -138,7 +138,7 @@ Nota: Los cron jobs solo funcionan en Vercel Pro/Enterprise.
 
 ### Ver Eventos de Seguridad
 
-```sql
+\`\`\`sql
 -- Últimos intentos de login fallidos
 SELECT * FROM security_events 
 WHERE event_type = 'login_failure' 
@@ -149,11 +149,11 @@ LIMIT 50;
 SELECT * FROM security_events 
 WHERE event_type = 'rate_limit' 
 ORDER BY created_at DESC;
-```
+\`\`\`
 
 ### Ver Estado de Backups
 
-```sql
+\`\`\`sql
 -- Últimos backups
 SELECT 
   id,
@@ -164,7 +164,7 @@ SELECT
 FROM system_backups 
 ORDER BY created_at DESC 
 LIMIT 10;
-```
+\`\`\`
 
 ---
 
