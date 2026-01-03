@@ -17,9 +17,18 @@ export default function LoginPage() {
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
   const [diagnosing, setDiagnosing] = useState(false)
+  const [mounted, setMounted] = useState(false)
+
+  // Marcar como montado para evitar problemas de hidratación
+  useEffect(() => {
+    setMounted(true)
+    console.log("[Login] Componente montado correctamente")
+  }, [])
 
   // Verificar si ya hay sesión
   useEffect(() => {
+    if (!mounted) return
+    
     const checkSession = () => {
       const cookies = document.cookie.split(';')
       const sessionCookie = cookies.find(c => c.trim().startsWith('user_session='))
@@ -31,7 +40,7 @@ export default function LoginPage() {
     }
     
     checkSession()
-  }, [])
+  }, [mounted])
 
   const handleDiagnose = async () => {
     setDiagnosing(true)
@@ -56,11 +65,14 @@ export default function LoginPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    console.log("[Login] handleSubmit llamado - username:", username)
     setError("")
     setLoading(true)
 
     try {
+      console.log("[Login] Llamando a loginSimple...")
       const result = await loginSimple(username, password)
+      console.log("[Login] Resultado:", result)
 
       if (result.success) {
         console.log("[Login] Login exitoso, redirigiendo...")
@@ -72,7 +84,7 @@ export default function LoginPage() {
       }
     } catch (err) {
       console.error("[Login] Error:", err)
-      setError("Error al iniciar sesión")
+      setError("Error al iniciar sesión: " + String(err))
       setLoading(false)
     }
   }
