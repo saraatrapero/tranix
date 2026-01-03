@@ -6,8 +6,10 @@
 -- Actualizar usuario admin existente con hash correcto
 -- Este hash es válido para la contraseña 'admin123'
 -- Generado con: bcrypt.hash('admin123', 10)
+-- NOTA: Si este hash no funciona, usa el botón "Diagnóstico" en la página de login
 UPDATE usuarios_sistema 
-SET password_hash = '$2a$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi'
+SET password_hash = '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZRGjT.LbxJ3TchPG7vIY/u3VoQ/4a',
+    activo = true
 WHERE username = 'admin';
 
 -- Si no existe, crear el usuario
@@ -23,7 +25,7 @@ INSERT INTO usuarios_sistema (
 SELECT
   gen_random_uuid(),
   'admin',
-  '$2a$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi',
+  '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZRGjT.LbxJ3TchPG7vIY/u3VoQ/4a',
   'admin@empresa.com',
   'Administrador',
   'Sistema',

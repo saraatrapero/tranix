@@ -215,12 +215,16 @@ export async function ensureAdminUser(): Promise<{ success: boolean; message: st
       if (tableCheckError.code === '42P01') {
         console.log("[ensureAdminUser] Tabla usuarios_sistema no existe, intentando crear estructura básica...")
 
+        // Generar hash correcto para admin123
+        const bcrypt = await import("bcryptjs")
+        const hashedPassword = await bcrypt.hash("admin123", 10)
+
         // Crear usuario admin básico directamente
         const adminUser = {
           id: "admin-user-id",
           username: "admin",
           email: "admin@empresa.com",
-          password_hash: "$2b$10$8K3VzJcXcQzJcXcQzJcXcQzJcXcQzJcXcQzJcXcQzJcXcQzJcXcQ", // admin123
+          password_hash: hashedPassword,
           nombre: "Admin",
           apellidos: "Sistema",
           telefono: "",
@@ -281,10 +285,27 @@ export async function ensureAdminUser(): Promise<{ success: boolean; message: st
       }
 
       console.log("[ensureAdminUser] Usuario admin creado exitosamente")
-      return { success: true, message: "Usuario admin creado" }
+      return { success: true, message: "Usuario admin creado con contraseña admin123" }
     }
 
-    return { success: true, message: "Usuario admin ya existe" }
+    // Si ya existe, actualizar la contraseña para asegurar que sea admin123
+    const bcrypt = await import("bcryptjs")
+    const hashedPassword = await bcrypt.hash("admin123", 10)
+
+    const { error: updateError } = await supabase
+      .from("usuarios_sistema")
+      .update({
+        password_hash: hashedPassword,
+        activo: true
+      })
+      .eq("username", "admin")
+
+    if (updateError) {
+      console.error("[ensureAdminUser] Error actualizando contraseña admin:", updateError)
+      return { success: false, message: "Error actualizando contraseña admin" }
+    }
+
+    return { success: true, message: "Contraseña de admin actualizada a admin123" }
   } catch (error) {
     console.error("[ensureAdminUser] Error:", error)
     return { success: false, message: "Error verificando configuración" }
