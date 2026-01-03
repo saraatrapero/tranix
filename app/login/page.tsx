@@ -75,7 +75,10 @@ export default function LoginPage() {
       console.log("[Login] Resultado:", result)
 
       if (result.success) {
-        console.log("[Login] Login exitoso, redirigiendo...")
+        console.log("[Login] Login exitoso, esperando que la cookie se guarde...")
+        // Pequeño retraso para asegurar que la cookie se guarde
+        await new Promise(resolve => setTimeout(resolve, 500))
+        console.log("[Login] Redirigiendo a /")
         // Usar window.location para forzar recarga completa y que la cookie se envíe
         window.location.href = "/"
       } else {
