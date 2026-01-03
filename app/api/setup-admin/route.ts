@@ -1,13 +1,22 @@
 import { createClient } from "@supabase/supabase-js"
 import { NextResponse } from "next/server"
+import bcrypt from "bcryptjs"
 
+/**
+ * API para crear/resetear el usuario admin
+ * GET /api/setup-admin
+ * Crea el usuario admin con contraseña admin123 en usuarios_sistema
+ */
 export async function GET() {
   try {
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
     const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
 
     if (!supabaseUrl || !supabaseServiceKey) {
-      return NextResponse.json({ error: "Supabase no configurado correctamente" }, { status: 500 })
+      return NextResponse.json({ 
+        success: false,
+        error: "Supabase no configurado correctamente" 
+      }, { status: 500 })
     }
 
     const supabase = createClient(supabaseUrl, supabaseServiceKey, {
@@ -17,105 +26,136 @@ export async function GET() {
       },
     })
 
-    const { error: tableCheckError } = await supabase.from("profiles").select("id").limit(1)
+    console.log('[Setup Admin] Generando hash para admin123...')
+    
+    // Generar hash bcrypt para admin123
+    const password = 'admin123'
+    const hashedPassword = await bcrypt.hash(password, 10)
+    
+    console.log('[Setup Admin] Hash generado:', hashedPassword.substring(0, 20) + '...')
 
-    if (tableCheckError && tableCheckError.code === "42P01") {
-      // Table doesn't exist, create it
-      const createTableSQL = `
-        CREATE TABLE IF NOT EXISTS profiles (
-          id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-          full_name TEXT,
-          role TEXT DEFAULT 'user',
-          created_at TIMESTAMPTZ DEFAULT NOW(),
-          updated_at TIMESTAMPTZ DEFAULT NOW()
-        );
-        
-        ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
-        
-        CREATE POLICY IF NOT EXISTS "Users can view own profile"
-          ON profiles FOR SELECT USING (auth.uid() = id);
-        
-        CREATE POLICY IF NOT EXISTS "Users can update own profile"
-          ON profiles FOR UPDATE USING (auth.uid() = id);
-        
-        CREATE POLICY IF NOT EXISTS "Enable insert for authenticated users"
-          ON profiles FOR INSERT WITH CHECK (auth.uid() = id);
-      `
+    // Verificar si existe el usuario admin en usuarios_sistema
+    const { data: existingUser, error: checkError } = await supabase
+      .from('usuarios_sistema')
+      .select('id, username, activo, password_hash')
+      .eq('username', 'admin')
+      .maybeSingle()
 
-      const { error: createError } = await supabase.rpc("exec_sql", { sql: createTableSQL })
-      if (createError) {
-        console.log("[v0] Note: Could not auto-create table, it may already exist")
-      }
+    if (checkError && checkError.code !== 'PGRST116') {
+      // Error que no es "no rows found"
+      console.error('[Setup Admin] Error verificando usuario:', checkError)
+      return NextResponse.json({ 
+        success: false, 
+        error: 'Error verificando usuario: ' + checkError.message,
+        code: checkError.code
+      }, { status: 500 })
     }
-
-    const email = "admin@empresa.com"
-    const password = "admin123"
-
-    const { data: existingUsers } = await supabase.auth.admin.listUsers()
-    const existingUser = existingUsers.users.find((u) => u.email === email)
-
-    let userId: string
 
     if (existingUser) {
-      const { error: updateError } = await supabase.auth.admin.updateUserById(existingUser.id, {
-        password,
-        email_confirm: true,
-      })
+      // Usuario existe - actualizar contraseña
+      console.log('[Setup Admin] Usuario admin encontrado, actualizando contraseña...')
+      console.log('[Setup Admin] Hash actual:', existingUser.password_hash?.substring(0, 20) + '...')
+      
+      const { error: updateError } = await supabase
+        .from('usuarios_sistema')
+        .update({ 
+          password_hash: hashedPassword,
+          activo: true 
+        })
+        .eq('username', 'admin')
 
-      if (updateError) throw updateError
-      userId = existingUser.id
-    } else {
-      const { data: userData, error: createError } = await supabase.auth.admin.createUser({
-        email,
-        password,
-        email_confirm: true,
-        user_metadata: {
-          full_name: "Administrador",
-          username: "admin",
-          role: "admin",
+      if (updateError) {
+        console.error('[Setup Admin] Error actualizando:', updateError)
+        return NextResponse.json({ 
+          success: false, 
+          error: 'Error actualizando contraseña: ' + updateError.message 
+        }, { status: 500 })
+      }
+
+      // Verificar que se actualizó
+      const { data: verifyUser } = await supabase
+        .from('usuarios_sistema')
+        .select('password_hash')
+        .eq('username', 'admin')
+        .single()
+
+      console.log('[Setup Admin] Hash después de actualizar:', verifyUser?.password_hash?.substring(0, 20) + '...')
+
+      return NextResponse.json({ 
+        success: true, 
+        message: '✅ Contraseña del usuario admin actualizada correctamente',
+        credentials: {
+          username: 'admin',
+          password: 'admin123'
         },
+        action: 'updated',
+        hashPreview: hashedPassword.substring(0, 30) + '...'
       })
+    } else {
+      // Usuario no existe - crear nuevo
+      console.log('[Setup Admin] Usuario admin no existe, creando...')
+      
+      const { data: newUser, error: insertError } = await supabase
+        .from('usuarios_sistema')
+        .insert({
+          username: 'admin',
+          email: 'admin@empresa.com',
+          password_hash: hashedPassword,
+          nombre: 'Administrador',
+          apellidos: 'Sistema',
+          activo: true
+        })
+        .select('id')
+        .single()
 
-      if (createError) throw createError
-      if (!userData.user) throw new Error("No se pudo crear el usuario")
+      if (insertError) {
+        console.error('[Setup Admin] Error creando usuario:', insertError)
+        return NextResponse.json({ 
+          success: false, 
+          error: 'Error creando usuario: ' + insertError.message 
+        }, { status: 500 })
+      }
 
-      userId = userData.user.id
+      // Intentar asignar rol admin
+      try {
+        const { data: adminRole } = await supabase
+          .from('roles')
+          .select('id')
+          .eq('nombre', 'admin')
+          .single()
+
+        if (adminRole && newUser) {
+          await supabase
+            .from('usuarios_sistema_roles')
+            .insert({
+              usuario_id: newUser.id,
+              rol_id: adminRole.id
+            })
+          console.log('[Setup Admin] Rol admin asignado')
+        }
+      } catch (roleError) {
+        console.log('[Setup Admin] No se pudo asignar rol (tabla puede no existir)')
+      }
+
+      return NextResponse.json({ 
+        success: true, 
+        message: '✅ Usuario admin creado correctamente',
+        credentials: {
+          username: 'admin',
+          password: 'admin123'
+        },
+        action: 'created'
+      })
     }
 
-    const { error: profileError } = await supabase.from("profiles").upsert(
-      {
-        id: userId,
-        full_name: "Administrador",
-        role: "admin",
-        updated_at: new Date().toISOString(),
-      },
-      {
-        onConflict: "id",
-      },
-    )
-
-    if (profileError) {
-      console.error("[v0] Error en perfil:", profileError)
-      // Don't throw, profile might be created by trigger
-    }
-
-    return NextResponse.json({
-      success: true,
-      message: "✅ Usuario administrador creado correctamente. Ahora puedes iniciar sesión.",
-      credentials: {
-        email,
-        password,
-      },
-    })
   } catch (error: any) {
-    console.error("[v0] Error:", error)
-    return NextResponse.json(
-      {
-        success: false,
-        error: error.message || "Error desconocido",
-        details: error.hint || error.details || "Sin detalles adicionales",
-      },
-      { status: 500 },
-    )
+    console.error('[Setup Admin] Error general:', error)
+    return NextResponse.json({
+      success: false,
+      error: error.message || 'Error desconocido',
+      details: error.hint || error.details || 'Sin detalles adicionales'
+    }, { status: 500 })
   }
 }
+
+export const dynamic = 'force-dynamic'
