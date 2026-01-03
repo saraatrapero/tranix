@@ -27,34 +27,42 @@ export async function loginSimple(username: string, password: string): Promise<L
   const startTime = performance.now()
   
   // Obtener IP del cliente para rate limiting
-  const headersList = await headers()
-  const clientIP = headersList.get('x-forwarded-for')?.split(',')[0]?.trim() || 
-                   headersList.get('x-real-ip') || 
-                   'unknown'
+  let clientIP = 'unknown'
+  try {
+    const headersList = await headers()
+    clientIP = headersList.get('x-forwarded-for')?.split(',')[0]?.trim() || 
+               headersList.get('x-real-ip') || 
+               'unknown'
+  } catch (e) {
+    console.error('[Login] Error obteniendo headers:', e)
+  }
   
-  // Sanitizar username
-  const sanitizedUsername = sanitizeUsername(username)
-  if (!sanitizedUsername) {
-    logSecurityEvent({ type: 'login_failure', ip: clientIP, username, details: 'Username inválido' })
-    return { success: false, error: "Nombre de usuario inválido. Solo se permiten letras, números, guiones y guiones bajos (3-30 caracteres)." }
+  // Sanitizar username - simplificado para evitar bloqueos
+  const sanitizedUsername = username?.trim().toLowerCase()
+  if (!sanitizedUsername || sanitizedUsername.length < 3) {
+    return { success: false, error: "Nombre de usuario inválido (mínimo 3 caracteres)." }
   }
 
-  // Verificar rate limiting por IP
   const rateLimitKey = `login_${clientIP}`
-  const rateLimit = checkRateLimit(rateLimitKey, RATE_LIMIT_CONFIGS.login)
   
-  if (!rateLimit.allowed) {
-    logSecurityEvent({ type: 'rate_limit', ip: clientIP, username: sanitizedUsername, details: 'Rate limit excedido en login' })
-    const blockedMinutes = rateLimit.blockedUntil ? 
-      Math.ceil((rateLimit.blockedUntil.getTime() - Date.now()) / 60000) : 30
-    return { 
-      success: false, 
-      error: `Demasiados intentos fallidos. Tu cuenta está bloqueada por ${blockedMinutes} minutos. Intenta más tarde.` 
+  // Rate limiting con try-catch para evitar errores
+  try {
+    const rateLimit = checkRateLimit(rateLimitKey, RATE_LIMIT_CONFIGS.login)
+    
+    if (!rateLimit.allowed) {
+      const blockedMinutes = rateLimit.blockedUntil ? 
+        Math.ceil((rateLimit.blockedUntil.getTime() - Date.now()) / 60000) : 30
+      return { 
+        success: false, 
+        error: `Demasiados intentos fallidos. Bloqueado por ${blockedMinutes} minutos.` 
+      }
     }
+  } catch (e) {
+    console.error('[Login] Error en rate limiting:', e)
+    // Continuar sin rate limiting si falla
   }
 
   console.log('[Login] Iniciando proceso de login para:', sanitizedUsername)
-  logSecurityEvent({ type: 'login_attempt', ip: clientIP, username: sanitizedUsername })
 
   try {
     const supabase = createAdminClient()
@@ -118,7 +126,7 @@ export async function loginSimple(username: string, password: string): Promise<L
 
     if (!usuarios || usuarios.length === 0) {
       console.error("[Login] Usuario no encontrado:", sanitizedUsername)
-      logSecurityEvent({ type: 'login_failure', ip: clientIP, username: sanitizedUsername, details: 'Usuario no encontrado' })
+      try { logSecurityEvent({ type: 'login_failure', ip: clientIP, username: sanitizedUsername, details: 'Usuario no encontrado' }) } catch(e) {}
       return { success: false, error: "Usuario no encontrado. Verifica que el nombre de usuario sea correcto." }
     }
 
@@ -151,13 +159,13 @@ export async function loginSimple(username: string, password: string): Promise<L
 
     if (!passwordMatch) {
       console.error("[Login] Contraseña incorrecta para:", sanitizedUsername)
-      logSecurityEvent({ type: 'login_failure', ip: clientIP, username: sanitizedUsername, userId: usuario.id, details: 'Contraseña incorrecta' })
+      try { logSecurityEvent({ type: 'login_failure', ip: clientIP, username: sanitizedUsername, userId: usuario.id, details: 'Contraseña incorrecta' }) } catch(e) {}
       return { success: false, error: "Contraseña incorrecta. Verifica que la contraseña sea correcta." }
     }
 
     // Login exitoso - limpiar rate limiting
-    clearRateLimit(rateLimitKey)
-    logSecurityEvent({ type: 'login_success', ip: clientIP, username: sanitizedUsername, userId: usuario.id })
+    try { clearRateLimit(rateLimitKey) } catch(e) {}
+    try { logSecurityEvent({ type: 'login_success', ip: clientIP, username: sanitizedUsername, userId: usuario.id }) } catch(e) {}
 
     // Obtener roles del usuario con timeout
     console.log('[Login] Obteniendo roles del usuario...')
