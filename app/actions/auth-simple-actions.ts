@@ -30,41 +30,8 @@ export async function loginSimple(username: string, password: string): Promise<L
     console.log('[Login] Cliente Supabase creado en:', (performance.now() - startTime).toFixed(2), 'ms')
 
     if (!supabase) {
-      console.log('[Login] Supabase no configurado, usando modo demo')
-      // Modo demo sin BD - usuario admin por defecto
-      if (username === "admin" && password === "admin123") {
-        const mockUser = {
-          id: "00000000-0000-0000-0000-000000000000",
-          email: "admin@empresa.com",
-          nombre: "Admin",
-          apellidos: "Sistema",
-          full_name: "Admin Sistema",
-          perfil: "admin",
-          role: "admin",
-          modulos_permitidos: ["todos"],
-        }
-
-        // Guardar sesión en cookie
-        cookies().set("user_session", JSON.stringify({
-          userId: mockUser.id,
-          username: username,
-          email: mockUser.email,
-          nombre: mockUser.nombre,
-          apellidos: mockUser.apellidos,
-          roles: ["admin"],
-          timestamp: Date.now(),
-        }), {
-          httpOnly: true,
-          secure: process.env.NODE_ENV === "production",
-          sameSite: "lax",
-          maxAge: 60 * 60 * 24 * 7, // 7 días
-        })
-
-        console.log('[Login] Login demo exitoso en:', (performance.now() - startTime).toFixed(2), 'ms')
-        return { success: true, user: mockUser }
-      }
-
-      return { success: false, error: "Credenciales incorrectas" }
+      console.error('[Login] Supabase no configurado - verificar variables de entorno')
+      return { success: false, error: "Error de configuración del servidor. Contacte al administrador." }
     }
 
     console.log('[Login] Buscando usuario en base de datos...')
@@ -91,9 +58,7 @@ export async function loginSimple(username: string, password: string): Promise<L
     if (queryError) {
       // Extraer propiedades del error de forma segura
       let errorInfo = 'Error al consultar base de datos'
-      let hasJsonParseError = false
       let hasTableNotFoundError = false
-      let hasServerError = false
       
       try {
         const errorCode = (queryError as any).code
@@ -101,61 +66,28 @@ export async function loginSimple(username: string, password: string): Promise<L
         const errorDetails = (queryError as any).details
         
         hasTableNotFoundError = errorCode === '42P01'
-        hasJsonParseError = errorMessage.includes('JSON.parse') || errorMessage.includes('unexpected character')
-        hasServerError = errorMessage.includes('<!DOCTYPE') || errorMessage.includes('Web server is down') || errorMessage.includes('Error code 5')
         
         // Truncar mensajes largos (probablemente HTML)
         const truncatedMessage = errorMessage.length > 200 ? errorMessage.substring(0, 200) + '... (truncated)' : errorMessage
         
         errorInfo = `Code: ${errorCode || 'N/A'}, Message: ${truncatedMessage}, Details: ${errorDetails || 'N/A'}`
       } catch (e) {
-        // Si falla al extraer info, asumir que es error de conexión
-        hasJsonParseError = true
+        // Si falla al extraer info del error
+        console.error("[Login] Error extrayendo info del error:", e)
       }
       
       console.error("[Login] Error en query:", errorInfo)
 
-      // Si la tabla no existe, hay error de parsing JSON o el servidor está caído, usar modo demo
-      if (hasTableNotFoundError || hasJsonParseError || hasServerError) {
-        console.log('[Login] Tabla usuarios_sistema no existe, usando modo demo')
-        if (username === "admin" && password === "admin123") {
-          const mockUser = {
-            id: "00000000-0000-0000-0000-000000000000",
-            email: "admin@empresa.com",
-            nombre: "Admin",
-            apellidos: "Sistema",
-            full_name: "Admin Sistema",
-            perfil: "admin",
-            role: "admin",
-            modulos_permitidos: ["todos"],
-          }
-
-          cookies().set("user_session", JSON.stringify({
-            userId: mockUser.id,
-            username: username,
-            email: mockUser.email,
-            nombre: mockUser.nombre,
-            apellidos: mockUser.apellidos,
-            roles: ["admin"],
-            timestamp: Date.now(),
-          }), {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === "production",
-            sameSite: "lax",
-            maxAge: 60 * 60 * 24 * 7,
-          })
-
-          console.log('[Login] Login demo exitoso (fallback) en:', (performance.now() - startTime).toFixed(2), 'ms')
-          return { success: true, user: mockUser }
-        }
+      if (hasTableNotFoundError) {
+        return { success: false, error: "La tabla de usuarios no existe. Ejecute los scripts de configuración de la base de datos." }
       }
 
-      return { success: false, error: "Error al buscar usuario" }
+      return { success: false, error: "Error al conectar con la base de datos. Intente nuevamente." }
     }
 
     if (!usuarios || usuarios.length === 0) {
       console.error("[Login] Usuario no encontrado:", username)
-      return { success: false, error: "Credenciales incorrectas" }
+      return { success: false, error: "Usuario no encontrado. Verifica que el nombre de usuario sea correcto." }
     }
 
     const usuario = usuarios[0]
@@ -187,7 +119,7 @@ export async function loginSimple(username: string, password: string): Promise<L
 
     if (!passwordMatch) {
       console.error("[Login] Contraseña incorrecta para:", username)
-      return { success: false, error: "Credenciales incorrectas" }
+      return { success: false, error: "Contraseña incorrecta. Verifica que la contraseña sea correcta." }
     }
 
     // Obtener roles del usuario con timeout
@@ -233,7 +165,8 @@ export async function loginSimple(username: string, password: string): Promise<L
     }
 
     // Guardar sesión en cookie
-    cookies().set("user_session", JSON.stringify(userData), {
+    const cookieStore = await cookies()
+    cookieStore.set("user_session", JSON.stringify(userData), {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
@@ -256,42 +189,11 @@ export async function loginSimple(username: string, password: string): Promise<L
     }
   } catch (error: any) {
     console.error("[Login] Error general en login:", error, "- Tiempo total:", (performance.now() - startTime).toFixed(2), 'ms')
-
-    // Si hay cualquier error de conexión, usar modo demo como fallback
-    if (username === "admin" && password === "admin123") {
-      console.log('[Login] Error de conexión, usando modo demo como fallback')
-      const mockUser = {
-        id: "00000000-0000-0000-0000-000000000000",
-        email: "admin@empresa.com",
-        nombre: "Admin",
-        apellidos: "Sistema",
-        full_name: "Admin Sistema",
-        perfil: "admin",
-        role: "admin",
-        modulos_permitidos: ["todos"],
-      }
-
-      cookies().set("user_session", JSON.stringify({
-        userId: mockUser.id,
-        username: username,
-        email: mockUser.email,
-        nombre: mockUser.nombre,
-        apellidos: mockUser.apellidos,
-        roles: ["admin"],
-        timestamp: Date.now(),
-      }), {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        maxAge: 60 * 60 * 24 * 7,
-      })
-
-      return { success: true, user: mockUser }
-    }
-
-    return { success: false, error: "Error al iniciar sesión. Verifique su conexión." }
+    return { success: false, error: "Error al iniciar sesión. Verifique su conexión e intente nuevamente." }
   }
-}/**
+}
+
+/**
  * Verificar y crear usuario admin por defecto si no existe
  */
 export async function ensureAdminUser(): Promise<{ success: boolean; message: string }> {
@@ -390,33 +292,14 @@ export async function ensureAdminUser(): Promise<{ success: boolean; message: st
 }
 export async function getCurrentUserSimple() {
   try {
-    const cookieStore = cookies()
+    const cookieStore = await cookies()
     const sessionCookie = cookieStore.get("user_session")
 
-    console.log("[Auth] SKIP_AUTH value:", process.env.SKIP_AUTH)
     console.log("[Auth] Has session cookie:", !!sessionCookie?.value)
 
     if (!sessionCookie?.value) {
-      // TEMPORAL: Siempre retornar admin mock en desarrollo
-      // TODO: Activar cuando la autenticación esté configurada
-      console.log("[Auth] Retornando usuario mock para desarrollo")
-      const mockUser = {
-        id: "00000000-0000-0000-0000-000000000000",
-        email: "admin@empresa.com",
-        nombre: "Admin",
-        apellidos: "Sistema",
-        full_name: "Admin Sistema",
-        perfil: "admin",
-        role: "admin",
-        modulos_permitidos: ["todos"],
-      }
-      return { success: true, data: mockUser }
-      
-      // Código original (comentado temporalmente):
-      // if (process.env.SKIP_AUTH === "true") {
-      //   return { success: true, data: mockUser }
-      // }
-      // return { success: false, data: null, error: "No autenticado" }
+      console.log("[Auth] No hay sesión activa")
+      return { success: false, data: null, error: "No autenticado" }
     }
 
     const userData = JSON.parse(sessionCookie.value)
@@ -438,7 +321,8 @@ export async function getCurrentUserSimple() {
  */
 export async function logoutSimple() {
   try {
-    cookies().delete("user_session")
+    const cookieStore = await cookies()
+    cookieStore.delete("user_session")
     return { success: true }
   } catch (error) {
     console.error("[Logout] Error:", error)

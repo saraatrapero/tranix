@@ -2,7 +2,7 @@
 
 import { createAdminClient } from "@/lib/supabase/server"
 import { shouldUseSupabase } from "@/lib/supabase/server"
-import mockDataStore from "@/lib/mock-data-store"
+import { mockDataStore } from "@/lib/mock-data-store"
 
 // ============================================
 // TIPOS
