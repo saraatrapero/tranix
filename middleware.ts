@@ -1,6 +1,57 @@
 import type { NextRequest } from "next/server"
 import { NextResponse } from "next/server"
 
+// ============================================
+// HEADERS DE SEGURIDAD
+// ============================================
+
+const SECURITY_HEADERS = {
+  'X-Frame-Options': 'DENY',
+  'X-Content-Type-Options': 'nosniff',
+  'X-XSS-Protection': '1; mode=block',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(self)',
+}
+
+// ============================================
+// RATE LIMITING EN MEMORIA
+// ============================================
+
+interface RateLimitEntry {
+  count: number
+  firstAttempt: number
+  blockedUntil?: number
+}
+
+const rateLimitStore = new Map<string, RateLimitEntry>()
+
+function checkRateLimit(ip: string, maxAttempts: number = 100, windowMs: number = 60000): boolean {
+  const now = Date.now()
+  const entry = rateLimitStore.get(ip)
+
+  if (!entry) {
+    rateLimitStore.set(ip, { count: 1, firstAttempt: now })
+    return true
+  }
+
+  if (entry.blockedUntil && now < entry.blockedUntil) {
+    return false
+  }
+
+  if (now - entry.firstAttempt > windowMs) {
+    rateLimitStore.set(ip, { count: 1, firstAttempt: now })
+    return true
+  }
+
+  entry.count++
+  if (entry.count > maxAttempts) {
+    entry.blockedUntil = now + 300000 // 5 minutos de bloqueo
+    return false
+  }
+
+  return true
+}
+
 // Mapeo de rutas a módulos
 const rutaAModulo: Record<string, string> = {
   "/articulos": "articulos",
@@ -30,6 +81,23 @@ function getModuloFromPath(pathname: string): string | null {
 // Middleware para autenticación y protección de rutas
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
+  
+  // Obtener IP del cliente para rate limiting
+  const clientIP = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 
+                   request.headers.get('x-real-ip') || 
+                   'unknown'
+
+  // Rate limiting: bloquear si excede límites
+  if (!checkRateLimit(clientIP)) {
+    console.log(`[Middleware] Rate limit excedido para IP: ${clientIP}`)
+    return new NextResponse('Demasiadas solicitudes. Intente más tarde.', { 
+      status: 429,
+      headers: {
+        'Retry-After': '300',
+        ...SECURITY_HEADERS
+      }
+    })
+  }
 
   // IMPORTANTE: En producción SIEMPRE requerir autenticación
   // Solo permitir bypass en desarrollo local (localhost)
@@ -39,7 +107,12 @@ export async function middleware(request: NextRequest) {
 
   if (DEVELOPMENT_MODE || SKIP_AUTH) {
     console.log("[Middleware] Modo desarrollo LOCAL, permitiendo:", pathname)
-    return NextResponse.next()
+    const response = NextResponse.next()
+    // Añadir headers de seguridad incluso en desarrollo
+    Object.entries(SECURITY_HEADERS).forEach(([key, value]) => {
+      response.headers.set(key, value)
+    })
+    return response
   }
 
   // Rutas públicas que no requieren autenticación
@@ -53,9 +126,13 @@ export async function middleware(request: NextRequest) {
   ]
   const isPublicPath = publicPaths.some((path) => pathname.startsWith(path))
 
-  // Si es ruta pública, permitir acceso
+  // Si es ruta pública, permitir acceso con headers de seguridad
   if (isPublicPath) {
-    return NextResponse.next()
+    const response = NextResponse.next()
+    Object.entries(SECURITY_HEADERS).forEach(([key, value]) => {
+      response.headers.set(key, value)
+    })
+    return response
   }
 
   // Verificar si hay sesión en cookie
@@ -94,7 +171,11 @@ export async function middleware(request: NextRequest) {
 
     // Dashboard siempre accesible para usuarios autenticados
     if (pathname === "/" || pathname === "/dashboard") {
-      return NextResponse.next()
+      const response = NextResponse.next()
+      Object.entries(SECURITY_HEADERS).forEach(([key, value]) => {
+        response.headers.set(key, value)
+      })
+      return response
     }
 
     // Verificar permisos por módulo
@@ -104,7 +185,11 @@ export async function middleware(request: NextRequest) {
       // Si el usuario es admin, permitir todo
       const roles = sessionData.roles || []
       if (roles.includes("admin")) {
-        return NextResponse.next()
+        const response = NextResponse.next()
+        Object.entries(SECURITY_HEADERS).forEach(([key, value]) => {
+          response.headers.set(key, value)
+        })
+        return response
       }
 
       // Verificar si tiene permiso para el módulo
@@ -117,8 +202,12 @@ export async function middleware(request: NextRequest) {
       }
     }
 
-    // Sesión válida y con permisos
-    return NextResponse.next()
+    // Sesión válida y con permisos - añadir headers de seguridad
+    const response = NextResponse.next()
+    Object.entries(SECURITY_HEADERS).forEach(([key, value]) => {
+      response.headers.set(key, value)
+    })
+    return response
   } catch (error) {
     console.error("[Middleware] Error validando sesión:", error)
     const loginUrl = new URL("/login", request.url)

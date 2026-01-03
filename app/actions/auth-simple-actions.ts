@@ -1,8 +1,9 @@
 "use server"
 
 import { createAdminClient } from "@/lib/supabase/server"
-import { cookies } from "next/headers"
+import { cookies, headers } from "next/headers"
 import bcrypt from "bcryptjs"
+import { checkRateLimit, clearRateLimit, RATE_LIMIT_CONFIGS, logSecurityEvent, sanitizeUsername } from "@/lib/security"
 
 interface LoginResult {
   success: boolean
@@ -20,10 +21,40 @@ interface LoginResult {
 
 /**
  * Login simple usando tabla usuarios_sistema
+ * Con protección contra ataques de fuerza bruta
  */
 export async function loginSimple(username: string, password: string): Promise<LoginResult> {
   const startTime = performance.now()
-  console.log('[Login] Iniciando proceso de login para:', username)
+  
+  // Obtener IP del cliente para rate limiting
+  const headersList = await headers()
+  const clientIP = headersList.get('x-forwarded-for')?.split(',')[0]?.trim() || 
+                   headersList.get('x-real-ip') || 
+                   'unknown'
+  
+  // Sanitizar username
+  const sanitizedUsername = sanitizeUsername(username)
+  if (!sanitizedUsername) {
+    logSecurityEvent({ type: 'login_failure', ip: clientIP, username, details: 'Username inválido' })
+    return { success: false, error: "Nombre de usuario inválido. Solo se permiten letras, números, guiones y guiones bajos (3-30 caracteres)." }
+  }
+
+  // Verificar rate limiting por IP
+  const rateLimitKey = `login_${clientIP}`
+  const rateLimit = checkRateLimit(rateLimitKey, RATE_LIMIT_CONFIGS.login)
+  
+  if (!rateLimit.allowed) {
+    logSecurityEvent({ type: 'rate_limit', ip: clientIP, username: sanitizedUsername, details: 'Rate limit excedido en login' })
+    const blockedMinutes = rateLimit.blockedUntil ? 
+      Math.ceil((rateLimit.blockedUntil.getTime() - Date.now()) / 60000) : 30
+    return { 
+      success: false, 
+      error: `Demasiados intentos fallidos. Tu cuenta está bloqueada por ${blockedMinutes} minutos. Intenta más tarde.` 
+    }
+  }
+
+  console.log('[Login] Iniciando proceso de login para:', sanitizedUsername)
+  logSecurityEvent({ type: 'login_attempt', ip: clientIP, username: sanitizedUsername })
 
   try {
     const supabase = createAdminClient()
@@ -50,7 +81,7 @@ export async function loginSimple(username: string, password: string): Promise<L
         telefono,
         activo
       `)
-      .ilike("username", username)
+      .ilike("username", sanitizedUsername)
       .eq("activo", true)
 
     console.log('[Login] Consulta de usuario completada en:', (performance.now() - queryStartTime).toFixed(2), 'ms')
@@ -86,7 +117,8 @@ export async function loginSimple(username: string, password: string): Promise<L
     }
 
     if (!usuarios || usuarios.length === 0) {
-      console.error("[Login] Usuario no encontrado:", username)
+      console.error("[Login] Usuario no encontrado:", sanitizedUsername)
+      logSecurityEvent({ type: 'login_failure', ip: clientIP, username: sanitizedUsername, details: 'Usuario no encontrado' })
       return { success: false, error: "Usuario no encontrado. Verifica que el nombre de usuario sea correcto." }
     }
 
@@ -95,7 +127,7 @@ export async function loginSimple(username: string, password: string): Promise<L
 
     // Verificar contraseña con timeout
     if (!usuario.password_hash) {
-      console.error("[Login] Usuario sin contraseña configurada:", username)
+      console.error("[Login] Usuario sin contraseña configurada:", sanitizedUsername)
       return { success: false, error: "Usuario sin contraseña configurada. Contacte al administrador." }
     }
 
@@ -118,9 +150,14 @@ export async function loginSimple(username: string, password: string): Promise<L
     }
 
     if (!passwordMatch) {
-      console.error("[Login] Contraseña incorrecta para:", username)
+      console.error("[Login] Contraseña incorrecta para:", sanitizedUsername)
+      logSecurityEvent({ type: 'login_failure', ip: clientIP, username: sanitizedUsername, userId: usuario.id, details: 'Contraseña incorrecta' })
       return { success: false, error: "Contraseña incorrecta. Verifica que la contraseña sea correcta." }
     }
+
+    // Login exitoso - limpiar rate limiting
+    clearRateLimit(rateLimitKey)
+    logSecurityEvent({ type: 'login_success', ip: clientIP, username: sanitizedUsername, userId: usuario.id })
 
     // Obtener roles del usuario con timeout
     console.log('[Login] Obteniendo roles del usuario...')
@@ -216,8 +253,9 @@ export async function ensureAdminUser(): Promise<{ success: boolean; message: st
         console.log("[ensureAdminUser] Tabla usuarios_sistema no existe, intentando crear estructura básica...")
 
         // Generar hash correcto para admin123
-        const bcrypt = await import("bcryptjs")
-        const hashedPassword = await bcrypt.hash("admin123", 10)
+        const bcryptModule = await import("bcryptjs")
+        const bcryptLib = bcryptModule.default || bcryptModule
+        const hashedPassword = await bcryptLib.hash("admin123", 10)
 
         // Crear usuario admin básico directamente
         const adminUser = {
@@ -265,8 +303,9 @@ export async function ensureAdminUser(): Promise<{ success: boolean; message: st
 
     if (!existingAdmin || existingAdmin.length === 0) {
       // Crear usuario admin
-      const bcrypt = await import("bcryptjs")
-      const hashedPassword = await bcrypt.hash("admin123", 10)
+      const bcryptModule = await import("bcryptjs")
+      const bcryptLib = bcryptModule.default || bcryptModule
+      const hashedPassword = await bcryptLib.hash("admin123", 10)
 
       const { error: createError } = await supabase
         .from("usuarios_sistema")
@@ -289,8 +328,9 @@ export async function ensureAdminUser(): Promise<{ success: boolean; message: st
     }
 
     // Si ya existe, actualizar la contraseña para asegurar que sea admin123
-    const bcrypt = await import("bcryptjs")
-    const hashedPassword = await bcrypt.hash("admin123", 10)
+    const bcryptModule = await import("bcryptjs")
+    const bcryptLib = bcryptModule.default || bcryptModule
+    const hashedPassword = await bcryptLib.hash("admin123", 10)
 
     const { error: updateError } = await supabase
       .from("usuarios_sistema")
