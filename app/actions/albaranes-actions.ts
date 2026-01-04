@@ -222,6 +222,66 @@ export async function getAlbaranesConJerarquia(filtros?: { conductorId?: string 
   return albaranes
 }
 
+/**
+ * Obtener el email del cliente asociado a un albarán
+ */
+export async function getClienteEmailByAlbaran(albaranId: string): Promise<{ success: boolean; email?: string; nombreCliente?: string; error?: string }> {
+  const supabase = createAdminClient()
+  if (!supabase) {
+    return { success: false, error: "Base de datos no disponible" }
+  }
+
+  try {
+    // Obtener el albarán con su pedido
+    const { data: albaran, error: albaranError } = await supabase
+      .from("albaranes")
+      .select(`
+        id,
+        pedido:pedidos (
+          id,
+          cliente_id
+        )
+      `)
+      .eq("id", albaranId)
+      .single()
+
+    if (albaranError || !albaran) {
+      console.error("[getClienteEmailByAlbaran] Error al obtener albarán:", albaranError)
+      return { success: false, error: "Albarán no encontrado" }
+    }
+
+    const clienteId = (albaran.pedido as any)?.cliente_id
+    if (!clienteId) {
+      return { success: false, error: "El albarán no tiene cliente asociado" }
+    }
+
+    // Obtener el cliente
+    const { data: cliente, error: clienteError } = await supabase
+      .from("clientes")
+      .select("id, nombre, apellidos, email, empresa")
+      .eq("id", clienteId)
+      .single()
+
+    if (clienteError || !cliente) {
+      console.error("[getClienteEmailByAlbaran] Error al obtener cliente:", clienteError)
+      return { success: false, error: "Cliente no encontrado" }
+    }
+
+    const nombreCliente = cliente.empresa 
+      ? cliente.empresa 
+      : `${cliente.nombre || ''} ${cliente.apellidos || ''}`.trim()
+
+    return { 
+      success: true, 
+      email: cliente.email || undefined,
+      nombreCliente: nombreCliente || "Cliente"
+    }
+  } catch (error) {
+    console.error("[getClienteEmailByAlbaran] Error:", error)
+    return { success: false, error: "Error al obtener datos del cliente" }
+  }
+}
+
 export async function updateAlbaranFirma(
   albaranId: string,
   firmaData: {

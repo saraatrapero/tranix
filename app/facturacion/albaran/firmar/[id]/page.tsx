@@ -9,8 +9,9 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
-import { Check, Eraser, Camera, X, Upload, ImageIcon, Video, Mail, Loader2, QrCode, Share2 } from "lucide-react"
-import { updateAlbaranFirma } from "@/app/actions/albaranes-actions"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Check, Eraser, Camera, X, Upload, ImageIcon, Video, Mail, Loader2, QrCode, Share2, AlertTriangle, Plus, Trash2 } from "lucide-react"
+import { updateAlbaranFirma, getClienteEmailByAlbaran } from "@/app/actions/albaranes-actions"
 import Image from "next/image"
 
 export default function FirmarAlbaranPage() {
@@ -34,7 +35,11 @@ export default function FirmarAlbaranPage() {
   
   // Estado para envío de email
   const [enviarEmail, setEnviarEmail] = useState(false)
-  const [emailCliente, setEmailCliente] = useState("")
+  const [emailsCliente, setEmailsCliente] = useState<string[]>([])
+  const [emailOriginal, setEmailOriginal] = useState<string>("")
+  const [nombreCliente, setNombreCliente] = useState<string>("")
+  const [nuevoEmail, setNuevoEmail] = useState("")
+  const [cargandoEmail, setCargandoEmail] = useState(true)
   const [enviandoEmail, setEnviandoEmail] = useState(false)
   const [emailEnviado, setEmailEnviado] = useState(false)
   const [emailError, setEmailError] = useState<string | null>(null)
@@ -60,6 +65,30 @@ export default function FirmarAlbaranPage() {
     generateQR()
   }, [albaranId])
 
+  // Cargar email del cliente al iniciar
+  useEffect(() => {
+    async function loadClienteEmail() {
+      setCargandoEmail(true)
+      try {
+        const result = await getClienteEmailByAlbaran(albaranId)
+        if (result.success) {
+          if (result.email) {
+            setEmailsCliente([result.email])
+            setEmailOriginal(result.email)
+          }
+          if (result.nombreCliente) {
+            setNombreCliente(result.nombreCliente)
+          }
+        }
+      } catch (e) {
+        console.error("Error cargando email del cliente:", e)
+      } finally {
+        setCargandoEmail(false)
+      }
+    }
+    loadClienteEmail()
+  }, [albaranId])
+
   // Limpiar stream al desmontar
   useEffect(() => {
     return () => {
@@ -70,6 +99,24 @@ export default function FirmarAlbaranPage() {
   }, [stream])
 
   const clearSignature = () => sigCanvas.current?.clear()
+
+  // Funciones para gestionar emails
+  const addEmail = () => {
+    if (nuevoEmail && nuevoEmail.includes('@') && !emailsCliente.includes(nuevoEmail)) {
+      setEmailsCliente([...emailsCliente, nuevoEmail])
+      setNuevoEmail("")
+    }
+  }
+
+  const removeEmail = (index: number) => {
+    setEmailsCliente(emailsCliente.filter((_, i) => i !== index))
+  }
+
+  const updateEmail = (index: number, value: string) => {
+    const newEmails = [...emailsCliente]
+    newEmails[index] = value
+    setEmailsCliente(newEmails)
+  }
 
   // Abrir cámara nativa del navegador
   const openCamera = async () => {
@@ -279,7 +326,7 @@ export default function FirmarAlbaranPage() {
       await updateAlbaranFirma(albaranId, { nombre, dni, firma, observaciones, fotos: fotoUrl ? [fotoUrl] : [] })
       setFirmado(true)
       // Enviar email si se ha marcado la opción
-      if (enviarEmail && emailCliente) {
+      if (enviarEmail && emailsCliente.length > 0) {
         await handleSendEmail()
       }
     } catch (e: any) {
@@ -292,28 +339,34 @@ export default function FirmarAlbaranPage() {
 
   // Función para enviar email con el PDF
   const handleSendEmail = async () => {
-    if (!emailCliente) return
+    if (emailsCliente.length === 0) return
     
     setEnviandoEmail(true)
     setEmailError(null)
     
     try {
-      const response = await fetch(`/api/albaranes/${albaranId}/send-email`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ email: emailCliente }),
-      })
+      // Enviar a todos los emails
+      const results = await Promise.all(
+        emailsCliente.map(async (email) => {
+          const response = await fetch(`/api/albaranes/${albaranId}/send-email`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ email }),
+          })
+          return { email, response }
+        })
+      )
 
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(data.error || "Error al enviar el email")
+      const failures = results.filter(r => !r.response.ok)
+      
+      if (failures.length > 0) {
+        throw new Error(`Error al enviar a: ${failures.map(f => f.email).join(", ")}`)
       }
 
       setEmailEnviado(true)
-      console.log("[Email] Enviado correctamente:", data.emailId)
+      console.log("[Email] Enviado correctamente a:", emailsCliente.join(", "))
     } catch (error: any) {
       console.error("[Email] Error:", error)
       setEmailError(error.message || "Error al enviar el email")
@@ -338,18 +391,18 @@ export default function FirmarAlbaranPage() {
             </p>
             
             {/* Estado del envío de email */}
-            {enviarEmail && emailCliente && (
+            {enviarEmail && emailsCliente.length > 0 && (
               <div className="pt-2">
                 {enviandoEmail && (
                   <div className="flex items-center justify-center gap-2 text-blue-600">
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Enviando PDF a {emailCliente}...</span>
+                    <span>Enviando PDF a {emailsCliente.length} destinatario(s)...</span>
                   </div>
                 )}
                 {emailEnviado && (
                   <div className="flex items-center justify-center gap-2 text-green-600">
                     <Mail className="w-4 h-4" />
-                    <span>PDF enviado a {emailCliente}</span>
+                    <span>PDF enviado a {emailsCliente.join(", ")}</span>
                   </div>
                 )}
                 {emailError && (
@@ -572,6 +625,7 @@ export default function FirmarAlbaranPage() {
                 id="enviarEmail" 
                 checked={enviarEmail} 
                 onCheckedChange={(checked) => setEnviarEmail(checked === true)}
+                disabled={cargandoEmail}
               />
               <Label 
                 htmlFor="enviarEmail" 
@@ -579,22 +633,91 @@ export default function FirmarAlbaranPage() {
               >
                 <div className="flex items-center gap-2">
                   <Mail className="w-4 h-4" />
-                  Enviar copia del albarán por email
+                  Enviar copia del albarán al cliente
                 </div>
               </Label>
             </div>
             
             {enviarEmail && (
-              <div className="space-y-2 pl-6">
-                <Input
-                  type="email"
-                  placeholder="Email del cliente"
-                  value={emailCliente}
-                  onChange={(e) => setEmailCliente(e.target.value)}
-                  className="max-w-sm"
-                />
+              <div className="space-y-3 pl-6">
+                {/* Advertencia */}
+                <Alert className="bg-amber-50 border-amber-200">
+                  <AlertTriangle className="h-4 w-4 text-amber-600" />
+                  <AlertDescription className="text-amber-800">
+                    Se enviará copia del albarán firmado a {nombreCliente ? <strong>{nombreCliente}</strong> : "el cliente"}
+                  </AlertDescription>
+                </Alert>
+
+                {/* Lista de emails */}
+                <div className="space-y-2">
+                  <Label className="text-sm text-muted-foreground">Correos de envío:</Label>
+                  
+                  {cargandoEmail ? (
+                    <div className="flex items-center gap-2 text-muted-foreground">
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span className="text-sm">Cargando email del cliente...</span>
+                    </div>
+                  ) : (
+                    <>
+                      {/* Emails existentes */}
+                      {emailsCliente.map((email, index) => (
+                        <div key={index} className="flex items-center gap-2">
+                          <Input
+                            type="email"
+                            value={email}
+                            onChange={(e) => updateEmail(index, e.target.value)}
+                            className="flex-1"
+                            placeholder="correo@ejemplo.com"
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => removeEmail(index)}
+                            className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      ))}
+
+                      {/* Añadir nuevo email */}
+                      <div className="flex items-center gap-2">
+                        <Input
+                          type="email"
+                          value={nuevoEmail}
+                          onChange={(e) => setNuevoEmail(e.target.value)}
+                          className="flex-1"
+                          placeholder="Añadir otro correo..."
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault()
+                              addEmail()
+                            }
+                          }}
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          onClick={addEmail}
+                          disabled={!nuevoEmail || !nuevoEmail.includes('@')}
+                        >
+                          <Plus className="w-4 h-4" />
+                        </Button>
+                      </div>
+
+                      {emailsCliente.length === 0 && (
+                        <p className="text-xs text-amber-600">
+                          No hay email registrado para este cliente. Añade uno manualmente.
+                        </p>
+                      )}
+                    </>
+                  )}
+                </div>
+
                 <p className="text-xs text-muted-foreground">
-                  Se enviará una copia del albarán en PDF al email indicado.
+                  Se enviará una copia del albarán en PDF a cada correo indicado.
                 </p>
               </div>
             )}
@@ -615,7 +738,7 @@ export default function FirmarAlbaranPage() {
               maxWidth={2}
             />
           </div>
-          <Button onClick={handleSave} disabled={!nombre || !dni || isSaving || uploadingPhoto || (enviarEmail && !emailCliente)} className="w-full">
+          <Button onClick={handleSave} disabled={!nombre || !dni || isSaving || uploadingPhoto || (enviarEmail && emailsCliente.length === 0)} className="w-full">
             <Check className="w-4 h-4 mr-2" /> {isSaving ? (enviarEmail ? "Firmando y enviando..." : "Guardando...") : uploadingPhoto ? "Subiendo foto..." : "Aceptar y firmar"}
           </Button>
         </CardContent>
