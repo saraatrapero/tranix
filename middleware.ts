@@ -119,6 +119,8 @@ export async function middleware(request: NextRequest) {
   const publicPaths = [
     "/login",
     "/api/setup-admin",
+    "/api/check-session",
+    "/api/generate-hash",
     "/api/albaranes",
     "/facturacion/albaran/firmar",
     "/reservas/presupuesto/firmar",
@@ -148,10 +150,12 @@ export async function middleware(request: NextRequest) {
 
   try {
     // Validar que la sesión sea válida
+    console.log("[Middleware] Cookie encontrada, parseando...")
     const sessionData = JSON.parse(sessionCookie.value)
+    console.log("[Middleware] Sesión parseada - userId:", sessionData.userId, "roles:", sessionData.roles)
 
     if (!sessionData.userId || !sessionData.timestamp) {
-      console.log("[Middleware] Sesión inválida")
+      console.log("[Middleware] Sesión inválida - falta userId o timestamp")
       const loginUrl = new URL("/login", request.url)
       loginUrl.protocol = request.nextUrl.protocol
       loginUrl.host = request.nextUrl.host
@@ -171,6 +175,7 @@ export async function middleware(request: NextRequest) {
 
     // Dashboard siempre accesible para usuarios autenticados
     if (pathname === "/" || pathname === "/dashboard") {
+      console.log("[Middleware] Acceso a dashboard permitido para:", sessionData.username)
       const response = NextResponse.next()
       Object.entries(SECURITY_HEADERS).forEach(([key, value]) => {
         response.headers.set(key, value)
@@ -209,7 +214,7 @@ export async function middleware(request: NextRequest) {
     })
     return response
   } catch (error) {
-    console.error("[Middleware] Error validando sesión:", error)
+    console.error("[Middleware] Error validando sesión:", error, "- Cookie value:", sessionCookie?.value?.substring(0, 50))
     const loginUrl = new URL("/login", request.url)
     loginUrl.protocol = request.nextUrl.protocol
     loginUrl.host = request.nextUrl.host
