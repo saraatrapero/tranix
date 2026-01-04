@@ -10,13 +10,57 @@ CREATE TABLE IF NOT EXISTS system_backups (
   backup_data JSONB NOT NULL,
   tables_count INTEGER DEFAULT 0,
   total_rows INTEGER DEFAULT 0,
-  status TEXT DEFAULT 'completed' CHECK (status IN ('pending', 'in_progress', 'completed', 'failed')),
-  type TEXT DEFAULT 'manual' CHECK (type IN ('manual', 'automatic', 'scheduled')),
+  status TEXT DEFAULT 'completed',
+  type TEXT DEFAULT 'manual',
   notes TEXT,
   size_bytes BIGINT,
   checksum TEXT,
   metadata JSONB DEFAULT '{}'::jsonb
 );
+
+-- Añadir columnas si no existen (para tablas ya existentes)
+DO $$
+BEGIN
+  -- Columna type
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'system_backups' AND column_name = 'type') THEN
+    ALTER TABLE system_backups ADD COLUMN type TEXT DEFAULT 'manual';
+  END IF;
+  
+  -- Columna notes
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'system_backups' AND column_name = 'notes') THEN
+    ALTER TABLE system_backups ADD COLUMN notes TEXT;
+  END IF;
+  
+  -- Columna status
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'system_backups' AND column_name = 'status') THEN
+    ALTER TABLE system_backups ADD COLUMN status TEXT DEFAULT 'completed';
+  END IF;
+  
+  -- Columna size_bytes
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'system_backups' AND column_name = 'size_bytes') THEN
+    ALTER TABLE system_backups ADD COLUMN size_bytes BIGINT;
+  END IF;
+  
+  -- Columna checksum
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'system_backups' AND column_name = 'checksum') THEN
+    ALTER TABLE system_backups ADD COLUMN checksum TEXT;
+  END IF;
+  
+  -- Columna metadata
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'system_backups' AND column_name = 'metadata') THEN
+    ALTER TABLE system_backups ADD COLUMN metadata JSONB DEFAULT '{}'::jsonb;
+  END IF;
+  
+  -- Columna tables_count
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'system_backups' AND column_name = 'tables_count') THEN
+    ALTER TABLE system_backups ADD COLUMN tables_count INTEGER DEFAULT 0;
+  END IF;
+  
+  -- Columna total_rows
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'system_backups' AND column_name = 'total_rows') THEN
+    ALTER TABLE system_backups ADD COLUMN total_rows INTEGER DEFAULT 0;
+  END IF;
+END $$;
 
 -- Índices para mejor rendimiento
 CREATE INDEX IF NOT EXISTS idx_system_backups_created_at ON system_backups(created_at DESC);
@@ -27,9 +71,9 @@ CREATE INDEX IF NOT EXISTS idx_system_backups_type ON system_backups(type);
 CREATE TABLE IF NOT EXISTS backup_config (
   id TEXT PRIMARY KEY DEFAULT 'default',
   enabled BOOLEAN DEFAULT true,
-  frequency TEXT DEFAULT 'weekly' CHECK (frequency IN ('daily', 'weekly', 'monthly')),
-  day_of_week INTEGER DEFAULT 0 CHECK (day_of_week BETWEEN 0 AND 6),
-  day_of_month INTEGER DEFAULT 1 CHECK (day_of_month BETWEEN 1 AND 31),
+  frequency TEXT DEFAULT 'weekly',
+  day_of_week INTEGER DEFAULT 0,
+  day_of_month INTEGER DEFAULT 1,
   time TEXT DEFAULT '03:00',
   keep_count INTEGER DEFAULT 8,
   notify_email TEXT,
@@ -38,6 +82,46 @@ CREATE TABLE IF NOT EXISTS backup_config (
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+-- Añadir columnas a backup_config si no existen
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'backup_config' AND column_name = 'enabled') THEN
+    ALTER TABLE backup_config ADD COLUMN enabled BOOLEAN DEFAULT true;
+  END IF;
+  
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'backup_config' AND column_name = 'frequency') THEN
+    ALTER TABLE backup_config ADD COLUMN frequency TEXT DEFAULT 'weekly';
+  END IF;
+  
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'backup_config' AND column_name = 'day_of_week') THEN
+    ALTER TABLE backup_config ADD COLUMN day_of_week INTEGER DEFAULT 0;
+  END IF;
+  
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'backup_config' AND column_name = 'day_of_month') THEN
+    ALTER TABLE backup_config ADD COLUMN day_of_month INTEGER DEFAULT 1;
+  END IF;
+  
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'backup_config' AND column_name = 'time') THEN
+    ALTER TABLE backup_config ADD COLUMN time TEXT DEFAULT '03:00';
+  END IF;
+  
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'backup_config' AND column_name = 'keep_count') THEN
+    ALTER TABLE backup_config ADD COLUMN keep_count INTEGER DEFAULT 8;
+  END IF;
+  
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'backup_config' AND column_name = 'notify_email') THEN
+    ALTER TABLE backup_config ADD COLUMN notify_email TEXT;
+  END IF;
+  
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'backup_config' AND column_name = 'last_backup') THEN
+    ALTER TABLE backup_config ADD COLUMN last_backup TIMESTAMPTZ;
+  END IF;
+  
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'backup_config' AND column_name = 'next_backup') THEN
+    ALTER TABLE backup_config ADD COLUMN next_backup TIMESTAMPTZ;
+  END IF;
+END $$;
 
 -- Insertar configuración por defecto si no existe
 INSERT INTO backup_config (id, enabled, frequency, day_of_week, time, keep_count)

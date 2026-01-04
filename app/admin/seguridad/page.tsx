@@ -101,6 +101,7 @@ export default function SeguridadPage() {
   const [backupToDelete, setBackupToDelete] = useState<string | null>(null)
   const [savingConfig, setSavingConfig] = useState(false)
   const [searchTerm, setSearchTerm] = useState("")
+  const [setupError, setSetupError] = useState<string | null>(null)
   
   // Estados para recuperación
   const [selectedBackupForRestore, setSelectedBackupForRestore] = useState<string>("")
@@ -117,6 +118,7 @@ export default function SeguridadPage() {
 
   const loadData = async () => {
     setLoading(true)
+    setSetupError(null)
     try {
       const [backupsResult, configResult, statsResult] = await Promise.all([
         getBackups(),
@@ -126,6 +128,8 @@ export default function SeguridadPage() {
 
       if (backupsResult.success) {
         setBackups(backupsResult.data)
+      } else if (backupsResult.error) {
+        setSetupError(backupsResult.error)
       }
       if (configResult.success && configResult.data) {
         setConfig(configResult.data)
@@ -393,7 +397,7 @@ export default function SeguridadPage() {
                 <RefreshCw className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} />
                 Actualizar
               </Button>
-              <Button onClick={handleCreateBackup} disabled={creatingBackup}>
+              <Button onClick={handleCreateBackup} disabled={creatingBackup || !!setupError}>
                 {creatingBackup ? (
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                 ) : (
@@ -403,6 +407,20 @@ export default function SeguridadPage() {
               </Button>
             </div>
           </div>
+
+          {/* Alerta de error de configuración */}
+          {setupError && (
+            <Alert variant="destructive">
+              <AlertTriangle className="h-4 w-4" />
+              <AlertTitle>Configuración Requerida</AlertTitle>
+              <AlertDescription>
+                <p className="mb-2">{setupError}</p>
+                <p className="text-sm">
+                  Ve a Supabase → SQL Editor y ejecuta el contenido del archivo <code className="bg-red-100 px-1 rounded">scripts/45-backup-security-tables.sql</code>
+                </p>
+              </AlertDescription>
+            </Alert>
+          )}
 
           {/* Estadísticas */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">

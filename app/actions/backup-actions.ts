@@ -55,9 +55,10 @@ export async function getBackups(): Promise<{ success: boolean; data: BackupInfo
       .limit(100)
 
     if (error) {
-      // Si la tabla no existe, retornar lista vacía
-      if (error.code === "42P01") {
-        return { success: true, data: [] }
+      // Si la tabla no existe, retornar error específico
+      if (error.code === "42P01" || error.message?.includes("does not exist")) {
+        console.log("[Backup] La tabla system_backups no existe. Ejecuta el script SQL.")
+        return { success: false, data: [], error: "La tabla de backups no existe. Ejecuta el script scripts/45-backup-security-tables.sql en Supabase." }
       }
       console.error("[Backup] Error obteniendo backups:", error)
       return { success: false, data: [], error: error.message }
