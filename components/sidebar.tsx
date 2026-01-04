@@ -155,16 +155,17 @@ export function Sidebar() {
               key={item.name}
               href={item.href}
               className={cn(
-                "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors relative",
+                "group flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors relative",
                 isActive
-                  ? "bg-primary text-primary-foreground"
+                  ? "bg-primary text-white"
                   : "hover:bg-muted text-muted-foreground hover:text-foreground",
               )}
               title={!isHovered ? item.name : undefined}
             >
               <item.icon className={cn(
-                "h-5 w-5 flex-shrink-0",
-                isActive ? "text-primary-foreground" : "text-muted-foreground"
+                "h-5 w-5 flex-shrink-0 transition-colors",
+                isActive && "!text-white",
+                !isActive && "text-muted-foreground group-hover:text-foreground"
               )} />
               {/* Indicador visual lateral cuando está colapsado y activo */}
               {isActive && !isHovered && (

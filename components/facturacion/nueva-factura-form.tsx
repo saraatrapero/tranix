@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-
+import { Suspense } from "react"
 import { useState, useEffect } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -32,7 +32,7 @@ const servicioInfo: Record<string, { icon: string; label: string; color: string 
   recogida: { icon: "🔄", label: "Recogida", color: "bg-gray-50 text-gray-700 border-gray-200" },
 }
 
-export function NuevaFacturaForm() {
+function NuevaFacturaFormContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const albaranId = searchParams.get("albaran")
@@ -668,5 +668,18 @@ export function NuevaFacturaForm() {
         </div>
       </form>
     </div>
+  )
+}
+
+// Wrapper con Suspense para useSearchParams
+export function NuevaFacturaForm() {
+  return (
+    <Suspense fallback={
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+      </div>
+    }>
+      <NuevaFacturaFormContent />
+    </Suspense>
   )
 }
