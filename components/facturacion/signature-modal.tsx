@@ -1,14 +1,17 @@
 "use client"
 
-import { useState, useRef } from "react"
+import { useState, useRef, useEffect } from "react"
 import SignatureCanvas from "react-signature-canvas"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Label } from "@/components/ui/label"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
-import { Eraser, Check, Camera, X, Image as ImageIcon } from "lucide-react"
-import { updateAlbaranFirma } from "@/app/actions/albaranes-actions"
+import { Eraser, Check, Camera, X, Image as ImageIcon, Mail, AlertTriangle, Plus, Trash2, Loader2 } from "lucide-react"
+import { updateAlbaranFirma, getClienteEmailByAlbaran } from "@/app/actions/albaranes-actions"
 
 export function SignatureModal({
   albaranId,
@@ -28,6 +31,59 @@ export function SignatureModal({
   const [fotos, setFotos] = useState<string[]>([])
   const sigCanvas = useRef<SignatureCanvas>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  // Estado para envío de email
+  const [enviarEmail, setEnviarEmail] = useState(false)
+  const [emailsCliente, setEmailsCliente] = useState<string[]>([])
+  const [nombreCliente, setNombreCliente] = useState<string>("")
+  const [nuevoEmail, setNuevoEmail] = useState("")
+  const [cargandoEmail, setCargandoEmail] = useState(false)
+
+  // Cargar email del cliente cuando se abre el modal
+  useEffect(() => {
+    if (isOpen && albaranId) {
+      loadClienteEmail()
+    }
+  }, [isOpen, albaranId])
+
+  const loadClienteEmail = async () => {
+    setCargandoEmail(true)
+    try {
+      const result = await getClienteEmailByAlbaran(albaranId)
+      if (result.success) {
+        if (result.email) {
+          setEmailsCliente([result.email])
+        } else {
+          setEmailsCliente([])
+        }
+        if (result.nombreCliente) {
+          setNombreCliente(result.nombreCliente)
+        }
+      }
+    } catch (e) {
+      console.error("Error cargando email del cliente:", e)
+    } finally {
+      setCargandoEmail(false)
+    }
+  }
+
+  // Funciones para gestionar emails
+  const addEmail = () => {
+    if (nuevoEmail && nuevoEmail.includes('@') && !emailsCliente.includes(nuevoEmail)) {
+      setEmailsCliente([...emailsCliente, nuevoEmail])
+      setNuevoEmail("")
+    }
+  }
+
+  const removeEmail = (index: number) => {
+    setEmailsCliente(emailsCliente.filter((_, i) => i !== index))
+  }
+
+  const updateEmail = (index: number, value: string) => {
+    const newEmails = [...emailsCliente]
+    newEmails[index] = value
+    setEmailsCliente(newEmails)
+  }
 
   const clearSignature = () => sigCanvas.current?.clear()
 
@@ -120,7 +176,27 @@ export function SignatureModal({
         fotos: fotos.length > 0 ? fotos : undefined,
       })
 
-      alert(`Albarán firmado con éxito por ${nombre}.`)
+      // Enviar emails si está marcada la opción
+      if (enviarEmail && emailsCliente.length > 0) {
+        try {
+          await Promise.all(
+            emailsCliente.map(async (email) => {
+              const response = await fetch(`/api/albaranes/${albaranId}/send-email`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email }),
+              })
+              if (!response.ok) {
+                console.error(`Error enviando email a ${email}`)
+              }
+            })
+          )
+        } catch (emailError) {
+          console.error("[SignatureModal] Error enviando emails:", emailError)
+        }
+      }
+
+      alert(`Albarán firmado con éxito por ${nombre}.${enviarEmail && emailsCliente.length > 0 ? ` Se enviará copia a: ${emailsCliente.join(", ")}` : ""}`)
       onSignatureSave()
     } catch (error: any) {
       console.error('[v0] Error al guardar firma:', error)
@@ -203,6 +279,104 @@ export function SignatureModal({
               )}
             </div>
 
+            {/* Sección de envío por email */}
+            <div className="space-y-3 p-3 bg-muted/30 rounded-lg border">
+              <div className="flex items-center space-x-2">
+                <Checkbox 
+                  id="enviarEmailModal" 
+                  checked={enviarEmail} 
+                  onCheckedChange={(checked) => setEnviarEmail(checked === true)}
+                  disabled={cargandoEmail}
+                />
+                <Label 
+                  htmlFor="enviarEmailModal" 
+                  className="text-sm font-medium leading-none cursor-pointer"
+                >
+                  <div className="flex items-center gap-2">
+                    <Mail className="w-4 h-4" />
+                    Enviar copia al cliente
+                  </div>
+                </Label>
+              </div>
+              
+              {enviarEmail && (
+                <div className="space-y-2 pl-6">
+                  {/* Advertencia */}
+                  <Alert className="bg-amber-50 border-amber-200 py-2">
+                    <AlertTriangle className="h-4 w-4 text-amber-600" />
+                    <AlertDescription className="text-amber-800 text-xs">
+                      Se enviará copia a {nombreCliente ? <strong>{nombreCliente}</strong> : "el cliente"}
+                    </AlertDescription>
+                  </Alert>
+
+                  {/* Lista de emails */}
+                  {cargandoEmail ? (
+                    <div className="flex items-center gap-2 text-muted-foreground">
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span className="text-xs">Cargando...</span>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {/* Emails existentes */}
+                      {emailsCliente.map((email, index) => (
+                        <div key={index} className="flex items-center gap-2">
+                          <Input
+                            type="email"
+                            value={email}
+                            onChange={(e) => updateEmail(index, e.target.value)}
+                            className="flex-1 h-8 text-sm"
+                            placeholder="correo@ejemplo.com"
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => removeEmail(index)}
+                            className="h-8 w-8 text-red-500 hover:text-red-700 hover:bg-red-50"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </Button>
+                        </div>
+                      ))}
+
+                      {/* Añadir nuevo email */}
+                      <div className="flex items-center gap-2">
+                        <Input
+                          type="email"
+                          value={nuevoEmail}
+                          onChange={(e) => setNuevoEmail(e.target.value)}
+                          className="flex-1 h-8 text-sm"
+                          placeholder="Añadir otro correo..."
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault()
+                              addEmail()
+                            }
+                          }}
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          onClick={addEmail}
+                          disabled={!nuevoEmail || !nuevoEmail.includes('@')}
+                          className="h-8 w-8"
+                        >
+                          <Plus className="w-3 h-3" />
+                        </Button>
+                      </div>
+
+                      {emailsCliente.length === 0 && (
+                        <p className="text-xs text-amber-600">
+                          No hay email del cliente. Añade uno.
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
             <div className="border border-input rounded-lg overflow-hidden">
               <div className="p-2 bg-gray-50 flex justify-between items-center">
                 <span className="text-sm font-medium text-gray-700">Área de Firma</span>
@@ -223,9 +397,9 @@ export function SignatureModal({
               />
             </div>
 
-            <Button onClick={handleSave} disabled={!nombre || !dni || isSaving} className="w-full">
+            <Button onClick={handleSave} disabled={!nombre || !dni || isSaving || (enviarEmail && emailsCliente.length === 0)} className="w-full">
               <Check className="w-4 h-4 mr-2" />
-              {isSaving ? "Guardando..." : "Aceptar y Firmar Albarán"}
+              {isSaving ? "Guardando..." : enviarEmail ? "Firmar y Enviar" : "Aceptar y Firmar Albarán"}
             </Button>
           </CardContent>
         </Card>

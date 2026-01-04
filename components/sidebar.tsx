@@ -154,21 +154,19 @@ export function Sidebar() {
               href={item.href}
               className={cn(
                 "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors relative",
-                isActive && isHovered
+                isActive
                   ? "bg-primary text-primary-foreground"
-                  : isActive && !isHovered
-                  ? "bg-primary/10 text-primary"
                   : "hover:bg-muted text-muted-foreground hover:text-foreground",
               )}
               title={!isHovered ? item.name : undefined}
             >
               <item.icon className={cn(
-                "h-4 w-4 flex-shrink-0",
-                isActive && !isHovered && "text-primary"
+                "h-5 w-5 flex-shrink-0",
+                isActive ? "text-primary-foreground" : "text-muted-foreground"
               )} />
-              {/* Indicador visual cuando está colapsado y activo */}
+              {/* Indicador visual lateral cuando está colapsado y activo */}
               {isActive && !isHovered && (
-                <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-primary rounded-r" />
+                <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-primary-foreground rounded-r" />
               )}
               <span className={cn(
                 "whitespace-nowrap overflow-hidden transition-all duration-300",
