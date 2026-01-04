@@ -64,7 +64,8 @@ const rutaAModulo: Record<string, string> = {
   "/contabilidad": "contabilidad",
   "/informes": "informes",
   "/configuracion": "configuracion",
-  "/admin": "admin_usuarios",
+  "/admin/usuarios": "admin_usuarios",
+  "/admin/seguridad": "seguridad",
   "/ventas": "ventas",
 }
 

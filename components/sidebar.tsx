@@ -17,6 +17,7 @@ import {
   LogOut,
   User,
   Calculator,
+  Shield,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useState, useEffect } from "react"
@@ -53,6 +54,7 @@ const navigation: NavItem[] = [
   { name: "Informes", href: "/informes", icon: BarChart3, moduleName: "informes" },
   // { name: "Ventas", href: "/ventas", icon: TrendingUp, moduleName: "ventas" }, // Módulo no existe en BD
   { name: "Gestión de Usuarios", href: "/admin/usuarios", icon: Users, adminOnly: true, moduleName: "admin_usuarios" },
+  { name: "Seguridad", href: "/admin/seguridad", icon: Shield, adminOnly: true, moduleName: "seguridad" },
   { name: "Configuración", href: "/configuracion", icon: Settings, moduleName: "configuracion" },
 ]
 
