@@ -476,6 +476,190 @@ export async function getBackupStats(): Promise<{
 }
 
 /**
+ * Restaurar desde archivo JSON externo
+ */
+export async function restoreFromExternalFile(jsonContent: string, notes?: string): Promise<{ 
+  success: boolean
+  backupId?: string
+  restored?: {
+    tablesCount: number
+    totalRows: number
+  }
+  error?: string 
+}> {
+  try {
+    console.log("[Backup] Restaurando desde archivo externo...")
+    
+    const supabase = createAdminClient()
+    
+    if (!supabase) {
+      return { success: false, error: "Base de datos no disponible" }
+    }
+
+    // Parsear el JSON
+    let backupData: any
+    try {
+      backupData = JSON.parse(jsonContent)
+    } catch (e) {
+      return { success: false, error: "El archivo no tiene formato JSON válido" }
+    }
+
+    // Validar estructura del backup
+    if (!backupData.tables || typeof backupData.tables !== "object") {
+      return { success: false, error: "El archivo no tiene la estructura de backup esperada" }
+    }
+
+    const tables = backupData.tables
+    const tableNames = Object.keys(tables)
+    
+    if (tableNames.length === 0) {
+      return { success: false, error: "El backup no contiene datos de tablas" }
+    }
+
+    // Crear backup de seguridad antes de restaurar
+    console.log("[Backup] Creando backup de seguridad antes de restaurar...")
+    const safetyBackup = await createBackup()
+    
+    if (safetyBackup.backupId) {
+      await supabase
+        .from("system_backups")
+        .update({ 
+          type: "automatic",
+          notes: "Backup automático antes de restaurar archivo externo"
+        })
+        .eq("id", safetyBackup.backupId)
+    }
+
+    // Restaurar cada tabla
+    let totalRows = 0
+    const errors: string[] = []
+
+    for (const tableName of tableNames) {
+      const tableData = tables[tableName]
+      
+      if (!Array.isArray(tableData) || tableData.length === 0) {
+        continue
+      }
+
+      try {
+        // Limpiar tabla antes de restaurar
+        const { error: deleteError } = await supabase
+          .from(tableName)
+          .delete()
+          .neq("id", "00000000-0000-0000-0000-000000000000") // Truco para borrar todo
+
+        if (deleteError && deleteError.code !== "PGRST116") {
+          errors.push(`Error limpiando ${tableName}: ${deleteError.message}`)
+          continue
+        }
+
+        // Insertar datos
+        const { error: insertError } = await supabase
+          .from(tableName)
+          .insert(tableData)
+
+        if (insertError) {
+          errors.push(`Error insertando en ${tableName}: ${insertError.message}`)
+        } else {
+          totalRows += tableData.length
+          console.log(`[Backup] Restaurada tabla ${tableName}: ${tableData.length} registros`)
+        }
+      } catch (tableError: any) {
+        errors.push(`Error en tabla ${tableName}: ${tableError.message}`)
+      }
+    }
+
+    // Guardar registro del backup importado
+    const backupId = `external_${Date.now()}`
+    await supabase
+      .from("system_backups")
+      .insert({
+        id: backupId,
+        backup_data: backupData,
+        tables_count: tableNames.length,
+        total_rows: totalRows,
+        status: errors.length === 0 ? "completed" : "partial",
+        type: "manual",
+        notes: notes || `Restaurado desde archivo externo${errors.length > 0 ? ` (${errors.length} errores)` : ""}`
+      })
+
+    revalidatePath("/admin/seguridad")
+
+    if (errors.length > 0) {
+      console.error("[Backup] Errores durante restauración:", errors)
+      return { 
+        success: true, 
+        backupId,
+        restored: { tablesCount: tableNames.length, totalRows },
+        error: `Restauración parcial: ${errors.join("; ")}`
+      }
+    }
+
+    return { 
+      success: true, 
+      backupId,
+      restored: { tablesCount: tableNames.length, totalRows }
+    }
+  } catch (error) {
+    console.error("[Backup] Error restaurando desde archivo:", error)
+    return { success: false, error: "Error al restaurar desde archivo externo" }
+  }
+}
+
+/**
+ * Validar archivo de backup sin restaurar
+ */
+export async function validateExternalBackup(jsonContent: string): Promise<{
+  success: boolean
+  valid?: boolean
+  details?: {
+    tablesCount: number
+    totalRows: number
+    tables: { name: string; rows: number }[]
+    createdAt?: string
+    version?: string
+  }
+  error?: string
+}> {
+  try {
+    let backupData: any
+    try {
+      backupData = JSON.parse(jsonContent)
+    } catch (e) {
+      return { success: false, valid: false, error: "El archivo no tiene formato JSON válido" }
+    }
+
+    if (!backupData.tables || typeof backupData.tables !== "object") {
+      return { success: false, valid: false, error: "Estructura de backup inválida" }
+    }
+
+    const tables = backupData.tables
+    const tableNames = Object.keys(tables)
+    
+    const tableDetails = tableNames.map(name => ({
+      name,
+      rows: Array.isArray(tables[name]) ? tables[name].length : 0
+    }))
+
+    const totalRows = tableDetails.reduce((sum, t) => sum + t.rows, 0)
+
+    return {
+      success: true,
+      valid: tableNames.length > 0 && totalRows > 0,
+      details: {
+        tablesCount: tableNames.length,
+        totalRows,
+        tables: tableDetails,
+        createdAt: backupData.created_at || backupData.metadata?.created_at,
+        version: backupData.version || backupData.metadata?.version
+      }
+    }
+  } catch (error) {
+    return { success: false, valid: false, error: "Error al validar archivo" }
+  }
+}
+
+/**
  * Verificar integridad de un backup
  */
 export async function verifyBackupIntegrity(backupId: string): Promise<{ 

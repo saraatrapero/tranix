@@ -73,6 +73,8 @@ import {
   cleanupBackups,
   getBackupStats,
   verifyBackupIntegrity,
+  restoreFromExternalFile,
+  validateExternalBackup,
   type BackupInfo,
   type BackupConfig,
 } from "@/app/actions/backup-actions"
@@ -99,6 +101,15 @@ export default function SeguridadPage() {
   const [backupToDelete, setBackupToDelete] = useState<string | null>(null)
   const [savingConfig, setSavingConfig] = useState(false)
   const [searchTerm, setSearchTerm] = useState("")
+  
+  // Estados para recuperación
+  const [selectedBackupForRestore, setSelectedBackupForRestore] = useState<string>("")
+  const [externalFile, setExternalFile] = useState<File | null>(null)
+  const [externalFileContent, setExternalFileContent] = useState<string>("")
+  const [externalFileValidation, setExternalFileValidation] = useState<any>(null)
+  const [validatingFile, setValidatingFile] = useState(false)
+  const [restoringFromFile, setRestoringFromFile] = useState(false)
+  const [restoreSource, setRestoreSource] = useState<"saved" | "external">("saved")
 
   useEffect(() => {
     loadData()
@@ -257,6 +268,95 @@ export default function SeguridadPage() {
     }
   }
 
+  const handleExternalFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) {
+      setExternalFile(null)
+      setExternalFileContent("")
+      setExternalFileValidation(null)
+      return
+    }
+
+    setExternalFile(file)
+    setValidatingFile(true)
+    setExternalFileValidation(null)
+
+    try {
+      const content = await file.text()
+      setExternalFileContent(content)
+      
+      // Validar el archivo
+      const validation = await validateExternalBackup(content)
+      setExternalFileValidation(validation)
+    } catch (error) {
+      setExternalFileValidation({ success: false, error: "Error al leer el archivo" })
+    } finally {
+      setValidatingFile(false)
+    }
+  }
+
+  const handleRestoreFromSaved = async () => {
+    if (!selectedBackupForRestore) {
+      alert("Selecciona un backup para restaurar")
+      return
+    }
+    
+    if (!confirm("¿Estás seguro? Se sobrescribirán los datos actuales. Se creará un backup de seguridad automático.")) {
+      return
+    }
+    
+    setRestoringBackup(selectedBackupForRestore)
+    
+    try {
+      const result = await restoreBackupAction(selectedBackupForRestore)
+      if (result.success) {
+        alert("Backup restaurado correctamente")
+        await loadData()
+        setSelectedBackupForRestore("")
+      } else {
+        alert("Error al restaurar: " + result.error)
+      }
+    } catch (error) {
+      alert("Error al restaurar backup")
+    } finally {
+      setRestoringBackup(null)
+    }
+  }
+
+  const handleRestoreFromExternal = async () => {
+    if (!externalFileContent || !externalFileValidation?.valid) {
+      alert("Selecciona un archivo válido primero")
+      return
+    }
+    
+    if (!confirm("¿Estás seguro? Se sobrescribirán los datos actuales. Se creará un backup de seguridad automático.")) {
+      return
+    }
+    
+    setRestoringFromFile(true)
+    
+    try {
+      const result = await restoreFromExternalFile(
+        externalFileContent, 
+        `Restaurado desde archivo: ${externalFile?.name || "archivo externo"}`
+      )
+      
+      if (result.success) {
+        alert(`Backup restaurado correctamente.\nTablas: ${result.restored?.tablesCount}\nRegistros: ${result.restored?.totalRows}${result.error ? `\n\nAdvertencia: ${result.error}` : ""}`)
+        await loadData()
+        setExternalFile(null)
+        setExternalFileContent("")
+        setExternalFileValidation(null)
+      } else {
+        alert("Error al restaurar: " + result.error)
+      }
+    } catch (error) {
+      alert("Error al restaurar desde archivo externo")
+    } finally {
+      setRestoringFromFile(false)
+    }
+  }
+
   const formatDate = (dateStr: string) => {
     return new Date(dateStr).toLocaleString("es-ES", {
       day: "2-digit",
@@ -375,6 +475,10 @@ export default function SeguridadPage() {
               <TabsTrigger value="backups" className="gap-2">
                 <Database className="h-4 w-4" />
                 Copias de Seguridad
+              </TabsTrigger>
+              <TabsTrigger value="restore" className="gap-2">
+                <RotateCcw className="h-4 w-4" />
+                Recuperación
               </TabsTrigger>
               <TabsTrigger value="schedule" className="gap-2">
                 <Calendar className="h-4 w-4" />
@@ -548,6 +652,245 @@ export default function SeguridadPage() {
                   </AlertDescription>
                 </Alert>
               )}
+            </TabsContent>
+
+            {/* Tab: Recuperación */}
+            <TabsContent value="restore" className="space-y-4">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {/* Opción 1: Desde backups guardados */}
+                <Card className={`cursor-pointer transition-all ${restoreSource === "saved" ? "ring-2 ring-primary" : ""}`}>
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="p-2 bg-primary/10 rounded-lg">
+                          <Database className="h-6 w-6 text-primary" />
+                        </div>
+                        <div>
+                          <CardTitle className="text-lg">Desde Backups Guardados</CardTitle>
+                          <CardDescription>
+                            Restaurar desde una copia guardada en el sistema
+                          </CardDescription>
+                        </div>
+                      </div>
+                      <input
+                        type="radio"
+                        name="restoreSource"
+                        checked={restoreSource === "saved"}
+                        onChange={() => setRestoreSource("saved")}
+                        className="h-4 w-4"
+                      />
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="space-y-2">
+                      <Label>Seleccionar Backup</Label>
+                      <Select
+                        value={selectedBackupForRestore}
+                        onValueChange={setSelectedBackupForRestore}
+                        disabled={restoreSource !== "saved"}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Elegir backup..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {backups.filter(b => b.status === "completed").map((backup) => (
+                            <SelectItem key={backup.id} value={backup.id}>
+                              <div className="flex flex-col">
+                                <span>{formatDate(backup.created_at)}</span>
+                                <span className="text-xs text-muted-foreground">
+                                  {backup.tables_count} tablas · {backup.total_rows?.toLocaleString()} registros
+                                  {backup.notes && ` · ${backup.notes}`}
+                                </span>
+                              </div>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    {selectedBackupForRestore && restoreSource === "saved" && (
+                      <Alert>
+                        <Info className="h-4 w-4" />
+                        <AlertDescription>
+                          Se creará un backup de seguridad automático antes de restaurar.
+                        </AlertDescription>
+                      </Alert>
+                    )}
+
+                    <Button 
+                      className="w-full"
+                      onClick={handleRestoreFromSaved}
+                      disabled={restoreSource !== "saved" || !selectedBackupForRestore || restoringBackup !== null}
+                    >
+                      {restoringBackup ? (
+                        <>
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                          Restaurando...
+                        </>
+                      ) : (
+                        <>
+                          <RotateCcw className="h-4 w-4 mr-2" />
+                          Restaurar Backup Seleccionado
+                        </>
+                      )}
+                    </Button>
+                  </CardContent>
+                </Card>
+
+                {/* Opción 2: Desde archivo externo */}
+                <Card className={`cursor-pointer transition-all ${restoreSource === "external" ? "ring-2 ring-primary" : ""}`}>
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="p-2 bg-orange-500/10 rounded-lg">
+                          <Upload className="h-6 w-6 text-orange-500" />
+                        </div>
+                        <div>
+                          <CardTitle className="text-lg">Desde Archivo Externo</CardTitle>
+                          <CardDescription>
+                            Importar desde USB, disco duro u otra ubicación
+                          </CardDescription>
+                        </div>
+                      </div>
+                      <input
+                        type="radio"
+                        name="restoreSource"
+                        checked={restoreSource === "external"}
+                        onChange={() => setRestoreSource("external")}
+                        className="h-4 w-4"
+                      />
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="space-y-2">
+                      <Label>Archivo de Backup (.json)</Label>
+                      <div className="flex gap-2">
+                        <Input
+                          type="file"
+                          accept=".json,application/json"
+                          onChange={handleExternalFileChange}
+                          disabled={restoreSource !== "external"}
+                          className="cursor-pointer"
+                        />
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Selecciona un archivo JSON exportado previamente
+                      </p>
+                    </div>
+
+                    {validatingFile && (
+                      <div className="flex items-center gap-2 text-muted-foreground">
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Validando archivo...
+                      </div>
+                    )}
+
+                    {externalFileValidation && !validatingFile && (
+                      <Alert variant={externalFileValidation.valid ? "default" : "destructive"}>
+                        {externalFileValidation.valid ? (
+                          <CheckCircle2 className="h-4 w-4" />
+                        ) : (
+                          <XCircle className="h-4 w-4" />
+                        )}
+                        <AlertTitle>
+                          {externalFileValidation.valid ? "Archivo válido" : "Archivo inválido"}
+                        </AlertTitle>
+                        <AlertDescription>
+                          {externalFileValidation.error ? (
+                            <p>{externalFileValidation.error}</p>
+                          ) : externalFileValidation.details && (
+                            <div className="mt-2 space-y-1 text-sm">
+                              <p><strong>Tablas:</strong> {externalFileValidation.details.tablesCount}</p>
+                              <p><strong>Registros:</strong> {externalFileValidation.details.totalRows?.toLocaleString()}</p>
+                              {externalFileValidation.details.createdAt && (
+                                <p><strong>Fecha backup:</strong> {formatDate(externalFileValidation.details.createdAt)}</p>
+                              )}
+                              <details className="mt-2">
+                                <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+                                  Ver tablas incluidas
+                                </summary>
+                                <ul className="mt-1 ml-4 list-disc text-xs">
+                                  {externalFileValidation.details.tables?.map((t: any) => (
+                                    <li key={t.name}>{t.name}: {t.rows} registros</li>
+                                  ))}
+                                </ul>
+                              </details>
+                            </div>
+                          )}
+                        </AlertDescription>
+                      </Alert>
+                    )}
+
+                    {externalFileValidation?.valid && restoreSource === "external" && (
+                      <Alert>
+                        <Info className="h-4 w-4" />
+                        <AlertDescription>
+                          Se creará un backup de seguridad automático antes de restaurar.
+                        </AlertDescription>
+                      </Alert>
+                    )}
+
+                    <Button 
+                      className="w-full"
+                      onClick={handleRestoreFromExternal}
+                      disabled={restoreSource !== "external" || !externalFileValidation?.valid || restoringFromFile}
+                    >
+                      {restoringFromFile ? (
+                        <>
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                          Restaurando...
+                        </>
+                      ) : (
+                        <>
+                          <Upload className="h-4 w-4 mr-2" />
+                          Importar y Restaurar
+                        </>
+                      )}
+                    </Button>
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* Advertencia importante */}
+              <Alert variant="destructive">
+                <AlertTriangle className="h-4 w-4" />
+                <AlertTitle>¡Importante!</AlertTitle>
+                <AlertDescription>
+                  La restauración de un backup <strong>sobrescribirá todos los datos actuales</strong>. 
+                  Se creará automáticamente un backup de seguridad antes de la restauración, 
+                  pero asegúrate de que realmente quieres volver a este punto en el tiempo.
+                </AlertDescription>
+              </Alert>
+
+              {/* Consejos */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Info className="h-4 w-4" />
+                    Consejos para la Recuperación
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <ul className="space-y-2 text-sm text-muted-foreground">
+                    <li className="flex items-start gap-2">
+                      <CheckCircle2 className="h-4 w-4 mt-0.5 text-green-500 shrink-0" />
+                      <span>Verifica la fecha e integridad del backup antes de restaurar</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <CheckCircle2 className="h-4 w-4 mt-0.5 text-green-500 shrink-0" />
+                      <span>El sistema creará un backup automático de los datos actuales</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <CheckCircle2 className="h-4 w-4 mt-0.5 text-green-500 shrink-0" />
+                      <span>Para archivos externos, usa backups exportados desde este sistema</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <CheckCircle2 className="h-4 w-4 mt-0.5 text-green-500 shrink-0" />
+                      <span>Si necesitas restaurar datos de un USB, primero copia el archivo a tu ordenador</span>
+                    </li>
+                  </ul>
+                </CardContent>
+              </Card>
             </TabsContent>
 
             {/* Tab: Programación */}
