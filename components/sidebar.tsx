@@ -157,7 +157,7 @@ export function Sidebar() {
               className={cn(
                 "group flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors relative",
                 isActive
-                  ? "bg-primary text-white"
+                  ? "bg-primary text-white [&_svg]:text-white"
                   : "hover:bg-muted text-muted-foreground hover:text-foreground",
               )}
               title={!isHovered ? item.name : undefined}
@@ -165,8 +165,9 @@ export function Sidebar() {
               <item.icon 
                 className={cn(
                   "h-5 w-5 flex-shrink-0 transition-colors",
-                  isActive ? "text-white" : "text-muted-foreground group-hover:text-foreground"
+                  isActive && "!text-white"
                 )}
+                stroke={isActive ? "#ffffff" : "currentColor"}
               />
               {/* Indicador visual lateral cuando está colapsado y activo */}
               {isActive && !isHovered && (

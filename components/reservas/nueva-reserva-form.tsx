@@ -1552,9 +1552,43 @@ function PasoPagos({
         )
       : 1
 
-  // Para pedidos no se multiplica por días, solo para reservas
-  const multiplicador = tipo === 'pedido' ? 1 : dias
-  const subtotalArticulos = articulosSeleccionados.reduce((sum, art) => sum + art.cantidad * art.precio_unitario * multiplicador, 0)
+  // Calcular fines de semana entre las fechas
+  const calcularFinesDeSemana = () => {
+    if (!formData.fechaInicio || !formData.fechaFin) return 1
+    let count = 0
+    const start = new Date(formData.fechaInicio)
+    const end = new Date(formData.fechaFin)
+    const current = new Date(start)
+    while (current <= end) {
+      const day = current.getDay()
+      if (day === 0 || day === 6) count++ // Domingo=0, Sábado=6
+      current.setDate(current.getDate() + 1)
+    }
+    return Math.max(1, Math.ceil(count / 2)) // Cada fin de semana = 2 días
+  }
+
+  // Función para calcular el multiplicador según el tipo de facturación
+  const getMultiplicadorPorTipo = (tipoFacturacion: string) => {
+    if (tipo === 'pedido') return 1 // Pedidos no multiplican
+    switch (tipoFacturacion) {
+      case 'evento': return 1 // Precio fijo por evento
+      case 'finSemana': return calcularFinesDeSemana() // Por fin de semana
+      case 'mes': return Math.max(1, Math.ceil(dias / 30)) // Por mes
+      case 'hora': return 1 // Las horas se especifican manualmente
+      case 'metro': return 1 // Los metros se especifican en cantidad
+      case 'dia':
+      case 'diaCalendario':
+      case 'noche':
+      default:
+        return dias // Multiplicar por días
+    }
+  }
+
+  // Calcular subtotal respetando el tipo de facturación de cada artículo
+  const subtotalArticulos = articulosSeleccionados.reduce((sum, art) => {
+    const multiplicador = getMultiplicadorPorTipo(art.tipo_facturacion)
+    return sum + art.cantidad * art.precio_unitario * multiplicador
+  }, 0)
   
   // Calcular total de extras
   const totalExtras = 
@@ -1582,14 +1616,27 @@ function PasoPagos({
                 <p className="text-sm text-muted-foreground text-center py-4">No hay artículos seleccionados</p>
               ) : (
                 <>
-                  {articulosSeleccionados.map((articulo) => (
-                    <div key={articulo.id} className="flex justify-between text-sm">
-                      <span>
-                        {articulo.nombre} ({articulo.cantidad}x{tipo === 'reserva' ? ` × ${dias} días` : ''})
-                      </span>
-                      <span>{formatCurrency(articulo.cantidad * articulo.precio_unitario * multiplicador)}</span>
-                    </div>
-                  ))}
+                  {articulosSeleccionados.map((articulo) => {
+                    const mult = getMultiplicadorPorTipo(articulo.tipo_facturacion)
+                    const etiquetaMultiplicador = {
+                      dia: `× ${dias} días`,
+                      diaCalendario: `× ${dias} días`,
+                      noche: `× ${dias} noches`,
+                      evento: '(evento)',
+                      finSemana: `× ${calcularFinesDeSemana()} fin(es) de semana`,
+                      mes: `× ${Math.max(1, Math.ceil(dias / 30))} mes(es)`,
+                      hora: '',
+                      metro: ''
+                    }
+                    return (
+                      <div key={articulo.id} className="flex justify-between text-sm">
+                        <span>
+                          {articulo.nombre} ({articulo.cantidad}x{tipo === 'reserva' && articulo.tipo_facturacion !== 'evento' ? ` ${etiquetaMultiplicador[articulo.tipo_facturacion as keyof typeof etiquetaMultiplicador] || ''}` : articulo.tipo_facturacion === 'evento' ? ' (evento)' : ''})
+                        </span>
+                        <span>{formatCurrency(articulo.cantidad * articulo.precio_unitario * mult)}</span>
+                      </div>
+                    )
+                  })}
                   
                   {/* Servicios adicionales (extras) */}
                   {hayExtras && (
