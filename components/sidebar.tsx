@@ -157,15 +157,16 @@ export function Sidebar() {
               className={cn(
                 "group flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors relative",
                 isActive
-                  ? "bg-primary"
+                  ? "bg-primary text-white"
                   : "hover:bg-muted text-muted-foreground hover:text-foreground",
               )}
-              style={isActive ? { color: "white" } : undefined}
               title={!isHovered ? item.name : undefined}
             >
               <item.icon 
-                className="h-5 w-5 flex-shrink-0 transition-colors"
-                style={{ color: isActive ? "white" : undefined }}
+                className={cn(
+                  "h-5 w-5 flex-shrink-0 transition-colors",
+                  isActive ? "text-white" : "text-muted-foreground group-hover:text-foreground"
+                )}
               />
               {/* Indicador visual lateral cuando está colapsado y activo */}
               {isActive && !isHovered && (

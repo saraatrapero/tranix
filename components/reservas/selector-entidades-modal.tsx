@@ -13,8 +13,11 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Label } from "@/components/ui/label"
 import { Package, CheckCircle2, Circle, AlertCircle } from "lucide-react"
 import { Separator } from "@/components/ui/separator"
+import { formatCurrency } from "@/lib/utils"
 
 interface Entidad {
   id: string
@@ -32,10 +35,11 @@ interface SelectorEntidadesModalProps {
     nombre: string
     codigo: string
     precio_por_dia?: number
+    precios?: any
   }
   entidades: Entidad[]
   cantidadSolicitada: number
-  onConfirmar: (entidadesSeleccionadas: string[]) => void
+  onConfirmar: (entidadesSeleccionadas: string[], tipoFacturacion?: string) => void
 }
 
 export function SelectorEntidadesModal({
@@ -47,11 +51,32 @@ export function SelectorEntidadesModal({
   onConfirmar,
 }: SelectorEntidadesModalProps) {
   const [entidadesSeleccionadas, setEntidadesSeleccionadas] = useState<Set<string>>(new Set())
+  const [tipoFacturacionSeleccionado, setTipoFacturacionSeleccionado] = useState<string>("")
+
+  // Parsear precios del artículo
+  const getPreciosActivos = () => {
+    let precios = articulo.precios
+    if (typeof precios === 'string') {
+      try { precios = JSON.parse(precios) } catch (e) { precios = {} }
+    }
+    if (!precios) return []
+    return Object.entries(precios).filter(
+      ([_, config]: any) => config.activo && config.valor > 0
+    )
+  }
+
+  const preciosActivos = getPreciosActivos()
 
   // Reset cuando cambia el artículo o se abre el modal
   useEffect(() => {
     if (open) {
       setEntidadesSeleccionadas(new Set())
+      // Seleccionar el primer precio activo por defecto
+      if (preciosActivos.length > 0) {
+        setTipoFacturacionSeleccionado(preciosActivos[0][0])
+      } else {
+        setTipoFacturacionSeleccionado("dia")
+      }
     }
   }, [open, articulo.id])
 
@@ -78,12 +103,23 @@ export function SelectorEntidadesModal({
   }
 
   const handleConfirmar = () => {
-    onConfirmar(Array.from(entidadesSeleccionadas))
+    onConfirmar(Array.from(entidadesSeleccionadas), tipoFacturacionSeleccionado)
     onOpenChange(false)
   }
 
   const entidadesDisponibles = entidades.filter(e => e.estado === "disponible").length
   const seleccionCompleta = entidadesSeleccionadas.size === cantidadSolicitada
+
+  const etiquetasPrecios: Record<string, string> = {
+    metro: 'Por metro',
+    hora: 'Por hora',
+    dia: 'Por día',
+    diaCalendario: 'Por día calendario',
+    noche: 'Por noche',
+    evento: 'Por evento',
+    mes: 'Por mes',
+    finSemana: 'Por fin de semana'
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -101,6 +137,44 @@ export function SelectorEntidadesModal({
         </DialogHeader>
 
         <div className="space-y-4">
+          {/* Selector de tipo de facturación si hay múltiples opciones */}
+          {preciosActivos.length > 1 && (
+            <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg space-y-2">
+              <Label className="text-sm font-medium text-blue-900">Tipo de facturación</Label>
+              <Select
+                value={tipoFacturacionSeleccionado}
+                onValueChange={setTipoFacturacionSeleccionado}
+              >
+                <SelectTrigger className="bg-white">
+                  <SelectValue placeholder="Seleccionar tipo de precio" />
+                </SelectTrigger>
+                <SelectContent>
+                  {preciosActivos.map(([tipo, config]: any) => (
+                    <SelectItem key={tipo} value={tipo}>
+                      {etiquetasPrecios[tipo] || tipo} - {formatCurrency(config.valor)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-blue-700">
+                {tipoFacturacionSeleccionado === 'dia' && "Se multiplicará por los días de alquiler"}
+                {tipoFacturacionSeleccionado === 'evento' && "Precio fijo por todo el evento"}
+                {tipoFacturacionSeleccionado === 'finSemana' && "Se multiplicará por los fines de semana"}
+                {tipoFacturacionSeleccionado === 'hora' && "Se multiplicará por las horas de uso"}
+                {tipoFacturacionSeleccionado === 'mes' && "Se multiplicará por los meses de alquiler"}
+              </p>
+            </div>
+          )}
+
+          {/* Mostrar precio único si solo hay uno */}
+          {preciosActivos.length === 1 && (
+            <div className="p-3 bg-muted rounded-lg">
+              <p className="text-sm">
+                <span className="font-medium">Precio: </span>
+                {formatCurrency((preciosActivos[0][1] as any).valor)} {etiquetasPrecios[preciosActivos[0][0]] || preciosActivos[0][0]}
+              </p>
+            </div>
+          )}
           {/* Resumen y acciones rápidas */}
           <div className="flex items-center justify-between p-3 bg-muted rounded-lg">
             <div className="space-y-1">

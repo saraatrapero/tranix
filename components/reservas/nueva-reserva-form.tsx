@@ -122,7 +122,7 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
     }
   }
 
-  const confirmarSeleccionEntidades = (entidadesIds: string[]) => {
+  const confirmarSeleccionEntidades = (entidadesIds: string[], tipoFacturacionSeleccionado?: string) => {
     if (!articuloParaSelector) return
 
     // Obtener el precio por defecto (el primero activo)
@@ -139,19 +139,33 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
     }
     
     console.log('[Reservas] Precios del artículo:', precios)
+    console.log('[Reservas] Tipo facturación seleccionado:', tipoFacturacionSeleccionado)
     
-    const precioActivo = Object.entries(precios).find(([_, config]: any) => config.activo && config.valor > 0)
-    const tipoFacturacion = precioActivo ? precioActivo[0] : 'dia'
-    const precioUnitario = precioActivo ? precioActivo[1].valor : (articuloParaSelector.precio_dia || articuloParaSelector.precio_por_dia || articuloParaSelector.precio_alquiler || 0)
+    // Usar el tipo de facturación seleccionado en el modal, o el primero activo
+    let tipoFacturacion = tipoFacturacionSeleccionado || 'dia'
+    let precioUnitario = 0
     
-    const unidadTexto = {
+    if (tipoFacturacionSeleccionado && precios[tipoFacturacionSeleccionado]?.activo) {
+      precioUnitario = precios[tipoFacturacionSeleccionado].valor
+    } else {
+      const precioActivo = Object.entries(precios).find(([_, config]: any) => config.activo && config.valor > 0)
+      if (precioActivo) {
+        tipoFacturacion = precioActivo[0]
+        precioUnitario = (precioActivo[1] as any).valor
+      } else {
+        precioUnitario = articuloParaSelector.precio_dia || articuloParaSelector.precio_por_dia || articuloParaSelector.precio_alquiler || 0
+      }
+    }
+    
+    const unidadTexto: Record<string, string> = {
       metro: 'por metro',
       hora: 'por hora',
       dia: 'por día',
       diaCalendario: 'por día calendario',
       noche: 'por noche',
       evento: 'por evento',
-      mes: 'por mes'
+      mes: 'por mes',
+      finSemana: 'por fin de semana'
     }
 
     const existe = articulosSeleccionados.find((a) => a.id === articuloParaSelector.id)
@@ -179,7 +193,7 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
           cantidad: entidadesIds.length,
           precio_unitario: precioUnitario,
           tipo_facturacion: tipoFacturacion,
-          unidad_facturacion: unidadTexto[tipoFacturacion as keyof typeof unidadTexto] || 'por día',
+          unidad_facturacion: unidadTexto[tipoFacturacion] || 'por día',
           precios_disponibles: precios,
           entidades_ids: entidadesIds,
         },
@@ -721,14 +735,15 @@ function PasoPrincipal({
                               onValueChange={(value) => {
                                 const precioConfig = articulo.precios_disponibles[value]
                                 if (precioConfig && precioConfig.activo) {
-                                  const unidadTexto = {
+                                  const unidadTexto: Record<string, string> = {
                                     metro: 'por metro',
                                     hora: 'por hora',
                                     dia: 'por día',
                                     diaCalendario: 'por día calendario',
                                     noche: 'por noche',
                                     evento: 'por evento',
-                                    mes: 'por mes'
+                                    mes: 'por mes',
+                                    finSemana: 'por fin de semana'
                                   }
                                   setArticulosSeleccionados(
                                     articulosSeleccionados.map((a) =>
@@ -737,7 +752,7 @@ function PasoPrincipal({
                                             ...a,
                                             tipo_facturacion: value,
                                             precio_unitario: precioConfig.valor,
-                                            unidad_facturacion: unidadTexto[value as keyof typeof unidadTexto] || 'por unidad'
+                                            unidad_facturacion: unidadTexto[value] || 'por unidad'
                                           }
                                         : a
                                     )
@@ -757,7 +772,8 @@ function PasoPrincipal({
                                     diaCalendario: 'Por día calendario',
                                     noche: 'Por noche',
                                     evento: 'Por evento',
-                                    mes: 'Por mes'
+                                    mes: 'Por mes',
+                                    finSemana: 'Por fin de semana'
                                   }
                                   return (
                                     <SelectItem key={tipo} value={tipo}>
@@ -832,10 +848,41 @@ function PasoPrincipal({
                       <div key={articulo.id} className="flex items-center justify-between p-3 border rounded-lg">
                         <div className="flex-1">
                           <p className="font-medium">{articulo.nombre}</p>
-                          <p className="text-sm text-muted-foreground">
-                            {formatCurrency(articulo.precio_por_dia || articulo.precio_dia || 0)}/día
-                          </p>
-                          <p className="text-xs text-muted-foreground">
+                          {/* Mostrar todos los precios activos del artículo */}
+                          {(() => {
+                            let precios = articulo.precios
+                            if (typeof precios === 'string') {
+                              try { precios = JSON.parse(precios) } catch (e) { precios = {} }
+                            }
+                            const preciosActivos = precios ? Object.entries(precios).filter(
+                              ([_, config]: any) => config.activo && config.valor > 0
+                            ) : []
+                            
+                            const etiquetas: Record<string, string> = {
+                              metro: 'metro', hora: 'hora', dia: 'día', 
+                              diaCalendario: 'día cal.', noche: 'noche', 
+                              evento: 'evento', mes: 'mes', finSemana: 'fin de semana'
+                            }
+                            
+                            if (preciosActivos.length > 0) {
+                              return (
+                                <div className="flex flex-wrap gap-1 mt-1">
+                                  {preciosActivos.map(([tipo, config]: any) => (
+                                    <Badge key={tipo} variant="outline" className="text-xs py-0">
+                                      {formatCurrency(config.valor)}/{etiquetas[tipo] || tipo}
+                                    </Badge>
+                                  ))}
+                                </div>
+                              )
+                            } else {
+                              return (
+                                <p className="text-sm text-muted-foreground">
+                                  {formatCurrency(articulo.precio_por_dia || articulo.precio_dia || 0)}/día
+                                </p>
+                              )
+                            }
+                          })()}
+                          <p className="text-xs text-muted-foreground mt-1">
                             {articulo.cantidad_total || articulo.stock_disponible || 0} disponibles
                             {seleccionado && ` (${seleccionado.cantidad} seleccionados)`}
                           </p>
