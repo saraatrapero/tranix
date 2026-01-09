@@ -170,6 +170,11 @@ ALTER TABLE system_backups ENABLE ROW LEVEL SECURITY;
 ALTER TABLE backup_config ENABLE ROW LEVEL SECURITY;
 ALTER TABLE security_logs ENABLE ROW LEVEL SECURITY;
 
+-- Eliminar políticas existentes si las hay
+DROP POLICY IF EXISTS "Backups acceso total para service_role" ON system_backups;
+DROP POLICY IF EXISTS "Backups config acceso total" ON backup_config;
+DROP POLICY IF EXISTS "Security logs acceso total" ON security_logs;
+
 -- Políticas para system_backups (solo administradores via service_role)
 CREATE POLICY "Backups acceso total para service_role" ON system_backups
   FOR ALL USING (true) WITH CHECK (true);

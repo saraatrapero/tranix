@@ -124,7 +124,7 @@ export function Sidebar() {
       )} />
       <aside
         className={cn(
-          "flex-shrink-0 border-r bg-white flex flex-col transition-all duration-300 fixed left-0 top-0 h-full z-50",
+          "flex-shrink-0 border-r bg-background flex flex-col transition-all duration-300 fixed left-0 top-0 h-full z-50",
           isHovered ? "w-64" : "w-16",
         )}
         onMouseEnter={() => setIsHovered(true)}
@@ -157,7 +157,7 @@ export function Sidebar() {
               className={cn(
                 "group flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors relative",
                 isActive
-                  ? "bg-primary text-white [&_svg]:text-white"
+                  ? "bg-primary text-primary-foreground"
                   : "hover:bg-muted text-muted-foreground hover:text-foreground",
               )}
               title={!isHovered ? item.name : undefined}
@@ -165,9 +165,8 @@ export function Sidebar() {
               <item.icon 
                 className={cn(
                   "h-5 w-5 flex-shrink-0 transition-colors",
-                  isActive && "!text-white"
+                  isActive ? "text-primary-foreground" : "text-muted-foreground group-hover:text-foreground"
                 )}
-                stroke={isActive ? "#ffffff" : "currentColor"}
               />
               {/* Indicador visual lateral cuando está colapsado y activo */}
               {isActive && !isHovered && (
