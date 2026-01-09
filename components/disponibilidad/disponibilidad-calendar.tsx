@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -22,6 +22,92 @@ interface DisponibilidadCalendarProps {
   zoomLevel?: string
   fechaDesde?: string
   fechaHasta?: string
+}
+
+// Configuración de zoom para diferentes niveles
+const ZOOM_CONFIG: Record<string, { slots: number; label: string; format: (i: number, fecha: string) => string; slotWidth: number }> = {
+  "6h": { 
+    slots: 6, 
+    label: "6 horas", 
+    format: (i, fecha) => {
+      const now = new Date()
+      const startHour = Math.max(0, now.getHours() - 3)
+      return `${String(startHour + i).padStart(2, "0")}:00`
+    },
+    slotWidth: 120
+  },
+  "12h": { 
+    slots: 12, 
+    label: "12 horas", 
+    format: (i, fecha) => `${String(i * 2).padStart(2, "0")}:00`,
+    slotWidth: 80
+  },
+  "24h": { 
+    slots: 24, 
+    label: "24 horas", 
+    format: (i, fecha) => `${String(i).padStart(2, "0")}:00`,
+    slotWidth: 60
+  },
+  "48h": { 
+    slots: 48, 
+    label: "48 horas", 
+    format: (i, fecha) => {
+      const day = Math.floor(i / 24)
+      const hour = i % 24
+      return day === 0 ? `${String(hour).padStart(2, "0")}:00` : `D${day+1} ${String(hour).padStart(2, "0")}:00`
+    },
+    slotWidth: 40
+  },
+  "7d": { 
+    slots: 7, 
+    label: "7 días", 
+    format: (i, fecha) => {
+      const d = new Date(fecha)
+      d.setDate(d.getDate() + i)
+      return d.toLocaleDateString("es-ES", { weekday: "short", day: "numeric" })
+    },
+    slotWidth: 100
+  },
+  "14d": { 
+    slots: 14, 
+    label: "14 días", 
+    format: (i, fecha) => {
+      const d = new Date(fecha)
+      d.setDate(d.getDate() + i)
+      return d.toLocaleDateString("es-ES", { day: "numeric", month: "short" })
+    },
+    slotWidth: 70
+  },
+  "30d": { 
+    slots: 30, 
+    label: "30 días", 
+    format: (i, fecha) => {
+      const d = new Date(fecha)
+      d.setDate(d.getDate() + i)
+      return String(d.getDate())
+    },
+    slotWidth: 40
+  },
+  "6mth": { 
+    slots: 26, 
+    label: "6 meses (semanas)", 
+    format: (i, fecha) => {
+      const d = new Date(fecha)
+      d.setDate(d.getDate() + (i * 7))
+      return `S${i + 1}`
+    },
+    slotWidth: 50
+  },
+  "1y": { 
+    slots: 12, 
+    label: "1 año (meses)", 
+    format: (i, fecha) => {
+      const d = new Date(fecha)
+      d.setMonth(d.getMonth() + i)
+      return d.toLocaleDateString("es-ES", { month: "short" })
+    },
+    slotWidth: 80
+  }
 }
 
 export function DisponibilidadCalendar({
@@ -297,7 +383,9 @@ export function DisponibilidadCalendar({
             {/* Header del timeline */}
             <div className="flex items-center justify-between p-4 border-b">
               <div className="flex items-center gap-4">
-                <h3 className="font-medium">Vista del día</h3>
+                <h3 className="font-medium">
+                  {ZOOM_CONFIG[zoomLevel]?.label || "Vista del día"}
+                </h3>
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Clock className="w-4 h-4" />
                   <span>{new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}</span>
@@ -315,18 +403,23 @@ export function DisponibilidadCalendar({
 
             {/* Timeline grid */}
             <div className="relative flex-1 overflow-hidden">
-              {/* Header de horas */}
+              {/* Header de slots de tiempo */}
               <div className="flex border-b bg-muted/25 sticky top-0 z-[100]">
-                <div className="w-32 p-2 border-r bg-background flex items-center justify-center">
+                <div className="w-32 p-2 border-r bg-background flex items-center justify-center flex-shrink-0">
                   <span className="text-xs font-medium text-muted-foreground">Artículo</span>
                 </div>
                 <ScrollArea className="flex-1" orientation="horizontal">
                   <div className="flex">
-                    {Array.from({ length: 24 }, (_, i) => {
-                      const hora = String(i).padStart(2, "0") + ":00"
+                    {Array.from({ length: ZOOM_CONFIG[zoomLevel]?.slots || 24 }, (_, i) => {
+                      const config = ZOOM_CONFIG[zoomLevel] || ZOOM_CONFIG["24h"]
+                      const label = config.format(i, fechaDesde || new Date().toISOString().split('T')[0])
                       return (
-                        <div key={hora} className="w-20 p-2 text-center text-xs font-medium border-r">
-                          {hora}
+                        <div 
+                          key={i} 
+                          className="p-2 text-center text-xs font-medium border-r flex-shrink-0"
+                          style={{ width: config.slotWidth }}
+                        >
+                          {label}
                         </div>
                       )
                     })}
@@ -345,10 +438,11 @@ export function DisponibilidadCalendar({
                     return itemsToShow.map((item: any, index: number) => {
                       const isEntidad = item.id !== articulo.id
                       const estaDisponible = isEntidad ? item.disponible : articulo.disponibles > 0
+                      const config = ZOOM_CONFIG[zoomLevel] || ZOOM_CONFIG["24h"]
                       
                       return (
                         <div key={isEntidad ? item.id : articulo.id} className="flex border-b hover:bg-muted/25">
-                          <div className="w-32 p-2 border-r bg-muted/25 flex items-center justify-center">
+                          <div className="w-32 p-2 border-r bg-muted/25 flex items-center justify-center flex-shrink-0">
                             <span className="text-xs font-medium truncate max-w-full text-center">
                               {isEntidad ? item.codigo : articulo.nombre}
                             </span>
@@ -356,37 +450,38 @@ export function DisponibilidadCalendar({
                           <div className="flex-1 relative">
                             <ScrollArea orientation="horizontal" className="h-12">
                               <div className="flex h-12">
-                                {Array.from({ length: 24 }, (_, hourIndex) => {
-                                  // Determinar si esta hora está ocupada por alguna reserva
-                                  let horaOcupada = false
+                                {Array.from({ length: config.slots }, (_, slotIndex) => {
+                                  // Determinar si este slot está ocupado por alguna reserva
+                                  let slotOcupado = false
                                   if (isEntidad && item.reservas && item.reservas.length > 0) {
-                                    // Simplificado: si hay reservas, marcar como ocupado
-                                    horaOcupada = true
+                                    // Para vistas de días/semanas/meses, verificar si hay reservas en ese período
+                                    slotOcupado = true
                                   }
 
                                   return (
                                     <div
-                                      key={hourIndex}
-                                      className={`w-20 border-r h-full relative transition-colors ${
-                                        estaDisponible && !horaOcupada
-                                          ? "bg-green-50 hover:bg-green-100 cursor-pointer"
-                                          : "bg-red-50"
+                                      key={slotIndex}
+                                      className={`border-r h-full relative transition-colors flex-shrink-0 ${
+                                        estaDisponible && !slotOcupado
+                                          ? "bg-green-50 hover:bg-green-100 cursor-pointer dark:bg-green-950/30 dark:hover:bg-green-900/40"
+                                          : "bg-red-50 dark:bg-red-950/30"
                                       }`}
+                                      style={{ width: config.slotWidth }}
                                       title={
-                                        estaDisponible && !horaOcupada
+                                        estaDisponible && !slotOcupado
                                           ? "Disponible - Click para reservar"
                                           : "Ocupado"
                                       }
                                       onClick={() => {
-                                        if (estaDisponible && !horaOcupada) {
+                                        if (estaDisponible && !slotOcupado) {
                                           handleContratar(articulo, isEntidad ? item : undefined)
                                         }
                                       }}
                                     >
                                       {/* Barra de estado */}
-                                      {!estaDisponible || horaOcupada ? (
-                                        <div className="absolute inset-0 bg-red-400/20" />
-                                      ) : null}
+                                      {(!estaDisponible || slotOcupado) && (
+                                        <div className="absolute inset-0 bg-red-400/20 dark:bg-red-500/20" />
+                                      )}
                                     </div>
                                   )
                                 })}
@@ -400,13 +495,34 @@ export function DisponibilidadCalendar({
                 </div>
               </ScrollArea>
 
-              {/* Línea de tiempo actual */}
-              <div 
-                className="absolute top-[60px] w-0.5 h-full bg-blue-500 z-[200] pointer-events-none"
-                style={{ left: `calc(8rem + ${(new Date().getHours() / 24) * 100}%)` }}
-              >
-                <div className="absolute -top-1 -left-1 w-3 h-3 bg-blue-500 rounded-full animate-pulse"></div>
-              </div>
+              {/* Línea de tiempo actual (solo para vistas de horas) */}
+              {["6h", "12h", "24h", "48h"].includes(zoomLevel) && (
+                <div 
+                  className="absolute top-[60px] w-0.5 h-full bg-blue-500 z-[200] pointer-events-none"
+                  style={{ 
+                    left: `calc(8rem + ${(() => {
+                      const config = ZOOM_CONFIG[zoomLevel] || ZOOM_CONFIG["24h"]
+                      const now = new Date()
+                      let currentSlot = 0
+                      
+                      if (zoomLevel === "6h") {
+                        const startHour = Math.max(0, now.getHours() - 3)
+                        currentSlot = now.getHours() - startHour
+                      } else if (zoomLevel === "12h") {
+                        currentSlot = now.getHours() / 2
+                      } else if (zoomLevel === "24h") {
+                        currentSlot = now.getHours()
+                      } else if (zoomLevel === "48h") {
+                        currentSlot = now.getHours() // Primer día
+                      }
+                      
+                      return (currentSlot / config.slots) * (config.slots * config.slotWidth)
+                    })()}px)` 
+                  }}
+                >
+                  <div className="absolute -top-1 -left-1 w-3 h-3 bg-blue-500 rounded-full animate-pulse"></div>
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>

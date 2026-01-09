@@ -1,6 +1,6 @@
 import { Sidebar } from "@/components/sidebar"
 import { VentaArticulosHeader } from "@/components/venta-articulos/venta-articulos-header"
-import { VentaArticulosList } from "@/components/venta-articulos/venta-articulos-list"
+import { VentaBajaArticulosManager } from "@/components/venta-articulos/venta-baja-manager"
 
 export default function VentaArticulosPage() {
   return (
@@ -9,7 +9,7 @@ export default function VentaArticulosPage() {
       <div className="flex-1 flex flex-col">
         <main className="flex-1 p-6 space-y-6">
           <VentaArticulosHeader />
-          <VentaArticulosList />
+          <VentaBajaArticulosManager />
         </main>
       </div>
     </div>
