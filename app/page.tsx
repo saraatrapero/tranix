@@ -5,6 +5,9 @@ import { RecentOrders } from "@/components/recent-orders"
 import { UpcomingDeliveries } from "@/components/upcoming-deliveries"
 import { Sidebar } from "@/components/sidebar"
 
+// Forzar renderizado dinámico porque los componentes usan Supabase que accede a cookies
+export const dynamic = 'force-dynamic'
+
 export default function Home() {
   return (
     <div className="flex min-h-screen bg-background">
