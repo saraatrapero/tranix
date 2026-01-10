@@ -1,6 +1,7 @@
 "use client"
 
 import type React from "react"
+import { Suspense } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { cn } from "@/lib/utils"
@@ -59,7 +60,29 @@ const navigation: NavItem[] = [
   { name: "Configuración", href: "/configuracion", icon: Settings, moduleName: "configuracion" },
 ]
 
-export function Sidebar() {
+// Componente de fallback para el Sidebar durante la carga
+function SidebarSkeleton() {
+  return (
+    <>
+      <div className="flex-shrink-0 transition-all duration-300 w-16" />
+      <aside className="flex-shrink-0 border-r bg-background flex flex-col transition-all duration-300 fixed left-0 top-0 h-full z-50 w-16">
+        <div className="p-3 border-b flex items-center justify-center min-h-[100px]">
+          <div className="w-10 h-10 bg-muted rounded animate-pulse" />
+        </div>
+        <nav className="flex-1 px-2 py-4 space-y-1">
+          {[...Array(10)].map((_, i) => (
+            <div key={i} className="h-10 bg-muted rounded animate-pulse mx-1" />
+          ))}
+        </nav>
+        <div className="p-3 mt-auto border-t">
+          <div className="h-12 bg-muted rounded animate-pulse" />
+        </div>
+      </aside>
+    </>
+  )
+}
+
+function SidebarContent() {
   const pathname = usePathname()
   const router = useRouter()
   const [user, setUser] = useState<any>(null)
@@ -237,5 +260,14 @@ export function Sidebar() {
       </div>
     </aside>
     </>
+  )
+}
+
+// Wrapper con Suspense para usePathname y useRouter
+export function Sidebar() {
+  return (
+    <Suspense fallback={<SidebarSkeleton />}>
+      <SidebarContent />
+    </Suspense>
   )
 }

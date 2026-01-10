@@ -772,14 +772,14 @@ export function VentaBajaArticulosManager() {
                 <div className="space-y-2">
                   <Label>Unidad específica (opcional)</Label>
                   <Select 
-                    value={ventaForm.entidad_id} 
-                    onValueChange={(v) => setVentaForm({...ventaForm, entidad_id: v})}
+                    value={ventaForm.entidad_id || "cualquiera"} 
+                    onValueChange={(v) => setVentaForm({...ventaForm, entidad_id: v === "cualquiera" ? "" : v})}
                   >
                     <SelectTrigger>
                       <SelectValue placeholder="Seleccionar unidad..." />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="">Cualquier unidad</SelectItem>
+                      <SelectItem value="cualquiera">Cualquier unidad</SelectItem>
                       {articuloSeleccionado.entidades.map((ent: any) => (
                         <SelectItem key={ent.id} value={ent.id}>
                           {ent.codigo_unico}
@@ -821,7 +821,7 @@ export function VentaBajaArticulosManager() {
                     const cliente = clientes.find(c => c.id === v)
                     setVentaForm({
                       ...ventaForm, 
-                      cliente_id: v,
+                      cliente_id: v === "sin-cliente" ? "" : v,
                       cliente_nombre: cliente ? `${cliente.nombre} ${cliente.apellidos || ''}`.trim() : ''
                     })
                   }}
@@ -830,7 +830,7 @@ export function VentaBajaArticulosManager() {
                     <SelectValue placeholder="Seleccionar cliente..." />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">Sin cliente</SelectItem>
+                    <SelectItem value="sin-cliente">Sin cliente</SelectItem>
                     {clientes.map((cli) => (
                       <SelectItem key={cli.id} value={cli.id}>
                         {cli.nombre} {cli.apellidos || ''}
@@ -948,14 +948,14 @@ export function VentaBajaArticulosManager() {
                 <div className="space-y-2">
                   <Label>Unidad específica (opcional)</Label>
                   <Select 
-                    value={bajaForm.entidad_id} 
-                    onValueChange={(v) => setBajaForm({...bajaForm, entidad_id: v})}
+                    value={bajaForm.entidad_id || "cualquiera"} 
+                    onValueChange={(v) => setBajaForm({...bajaForm, entidad_id: v === "cualquiera" ? "" : v})}
                   >
                     <SelectTrigger>
                       <SelectValue placeholder="Seleccionar unidad..." />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="">Cualquier unidad</SelectItem>
+                      <SelectItem value="cualquiera">Cualquier unidad</SelectItem>
                       {articuloSeleccionado.entidades.map((ent: any) => (
                         <SelectItem key={ent.id} value={ent.id}>
                           {ent.codigo_unico}

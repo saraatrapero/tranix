@@ -605,6 +605,8 @@ export async function getPedidoById(id: string) {
       cantidad: item.cantidad,
       precio_unitario: item.precio_unitario,
       subtotal: item.subtotal,
+      tipo_facturacion: item.tipo_facturacion || 'dia',
+      unidad_facturacion: item.unidad_facturacion || 'por día',
     }))
 
     console.log("[v0] Pedido con artículos:", { pedidoId: id, articulosCount: articulos.length })

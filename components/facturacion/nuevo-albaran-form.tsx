@@ -186,18 +186,31 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
       
       // Auto-rellenar dirección del primer pedido seleccionado
       let direccion = prev.direccionEntrega
-      if (nuevosIds.length > 0 && !prev.direccionEntrega) {
+      if (nuevosIds.length > 0) {
         const primerPedido = pedidosPendientes.find((p) => p.id === nuevosIds[0])
-        // Construir dirección desde los campos calle, codigo_postal y ciudad del pedido
-        if (primerPedido) {
+        console.log('[nuevo-albaran] Pedido seleccionado:', primerPedido)
+        
+        // Solo auto-rellenar si la dirección está vacía o cambiamos de pedido
+        if (primerPedido && (!prev.direccionEntrega || !prev.pedidosIds.includes(nuevosIds[0]))) {
+          // Intentar obtener dirección de varios campos posibles
           const partesDireccion = [
             primerPedido.calle,
             primerPedido.codigo_postal,
             primerPedido.ciudad
           ].filter(Boolean)
-          if (partesDireccion.length > 0) {
+          
+          // Si no hay calle/ciudad, buscar en otros campos
+          if (partesDireccion.length === 0) {
+            // Buscar en ubicacion_entrega o ubicacion
+            const ubicacion = primerPedido.ubicacion_entrega || primerPedido.ubicacion || ''
+            if (ubicacion) {
+              direccion = ubicacion
+            }
+          } else {
             direccion = partesDireccion.join(', ')
           }
+          
+          console.log('[nuevo-albaran] Dirección encontrada:', direccion)
         }
       }
       
