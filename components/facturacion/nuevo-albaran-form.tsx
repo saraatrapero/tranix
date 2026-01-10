@@ -186,31 +186,43 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
       
       // Auto-rellenar dirección del primer pedido seleccionado
       let direccion = prev.direccionEntrega
+      
+      // Si se selecciona un nuevo pedido y no hay dirección, auto-rellenar
       if (nuevosIds.length > 0) {
         const primerPedido = pedidosPendientes.find((p) => p.id === nuevosIds[0])
-        console.log('[nuevo-albaran] Pedido seleccionado:', primerPedido)
+        console.log('[nuevo-albaran] Pedido encontrado:', primerPedido)
         
-        // Solo auto-rellenar si la dirección está vacía o cambiamos de pedido
-        if (primerPedido && (!prev.direccionEntrega || !prev.pedidosIds.includes(nuevosIds[0]))) {
-          // Intentar obtener dirección de varios campos posibles
+        // Solo auto-rellenar si la dirección está vacía
+        if (primerPedido && !prev.direccionEntrega) {
+          // Intentar construir dirección desde campos del pedido
           const partesDireccion = [
             primerPedido.calle,
             primerPedido.codigo_postal,
             primerPedido.ciudad
           ].filter(Boolean)
           
-          // Si no hay calle/ciudad, buscar en otros campos
-          if (partesDireccion.length === 0) {
-            // Buscar en ubicacion_entrega o ubicacion
-            const ubicacion = primerPedido.ubicacion_entrega || primerPedido.ubicacion || ''
-            if (ubicacion) {
-              direccion = ubicacion
-            }
-          } else {
+          if (partesDireccion.length > 0) {
             direccion = partesDireccion.join(', ')
+          } else if (primerPedido.ubicacion_entrega) {
+            // Fallback a ubicacion_entrega si existe
+            direccion = primerPedido.ubicacion_entrega
+          } else if (primerPedido.ubicacion) {
+            // Fallback a ubicacion si existe
+            direccion = primerPedido.ubicacion
+          } else if (primerPedido.usuarios) {
+            // Fallback a dirección del cliente asociado al pedido
+            const cliente = primerPedido.usuarios
+            const partesDireccionCliente = [
+              cliente.calle,
+              cliente.codigo_postal,
+              cliente.ciudad
+            ].filter(Boolean)
+            if (partesDireccionCliente.length > 0) {
+              direccion = partesDireccionCliente.join(', ')
+            }
           }
           
-          console.log('[nuevo-albaran] Dirección encontrada:', direccion)
+          console.log('[nuevo-albaran] Dirección auto-rellenada:', direccion)
         }
       }
       

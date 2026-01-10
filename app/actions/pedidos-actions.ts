@@ -6,6 +6,71 @@ import { revalidatePath } from "next/cache"
 import { crearAlbaranesPedido } from "./albaranes-actions"
 import { recalcularTotalesPedidoPublic } from "./extras-actions"
 
+/**
+ * Calcula el multiplicador según el tipo de facturación
+ * - dia, diaCalendario, noche: multiplica por días
+ * - hora: días * 24 (horas totales)
+ * - evento: precio fijo (no multiplica)
+ * - finSemana: multiplicar por número de fines de semana en el período
+ * - metro: no multiplica por días (los metros van en cantidad)
+ * - mes: no multiplica por días (precio fijo mensual)
+ */
+function getMultiplicadorDias(
+  tipoFacturacion: string, 
+  dias: number, 
+  fechaInicio?: Date, 
+  fechaFin?: Date
+): number {
+  switch (tipoFacturacion) {
+    case 'dia':
+    case 'diaCalendario':
+    case 'noche':
+      return dias
+    
+    case 'hora':
+      return dias * 24
+    
+    case 'finSemana':
+      // Contar número de fines de semana en el período
+      if (fechaInicio && fechaFin) {
+        return contarFinesDeSemana(fechaInicio, fechaFin)
+      }
+      // Fallback: estimar 1 fin de semana por cada 7 días
+      return Math.max(1, Math.ceil(dias / 7))
+    
+    case 'mes':
+      // Calcular número de meses (cada 30 días = 1 mes)
+      return Math.max(1, Math.ceil(dias / 30))
+    
+    case 'evento':
+    case 'metro':
+    default:
+      // Precio fijo, no multiplicar por días
+      return 1
+  }
+}
+
+/**
+ * Cuenta el número de fines de semana (sábado y domingo) en un período
+ */
+function contarFinesDeSemana(fechaInicio: Date, fechaFin: Date): number {
+  let count = 0
+  const current = new Date(fechaInicio)
+  
+  while (current <= fechaFin) {
+    const dayOfWeek = current.getDay()
+    // 0 = Domingo, 6 = Sábado
+    if (dayOfWeek === 0 || dayOfWeek === 6) {
+      count++
+    }
+    current.setDate(current.getDate() + 1)
+  }
+  
+  // Dividir por 2 porque un fin de semana tiene 2 días
+  // Redondear hacia arriba para contar fines de semana parciales
+  return Math.max(1, Math.ceil(count / 2))
+}
+
 export async function getPedidos(filters?: {
   estado?: string
   search?: string
@@ -64,7 +129,10 @@ export async function getPedidos(filters?: {
         usuarios:cliente_id (
           nombre,
           email,
-          telefono
+          telefono,
+          calle,
+          codigo_postal,
+          ciudad
         )
       `)
       .order("created_at", { ascending: false })
@@ -250,7 +318,15 @@ export async function createPedido(formData: {
     )
     console.log("[Pedidos] Días calculados:", dias)
     
-    const subtotal = articulosData.reduce((sum, art) => sum + art.cantidad * art.precio_unitario * dias, 0)
+    // Convertir fechas para cálculos de fines de semana
+    const fechaInicioDate = new Date(fechaInicio)
+    const fechaFinDate = new Date(fechaFin)
+    
+    // Calcular subtotal considerando el tipo de facturación de cada artículo
+    const subtotal = articulosData.reduce((sum, art) => {
+      const multiplicador = getMultiplicadorDias(art.tipo_facturacion || 'dia', dias, fechaInicioDate, fechaFinDate)
+      return sum + art.cantidad * art.precio_unitario * multiplicador
+    }, 0)
     const iva = subtotal * 0.21
     const totalCalculado = subtotal + iva
     
@@ -319,15 +395,18 @@ export async function createPedido(formData: {
     if (articulosData && articulosData.length > 0) {
       console.log("[Pedidos] Insertando", articulosData.length, "artículos en items_pedido...")
       
-      const itemsPedido = articulosData.map((art) => ({
-        pedido_id: pedido.id,
-        articulo_id: art.articulo_id,
-        cantidad: art.cantidad,
-        precio_unitario: art.precio_unitario,
-        subtotal: art.cantidad * art.precio_unitario * dias,
-        tipo_facturacion: art.tipo_facturacion || 'dia',
-        unidad_facturacion: art.unidad_facturacion || 'por día',
-      }))
+      const itemsPedido = articulosData.map((art) => {
+        const multiplicador = getMultiplicadorDias(art.tipo_facturacion || 'dia', dias, fechaInicioDate, fechaFinDate)
+        return {
+          pedido_id: pedido.id,
+          articulo_id: art.articulo_id,
+          cantidad: art.cantidad,
+          precio_unitario: art.precio_unitario,
+          subtotal: art.cantidad * art.precio_unitario * multiplicador,
+          tipo_facturacion: art.tipo_facturacion || 'dia',
+          unidad_facturacion: art.unidad_facturacion || 'por día',
+        }
+      })
 
       console.log("[Pedidos] Items a insertar:", JSON.stringify(itemsPedido, null, 2))
 

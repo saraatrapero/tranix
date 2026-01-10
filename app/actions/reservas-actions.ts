@@ -4,6 +4,71 @@ import { createServerClient, createAdminClient, shouldUseSupabase } from "@/lib/
 import { revalidatePath } from "next/cache"
 import { recalcularTotalesReservaPublic, recalcularTotalesPedidoPublic } from "./extras-actions"
 
+/**
+ * Calcula el multiplicador según el tipo de facturación
+ * - dia, diaCalendario, noche: multiplica por días
+ * - hora: días * 24 (horas totales)
+ * - evento: precio fijo (no multiplica)
+ * - finSemana: multiplicar por número de fines de semana en el período
+ * - metro: no multiplica por días (los metros van en cantidad)
+ * - mes: no multiplica por días (precio fijo mensual)
+ */
+function getMultiplicadorDias(
+  tipoFacturacion: string, 
+  dias: number, 
+  fechaInicio?: Date, 
+  fechaFin?: Date
+): number {
+  switch (tipoFacturacion) {
+    case 'dia':
+    case 'diaCalendario':
+    case 'noche':
+      return dias
+    
+    case 'hora':
+      return dias * 24
+    
+    case 'finSemana':
+      // Contar número de fines de semana en el período
+      if (fechaInicio && fechaFin) {
+        return contarFinesDeSemana(fechaInicio, fechaFin)
+      }
+      // Fallback: estimar 1 fin de semana por cada 7 días
+      return Math.max(1, Math.ceil(dias / 7))
+    
+    case 'mes':
+      // Calcular número de meses (cada 30 días = 1 mes)
+      return Math.max(1, Math.ceil(dias / 30))
+    
+    case 'evento':
+    case 'metro':
+    default:
+      // Precio fijo, no multiplicar por días
+      return 1
+  }
+}
+
+/**
+ * Cuenta el número de fines de semana (sábado y domingo) en un período
+ */
+function contarFinesDeSemana(fechaInicio: Date, fechaFin: Date): number {
+  let count = 0
+  const current = new Date(fechaInicio)
+  
+  while (current <= fechaFin) {
+    const dayOfWeek = current.getDay()
+    // 0 = Domingo, 6 = Sábado
+    if (dayOfWeek === 0 || dayOfWeek === 6) {
+      count++
+    }
+    current.setDate(current.getDate() + 1)
+  }
+  
+  // Dividir por 2 porque un fin de semana tiene 2 días
+  // Redondear hacia arriba para contar fines de semana parciales
+  return Math.max(1, Math.ceil(count / 2))
+}
+
 // ============================================
 // GESTIÓN DE RESERVAS (provisionales)
 // ============================================
@@ -323,6 +388,8 @@ export async function createReserva(formData: {
     articulo_nombre: string
     cantidad: number
     precio_unitario: number
+    tipo_facturacion?: string
+    unidad_facturacion?: string
   }>
   extras?: Array<{
     tipo_extra_id?: string
@@ -365,9 +432,23 @@ export async function createReserva(formData: {
       console.log("[Reservas] Número generado por función:", numero_reserva)
     }
 
-    // Calcular totales
+    // Calcular días de alquiler para el cálculo de precios
+    const dias = Math.ceil(
+      (new Date(formData.fecha_fin).getTime() - new Date(formData.fecha_inicio).getTime()) /
+        (1000 * 60 * 60 * 24)
+    )
+    console.log("[Reservas] Días calculados:", dias)
+
+    // Convertir fechas para cálculos de fines de semana
+    const fechaInicioDate = new Date(formData.fecha_inicio)
+    const fechaFinDate = new Date(formData.fecha_fin)
+
+    // Calcular totales considerando el tipo de facturación de cada artículo
     const subtotal = formData.items.reduce(
-      (sum, item) => sum + item.precio_unitario * item.cantidad,
+      (sum, item) => {
+        const multiplicador = getMultiplicadorDias(item.tipo_facturacion || 'dia', dias, fechaInicioDate, fechaFinDate)
+        return sum + item.precio_unitario * item.cantidad * multiplicador
+      },
       0
     )
     const iva = subtotal * 0.21 // 21% IVA
@@ -421,17 +502,20 @@ export async function createReserva(formData: {
     console.log("[Reservas] Reserva insertada con ID:", reserva.id)
 
     // Crear items de la reserva
-    const itemsData = formData.items.map(item => ({
-      reserva_id: reserva.id,
-      articulo_id: item.articulo_id,
-      articulo_codigo: item.articulo_codigo,
-      articulo_nombre: item.articulo_nombre,
-      cantidad: item.cantidad,
-      precio_unitario: item.precio_unitario,
-      subtotal: item.precio_unitario * item.cantidad,
-      tipo_facturacion: item.tipo_facturacion || 'dia',
-      unidad_facturacion: item.unidad_facturacion || 'por día',
-    }))
+    const itemsData = formData.items.map(item => {
+      const multiplicador = getMultiplicadorDias(item.tipo_facturacion || 'dia', dias, fechaInicioDate, fechaFinDate)
+      return {
+        reserva_id: reserva.id,
+        articulo_id: item.articulo_id,
+        articulo_codigo: item.articulo_codigo,
+        articulo_nombre: item.articulo_nombre,
+        cantidad: item.cantidad,
+        precio_unitario: item.precio_unitario,
+        subtotal: item.precio_unitario * item.cantidad * multiplicador,
+        tipo_facturacion: item.tipo_facturacion || 'dia',
+        unidad_facturacion: item.unidad_facturacion || 'por día',
+      }
+    })
 
     console.log("[Reservas] Insertando", itemsData.length, "items...")
 
@@ -536,9 +620,14 @@ export async function convertirReservaAPedido(reservaId: string) {
       / (1000 * 60 * 60 * 24)
     )
 
-    // Calcular el total correcto multiplicando por días
+    // Convertir fechas para cálculos de fines de semana
+    const fechaInicioDate = new Date(reserva.fecha_inicio)
+    const fechaFinDate = new Date(reserva.fecha_fin)
+
+    // Calcular el total correcto según tipo de facturación de cada item
     const totalConDias = reserva.items_reserva.reduce((sum: number, item: any) => {
-      return sum + (item.cantidad * item.precio_unitario * dias)
+      const multiplicador = getMultiplicadorDias(item.tipo_facturacion || 'dia', dias, fechaInicioDate, fechaFinDate)
+      return sum + (item.cantidad * item.precio_unitario * multiplicador)
     }, 0)
 
     // Calcular IVA (21%)
@@ -592,16 +681,21 @@ export async function convertirReservaAPedido(reservaId: string) {
       total: pedido.total
     })
 
-    // Copiar items de la reserva al pedido con subtotal correcto (cantidad × precio × días)
-    const itemsPedido = reserva.items_reserva.map((item: any) => ({
-      pedido_id: pedido.id,
-      articulo_id: item.articulo_id,
-      articulo_codigo: item.articulo_codigo,
-      articulo_nombre: item.articulo_nombre,
-      cantidad: item.cantidad,
-      precio_unitario: item.precio_unitario,
-      subtotal: item.cantidad * item.precio_unitario * dias,
-    }))
+    // Copiar items de la reserva al pedido con subtotal correcto según tipo de facturación
+    const itemsPedido = reserva.items_reserva.map((item: any) => {
+      const multiplicador = getMultiplicadorDias(item.tipo_facturacion || 'dia', dias, fechaInicioDate, fechaFinDate)
+      return {
+        pedido_id: pedido.id,
+        articulo_id: item.articulo_id,
+        articulo_codigo: item.articulo_codigo,
+        articulo_nombre: item.articulo_nombre,
+        cantidad: item.cantidad,
+        precio_unitario: item.precio_unitario,
+        subtotal: item.cantidad * item.precio_unitario * multiplicador,
+        tipo_facturacion: item.tipo_facturacion || 'dia',
+        unidad_facturacion: item.unidad_facturacion || 'por día',
+      }
+    })
 
     const { error: itemsError } = await adminClient
       .from("items_pedido")
