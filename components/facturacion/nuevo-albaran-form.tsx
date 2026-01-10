@@ -188,8 +188,9 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
       let direccion = prev.direccionEntrega
       if (nuevosIds.length > 0 && !prev.direccionEntrega) {
         const primerPedido = pedidosPendientes.find((p) => p.id === nuevosIds[0])
-        if (primerPedido?.direccion_entrega) {
-          direccion = primerPedido.direccion_entrega
+        // El campo en la tabla pedidos es ubicacion_entrega, no direccion_entrega
+        if (primerPedido?.ubicacion_entrega) {
+          direccion = primerPedido.ubicacion_entrega
         }
       }
       
