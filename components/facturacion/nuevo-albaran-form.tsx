@@ -179,12 +179,26 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
   }, [formData.pedidosIds])
 
   const handlePedidoToggle = (pedidoId: string) => {
-    setFormData((prev) => ({
-      ...prev,
-      pedidosIds: prev.pedidosIds.includes(pedidoId)
+    setFormData((prev) => {
+      const nuevosIds = prev.pedidosIds.includes(pedidoId)
         ? prev.pedidosIds.filter((id) => id !== pedidoId)
-        : [...prev.pedidosIds, pedidoId],
-    }))
+        : [...prev.pedidosIds, pedidoId]
+      
+      // Auto-rellenar dirección del primer pedido seleccionado
+      let direccion = prev.direccionEntrega
+      if (nuevosIds.length > 0 && !prev.direccionEntrega) {
+        const primerPedido = pedidosPendientes.find((p) => p.id === nuevosIds[0])
+        if (primerPedido?.direccion_entrega) {
+          direccion = primerPedido.direccion_entrega
+        }
+      }
+      
+      return {
+        ...prev,
+        pedidosIds: nuevosIds,
+        direccionEntrega: direccion,
+      }
+    })
   }
 
   const handleSubmit = async (e: React.FormEvent) => {

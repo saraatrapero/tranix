@@ -729,6 +729,7 @@ export async function getExtrasPedido(pedidoId: string) {
     const { data, error } = await supabase
       .from('extras_pedido')
       .select(`
+        pedido_id,
         nombre,
         descripcion,
         tipo_calculo,
