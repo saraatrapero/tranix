@@ -188,9 +188,16 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
       let direccion = prev.direccionEntrega
       if (nuevosIds.length > 0 && !prev.direccionEntrega) {
         const primerPedido = pedidosPendientes.find((p) => p.id === nuevosIds[0])
-        // El campo en la tabla pedidos es ubicacion_entrega, no direccion_entrega
-        if (primerPedido?.ubicacion_entrega) {
-          direccion = primerPedido.ubicacion_entrega
+        // Construir dirección desde los campos calle, codigo_postal y ciudad del pedido
+        if (primerPedido) {
+          const partesDireccion = [
+            primerPedido.calle,
+            primerPedido.codigo_postal,
+            primerPedido.ciudad
+          ].filter(Boolean)
+          if (partesDireccion.length > 0) {
+            direccion = partesDireccion.join(', ')
+          }
         }
       }
       

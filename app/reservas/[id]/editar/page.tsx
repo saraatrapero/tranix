@@ -443,7 +443,7 @@ export default function EditarReservaPage() {
                                   {item.articulo_codigo && `Código: ${item.articulo_codigo}`}
                                 </p>
                                 <p className="text-sm text-muted-foreground">
-                                  €{item.precio_unitario || 0}/día
+                                  €{item.precio_unitario || 0} {item.unidad_facturacion || (item.tipo_facturacion ? `por ${item.tipo_facturacion}` : '/día')}
                                 </p>
                               </div>
                               <div className="flex items-center gap-2">
