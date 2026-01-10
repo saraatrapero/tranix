@@ -101,14 +101,19 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
 
       try {
         const resultPedidos = await getPedidos()
-        
         if (resultPedidos.success && resultPedidos.data) {
-          // Filtrar solo pedidos confirmados (listos para servir) del cliente seleccionado
+          // Filtrar solo pedidos confirmados del cliente que NO tengan albaranes ya creados
           const pedidosDelCliente = resultPedidos.data.filter(
-            (p: any) => p.cliente_id === formData.clienteId && p.estado === 'confirmado'
+            (p: any) => {
+              const esDelCliente = p.cliente_id === formData.clienteId
+              const estaConfirmado = p.estado === 'confirmado'
+              // Verificar si ya tiene albaranes (excluir si tiene)
+              const tieneAlbaranes = p.albaranes && p.albaranes.length > 0
+              return esDelCliente && estaConfirmado && !tieneAlbaranes
+            }
           )
           setPedidosPendientes(pedidosDelCliente)
-          console.log("Pedidos pendientes del cliente:", pedidosDelCliente.length)
+          console.log("Pedidos pendientes del cliente (sin albaranes):", pedidosDelCliente.length)
         }
       } catch (error) {
         console.error("Error cargando pedidos:", error)
