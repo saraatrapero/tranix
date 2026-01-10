@@ -126,6 +126,7 @@ export async function getPedidos(filters?: {
         *,
         items_pedido(*),
         extras_pedido(*),
+        albaranes:albaranes(id, tipo, estado),
         usuarios:cliente_id (
           nombre,
           email,
@@ -529,23 +530,47 @@ export async function updatePedido(id: string, datos: {
 
     if (error) throw error
 
+    // Obtener fechas del pedido para calcular días
+    const { data: pedidoData } = await adminClient
+      .from("pedidos")
+      .select("fecha_inicio, fecha_fin")
+      .eq("id", id)
+      .single()
+
+    const fechaInicio = datos.fecha_inicio || pedidoData?.fecha_inicio
+    const fechaFin = datos.fecha_fin || pedidoData?.fecha_fin
+    
+    let dias = 1
+    let fechaInicioDate: Date | undefined
+    let fechaFinDate: Date | undefined
+    
+    if (fechaInicio && fechaFin) {
+      fechaInicioDate = new Date(fechaInicio)
+      fechaFinDate = new Date(fechaFin)
+      dias = Math.max(1, Math.ceil(
+        (fechaFinDate.getTime() - fechaInicioDate.getTime()) / (1000 * 60 * 60 * 24)
+      ))
+    }
+
     // Actualizar cantidades de items si se proporcionaron
     if (items && items.length > 0) {
       for (const item of items) {
-        // Obtener precio unitario del item
+        // Obtener precio unitario y tipo de facturación del item
         const { data: itemData } = await adminClient
           .from("items_pedido")
-          .select("precio_unitario")
+          .select("precio_unitario, tipo_facturacion")
           .eq("id", item.id)
           .single()
 
         const precio_unitario = itemData?.precio_unitario || 0
+        const tipo_facturacion = itemData?.tipo_facturacion || 'dia'
+        const multiplicador = getMultiplicadorDias(tipo_facturacion, dias, fechaInicioDate, fechaFinDate)
 
         await adminClient
           .from("items_pedido")
           .update({ 
             cantidad: item.cantidad,
-            subtotal: item.cantidad * precio_unitario
+            subtotal: item.cantidad * precio_unitario * multiplicador
           })
           .eq("id", item.id)
       }
@@ -887,6 +912,8 @@ export async function agregarItemPedido(pedidoId: string, item: {
   articulo_nombre: string
   cantidad: number
   precio_unitario: number
+  tipo_facturacion?: string
+  unidad_facturacion?: string
 }) {
   if (!shouldUseSupabase()) {
     return { success: false, error: "Supabase no configurado" }
@@ -898,6 +925,28 @@ export async function agregarItemPedido(pedidoId: string, item: {
   }
 
   try {
+    // Obtener fechas del pedido para calcular el multiplicador
+    const { data: pedidoData } = await adminClient
+      .from("pedidos")
+      .select("fecha_inicio, fecha_fin")
+      .eq("id", pedidoId)
+      .single()
+
+    let dias = 1
+    let fechaInicioDate: Date | undefined
+    let fechaFinDate: Date | undefined
+    
+    if (pedidoData?.fecha_inicio && pedidoData?.fecha_fin) {
+      fechaInicioDate = new Date(pedidoData.fecha_inicio)
+      fechaFinDate = new Date(pedidoData.fecha_fin)
+      dias = Math.max(1, Math.ceil(
+        (fechaFinDate.getTime() - fechaInicioDate.getTime()) / (1000 * 60 * 60 * 24)
+      ))
+    }
+
+    const tipoFacturacion = item.tipo_facturacion || 'dia'
+    const multiplicador = getMultiplicadorDias(tipoFacturacion, dias, fechaInicioDate, fechaFinDate)
+
     const { data, error } = await adminClient
       .from("items_pedido")
       .insert({
@@ -907,7 +956,9 @@ export async function agregarItemPedido(pedidoId: string, item: {
         articulo_nombre: item.articulo_nombre,
         cantidad: item.cantidad,
         precio_unitario: item.precio_unitario,
-        subtotal: item.cantidad * item.precio_unitario
+        subtotal: item.cantidad * item.precio_unitario * multiplicador,
+        tipo_facturacion: tipoFacturacion,
+        unidad_facturacion: item.unidad_facturacion || 'por día',
       })
       .select()
       .single()

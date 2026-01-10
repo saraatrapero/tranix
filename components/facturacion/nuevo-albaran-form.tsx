@@ -103,12 +103,19 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
         const resultPedidos = await getPedidos()
         
         if (resultPedidos.success && resultPedidos.data) {
-          // Filtrar solo pedidos confirmados (listos para servir) del cliente seleccionado
+          // Filtrar solo pedidos confirmados del cliente que NO tengan albaranes ya creados
           const pedidosDelCliente = resultPedidos.data.filter(
-            (p: any) => p.cliente_id === formData.clienteId && p.estado === 'confirmado'
+            (p: any) => {
+              const esDelCliente = p.cliente_id === formData.clienteId
+              const estaConfirmado = p.estado === 'confirmado'
+              // Verificar si ya tiene albaranes (excluir si tiene)
+              const tieneAlbaranes = p.albaranes && p.albaranes.length > 0
+              
+              return esDelCliente && estaConfirmado && !tieneAlbaranes
+            }
           )
           setPedidosPendientes(pedidosDelCliente)
-          console.log("Pedidos pendientes del cliente:", pedidosDelCliente.length)
+          console.log("Pedidos pendientes del cliente (sin albaranes):", pedidosDelCliente.length)
         }
       } catch (error) {
         console.error("Error cargando pedidos:", error)
@@ -244,6 +251,11 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
 
     if (formData.pedidosIds.length === 0) {
       alert("Por favor selecciona al menos un pedido")
+      return
+    }
+
+    if (!formData.responsableEntrega) {
+      alert("Por favor selecciona un conductor. Es obligatorio para la asignación de rutas.")
       return
     }
 
@@ -603,10 +615,11 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
             </div>
 
             <div>
-              <Label htmlFor="responsableEntrega">Responsable de Entrega (Conductor)</Label>
+              <Label htmlFor="responsableEntrega">Responsable de Entrega (Conductor) <span className="text-red-500">*</span></Label>
               <Select
                 value={formData.responsableEntrega}
                 onValueChange={(value) => setFormData(prev => ({ ...prev, responsableEntrega: value }))}
+                required
               >
                 <SelectTrigger>
                   <SelectValue placeholder={loading ? "Cargando conductores..." : conductores.length === 0 ? "No hay conductores disponibles" : "Seleccionar conductor"} />
