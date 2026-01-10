@@ -1,0 +1,17 @@
+{
+  "functions": {
+    "app/**/*.ts": {
+      "maxDuration": 30
+    },
+    "app/api/backup/route.ts": {
+      "maxDuration": 60
+    }
+  },
+  "regions": ["iad1"],
+  "crons": [
+    {
+      "path": "/api/backup",
+      "schedule": "0 3 * * 0"
+    }
+  ]
+}

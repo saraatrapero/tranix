@@ -16,8 +16,14 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
+# lockfiles
+pnpm-lock.yaml
+package-lock.json
+yarn.lock
+
 # env files
 .env*
+!.env.example
 
 # vercel
 .vercel
@@ -25,3 +31,17 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# credentials y archivos temporales
+CREDENTIALS.md
+FIX-*.sql
+FIX-*.md
+URGENTE-*.sql
+_archived/
+
+# macOS
+.DS_Store
+
+# Editor
+.vscode/settings.json
+.idea/

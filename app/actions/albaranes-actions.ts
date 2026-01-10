@@ -1,0 +1,855 @@
+"use server"
+
+import { createAdminClient } from "@/lib/supabase/server"
+import { revalidatePath } from "next/cache"
+import { getUsuarioActual } from "@/lib/auth-helpers"
+
+export interface Albaran {
+  id: string
+  numero_albaran: string
+  pedido_id: string
+  tipo: "entrega" | "recogida" | "limpieza"
+  fecha_emision: string
+  fecha_entrega: string | null
+  estado: string
+  observaciones: string | null
+  firma_cliente: string | null
+  direccion_entrega: string
+  responsable_entrega: string | null
+  cliente: {
+    id: string
+    nombre: string
+    email: string
+  }
+}
+
+/**
+ * Obtener todos los albaranes
+ * Si el usuario tiene solo_asignados=true en facturación, solo verá sus albaranes
+ */
+export async function getAlbaranes(filtros?: { conductorId?: string }): Promise<any[]> {
+  const supabase = createAdminClient()
+  if (!supabase) {
+    return []
+  }
+
+  // Verificar permisos del usuario actual
+  const usuario = await getUsuarioActual()
+  let conductorIdFinal = filtros?.conductorId
+
+  // Si el usuario tiene solo_asignados en facturación, solo puede ver sus albaranes
+  if (usuario?.permisos?.facturacion?.solo_asignados) {
+    console.log("[getAlbaranes] Usuario con solo_asignados, filtrando por:", usuario.id)
+    conductorIdFinal = usuario.id
+  }
+
+  let query = supabase
+    .from("albaranes")
+    .select(`
+      *,
+      pedido:pedidos (
+        id,
+        cliente_id,
+        numero_pedido,
+        fecha_inicio,
+        fecha_fin
+      )
+    `)
+    .order("fecha_emision", { ascending: false })
+
+  // Filtrar por conductor si se proporciona o si es obligatorio por permisos
+  if (conductorIdFinal) {
+    query = query.eq("responsable_entrega", conductorIdFinal)
+  }
+
+  const { data: albaranesData, error: albaranesError } = await query
+
+  if (albaranesError) {
+    console.error("[v0] Error al obtener albaranes:", albaranesError)
+    return []
+  }
+
+  if (!albaranesData || albaranesData.length === 0) {
+    return []
+  }
+
+  // Obtener IDs únicos de clientes desde los pedidos
+  const clienteIds = albaranesData
+    .map((a: any) => a.pedido?.cliente_id)
+    .filter((id): id is string => Boolean(id))
+    .filter((id, index, self) => self.indexOf(id) === index) // únicos
+
+  let clientesData: any[] = []
+  if (clienteIds.length > 0) {
+    const { data, error: clientesError } = await supabase
+      .from("clientes")
+      .select("id, nombre, apellidos, email, empresa, nif")
+      .in("id", clienteIds)
+
+    if (clientesError) {
+      console.error("[v0] Error al obtener clientes:", clientesError)
+    } else {
+      clientesData = data || []
+    }
+  }
+
+  // Mapear albaranes con sus clientes
+  const albaranes = albaranesData.map((albaran: any) => {
+    const cliente = clientesData.find((c: any) => c.id === albaran.pedido?.cliente_id)
+
+    return {
+      ...albaran,
+      cliente: cliente ? {
+        id: cliente.id,
+        nombre: cliente.nombre || "Cliente desconocido",
+        apellidos: cliente.apellidos,
+        email: cliente.email || "",
+        empresa: cliente.empresa,
+        nif: cliente.nif,
+      } : {
+        id: "",
+        nombre: "Sin cliente",
+        email: "",
+      },
+    }
+  })
+
+  return albaranes
+}
+
+/**
+ * Obtiene albaranes con su jerarquía (incluyendo subalbaranes)
+ * Filtra para mostrar solo los albaranes principales (padres) y sus hijos
+ */
+export async function getAlbaranesConJerarquia(filtros?: { conductorId?: string }): Promise<any[]> {
+  const supabase = createAdminClient()
+  if (!supabase) {
+    return []
+  }
+
+  // Verificar permisos del usuario actual
+  const usuario = await getUsuarioActual()
+  let conductorIdFinal = filtros?.conductorId
+
+  if (usuario?.permisos?.facturacion?.solo_asignados) {
+    conductorIdFinal = usuario.id
+  }
+
+  // Obtener solo albaranes principales (no subalbaranes)
+  let query = supabase
+    .from("albaranes")
+    .select(`
+      *,
+      pedido:pedidos (
+        id,
+        cliente_id,
+        numero_pedido,
+        fecha_inicio,
+        fecha_fin
+      ),
+      subalbaranes:albaranes!albaran_padre_id (
+        id,
+        numero_albaran,
+        tipo,
+        fecha_entrega,
+        estado,
+        firma_cliente,
+        es_subalbaran,
+        numero_limpieza,
+        observaciones
+      )
+    `)
+    .eq("es_subalbaran", false) // Solo padres
+    .order("fecha_emision", { ascending: false })
+
+  if (conductorIdFinal) {
+    query = query.eq("responsable_entrega", conductorIdFinal)
+  }
+
+  const { data: albaranesData, error: albaranesError } = await query
+
+  if (albaranesError) {
+    console.error("[getAlbaranesConJerarquia] Error:", albaranesError)
+    return []
+  }
+
+  if (!albaranesData || albaranesData.length === 0) {
+    return []
+  }
+
+  // Obtener clientes
+  const clienteIds = albaranesData
+    .map((a: any) => a.pedido?.cliente_id)
+    .filter((id): id is string => Boolean(id))
+    .filter((id, index, self) => self.indexOf(id) === index)
+
+  let clientesData: any[] = []
+  if (clienteIds.length > 0) {
+    const { data, error: clientesError } = await supabase
+      .from("clientes")
+      .select("id, nombre, apellidos, email, empresa, nif")
+      .in("id", clienteIds)
+
+    if (!clientesError) {
+      clientesData = data || []
+    }
+  }
+
+  // Mapear albaranes con clientes y subalbaranes
+  const albaranes = albaranesData.map((albaran: any) => {
+    const cliente = clientesData.find((c: any) => c.id === albaran.pedido?.cliente_id)
+
+    return {
+      ...albaran,
+      cliente: cliente ? {
+        id: cliente.id,
+        nombre: cliente.nombre || "Cliente desconocido",
+        apellidos: cliente.apellidos,
+        email: cliente.email || "",
+        empresa: cliente.empresa,
+        nif: cliente.nif,
+      } : {
+        id: "",
+        nombre: "Sin cliente",
+        email: "",
+      },
+      // Los subalbaranes vienen en la relación
+      subalbaranes: albaran.subalbaranes || []
+    }
+  })
+
+  console.log("[getAlbaranesConJerarquia] Albaranes cargados:", albaranes.length)
+  return albaranes
+}
+
+/**
+ * Obtener el email del cliente asociado a un albarán
+ */
+export async function getClienteEmailByAlbaran(albaranId: string): Promise<{ success: boolean; email?: string; nombreCliente?: string; error?: string }> {
+  const supabase = createAdminClient()
+  if (!supabase) {
+    return { success: false, error: "Base de datos no disponible" }
+  }
+
+  try {
+    // Obtener el albarán con su pedido
+    const { data: albaran, error: albaranError } = await supabase
+      .from("albaranes")
+      .select(`
+        id,
+        pedido:pedidos (
+          id,
+          cliente_id
+        )
+      `)
+      .eq("id", albaranId)
+      .single()
+
+    if (albaranError || !albaran) {
+      console.error("[getClienteEmailByAlbaran] Error al obtener albarán:", albaranError)
+      return { success: false, error: "Albarán no encontrado" }
+    }
+
+    const clienteId = (albaran.pedido as any)?.cliente_id
+    if (!clienteId) {
+      return { success: false, error: "El albarán no tiene cliente asociado" }
+    }
+
+    // Obtener el cliente
+    const { data: cliente, error: clienteError } = await supabase
+      .from("clientes")
+      .select("id, nombre, apellidos, email, empresa")
+      .eq("id", clienteId)
+      .single()
+
+    if (clienteError || !cliente) {
+      console.error("[getClienteEmailByAlbaran] Error al obtener cliente:", clienteError)
+      return { success: false, error: "Cliente no encontrado" }
+    }
+
+    const nombreCliente = cliente.empresa 
+      ? cliente.empresa 
+      : `${cliente.nombre || ''} ${cliente.apellidos || ''}`.trim()
+
+    return { 
+      success: true, 
+      email: cliente.email || undefined,
+      nombreCliente: nombreCliente || "Cliente"
+    }
+  } catch (error) {
+    console.error("[getClienteEmailByAlbaran] Error:", error)
+    return { success: false, error: "Error al obtener datos del cliente" }
+  }
+}
+
+export async function updateAlbaranFirma(
+  albaranId: string,
+  firmaData: {
+    nombre: string
+    dni: string
+    firma: string
+    observaciones?: string
+    fotos?: string[] // Array de fotos en base64
+  },
+): Promise<void> {
+  console.log('[updateAlbaranFirma] Iniciando actualización:', {
+    albaranId,
+    nombre: firmaData.nombre,
+    dni: firmaData.dni,
+    tieneObservaciones: !!firmaData.observaciones,
+    firmaLength: firmaData.firma?.length || 0,
+    numFotos: firmaData.fotos?.length || 0
+  })
+
+  const supabase = createAdminClient()
+  if (!supabase) {
+    console.error('[updateAlbaranFirma] Supabase no configurado')
+    throw new Error("Supabase no configurado")
+  }
+
+  // Subir fotos al storage si existen
+  let fotosUrls: string[] = []
+  if (firmaData.fotos && firmaData.fotos.length > 0) {
+    for (let i = 0; i < firmaData.fotos.length; i++) {
+      const fotoBase64 = firmaData.fotos[i]
+      const base64Data = fotoBase64.replace(/^data:image\/\w+;base64,/, '')
+      const buffer = Buffer.from(base64Data, 'base64')
+      const fileName = `albaranes/${albaranId}/foto_${Date.now()}_${i}.jpg`
+      
+      const { data: uploadData, error: uploadError } = await supabase.storage
+        .from('imagenes')
+        .upload(fileName, buffer, {
+          contentType: 'image/jpeg',
+          upsert: true
+        })
+      
+      if (uploadError) {
+        console.error('[updateAlbaranFirma] Error subiendo foto:', uploadError)
+      } else {
+        const { data: { publicUrl } } = supabase.storage
+          .from('imagenes')
+          .getPublicUrl(fileName)
+        fotosUrls.push(publicUrl)
+      }
+    }
+  }
+
+  const ahora = new Date()
+  const fechaHoraLegible = ahora.toLocaleString('es-ES', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit'
+  })
+
+  const updateData: any = {
+    firma_cliente: JSON.stringify({
+      ...firmaData,
+      fotos: fotosUrls.length > 0 ? fotosUrls : undefined,
+      foto: fotosUrls.length > 0 ? fotosUrls[0] : undefined, // Primera foto para mostrar en PDF
+      timestamp: ahora.toISOString(),
+      fechaHora: fechaHoraLegible
+    }),
+    estado: "entregado",
+    fecha_entrega: ahora.toISOString().split("T")[0],
+  }
+
+  // Si hay fotos, guardar la primera como foto_entrega y la fecha
+  if (fotosUrls.length > 0) {
+    updateData.foto_entrega = fotosUrls[0]
+    updateData.foto_fecha = new Date().toISOString()
+  }
+
+  // Si hay observaciones, actualizarlas
+  if (firmaData.observaciones !== undefined) {
+    updateData.observaciones = firmaData.observaciones
+  }
+
+  console.log('[updateAlbaranFirma] Datos a actualizar:', {
+    ...updateData,
+    firma_cliente: `${updateData.firma_cliente.substring(0, 100)}...` // Solo mostrar inicio
+  })
+
+  const { data, error } = await supabase
+    .from("albaranes")
+    .update(updateData)
+    .eq("id", albaranId)
+    .select()
+
+  if (error) {
+    console.error("[updateAlbaranFirma] Error de Supabase:", error)
+    throw new Error(`Error al actualizar firma: ${error.message}`)
+  }
+
+  console.log('[updateAlbaranFirma] Actualización exitosa:', data)
+  
+  // Revalidar para que el cambio se refleje inmediatamente
+  revalidatePath('/facturacion')
+  revalidatePath('/facturacion/albaranes')
+}
+
+// Actualizar datos generales de un albarán
+export async function updateAlbaran(id: string, data: {
+  numero_albaran?: string
+  tipo?: "entrega" | "recogida" | "limpieza"
+  fecha_emision?: string
+  fecha_entrega?: string
+  direccion_entrega?: string
+  responsable_entrega?: string
+  observaciones?: string
+  estado?: string
+}) {
+  const supabase = createAdminClient()
+  if (!supabase) {
+    return { success: false, error: "Supabase no configurado" }
+  }
+
+  try {
+    console.log('[updateAlbaran] Actualizando albarán:', id, data)
+
+    const { data: result, error } = await supabase
+      .from("albaranes")
+      .update(data)
+      .eq("id", id)
+      .select()
+      .single()
+
+    if (error) {
+      console.error('[updateAlbaran] Error actualizando albarán:', error)
+      throw error
+    }
+
+    console.log('[updateAlbaran] Albarán actualizado exitosamente:', result)
+    
+    // Revalidar rutas
+    revalidatePath('/facturacion')
+    revalidatePath('/facturacion/albaranes')
+    revalidatePath(`/facturacion/albaran/editar/${id}`)
+    
+    return { success: true, data: result }
+  } catch (error: any) {
+    console.error('[updateAlbaran] Error:', error.message || error)
+    return { success: false, error: error.message || "Error al actualizar albarán" }
+  }
+}
+
+export async function createAlbaran(formData: {
+  numero_albaran: string
+  pedido_id: string
+  tipo: "entrega" | "recogida" | "limpieza"
+  fecha_emision: string
+  fecha_entrega: string
+  direccion_entrega: string
+  responsable_entrega: string
+  observaciones?: string
+  estado?: string
+}) {
+  const supabase = createAdminClient()
+  if (!supabase) {
+    return { success: false, error: "Supabase no configurado" }
+  }
+
+  try {
+    console.log("[v0] Creando albarán:", formData)
+
+    if (!formData.pedido_id || formData.pedido_id.length < 36) {
+      return { success: false, error: "ID de pedido inválido" }
+    }
+
+    // Validar tipo
+    if (!["entrega", "recogida", "limpieza"].includes(formData.tipo)) {
+      return { success: false, error: "Tipo de albarán inválido. Debe ser 'entrega', 'recogida' o 'limpieza'" }
+    }
+
+    const { data, error } = await supabase
+      .from("albaranes")
+      .insert([
+        {
+          numero_albaran: formData.numero_albaran,
+          pedido_id: formData.pedido_id,
+          tipo: formData.tipo,
+          fecha_emision: formData.fecha_emision,
+          fecha_entrega: formData.fecha_entrega,
+          direccion_entrega: formData.direccion_entrega,
+          responsable_entrega: formData.responsable_entrega,
+          observaciones: formData.observaciones,
+          estado: formData.estado || "pendiente",
+        },
+      ])
+      .select()
+      .single()
+
+    if (error) {
+      console.error("[v0] Error creando albarán:", error.message)
+      throw error
+    }
+
+    console.log("[v0] Albarán creado exitosamente:", data)
+    
+    // Revalidar rutas para que aparezcan inmediatamente
+    revalidatePath('/facturacion')
+    revalidatePath('/facturacion/nueva-factura')
+    
+    return { success: true, data }
+  } catch (error: any) {
+    console.error("[v0] Error creando albarán:", error.message || error)
+    return { success: false, error: error.message || "Error al crear albarán" }
+  }
+}
+
+// Obtener albaranes de un pedido específico
+export async function getAlbaranesByPedido(pedidoId: string): Promise<any[]> {
+  const supabase = createAdminClient()
+  if (!supabase) {
+    return []
+  }
+
+  const { data: albaranesData, error: albaranesError } = await supabase
+    .from("albaranes")
+    .select("*")
+    .eq("pedido_id", pedidoId)
+    .order("tipo", { ascending: true }) // entrega antes que recogida
+
+  if (albaranesError) {
+    console.error("[v0] Error al obtener albaranes del pedido:", albaranesError)
+    return []
+  }
+
+  return albaranesData || []
+}
+
+// Crear albaranes de entrega y recogida para un pedido
+export async function crearAlbaranesPedido(pedidoId: string, pedidoData: any) {
+  console.log("[Albaranes] ===== crearAlbaranesPedido() LLAMADO =====", {
+    pedidoId,
+    fecha_inicio: pedidoData.fecha_inicio,
+    fecha_fin: pedidoData.fecha_fin,
+  })
+  
+  const supabase = createAdminClient()
+  if (!supabase) {
+    return { success: false, error: "Supabase no configurado" }
+  }
+
+  try {
+    // Verificar que no existan ya albaranes para este pedido
+    const { data: albaranesExistentes, error: checkError } = await supabase
+      .from("albaranes")
+      .select("id, tipo")
+      .eq("pedido_id", pedidoId)
+    
+    if (checkError) {
+      console.error("[Albaranes] Error verificando albaranes existentes:", checkError)
+    } else if (albaranesExistentes && albaranesExistentes.length > 0) {
+      console.warn("[Albaranes] ⚠️ Ya existen albaranes para este pedido:", albaranesExistentes)
+      return { 
+        success: false, 
+        error: `Ya existen ${albaranesExistentes.length} albaranes para este pedido` 
+      }
+    }
+
+    // Verificar que el pedido tenga items
+    const { data: itemsPedido, error: itemsError } = await supabase
+      .from("items_pedido")
+      .select("*")
+      .eq("pedido_id", pedidoId)
+    
+    console.log("[Albaranes] Items del pedido encontrados:", {
+      pedido_id: pedidoId,
+      num_items: itemsPedido?.length || 0,
+      error: itemsError
+    })
+    
+    if (!itemsPedido || itemsPedido.length === 0) {
+      console.warn("[Albaranes] ⚠️ ADVERTENCIA: El pedido no tiene items en items_pedido")
+    }
+
+    // Usar la función SQL que crea albaranes + subalbaranes para TODOS los extras.
+    // Si la función no existe en la base de datos (error PGRST202 / 404), hacemos
+    // un fallback a la implementación antigua `crear_albaranes_con_limpiezas`.
+    console.log("[Albaranes] Llamando a crear_albaranes_completos()...")
+
+    let resultado: any = null
+    try {
+      const { data: rpcData, error: rpcError } = await supabase.rpc('crear_albaranes_completos', { pedido_uuid: pedidoId })
+
+      if (rpcError) {
+        // Lanzamos para entrar en el catch y ejecutar fallback
+        console.warn("[Albaranes] crear_albaranes_completos RPC error:", rpcError)
+        throw rpcError
+      }
+
+      resultado = rpcData
+    } catch (rpcErr: any) {
+      // Probablemente la función no está aplicada en Supabase. Intentar fallback
+      console.warn("[Albaranes] Fallback: intentar crear_albaranes_con_limpiezas(), error:", rpcErr?.message || rpcErr)
+
+      const { data: fallbackData, error: fallbackError } = await supabase.rpc('crear_albaranes_con_limpiezas', { pedido_uuid: pedidoId })
+
+      if (fallbackError) {
+        console.error("[Albaranes] ❌ Tanto crear_albaranes_completos como crear_albaranes_con_limpiezas fallaron:", fallbackError)
+        // Re-throw para que el catch exterior lo capture y retorne error al cliente
+        throw fallbackError
+      }
+
+      resultado = fallbackData
+      console.log("[Albaranes] ✅ Fallback a crear_albaranes_con_limpiezas exitoso:", resultado)
+    }
+
+    console.log("[Albaranes] ✅ Albaranes creados:", resultado)
+
+    // El resultado puede venir como array (rpc devuelve rows) o como objeto
+    const albaranesCreados = Array.isArray(resultado) ? resultado[0] : resultado
+    
+    console.log("[Albaranes] Desglose de albaranes creados:", {
+      entrega_id: albaranesCreados.albaran_entrega_id,
+      recogida_id: albaranesCreados.albaran_recogida_id,
+      subalbaranes: albaranesCreados.subalbaranes_ids,
+      total_subalbaranes: albaranesCreados.total_subalbaranes || 0
+    })
+
+    // Actualizar el estado del pedido para evitar duplicados
+    console.log("[Albaranes] Actualizando estado del pedido a 'confirmado'...")
+    const { error: updateError } = await supabase
+      .from("pedidos")
+      .update({ estado: "confirmado" })
+      .eq("id", pedidoId)
+
+    if (updateError) {
+      console.error("[Albaranes] ⚠️ Error actualizando estado del pedido:", updateError)
+    } else {
+      console.log("[Albaranes] ✅ Estado del pedido actualizado a 'confirmado'")
+    }
+
+    // Obtener los albaranes completos para retornarlos
+    const { data: albaranEntrega } = await supabase
+      .from("albaranes")
+      .select("*")
+      .eq("id", albaranesCreados.albaran_entrega_id)
+      .single()
+
+    const { data: albaranRecogida } = await supabase
+      .from("albaranes")
+      .select("*")
+      .eq("id", albaranesCreados.albaran_recogida_id)
+      .single()
+
+    const { data: subalbaranes } = await supabase
+      .from("albaranes")
+      .select("*")
+      .in("id", albaranesCreados.subalbaranes_ids || [])
+
+    console.log("[Albaranes] ✅ TODOS LOS ALBARANES CREADOS EXITOSAMENTE", {
+      entrega_id: albaranesCreados.albaran_entrega_id,
+      recogida_id: albaranesCreados.albaran_recogida_id,
+      subalbaranes_count: subalbaranes?.length || 0,
+      pedido_id: pedidoId
+    })
+    
+    // Revalidar rutas para reflejar los nuevos albaranes
+    revalidatePath('/facturacion')
+    revalidatePath('/facturacion/albaranes')
+    revalidatePath('/facturacion/nueva-factura')
+    revalidatePath(`/pedidos/${pedidoId}`)
+    
+    return {
+      success: true,
+      data: {
+        entrega: albaranEntrega,
+        recogida: albaranRecogida,
+        subalbaranes: subalbaranes || [],
+      },
+    }
+  } catch (error: any) {
+    console.error("[Albaranes] ❌ Error creando albaranes del pedido:", error.message || error)
+    return { success: false, error: error.message || "Error al crear albaranes" }
+  }
+}
+
+/**
+ * Obtener subalbaranes y albaranes disponibles para facturar.
+ * Solo devuelve albaranes que:
+ * - Están firmados (firma_cliente IS NOT NULL)
+ * - No han sido facturados (no están en facturas_albaranes)
+ */
+export async function getSubalbaranesParaFacturar(filtros?: { clienteId?: string }): Promise<any[]> {
+  const supabase = createAdminClient()
+  if (!supabase) {
+    return []
+  }
+
+  try {
+    // Obtener IDs de albaranes ya facturados
+    const { data: facturados } = await supabase
+      .from("facturas_albaranes")
+      .select("albaran_id")
+    
+    const idsFacturados = facturados?.map(f => f.albaran_id) || []
+
+    // Query de albaranes disponibles (firmados y no facturados)
+    let query = supabase
+      .from("albaranes")
+      .select(`
+        *,
+        pedido:pedidos (
+          id,
+          cliente_id,
+          numero_pedido,
+          fecha_inicio,
+          fecha_fin
+        ),
+        albaran_padre:albaranes!albaran_padre_id (
+          id,
+          numero_albaran,
+          tipo
+        )
+      `)
+      .not("firma_cliente", "is", null)
+      .order("fecha_emision", { ascending: false })
+
+    // Excluir los ya facturados
+    if (idsFacturados.length > 0) {
+      query = query.not("id", "in", `(${idsFacturados.join(',')})`)
+    }
+
+    const { data: albaranesData, error: albaranesError } = await query
+
+    if (albaranesError) {
+      console.error("[v0] Error al obtener albaranes:", albaranesError)
+      return []
+    }
+
+    if (!albaranesData || albaranesData.length === 0) {
+      return []
+    }
+
+    // Obtener IDs únicos de clientes desde los pedidos
+    const clienteIds = albaranesData
+      .map((a: any) => a.pedido?.cliente_id)
+      .filter((id): id is string => Boolean(id))
+      .filter((id, index, self) => self.indexOf(id) === index) // únicos
+
+    let clientesData: any[] = []
+    if (clienteIds.length > 0) {
+      const { data, error: clientesError } = await supabase
+        .from("clientes")
+        .select("id, nombre, apellidos, email, empresa, nif")
+        .in("id", clienteIds)
+
+      if (clientesError) {
+        console.error("[v0] Error al obtener clientes:", clientesError)
+      } else {
+        clientesData = data || []
+      }
+    }
+
+    // Mapear albaranes con sus clientes
+    const albaranesConCliente = albaranesData.map((albaran: any) => {
+      const cliente = clientesData.find((c: any) => c.id === albaran.pedido?.cliente_id)
+
+      return {
+        ...albaran,
+        cliente: cliente ? {
+          id: cliente.id,
+          nombre: cliente.nombre || "Cliente desconocido",
+          apellidos: cliente.apellidos,
+          email: cliente.email || "",
+          empresa: cliente.empresa,
+          nif: cliente.nif,
+        } : {
+          id: "",
+          nombre: "Sin cliente",
+          email: "",
+        },
+      }
+    })
+
+    // Filtrar por cliente si se especifica
+    if (filtros?.clienteId) {
+      return albaranesConCliente.filter(s => s.pedido?.cliente_id === filtros.clienteId)
+    }
+
+    return albaranesConCliente
+  } catch (error: any) {
+    console.error("[v0] Error en getSubalbaranesParaFacturar:", error)
+    return []
+  }
+}
+
+export async function getAlbaranesByResponsable(responsable: string): Promise<any[]> {
+  const supabase = createAdminClient()
+  if (!supabase) {
+    return []
+  }
+
+  const { data: albaranesData, error: albaranesError } = await supabase
+    .from("albaranes")
+    .select("*")
+    .eq("responsable_entrega", responsable)
+    .order("fecha_emision", { ascending: false })
+
+  if (albaranesError) {
+    console.error("[v0] Error al obtener albaranes por responsable:", albaranesError)
+    return []
+  }
+
+  if (!albaranesData || albaranesData.length === 0) {
+    return []
+  }
+
+  const pedidoIds = albaranesData.map((a: any) => a.pedido_id).filter(Boolean)
+
+  if (pedidoIds.length === 0) {
+    return albaranesData.map((albaran: any) => ({
+      ...albaran,
+      cliente: {
+        id: "",
+        nombre: "Sin cliente",
+        email: "",
+      },
+    }))
+  }
+
+  const { data: pedidosData, error: pedidosError } = await supabase
+    .from("pedidos")
+    .select("id, cliente_id")
+    .in("id", pedidoIds)
+
+  if (pedidosError) {
+    console.error("[v0] Error al obtener pedidos:", pedidosError)
+  }
+
+  const clienteIds = (pedidosData || []).map((p: any) => p.cliente_id).filter(Boolean)
+
+  let clientesData: any[] = []
+  if (clienteIds.length > 0) {
+    const { data, error: clientesError } = await supabase
+      .from("clientes")
+      .select("id, nombre, email")
+      .in("id", clienteIds)
+
+    if (clientesError) {
+      console.error("[v0] Error al obtener clientes:", clientesError)
+    } else {
+      clientesData = data || []
+    }
+  }
+
+  const albaranes = albaranesData.map((albaran: any) => {
+    const pedido = pedidosData?.find((p: any) => p.id === albaran.pedido_id)
+    const cliente = clientesData.find((c: any) => c.id === pedido?.cliente_id)
+
+    return {
+      ...albaran,
+      cliente: {
+        id: cliente?.id || "",
+        nombre: cliente?.nombre || "Cliente desconocido",
+        email: cliente?.email || "",
+      },
+    }
+  })
+
+  return albaranes
+}
