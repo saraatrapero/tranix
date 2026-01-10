@@ -341,14 +341,22 @@ export function VentaBajaArticulosManager() {
       </div>
 
       <Tabs defaultValue="articulos" className="space-y-4">
-        <TabsList>
+        <TabsList className="grid w-full grid-cols-4">
           <TabsTrigger value="articulos">
             <Package className="w-4 h-4 mr-2" />
-            Artículos Disponibles
+            Artículos
+          </TabsTrigger>
+          <TabsTrigger value="ventas">
+            <ShoppingCart className="w-4 h-4 mr-2" />
+            Vender
+          </TabsTrigger>
+          <TabsTrigger value="bajas">
+            <Trash2 className="w-4 h-4 mr-2" />
+            Dar de Baja
           </TabsTrigger>
           <TabsTrigger value="historial">
             <History className="w-4 h-4 mr-2" />
-            Historial de Movimientos
+            Historial
           </TabsTrigger>
         </TabsList>
 
@@ -507,6 +515,150 @@ export function VentaBajaArticulosManager() {
                     ))}
                   </TableBody>
                 </Table>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Pestaña Vender - Lista filtrada para venta */}
+        <TabsContent value="ventas" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <ShoppingCart className="w-5 h-5 text-green-600" />
+                Vender Artículos
+              </CardTitle>
+              <CardDescription>
+                Selecciona un artículo para registrar su venta
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="mb-4">
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Buscar artículo para vender..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="pl-10"
+                  />
+                </div>
+              </div>
+              {articulos.length === 0 ? (
+                <div className="text-center py-12 text-muted-foreground">
+                  <Package className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                  <p>No hay artículos disponibles para vender</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {articulos.map((articulo) => (
+                    <Card key={articulo.id} className="cursor-pointer hover:border-green-500 transition-colors" onClick={() => abrirModalVenta(articulo)}>
+                      <CardContent className="pt-4">
+                        <div className="flex items-start gap-3">
+                          <div className="w-16 h-16 relative flex-shrink-0 bg-muted rounded overflow-hidden">
+                            {articulo.imagenes?.[0] ? (
+                              <Image
+                                src={articulo.imagenes[0]}
+                                alt={articulo.nombre}
+                                fill
+                                className="object-cover"
+                                unoptimized
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center">
+                                <Package className="w-8 h-8 text-muted-foreground" />
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="font-medium truncate">{articulo.nombre}</p>
+                            <p className="text-sm text-muted-foreground">{articulo.codigo}</p>
+                            <div className="flex items-center justify-between mt-2">
+                              <Badge variant="outline">Stock: {articulo.stock_disponible}</Badge>
+                              <span className="text-green-600 font-medium">€{(articulo.valor_residual || 0).toFixed(2)}</span>
+                            </div>
+                          </div>
+                        </div>
+                        <Button className="w-full mt-3" size="sm" onClick={(e) => { e.stopPropagation(); abrirModalVenta(articulo) }}>
+                          <ShoppingCart className="w-4 h-4 mr-2" />
+                          Vender
+                        </Button>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Pestaña Bajas - Lista filtrada para dar de baja */}
+        <TabsContent value="bajas" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Trash2 className="w-5 h-5 text-red-600" />
+                Dar de Baja Artículos
+              </CardTitle>
+              <CardDescription>
+                Selecciona un artículo para registrar su baja (rotura, pérdida, donación, etc.)
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="mb-4">
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Buscar artículo para dar de baja..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="pl-10"
+                  />
+                </div>
+              </div>
+              {articulos.length === 0 ? (
+                <div className="text-center py-12 text-muted-foreground">
+                  <Package className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                  <p>No hay artículos disponibles</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {articulos.map((articulo) => (
+                    <Card key={articulo.id} className="cursor-pointer hover:border-red-500 transition-colors" onClick={() => abrirModalBaja(articulo)}>
+                      <CardContent className="pt-4">
+                        <div className="flex items-start gap-3">
+                          <div className="w-16 h-16 relative flex-shrink-0 bg-muted rounded overflow-hidden">
+                            {articulo.imagenes?.[0] ? (
+                              <Image
+                                src={articulo.imagenes[0]}
+                                alt={articulo.nombre}
+                                fill
+                                className="object-cover"
+                                unoptimized
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center">
+                                <Package className="w-8 h-8 text-muted-foreground" />
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="font-medium truncate">{articulo.nombre}</p>
+                            <p className="text-sm text-muted-foreground">{articulo.codigo}</p>
+                            <div className="flex items-center justify-between mt-2">
+                              <Badge variant="outline">Stock: {articulo.stock_disponible}</Badge>
+                              <span className="text-orange-600 font-medium">Valor: €{(articulo.valor_residual || 0).toFixed(2)}</span>
+                            </div>
+                          </div>
+                        </div>
+                        <Button className="w-full mt-3" size="sm" variant="destructive" onClick={(e) => { e.stopPropagation(); abrirModalBaja(articulo) }}>
+                          <Trash2 className="w-4 h-4 mr-2" />
+                          Dar de Baja
+                        </Button>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
               )}
             </CardContent>
           </Card>
