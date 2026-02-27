@@ -5,9 +5,11 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 
 export function SupabaseSetupBanner() {
-  const useSupabase = process.env.NEXT_PUBLIC_USE_SUPABASE_TABLES === "true"
+  // Verificar si Supabase está configurada comprobando las variables de entorno
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
-  if (useSupabase) {
+  if (supabaseUrl && supabaseKey) {
     return null
   }
 
