@@ -13,16 +13,16 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js"
  * entre hot-reloads en desarrollo y entre requests en producción.
  */
 
-// Usar globalThis para singletons verdaderos que persisten entre módulos
+// Admin client singleton (no depende de cookies, es seguro cachear)
 const globalForSupabase = globalThis as unknown as {
-  serverClientInstance?: ReturnType<typeof createSupabaseServerClient>
-  authClientInstance?: ReturnType<typeof createSupabaseServerClient>
-  generalClientInstance?: ReturnType<typeof createSupabaseServerClient>
   adminClient?: ReturnType<typeof createSupabaseClient>
 }
 
 export function shouldUseSupabase(): boolean {
-  return process.env.NEXT_PUBLIC_USE_SUPABASE_TABLES === "true"
+  // Siempre usar Supabase si las variables de entorno están configuradas
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL
+  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY
+  return !!(supabaseUrl && supabaseKey)
 }
 
 export function isTableNotFoundError(error: any): boolean {
@@ -39,11 +39,6 @@ export function createServerClient() {
     return null
   }
 
-  // Reutilizar instancia existente guardada en globalThis
-  if (globalForSupabase.serverClientInstance) {
-    return globalForSupabase.serverClientInstance
-  }
-
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL
 
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY
@@ -53,7 +48,8 @@ export function createServerClient() {
     return null
   }
 
-  globalForSupabase.serverClientInstance = createSupabaseServerClient(supabaseUrl, supabaseAnonKey, {
+  // Crear un nuevo cliente por cada request (cookies cambian entre requests)
+  return createSupabaseServerClient(supabaseUrl, supabaseAnonKey, {
     cookies: {
       async getAll() {
         const cookieStore = await cookies()
@@ -70,22 +66,11 @@ export function createServerClient() {
         }
       },
     },
-    auth: {
-      storageKey: 'sb-auth-token', // Usar una clave única consistente
-      flowType: 'pkce',
-    },
   })
-
-  return globalForSupabase.serverClientInstance
 }
 
-// Función específica para autenticación - siempre usa Supabase sin importar NEXT_PUBLIC_USE_SUPABASE_TABLES
+// Función específica para autenticación - siempre usa Supabase sin importar shouldUseSupabase
 export function createAuthClient() {
-  // Reutilizar instancia existente guardada en globalThis
-  if (globalForSupabase.authClientInstance) {
-    return globalForSupabase.authClientInstance
-  }
-
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY
 
@@ -94,7 +79,8 @@ export function createAuthClient() {
     return null
   }
 
-  globalForSupabase.authClientInstance = createSupabaseServerClient(supabaseUrl, supabaseAnonKey, {
+  // Crear un nuevo cliente por cada request (cookies cambian entre requests)
+  return createSupabaseServerClient(supabaseUrl, supabaseAnonKey, {
     cookies: {
       async getAll() {
         const cookieStore = await cookies()
@@ -111,21 +97,10 @@ export function createAuthClient() {
         }
       },
     },
-    auth: {
-      storageKey: 'sb-auth-token', // Usar una clave única consistente
-      flowType: 'pkce',
-    },
   })
-
-  return globalForSupabase.authClientInstance
 }
 
 export async function createClient() {
-  // Reutilizar instancia existente guardada en globalThis
-  if (globalForSupabase.generalClientInstance) {
-    return globalForSupabase.generalClientInstance
-  }
-
   const cookieStore = await cookies()
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL
@@ -136,7 +111,8 @@ export async function createClient() {
     throw new Error("Supabase environment variables not configured")
   }
 
-  globalForSupabase.generalClientInstance = createSupabaseServerClient(supabaseUrl, supabaseAnonKey, {
+  // Crear un nuevo cliente por cada request (cookies cambian entre requests)
+  return createSupabaseServerClient(supabaseUrl, supabaseAnonKey, {
     cookies: {
       getAll() {
         return cookieStore.getAll()
@@ -151,13 +127,7 @@ export async function createClient() {
         }
       },
     },
-    auth: {
-      storageKey: 'sb-auth-token', // Usar una clave única consistente
-      flowType: 'pkce',
-    },
   })
-
-  return globalForSupabase.generalClientInstance
 }
 
 export function createAdminClient() {
@@ -203,13 +173,9 @@ export function createAdminClient() {
 }
 
 /**
- * Resetea todos los singletons de clientes Supabase.
- * Útil en desarrollo o testing cuando necesitas crear clientes frescos.
- * NO es necesario llamar esto en producción - Next.js maneja el lifecycle.
+ * Resetea el singleton del admin client.
+ * Útil en desarrollo o testing.
  */
 export function resetSupabaseClients(): void {
-  globalForSupabase.serverClientInstance = undefined
-  globalForSupabase.authClientInstance = undefined
-  globalForSupabase.generalClientInstance = undefined
   globalForSupabase.adminClient = undefined
 }
