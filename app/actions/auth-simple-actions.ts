@@ -1,9 +1,8 @@
 "use server"
 
 import { createAdminClient } from "@/lib/supabase/server"
-import { cookies, headers } from "next/headers"
+import { cookies } from "next/headers"
 import bcrypt from "bcryptjs"
-import { checkRateLimit, clearRateLimit, RATE_LIMIT_CONFIGS, logSecurityEvent, sanitizeUsername } from "@/lib/security"
 
 interface LoginResult {
   success: boolean
@@ -21,204 +20,93 @@ interface LoginResult {
 
 /**
  * Login simple usando tabla usuarios_sistema
- * Con protección contra ataques de fuerza bruta
  */
 export async function loginSimple(username: string, password: string): Promise<LoginResult> {
-  const startTime = performance.now()
-  
-  // Obtener IP del cliente para rate limiting
-  let clientIP = 'unknown'
-  try {
-    const headersList = await headers()
-    clientIP = headersList.get('x-forwarded-for')?.split(',')[0]?.trim() || 
-               headersList.get('x-real-ip') || 
-               'unknown'
-  } catch (e) {
-    console.error('[Login] Error obteniendo headers:', e)
+  console.log("[v0] loginSimple called with username:", username)
+
+  if (!username || !password) {
+    return { success: false, error: "Usuario y contraseña son requeridos." }
   }
-  
-  // Sanitizar username - simplificado para evitar bloqueos
-  const sanitizedUsername = username?.trim().toLowerCase()
-  if (!sanitizedUsername || sanitizedUsername.length < 3) {
+
+  const sanitizedUsername = username.trim().toLowerCase()
+  if (sanitizedUsername.length < 3) {
     return { success: false, error: "Nombre de usuario inválido (mínimo 3 caracteres)." }
   }
 
-  const rateLimitKey = `login_${clientIP}`
-  
-  // Rate limiting con try-catch para evitar errores
   try {
-    const rateLimit = checkRateLimit(rateLimitKey, RATE_LIMIT_CONFIGS.login)
-    
-    if (!rateLimit.allowed) {
-      const blockedMinutes = rateLimit.blockedUntil ? 
-        Math.ceil((rateLimit.blockedUntil.getTime() - Date.now()) / 60000) : 30
-      return { 
-        success: false, 
-        error: `Demasiados intentos fallidos. Bloqueado por ${blockedMinutes} minutos.` 
-      }
-    }
-  } catch (e) {
-    console.error('[Login] Error en rate limiting:', e)
-    // Continuar sin rate limiting si falla
-  }
-
-  console.log('[Login] Iniciando proceso de login para:', sanitizedUsername)
-
-  try {
+    // 1. Crear cliente admin de Supabase
     const supabase = createAdminClient()
-    console.log('[v0] Login - Admin client created:', !!supabase)
+    console.log("[v0] Admin client created:", !!supabase)
 
     if (!supabase) {
-      console.error('[v0] Login - Supabase admin client is NULL')
-      return { success: false, error: "Error de configuración del servidor. Contacte al administrador." }
+      return { success: false, error: "Error de configuración del servidor. Supabase no disponible." }
     }
 
-    console.log('[v0] Login - Querying usuarios_sistema for:', sanitizedUsername)
-
-    // Buscar usuario por username en usuarios_sistema (case-insensitive)
-    const queryStartTime = performance.now()
+    // 2. Buscar usuario
+    console.log("[v0] Querying usuarios_sistema for:", sanitizedUsername)
     const { data: usuarios, error: queryError } = await supabase
       .from("usuarios_sistema")
-      .select(`
-        id,
-        username,
-        email,
-        password_hash,
-        nombre,
-        apellidos,
-        telefono,
-        activo
-      `)
+      .select("id, username, email, password_hash, nombre, apellidos, telefono, activo")
       .ilike("username", sanitizedUsername)
       .eq("activo", true)
 
-    console.log('[v0] Login - Query result:', { 
-      hasData: !!usuarios, 
-      count: usuarios?.length, 
-      hasError: !!queryError,
-      errorCode: queryError ? (queryError as any).code : null,
-      errorMsg: queryError ? String((queryError as any).message || '').substring(0, 200) : null 
-    })
+    console.log("[v0] Query result - data:", JSON.stringify(usuarios?.length), "error:", JSON.stringify(queryError))
 
     if (queryError) {
-      // Extraer propiedades del error de forma segura
-      let errorInfo = 'Error al consultar base de datos'
-      let hasTableNotFoundError = false
-      
-      try {
-        const errorCode = (queryError as any).code
-        const errorMessage = (queryError as any).message || ''
-        const errorDetails = (queryError as any).details
-        
-        hasTableNotFoundError = errorCode === '42P01'
-        
-        // Truncar mensajes largos (probablemente HTML)
-        const truncatedMessage = errorMessage.length > 200 ? errorMessage.substring(0, 200) + '... (truncated)' : errorMessage
-        
-        errorInfo = `Code: ${errorCode || 'N/A'}, Message: ${truncatedMessage}, Details: ${errorDetails || 'N/A'}`
-      } catch (e) {
-        // Si falla al extraer info del error
-        console.error("[Login] Error extrayendo info del error:", e)
-      }
-      
-      console.error("[Login] Error en query:", errorInfo)
-
-      if (hasTableNotFoundError) {
-        return { success: false, error: "La tabla de usuarios no existe. Ejecute los scripts de configuración de la base de datos." }
-      }
-
-      return { success: false, error: "Error al conectar con la base de datos. Intente nuevamente." }
+      console.error("[v0] Query error:", JSON.stringify(queryError))
+      return { success: false, error: "Error al conectar con la base de datos." }
     }
 
     if (!usuarios || usuarios.length === 0) {
-      console.error("[Login] Usuario no encontrado:", sanitizedUsername)
-      try { logSecurityEvent({ type: 'login_failure', ip: clientIP, username: sanitizedUsername, details: 'Usuario no encontrado' }) } catch(e) {}
-      return { success: false, error: "Usuario no encontrado. Verifica que el nombre de usuario sea correcto." }
+      return { success: false, error: "Usuario no encontrado." }
     }
 
     const usuario = usuarios[0]
-    console.log('[Login] Usuario encontrado:', usuario.username)
+    console.log("[v0] User found:", usuario.username, "has hash:", !!usuario.password_hash)
 
-    // Verificar contraseña con timeout
+    // 3. Verificar contraseña
     if (!usuario.password_hash) {
-      console.error("[Login] Usuario sin contraseña configurada:", sanitizedUsername)
-      return { success: false, error: "Usuario sin contraseña configurada. Contacte al administrador." }
+      return { success: false, error: "Usuario sin contraseña configurada." }
     }
 
-    console.log("[Login] Verificando contraseña...")
-    const bcryptStartTime = performance.now()
-
-    // Agregar timeout a bcrypt para evitar esperas largas
-    const passwordMatchPromise = bcrypt.compare(password, usuario.password_hash)
-    const timeoutPromise = new Promise((_, reject) =>
-      setTimeout(() => reject(new Error('Timeout')), 5000) // 5 segundos timeout
-    )
-
-    let passwordMatch: boolean
-    try {
-      passwordMatch = await Promise.race([passwordMatchPromise, timeoutPromise]) as boolean
-      console.log('[v0] Login - Password match result:', passwordMatch)
-    } catch (error) {
-      console.error('[Login] Timeout en verificación de contraseña')
-      return { success: false, error: "Error al verificar credenciales. Intente nuevamente." }
-    }
+    const passwordMatch = await bcrypt.compare(password, usuario.password_hash)
+    console.log("[v0] Password match:", passwordMatch)
 
     if (!passwordMatch) {
-      console.error("[Login] Contraseña incorrecta para:", sanitizedUsername)
-      try { logSecurityEvent({ type: 'login_failure', ip: clientIP, username: sanitizedUsername, userId: usuario.id, details: 'Contraseña incorrecta' }) } catch(e) {}
-      return { success: false, error: "Contraseña incorrecta. Verifica que la contraseña sea correcta." }
+      return { success: false, error: "Contraseña incorrecta." }
     }
 
-    // Login exitoso - limpiar rate limiting
-    try { clearRateLimit(rateLimitKey) } catch(e) {}
-    try { logSecurityEvent({ type: 'login_success', ip: clientIP, username: sanitizedUsername, userId: usuario.id }) } catch(e) {}
-
-    // Obtener roles del usuario con timeout
-    console.log('[Login] Obteniendo roles del usuario...')
-    const rolesStartTime = performance.now()
-
-    const rolesPromise = supabase
-      .from("usuarios_sistema_roles")
-      .select(`
-        roles (
-          nombre
-        )
-      `)
-      .eq("usuario_id", usuario.id)
-
-    const rolesTimeoutPromise = new Promise((_, reject) =>
-      setTimeout(() => reject(new Error('Timeout')), 3000)
-    )
-
-    let rolesData: any
+    // 4. Obtener roles
+    let roles: string[] = ["empleado"]
     try {
-      const rolesResult = await Promise.race([rolesPromise, rolesTimeoutPromise]) as any
-      rolesData = rolesResult.data
-      console.log('[Login] Consulta de roles completada en:', (performance.now() - rolesStartTime).toFixed(2), 'ms')
-    } catch (error) {
-      console.error('[Login] Timeout obteniendo roles, usando rol por defecto')
-      rolesData = [] // Usar rol por defecto
+      const { data: rolesData } = await supabase
+        .from("usuarios_sistema_roles")
+        .select("roles (nombre)")
+        .eq("usuario_id", usuario.id)
+
+      if (rolesData && rolesData.length > 0) {
+        roles = rolesData.map((r: any) => r.roles?.nombre).filter(Boolean)
+        if (roles.length === 0) roles = ["empleado"]
+      }
+      console.log("[v0] Roles:", roles)
+    } catch (e) {
+      console.error("[v0] Error getting roles:", e)
     }
 
-    const roles = rolesData?.map((r: any) => r.roles.nombre) || []
-    console.log("[Login] Roles del usuario:", roles)
-
-    // Preparar datos del usuario para la sesión
-    const userData = {
+    // 5. Guardar sesión en cookie
+    const sessionData = {
       userId: usuario.id,
       username: usuario.username,
       email: usuario.email,
       nombre: usuario.nombre || "",
       apellidos: usuario.apellidos || "",
       telefono: usuario.telefono || "",
-      roles: roles.length > 0 ? roles : ["empleado"], // Rol por defecto
+      roles,
       timestamp: Date.now(),
     }
 
-    // Guardar sesión en cookie
-    console.log('[v0] Login - About to set cookie for user:', usuario.username, 'roles:', roles)
     const cookieStore = await cookies()
-    cookieStore.set("user_session", JSON.stringify(userData), {
+    cookieStore.set("user_session", JSON.stringify(sessionData), {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
@@ -226,7 +114,7 @@ export async function loginSimple(username: string, password: string): Promise<L
       maxAge: 60 * 60 * 24 * 7, // 7 días
     })
 
-    console.log("[v0] Login - Cookie set successfully, returning success for:", usuario.username)
+    console.log("[v0] Login SUCCESS for:", usuario.username)
 
     return {
       success: true,
@@ -238,11 +126,11 @@ export async function loginSimple(username: string, password: string): Promise<L
         perfil: roles[0] || "empleado",
         role: roles[0] || "empleado",
         modulos_permitidos: [],
-      }
+      },
     }
   } catch (error: any) {
-    console.error("[v0] Login - CAUGHT ERROR:", error?.message || error, "Stack:", error?.stack?.substring(0, 500))
-    return { success: false, error: "Error al iniciar sesión. Verifique su conexión e intente nuevamente." }
+    console.error("[v0] Login EXCEPTION:", error?.message, error?.stack?.substring(0, 300))
+    return { success: false, error: "Error al iniciar sesión: " + (error?.message || "Error desconocido") }
   }
 }
 
