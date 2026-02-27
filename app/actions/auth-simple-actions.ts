@@ -66,14 +66,14 @@ export async function loginSimple(username: string, password: string): Promise<L
 
   try {
     const supabase = createAdminClient()
-    console.log('[Login] Cliente Supabase creado en:', (performance.now() - startTime).toFixed(2), 'ms')
+    console.log('[v0] Login - Admin client created:', !!supabase)
 
     if (!supabase) {
-      console.error('[Login] Supabase no configurado - verificar variables de entorno')
+      console.error('[v0] Login - Supabase admin client is NULL')
       return { success: false, error: "Error de configuración del servidor. Contacte al administrador." }
     }
 
-    console.log('[Login] Buscando usuario en base de datos...')
+    console.log('[v0] Login - Querying usuarios_sistema for:', sanitizedUsername)
 
     // Buscar usuario por username en usuarios_sistema (case-insensitive)
     const queryStartTime = performance.now()
@@ -92,7 +92,13 @@ export async function loginSimple(username: string, password: string): Promise<L
       .ilike("username", sanitizedUsername)
       .eq("activo", true)
 
-    console.log('[Login] Consulta de usuario completada en:', (performance.now() - queryStartTime).toFixed(2), 'ms')
+    console.log('[v0] Login - Query result:', { 
+      hasData: !!usuarios, 
+      count: usuarios?.length, 
+      hasError: !!queryError,
+      errorCode: queryError ? (queryError as any).code : null,
+      errorMsg: queryError ? String((queryError as any).message || '').substring(0, 200) : null 
+    })
 
     if (queryError) {
       // Extraer propiedades del error de forma segura
@@ -151,7 +157,7 @@ export async function loginSimple(username: string, password: string): Promise<L
     let passwordMatch: boolean
     try {
       passwordMatch = await Promise.race([passwordMatchPromise, timeoutPromise]) as boolean
-      console.log('[Login] Verificación de contraseña completada en:', (performance.now() - bcryptStartTime).toFixed(2), 'ms')
+      console.log('[v0] Login - Password match result:', passwordMatch)
     } catch (error) {
       console.error('[Login] Timeout en verificación de contraseña')
       return { success: false, error: "Error al verificar credenciales. Intente nuevamente." }
@@ -210,6 +216,7 @@ export async function loginSimple(username: string, password: string): Promise<L
     }
 
     // Guardar sesión en cookie
+    console.log('[v0] Login - About to set cookie for user:', usuario.username, 'roles:', roles)
     const cookieStore = await cookies()
     cookieStore.set("user_session", JSON.stringify(userData), {
       httpOnly: true,
@@ -219,7 +226,7 @@ export async function loginSimple(username: string, password: string): Promise<L
       maxAge: 60 * 60 * 24 * 7, // 7 días
     })
 
-    console.log("[Login] Cookie de sesión creada para:", username)
+    console.log("[v0] Login - Cookie set successfully, returning success for:", usuario.username)
 
     return {
       success: true,
@@ -234,7 +241,7 @@ export async function loginSimple(username: string, password: string): Promise<L
       }
     }
   } catch (error: any) {
-    console.error("[Login] Error general en login:", error, "- Tiempo total:", (performance.now() - startTime).toFixed(2), 'ms')
+    console.error("[v0] Login - CAUGHT ERROR:", error?.message || error, "Stack:", error?.stack?.substring(0, 500))
     return { success: false, error: "Error al iniciar sesión. Verifique su conexión e intente nuevamente." }
   }
 }

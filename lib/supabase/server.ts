@@ -133,11 +133,14 @@ export async function createClient() {
 export function createAdminClient() {
   // Return existing client guardado en globalThis
   if (globalForSupabase.adminClient) {
+    console.log("[v0] createAdminClient: returning cached client")
     return globalForSupabase.adminClient
   }
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL
   const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+
+  console.log("[v0] createAdminClient: hasUrl:", !!supabaseUrl, "hasServiceKey:", !!supabaseServiceRoleKey)
 
   if (!supabaseUrl || !supabaseServiceRoleKey) {
     // Dev-friendly: don't throw here. Callers already check for a null client
