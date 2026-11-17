@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server"
 import { NextResponse } from "next/server"
+import { SESSION_COOKIE, verifySession } from "@/lib/session"
 
 // ============================================
 // HEADERS DE SEGURIDAD
@@ -119,15 +120,19 @@ export async function middleware(request: NextRequest) {
   // Rutas públicas que no requieren autenticación
   const publicPaths = [
     "/login",
-    "/api/setup-admin",
-    "/api/check-session",
-    "/api/generate-hash",
-    "/api/albaranes",
     "/facturacion/albaran/firmar",
     "/reservas/presupuesto/firmar",
     "/pedidos/presupuesto/firmar",
   ]
-  const isPublicPath = publicPaths.some((path) => pathname.startsWith(path))
+  // Cron/backup: no llevan cookie; cada handler valida CRON_SECRET (Bearer) por su cuenta
+  const selfAuthenticatedPaths = ["/api/cron/", "/api/backup"]
+  // Descarga del PDF de albarán (enlace compartido con el cliente): solo GET
+  const isAlbaranPdf = request.method === "GET" && /^\/api\/albaranes\/[^/]+\/pdf$/.test(pathname)
+
+  const isPublicPath =
+    publicPaths.some((path) => pathname.startsWith(path)) ||
+    selfAuthenticatedPaths.some((path) => pathname.startsWith(path)) ||
+    isAlbaranPdf
 
   // Si es ruta pública, permitir acceso con headers de seguridad
   if (isPublicPath) {
@@ -138,45 +143,23 @@ export async function middleware(request: NextRequest) {
     return response
   }
 
-  // Verificar si hay sesión en cookie
-  const sessionCookie = request.cookies.get("user_session")
+  // Verificar sesión firmada (HMAC) en cookie
+  const sessionCookie = request.cookies.get(SESSION_COOKIE)
+  const sessionData = await verifySession(sessionCookie?.value)
 
-  if (!sessionCookie) {
-    console.log("[Middleware] No hay sesión, redirigiendo a login:", pathname)
+  if (!sessionData) {
     const loginUrl = new URL("/login", request.url)
     loginUrl.protocol = request.nextUrl.protocol
     loginUrl.host = request.nextUrl.host
-    return NextResponse.redirect(loginUrl)
+    const response = NextResponse.redirect(loginUrl)
+    if (sessionCookie) response.cookies.delete(SESSION_COOKIE) // cookie manipulada o caducada
+    return response
   }
 
   try {
-    // Validar que la sesión sea válida
-    console.log("[Middleware] Cookie encontrada, parseando...")
-    const sessionData = JSON.parse(sessionCookie.value)
-    console.log("[Middleware] Sesión parseada - userId:", sessionData.userId, "roles:", sessionData.roles)
-
-    if (!sessionData.userId || !sessionData.timestamp) {
-      console.log("[Middleware] Sesión inválida - falta userId o timestamp")
-      const loginUrl = new URL("/login", request.url)
-      loginUrl.protocol = request.nextUrl.protocol
-      loginUrl.host = request.nextUrl.host
-      return NextResponse.redirect(loginUrl)
-    }
-
-    // Verificar expiración de sesión (7 días)
-    const sessionAge = Date.now() - sessionData.timestamp
-    const maxAge = 7 * 24 * 60 * 60 * 1000 // 7 días en ms
-
-    if (sessionAge > maxAge) {
-      console.log("[Middleware] Sesión expirada")
-      const response = NextResponse.redirect(new URL("/login", request.url))
-      response.cookies.delete("user_session")
-      return response
-    }
-
     // Dashboard siempre accesible para usuarios autenticados
     if (pathname === "/" || pathname === "/dashboard") {
-      console.log("[Middleware] Acceso a dashboard permitido para:", sessionData.username)
+      
       const response = NextResponse.next()
       Object.entries(SECURITY_HEADERS).forEach(([key, value]) => {
         response.headers.set(key, value)
@@ -215,7 +198,7 @@ export async function middleware(request: NextRequest) {
     })
     return response
   } catch (error) {
-    console.error("[Middleware] Error validando sesión:", error, "- Cookie value:", sessionCookie?.value?.substring(0, 50))
+    console.error("[Middleware] Error validando sesión:", error)
     const loginUrl = new URL("/login", request.url)
     loginUrl.protocol = request.nextUrl.protocol
     loginUrl.host = request.nextUrl.host

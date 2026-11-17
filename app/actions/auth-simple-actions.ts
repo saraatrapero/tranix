@@ -3,6 +3,7 @@
 import { createAdminClient } from "@/lib/supabase/server"
 import { cookies, headers } from "next/headers"
 import bcrypt from "bcryptjs"
+import { SESSION_COOKIE, SESSION_MAX_AGE_SECONDS, signSession, verifySession } from "@/lib/session"
 import { checkRateLimit, clearRateLimit, RATE_LIMIT_CONFIGS, logSecurityEvent, sanitizeUsername } from "@/lib/security"
 
 interface LoginResult {
@@ -211,12 +212,12 @@ export async function loginSimple(username: string, password: string): Promise<L
 
     // Guardar sesión en cookie
     const cookieStore = await cookies()
-    cookieStore.set("user_session", JSON.stringify(userData), {
+    cookieStore.set(SESSION_COOKIE, await signSession(userData), {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       path: "/",
-      maxAge: 60 * 60 * 24 * 7, // 7 días
+      maxAge: SESSION_MAX_AGE_SECONDS,
     })
 
     console.log("[Login] Cookie de sesión creada para:", username)
@@ -240,121 +241,34 @@ export async function loginSimple(username: string, password: string): Promise<L
 }
 
 /**
- * Verificar y crear usuario admin por defecto si no existe
+ * Diagnóstico de solo lectura: comprueba que existe la tabla de usuarios y al menos un usuario activo.
+ * NUNCA crea usuarios ni cambia contraseñas (antes reseteaba admin a una contraseña fija).
+ * El primer admin se crea con scripts/create-first-admin.mjs, eligiendo la contraseña en ese momento.
  */
 export async function ensureAdminUser(): Promise<{ success: boolean; message: string }> {
   try {
     const supabase = createAdminClient()
-
     if (!supabase) {
       return { success: false, message: "Supabase no configurado" }
     }
 
-    // Verificar si la tabla usuarios_sistema existe
-    const { error: tableCheckError } = await supabase
+    const { count, error } = await supabase
       .from("usuarios_sistema")
-      .select("id")
-      .limit(1)
+      .select("id", { count: "exact", head: true })
+      .eq("activo", true)
 
-    if (tableCheckError) {
-      // Si la tabla no existe, intentar crearla
-      if (tableCheckError.code === '42P01') {
-        console.log("[ensureAdminUser] Tabla usuarios_sistema no existe, intentando crear estructura básica...")
-
-        // Generar hash correcto para admin123
-        const bcryptModule = await import("bcryptjs")
-        const bcryptLib = bcryptModule.default || bcryptModule
-        const hashedPassword = await bcryptLib.hash("admin123", 10)
-
-        // Crear usuario admin básico directamente
-        const adminUser = {
-          id: "admin-user-id",
-          username: "admin",
-          email: "admin@empresa.com",
-          password_hash: hashedPassword,
-          nombre: "Admin",
-          apellidos: "Sistema",
-          telefono: "",
-          activo: true,
-          ultimo_acceso: new Date().toISOString(),
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString()
-        }
-
-        // Intentar insertar (puede fallar si la tabla no existe)
-        try {
-          const { error: insertError } = await supabase
-            .from("usuarios_sistema")
-            .upsert([adminUser], { onConflict: "username" })
-
-          if (!insertError) {
-            console.log("[ensureAdminUser] Usuario admin creado exitosamente")
-            return { success: true, message: "Usuario admin creado" }
-          }
-        } catch (insertError) {
-          console.log("[ensureAdminUser] No se pudo crear usuario admin, usando modo demo")
-        }
+    if (error) {
+      if ((error as any).code === "42P01") {
+        return { success: false, message: "La tabla usuarios_sistema no existe. Ejecuta los scripts SQL de configuración." }
       }
-
-      return { success: false, message: "Tabla usuarios_sistema no disponible" }
+      return { success: false, message: "No se pudo consultar la tabla de usuarios" }
     }
 
-    // Verificar si existe usuario admin
-    const { data: existingAdmin, error: adminCheckError } = await supabase
-      .from("usuarios_sistema")
-      .select("id")
-      .eq("username", "admin")
-      .limit(1)
-
-    if (adminCheckError) {
-      return { success: false, message: "Error verificando usuario admin" }
+    if (!count) {
+      return { success: false, message: "No hay usuarios activos. Crea el primer admin con scripts/create-first-admin.mjs" }
     }
 
-    if (!existingAdmin || existingAdmin.length === 0) {
-      // Crear usuario admin
-      const bcryptModule = await import("bcryptjs")
-      const bcryptLib = bcryptModule.default || bcryptModule
-      const hashedPassword = await bcryptLib.hash("admin123", 10)
-
-      const { error: createError } = await supabase
-        .from("usuarios_sistema")
-        .insert({
-          username: "admin",
-          email: "admin@empresa.com",
-          password_hash: hashedPassword,
-          nombre: "Admin",
-          apellidos: "Sistema",
-          activo: true
-        })
-
-      if (createError) {
-        console.error("[ensureAdminUser] Error creando usuario admin:", createError)
-        return { success: false, message: "Error creando usuario admin" }
-      }
-
-      console.log("[ensureAdminUser] Usuario admin creado exitosamente")
-      return { success: true, message: "Usuario admin creado con contraseña admin123" }
-    }
-
-    // Si ya existe, actualizar la contraseña para asegurar que sea admin123
-    const bcryptModule = await import("bcryptjs")
-    const bcryptLib = bcryptModule.default || bcryptModule
-    const hashedPassword = await bcryptLib.hash("admin123", 10)
-
-    const { error: updateError } = await supabase
-      .from("usuarios_sistema")
-      .update({
-        password_hash: hashedPassword,
-        activo: true
-      })
-      .eq("username", "admin")
-
-    if (updateError) {
-      console.error("[ensureAdminUser] Error actualizando contraseña admin:", updateError)
-      return { success: false, message: "Error actualizando contraseña admin" }
-    }
-
-    return { success: true, message: "Contraseña de admin actualizada a admin123" }
+    return { success: true, message: "Base de datos de usuarios correcta" }
   } catch (error) {
     console.error("[ensureAdminUser] Error:", error)
     return { success: false, message: "Error verificando configuración" }
@@ -363,16 +277,11 @@ export async function ensureAdminUser(): Promise<{ success: boolean; message: st
 export async function getCurrentUserSimple() {
   try {
     const cookieStore = await cookies()
-    const sessionCookie = cookieStore.get("user_session")
+    const userData = await verifySession(cookieStore.get(SESSION_COOKIE)?.value)
 
-    console.log("[Auth] Has session cookie:", !!sessionCookie?.value)
-
-    if (!sessionCookie?.value) {
-      console.log("[Auth] No hay sesión activa")
+    if (!userData) {
       return { success: false, data: null, error: "No autenticado" }
     }
-
-    const userData = JSON.parse(sessionCookie.value)
     
     // Asegurar que full_name esté presente para compatibilidad con componentes antiguos
     if (!userData.full_name && userData.nombre) {
@@ -392,7 +301,7 @@ export async function getCurrentUserSimple() {
 export async function logoutSimple() {
   try {
     const cookieStore = await cookies()
-    cookieStore.delete("user_session")
+    cookieStore.delete(SESSION_COOKIE)
     return { success: true }
   } catch (error) {
     console.error("[Logout] Error:", error)

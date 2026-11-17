@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createBackup, cleanupOldBackups } from '@/lib/backup'
+import { SESSION_COOKIE, verifySession } from '@/lib/session'
 
 /**
  * API de Backup Manual
@@ -10,32 +11,22 @@ import { createBackup, cleanupOldBackups } from '@/lib/backup'
  */
 
 export async function GET(request: Request) {
-  // Verificar autorización (solo admins o cron)
+  // Autorización: Vercel Cron envía "Authorization: Bearer $CRON_SECRET" (o lo envía un admin con sesión firmada).
+  // OJO: la cabecera x-vercel-cron NO es una credencial (cualquiera puede enviarla), por eso no se usa.
   const authHeader = request.headers.get('authorization')
   const cronSecret = process.env.CRON_SECRET
-  
-  // Verificar si es llamada desde Vercel Cron
-  const isVercelCron = request.headers.get('x-vercel-cron') === '1'
-  
-  // Verificar si tiene secret correcto
-  const hasValidSecret = cronSecret && authHeader === `Bearer ${cronSecret}`
-  
-  if (!isVercelCron && !hasValidSecret) {
-    // Verificar sesión de admin
+  const hasValidSecret = !!cronSecret && authHeader === `Bearer ${cronSecret}`
+
+  if (!hasValidSecret) {
     const cookies = request.headers.get('cookie') || ''
-    const sessionMatch = cookies.match(/user_session=([^;]+)/)
-    
-    if (!sessionMatch) {
+    const sessionMatch = cookies.match(new RegExp(`${SESSION_COOKIE}=([^;]+)`))
+    const session = await verifySession(sessionMatch ? decodeURIComponent(sessionMatch[1]) : null)
+
+    if (!session) {
       return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
     }
-    
-    try {
-      const session = JSON.parse(decodeURIComponent(sessionMatch[1]))
-      if (!session.roles?.includes('admin')) {
-        return NextResponse.json({ error: 'Requiere rol admin' }, { status: 403 })
-      }
-    } catch {
-      return NextResponse.json({ error: 'Sesión inválida' }, { status: 401 })
+    if (!session.roles?.includes('admin')) {
+      return NextResponse.json({ error: 'Requiere rol admin' }, { status: 403 })
     }
   }
 

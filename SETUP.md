@@ -51,7 +51,7 @@ NEXT_PUBLIC_USE_SUPABASE_TABLES=true
 2. Haz clic en **"Add user"** > **"Create new user"**
 3. Ingresa:
    - Email: `admin@empresa.com`
-   - Password: `admin123` (o la que prefieras)
+   - Password: una contraseña larga y única (nunca `admin123`)
    - Marca "Auto Confirm User"
 4. Haz clic en **"Create user"**
 5. Ve al **SQL Editor** y ejecuta:

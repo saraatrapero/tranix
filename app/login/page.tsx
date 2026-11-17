@@ -153,10 +153,6 @@ export default function LoginPage() {
             </Button>
 
             <div className="text-sm text-center text-muted-foreground mt-4">
-              <p className="font-medium">Credenciales por defecto:</p>
-              <p className="mt-1">Usuario: admin</p>
-              <p>Contraseña: admin123</p>
-              
               <div className="mt-4 pt-4 border-t">
                 <Button
                   type="button"

@@ -5,6 +5,7 @@
 import { cookies } from "next/headers"
 import { createAdminClient } from "./supabase/server"
 import bcrypt from "bcryptjs"
+import { SESSION_COOKIE, SESSION_MAX_AGE_SECONDS, signSession, verifySession } from "./session"
 
 export interface UsuarioSistema {
   id: string
@@ -30,15 +31,14 @@ export interface UsuarioSistema {
  * Obtener usuario actual desde la sesión
  */
 export async function getUsuarioActual(): Promise<UsuarioSistema | null> {
-  const cookieStore = cookies()
-  const sessionCookie = cookieStore.get("user_session")
+  const cookieStore = await cookies()
+  const sessionData = await verifySession(cookieStore.get(SESSION_COOKIE)?.value)
 
-  if (!sessionCookie) {
+  if (!sessionData) {
     return null
   }
 
   try {
-    const sessionData = JSON.parse(sessionCookie.value)
     const userId = sessionData.userId
 
     const supabase = createAdminClient()
@@ -252,9 +252,6 @@ export async function verificarCredenciales(
     }
 
     // Verificar contraseña
-    console.log("[verificarCredenciales] Hash en BD:", usuario.password_hash)
-    console.log("[verificarCredenciales] Contraseña ingresada:", password)
-    
     const passwordValida = await bcrypt.compare(password, usuario.password_hash)
     
     console.log("[verificarCredenciales] Contraseña válida:", passwordValida)
@@ -331,7 +328,7 @@ export async function verificarCredenciales(
 /**
  * Crear sesión de usuario
  */
-export function crearSesion(usuarioId: string, username: string, roles: string[], permisos?: Record<string, any>) {
+export async function crearSesion(usuarioId: string, username: string, roles: string[], permisos?: Record<string, any>) {
   const sessionData = {
     userId: usuarioId,
     username,
@@ -340,11 +337,12 @@ export function crearSesion(usuarioId: string, username: string, roles: string[]
     timestamp: Date.now(),
   }
 
-  cookies().set("user_session", JSON.stringify(sessionData), {
+  const cookieStore = await cookies()
+  cookieStore.set(SESSION_COOKIE, await signSession(sessionData), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
-    maxAge: 60 * 60 * 24 * 7, // 7 días
+    maxAge: SESSION_MAX_AGE_SECONDS,
     path: "/",
   })
 }
@@ -352,8 +350,9 @@ export function crearSesion(usuarioId: string, username: string, roles: string[]
 /**
  * Cerrar sesión
  */
-export function cerrarSesion() {
-  cookies().delete("user_session")
+export async function cerrarSesion() {
+  const cookieStore = await cookies()
+  cookieStore.delete(SESSION_COOKIE)
 }
 
 /**

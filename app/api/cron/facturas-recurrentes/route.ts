@@ -12,8 +12,10 @@ export async function GET(request: Request) {
   try {
     // Verificar que la petición viene del Cron de Vercel (en producción)
     const authHeader = request.headers.get('authorization')
+    const cronSecret = process.env.CRON_SECRET
     if (process.env.NODE_ENV === 'production') {
-      if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+      // Falla cerrado: sin CRON_SECRET configurado nadie puede ejecutar el cron
+      if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
         return NextResponse.json(
           { error: 'No autorizado' },
           { status: 401 }

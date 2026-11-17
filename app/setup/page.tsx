@@ -13,7 +13,7 @@ import { createAdminUser } from "@/app/actions/setup-actions"
 
 export default function SetupPage() {
   const [email, setEmail] = useState("admin@empresa.com")
-  const [password, setPassword] = useState("admin123")
+  const [password, setPassword] = useState("")
   const [fullName, setFullName] = useState("Administrador")
   const [loading, setLoading] = useState(false)
   const [success, setSuccess] = useState(false)
