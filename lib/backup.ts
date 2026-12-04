@@ -29,29 +29,68 @@ export interface BackupData {
 // TABLAS A RESPALDAR
 // ============================================
 
-const TABLES_TO_BACKUP = [
+export const TABLES_TO_BACKUP = [
+  // Negocio
   'clientes',
   'articulos',
   'reservas',
   'pedidos',
+  'items_reserva',
+  'items_pedido',
+  'extras_reserva',
+  'extras_pedido',
   'albaranes',
   'facturas',
+  'lineas_factura',
+  'facturas_albaranes',
+  'facturacion_recurrente',
   'proveedores',
+  'historial_articulos',
+  'movimientos_articulos',
+  'entidades_articulos',
+  // Contabilidad / Verifactu (obligacion de conservacion)
+  'configuracion_fiscal',
+  'registro_verifactu',
+  'libro_iva_emitidas',
+  'libro_iva_recibidas',
+  'plan_cuentas',
+  'asientos_contables',
+  'lineas_asiento',
+  'movimientos_contables',
+  // Usuarios y configuracion
   'usuarios_sistema',
   'usuarios_sistema_roles',
   'roles',
   'modulos',
   'permisos_modulos',
   'configuracion_empresa',
-  'lineas_reserva',
-  'lineas_pedido',
-  'lineas_albaran',
-  'lineas_factura',
-  'historial_articulos',
-  'conductores',
-  'vehiculos',
-  'rutas_entrega',
+  'departamentos',
+  'categorias_articulos',
+  'tipos_albaran',
+  'tipos_transporte',
+  'tipos_extras',
+  'estados_pedido',
 ]
+
+const PAGE_SIZE = 1000 // PostgREST limita cada peticion (1000 por defecto)
+const MAX_FILAS_TABLA = 200000
+
+/** Lee una tabla completa paginando (sin esto se truncaba silenciosamente a 1000 filas). */
+export async function leerTablaCompleta(supabase: any, tableName: string): Promise<any[]> {
+  const filas: any[] = []
+  for (let desde = 0; desde < MAX_FILAS_TABLA; desde += PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from(tableName)
+      .select('*')
+      .order('id', { ascending: true })
+      .range(desde, desde + PAGE_SIZE - 1)
+    if (error) throw new Error(error.message)
+    if (!data || data.length === 0) break
+    filas.push(...data)
+    if (data.length < PAGE_SIZE) break
+  }
+  return filas
+}
 
 // ============================================
 // FUNCIONES DE BACKUP
@@ -88,28 +127,23 @@ export async function createBackup(): Promise<BackupResult> {
 
     const rowCounts: Record<string, number> = {}
     const backedUpTables: string[] = []
+    const fallidas: string[] = []
 
     // Respaldar cada tabla
     for (const tableName of TABLES_TO_BACKUP) {
       try {
-        const { data, error } = await supabase
-          .from(tableName)
-          .select('*')
-          .limit(50000) // Límite de seguridad
+        const data = await leerTablaCompleta(supabase, tableName)
 
-        if (error) {
-          console.warn(`[Backup] Error en tabla ${tableName}:`, error.message)
-          continue
-        }
-
-        if (data && data.length > 0) {
+        if (data.length > 0) {
           backupData.tables[tableName] = data
           rowCounts[tableName] = data.length
           backedUpTables.push(tableName)
           console.log(`[Backup] ${tableName}: ${data.length} registros`)
         }
       } catch (tableError) {
-        console.warn(`[Backup] No se pudo respaldar ${tableName}`)
+        // Un fallo en una tabla debe hacer fallar el backup, no pasar desapercibido
+        fallidas.push(tableName)
+        console.warn(`[Backup] No se pudo respaldar ${tableName}:`, tableError instanceof Error ? tableError.message : tableError)
       }
     }
 
@@ -126,8 +160,19 @@ export async function createBackup(): Promise<BackupResult> {
       })
 
     if (saveError) {
-      // Si la tabla no existe, solo logueamos (el backup aún está en memoria)
-      console.warn('[Backup] No se pudo guardar en system_backups:', saveError.message)
+      // Antes solo se logueaba y se devolvia success:true aunque no se guardara nada
+      console.error('[Backup] No se pudo guardar en system_backups:', saveError.message)
+      return {
+        success: false,
+        timestamp,
+        tables: backedUpTables,
+        rowCounts,
+        error: `No se pudo guardar el backup: ${saveError.message}`
+      }
+    }
+
+    if (fallidas.length > 0) {
+      console.error('[Backup] Tablas con error:', fallidas.join(', '))
     }
 
     console.log(`[Backup] Completado: ${backedUpTables.length} tablas, ${Object.values(rowCounts).reduce((a, b) => a + b, 0)} registros`)
@@ -137,7 +182,8 @@ export async function createBackup(): Promise<BackupResult> {
       timestamp,
       tables: backedUpTables,
       rowCounts,
-      backupId
+      backupId,
+      ...(fallidas.length > 0 ? { error: `Tablas no respaldadas por error: ${fallidas.join(', ')}` } : {})
     }
 
   } catch (error) {
