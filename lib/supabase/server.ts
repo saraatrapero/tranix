@@ -39,6 +39,14 @@ export function createServerClient() {
     return null
   }
 
+  // SEGURIDAD: las acciones de servidor acceden a datos con la clave de servicio
+  // (la app ya valida la sesión propia). Así las tablas pueden tener RLS cerrado
+  // para la clave pública (anon) sin romper la aplicación.
+  const adminClient = createAdminClient()
+  if (adminClient) {
+    return adminClient as unknown as ReturnType<typeof createSupabaseServerClient>
+  }
+
   // Reutilizar instancia existente guardada en globalThis
   if (globalForSupabase.serverClientInstance) {
     return globalForSupabase.serverClientInstance
