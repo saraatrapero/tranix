@@ -580,21 +580,8 @@ export async function getDetalleRegistroVerifactu(registroId: string) {
       .eq("factura_id", registro.factura_id)
       .order("created_at", { ascending: true })
 
-    // Si no hay tabla lineas_factura, intentar con otra estructura
-    let servicios: any[] = lineas || []
+    const servicios: any[] = lineas || []
     
-    // Si no encontramos líneas, buscar en articulos_factura o conceptos
-    if (servicios.length === 0) {
-      const { data: articulosFactura } = await supabase
-        .from("articulos_factura")
-        .select("*")
-        .eq("factura_id", registro.factura_id)
-      
-      if (articulosFactura && articulosFactura.length > 0) {
-        servicios = articulosFactura
-      }
-    }
-
     // Obtener información de la empresa emisora
     const { data: configFiscal } = await supabase
       .from("configuracion_fiscal")

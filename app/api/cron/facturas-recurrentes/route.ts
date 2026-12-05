@@ -1,3 +1,4 @@
+import { isValidCronRequest } from "@/lib/cron-auth"
 import { NextResponse } from "next/server"
 import { procesarFacturasRecurrentesPendientes } from "@/app/actions/facturacion-recurrente-actions"
 
@@ -11,9 +12,8 @@ import { procesarFacturasRecurrentesPendientes } from "@/app/actions/facturacion
 export async function GET(request: Request) {
   try {
     // Verificar que la petición viene del Cron de Vercel (en producción)
-    const authHeader = request.headers.get('authorization')
     if (process.env.NODE_ENV === 'production') {
-      if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+      if (!isValidCronRequest(request)) {
         return NextResponse.json(
           { error: 'No autorizado' },
           { status: 401 }

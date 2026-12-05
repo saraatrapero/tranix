@@ -1,3 +1,4 @@
+import { isValidCronRequest } from "@/lib/cron-auth"
 import { NextRequest, NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
 
@@ -9,10 +10,7 @@ import { createAdminClient } from "@/lib/supabase/server"
 export async function GET(request: NextRequest) {
   try {
     // Verificar que la petición viene de Vercel Cron
-    const authHeader = request.headers.get("authorization")
-    const cronSecret = process.env.CRON_SECRET
-
-    if (authHeader !== `Bearer ${cronSecret}`) {
+    if (!isValidCronRequest(request)) {
       return NextResponse.json({ error: "No autorizado" }, { status: 401 })
     }
 
