@@ -7,6 +7,7 @@ export async function GET(
 ) {
   try {
     const supabase = createAdminClient()
+    if (!supabase) throw new Error("Supabase no configurado")
     const articuloId = params.id
 
     const { data, error } = await supabase

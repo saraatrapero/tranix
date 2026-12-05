@@ -25,6 +25,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     console.log("[PDF] Fallback a modo demo")
     return generateDemoPDF(albaranId)
   }
+  if (!supabase) {
+    return new Response("Error de configuración", { status: 500 })
+  }
 
   // 1) Cargar detalle
   const { data: albaran, error: albError } = await supabase

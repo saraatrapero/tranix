@@ -1,4 +1,5 @@
 import { createBrowserClient } from "@supabase/ssr"
+import type { SupabaseClient } from "@supabase/supabase-js"
 
 /**
  * Browser-side Supabase client with singleton pattern.
@@ -12,7 +13,7 @@ import { createBrowserClient } from "@supabase/ssr"
  * Los llamadores deben hacer `await createClient()`.
  */
 
-let client: ReturnType<typeof createBrowserClient> | null = null
+let client: SupabaseClient<any, "public", any> | null = null
 
 export async function createClient() {
   if (client) return client

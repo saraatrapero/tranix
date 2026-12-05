@@ -96,6 +96,9 @@ export async function createArticulo(formData: {
   }
 
   const adminClient = createAdminClient()
+  if (!adminClient) {
+    return { success: false, error: "Supabase no configurado" }
+  }
 
   try {
     // Generar código único para el artículo

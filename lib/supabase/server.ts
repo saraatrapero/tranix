@@ -1,6 +1,9 @@
 import { createServerClient as createSupabaseServerClient } from "@supabase/ssr"
 import { cookies } from "next/headers"
-import { createClient as createSupabaseClient } from "@supabase/supabase-js"
+import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js"
+
+/** Cliente sin esquema tipado: evita que las consultas resuelvan a `never`. */
+export type AnySupabaseClient = SupabaseClient<any, "public", any>
 
 /**
  * Server-side Supabase client utilities.
@@ -15,10 +18,10 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js"
 
 // Usar globalThis para singletons verdaderos que persisten entre módulos
 const globalForSupabase = globalThis as unknown as {
-  serverClientInstance?: ReturnType<typeof createSupabaseServerClient>
-  authClientInstance?: ReturnType<typeof createSupabaseServerClient>
-  generalClientInstance?: ReturnType<typeof createSupabaseServerClient>
-  adminClient?: ReturnType<typeof createSupabaseClient>
+  serverClientInstance?: AnySupabaseClient
+  authClientInstance?: AnySupabaseClient
+  generalClientInstance?: AnySupabaseClient
+  adminClient?: AnySupabaseClient
 }
 
 export function shouldUseSupabase(): boolean {
@@ -34,7 +37,7 @@ export function markTablesAsNonExistent(): void {
   // In a real implementation, you might want to cache this information
 }
 
-export function createServerClient() {
+export function createServerClient(): AnySupabaseClient | null {
   if (!shouldUseSupabase()) {
     return null
   }
@@ -44,7 +47,7 @@ export function createServerClient() {
   // para la clave pública (anon) sin romper la aplicación.
   const adminClient = createAdminClient()
   if (adminClient) {
-    return adminClient as unknown as ReturnType<typeof createSupabaseServerClient>
+    return adminClient
   }
 
   // Reutilizar instancia existente guardada en globalThis
@@ -67,7 +70,7 @@ export function createServerClient() {
         const cookieStore = await cookies()
         return cookieStore.getAll()
       },
-      async setAll(cookiesToSet) {
+      async setAll(cookiesToSet: { name: string; value: string; options?: any }[]) {
         try {
           const cookieStore = await cookies()
           cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options))
@@ -88,7 +91,7 @@ export function createServerClient() {
 }
 
 // Función específica para autenticación - siempre usa Supabase sin importar NEXT_PUBLIC_USE_SUPABASE_TABLES
-export function createAuthClient() {
+export function createAuthClient(): AnySupabaseClient | null {
   // Reutilizar instancia existente guardada en globalThis
   if (globalForSupabase.authClientInstance) {
     return globalForSupabase.authClientInstance
@@ -108,7 +111,7 @@ export function createAuthClient() {
         const cookieStore = await cookies()
         return cookieStore.getAll()
       },
-      async setAll(cookiesToSet) {
+      async setAll(cookiesToSet: { name: string; value: string; options?: any }[]) {
         try {
           const cookieStore = await cookies()
           cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options))
@@ -128,7 +131,7 @@ export function createAuthClient() {
   return globalForSupabase.authClientInstance
 }
 
-export async function createClient() {
+export async function createClient(): Promise<AnySupabaseClient | null> {
   // Reutilizar instancia existente guardada en globalThis
   if (globalForSupabase.generalClientInstance) {
     return globalForSupabase.generalClientInstance
@@ -149,7 +152,7 @@ export async function createClient() {
       getAll() {
         return cookieStore.getAll()
       },
-      setAll(cookiesToSet) {
+      setAll(cookiesToSet: { name: string; value: string; options?: any }[]) {
         try {
           cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options))
         } catch {
@@ -168,7 +171,7 @@ export async function createClient() {
   return globalForSupabase.generalClientInstance
 }
 
-export function createAdminClient() {
+export function createAdminClient(): AnySupabaseClient | null {
   // Return existing client guardado en globalThis
   if (globalForSupabase.adminClient) {
     return globalForSupabase.adminClient
