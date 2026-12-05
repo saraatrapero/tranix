@@ -88,7 +88,7 @@ export function ArticulosList({ searchQuery = "" }: ArticulosListProps) {
       console.log("[ArticulosList] Artículos cargados:", result.data.length)
       setArticulos(result.data)
     } else {
-      console.error("[ArticulosList] Error cargando artículos:", result.error)
+      console.error("[ArticulosList] Error cargando artículos:", (result as any).error)
     }
     setLoading(false)
   }, [])

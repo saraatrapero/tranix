@@ -110,8 +110,8 @@ function NuevaFacturaFormContent() {
             if (itemsResult.success && itemsResult.data && itemsResult.data.length > 0) {
               for (const item of itemsResult.data) {
                 lineasCargadas.push({
-                  articulo: item.articulo_id || '',
-                  descripcion: item.articulo_nombre || item.descripcion || 'Artículo',
+                  articulo: (item as any).articulo_id || '',
+                  descripcion: item.articulo_nombre || (item as any).descripcion || 'Artículo',
                   cantidad: item.cantidad || 1,
                   precioUnitario: item.precio_unitario || 0,
                   descuento: 0,

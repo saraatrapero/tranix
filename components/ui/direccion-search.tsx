@@ -45,7 +45,7 @@ export function DireccionSearch({ value, onChange, disabled }: DireccionSearchPr
   const [sugerencias, setSugerencias] = useState<NominatimResult[]>([])
   const [mostrarSugerencias, setMostrarSugerencias] = useState(false)
   const wrapperRef = useRef<HTMLDivElement>(null)
-  const timeoutRef = useRef<NodeJS.Timeout>()
+  const timeoutRef = useRef<NodeJS.Timeout | undefined>(undefined)
 
   // Cerrar sugerencias al hacer clic fuera
   useEffect(() => {

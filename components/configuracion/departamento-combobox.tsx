@@ -12,7 +12,7 @@ export function DepartamentoCombobox({ value, onChange }: { value?: string; onCh
 
   useEffect(() => {
     getDepartamentos().then((res) => {
-      if (res.success) setDepartamentos(res.data)
+      if (res.success) setDepartamentos(res.data ?? [])
     })
   }, [])
 

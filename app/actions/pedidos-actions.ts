@@ -211,6 +211,7 @@ export async function getPedidos(filters?: {
 
 export async function createPedido(formData: {
   cliente_id?: string
+  direccion_entrega?: string
   cliente_nombre?: string
   cliente_email?: string
   cliente_telefono?: string
@@ -231,8 +232,8 @@ export async function createPedido(formData: {
   empresa?: string
   telefono?: string
   email?: string
-  articulos?: Array<{ articulo_id: string; cantidad: number; precio_unitario: number; nombre?: string; articulo_codigo?: string; articulo_nombre?: string }>
-  items?: Array<{ articulo_id: string; cantidad: number; precio_unitario: number; nombre?: string; articulo_codigo?: string; articulo_nombre?: string }>
+  articulos?: Array<{ articulo_id: string; cantidad: number; precio_unitario: number; nombre?: string; articulo_codigo?: string; articulo_nombre?: string; tipo_facturacion?: string; unidad_facturacion?: string }>
+  items?: Array<{ articulo_id: string; cantidad: number; precio_unitario: number; nombre?: string; articulo_codigo?: string; articulo_nombre?: string; tipo_facturacion?: string; unidad_facturacion?: string }>
   extras?: Array<{
     tipo_extra_id?: string
     nombre: string
@@ -249,15 +250,15 @@ export async function createPedido(formData: {
 
     const newReserva = mockStore.addReserva({
       numeroPedido: `RES-${new Date().getFullYear()}-${String(mockStore.getReservas().length + 1).padStart(3, "0")}`,
-      cliente_id: formData.cliente_id,
+      cliente_id: formData.cliente_id || "",
       cliente: formData.cliente_nombre || cliente?.nombre || "Cliente",
       empresa: formData.empresa || cliente?.empresa,
       telefono: formData.telefono || cliente?.telefono || "",
       email: formData.email || cliente?.email || "",
-      fecha_desde: formData.fecha_entrega,
-      fecha_hasta: formData.fecha_devolucion,
-      fechaInicio: formData.fecha_entrega,
-      fechaFin: formData.fecha_devolucion,
+      fecha_desde: formData.fecha_entrega || "",
+      fecha_hasta: formData.fecha_devolucion || "",
+      fechaInicio: formData.fecha_entrega || "",
+      fechaFin: formData.fecha_devolucion || "",
       ubicacion: `${formData.calle || ""}, ${formData.codigo_postal || ""} ${formData.ciudad || ""}`.trim(),
       calle: formData.calle,
       codigo_postal: formData.codigo_postal,
@@ -505,7 +506,7 @@ export async function updatePedido(id: string, datos: {
   }>
 }) {
   if (!shouldUseSupabase()) {
-    const updated = mockStore.updateReserva(id, datos)
+    const updated = mockStore.updateReserva(id, datos as any)
     revalidatePath("/pedidos")
     return { success: true, data: updated }
   }

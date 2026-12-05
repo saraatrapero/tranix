@@ -408,7 +408,7 @@ export function DisponibilidadCalendar({
                 <div className="w-32 p-2 border-r bg-background flex items-center justify-center flex-shrink-0">
                   <span className="text-xs font-medium text-muted-foreground">Artículo</span>
                 </div>
-                <ScrollArea className="flex-1" orientation="horizontal">
+                <ScrollArea className="flex-1">
                   <div className="flex">
                     {Array.from({ length: ZOOM_CONFIG[zoomLevel]?.slots || 24 }, (_, i) => {
                       const config = ZOOM_CONFIG[zoomLevel] || ZOOM_CONFIG["24h"]
@@ -448,7 +448,7 @@ export function DisponibilidadCalendar({
                             </span>
                           </div>
                           <div className="flex-1 relative">
-                            <ScrollArea orientation="horizontal" className="h-12">
+                            <ScrollArea className="h-12">
                               <div className="flex h-12">
                                 {Array.from({ length: config.slots }, (_, slotIndex) => {
                                   // Determinar si este slot está ocupado por alguna reserva

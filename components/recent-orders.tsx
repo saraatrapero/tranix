@@ -46,9 +46,9 @@ export async function RecentOrders() {
                     </Badge>
                   </div>
                   <p className="text-sm text-muted-foreground mb-1">
-                    {order.usuarios?.nombre || "Cliente desconocido"}
+                    {(order.usuarios as any)?.nombre || "Cliente desconocido"}
                   </p>
-                  <p className="text-xs text-muted-foreground">{order.usuarios?.email}</p>
+                  <p className="text-xs text-muted-foreground">{(order.usuarios as any)?.email}</p>
                 </div>
                 <div className="text-right">
                   <p className="font-medium">€{order.total?.toFixed(2) || "0.00"}</p>

@@ -84,7 +84,7 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
     articulo?.conceptos_compra || []
   )
 
-  const [precios, setPrecios] = useState(articulo?.precios || {
+  const [precios, setPrecios] = useState<Record<string, { activo: boolean; valor: number }>>((articulo as any)?.precios || {
     metro: { activo: false, valor: 0 },
     hora: { activo: false, valor: 0 },
     dia: { activo: true, valor: articulo?.precio_dia || 0 },
@@ -389,7 +389,7 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
     
     // Si no hay imágenes nuevas, devolver solo las existentes
     if (imagenesNoSubidas.length === 0) {
-      const urlsExistentes = imagenesYaSubidas.map(img => img.uploadedUrl)
+      const urlsExistentes = imagenesYaSubidas.map(img => img.uploadedUrl as string)
       console.log('[subirImagenes] Sin imágenes nuevas, devolviendo existentes:', urlsExistentes)
       return urlsExistentes
     }
@@ -444,7 +444,7 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
       let urlsImagenes: string[] = []
       if (imagenes.length > 0) {
         toast.info("Subiendo imágenes...")
-        urlsImagenes = await subirImagenes()
+        urlsImagenes = (await subirImagenes()).filter((u): u is string => !!u)
 
         if (imagenPrincipal > 0 && urlsImagenes.length > imagenPrincipal) {
           const principal = urlsImagenes[imagenPrincipal]
@@ -1107,7 +1107,7 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
                       <SelectItem value="furgoneta">Furgoneta</SelectItem>
                       <SelectItem value="camion">Camión</SelectItem>
                       <SelectItem value="trailer">Tráiler</SelectItem>
-                      <SelectItem value_compra="cliente">Cliente recoge</SelectItem>
+                      <SelectItem value="cliente">Cliente recoge</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
