@@ -4,9 +4,9 @@
 import { NuevoAlbaranForm } from "@/components/facturacion/nuevo-albaran-form"; 
 import { Sidebar } from "@/components/sidebar";
 
-export default function EditarAlbaranPage({ params }: { params: { albaranId: string } }) {
+export default async function EditarAlbaranPage({ params }: { params: Promise<{ albaranId: string }> }) {
     // El 'albaranId' estará disponible en params.albaranId
-    const albaranId = params.albaranId;
+    const { albaranId } = await params;
 
     return (
         <div className="flex min-h-screen bg-background">

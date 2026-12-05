@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, use } from "react"
 import { Sidebar } from "@/components/sidebar"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -15,7 +15,8 @@ import { getProveedorById, updateProveedor } from "@/app/actions/proveedores-act
 import { DireccionSearch } from "@/components/ui/direccion-search"
 import { useToast } from "@/hooks/use-toast"
 
-export default function EditarProveedorPage({ params }: { params: { id: string } }) {
+export default function EditarProveedorPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params)
   const router = useRouter()
   const { toast } = useToast()
   const [loading, setLoading] = useState(false)
@@ -40,8 +41,8 @@ export default function EditarProveedorPage({ params }: { params: { id: string }
   useEffect(() => {
     const cargarProveedor = async () => {
       setLoadingData(true)
-      console.log("[ProveedorEditar] Cargando proveedor:", params.id)
-      const result = await getProveedorById(params.id)
+      console.log("[ProveedorEditar] Cargando proveedor:", id)
+      const result = await getProveedorById(id)
       console.log("[ProveedorEditar] Resultado:", result)
       if (result.success && result.data) {
         const proveedor = result.data
@@ -122,13 +123,13 @@ export default function EditarProveedorPage({ params }: { params: { id: string }
       setLoadingData(false)
     }
     cargarProveedor()
-  }, [params.id, router, toast])
+  }, [id, router, toast])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
 
-    const result = await updateProveedor(params.id, {
+    const result = await updateProveedor(id, {
       ...formData,
       calle: direccionData.calle,
       numero: direccionData.numero,
@@ -144,7 +145,7 @@ export default function EditarProveedorPage({ params }: { params: { id: string }
         title: "Proveedor actualizado",
         description: "Los cambios se han guardado correctamente",
       })
-      router.push(`/proveedores/${params.id}`)
+      router.push(`/proveedores/${id}`)
     } else {
       toast({
         title: "Error",

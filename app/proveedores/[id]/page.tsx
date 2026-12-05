@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, use } from "react"
 import { Sidebar } from "@/components/sidebar"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -10,7 +10,8 @@ import { useRouter } from "next/navigation"
 import { getProveedorById, deleteProveedor } from "@/app/actions/proveedores-actions"
 import { useToast } from "@/hooks/use-toast"
 
-export default function ProveedorDetailPage({ params }: { params: { id: string } }) {
+export default function ProveedorDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params)
   const router = useRouter()
   const { toast } = useToast()
   const [proveedor, setProveedor] = useState<any>(null)
@@ -19,8 +20,8 @@ export default function ProveedorDetailPage({ params }: { params: { id: string }
   useEffect(() => {
     const cargarProveedor = async () => {
       setLoading(true)
-      console.log("[ProveedorDetail] Cargando proveedor:", params.id)
-      const result = await getProveedorById(params.id)
+      console.log("[ProveedorDetail] Cargando proveedor:", id)
+      const result = await getProveedorById(id)
       console.log("[ProveedorDetail] Resultado:", result)
       if (result.success && result.data) {
         setProveedor(result.data)
@@ -35,14 +36,14 @@ export default function ProveedorDetailPage({ params }: { params: { id: string }
       setLoading(false)
     }
     cargarProveedor()
-  }, [params.id, toast])
+  }, [id, toast])
 
   const handleEliminar = async () => {
     if (!confirm("¿Estás seguro de que quieres eliminar este proveedor?")) {
       return
     }
 
-    const result = await deleteProveedor(params.id)
+    const result = await deleteProveedor(id)
     if (result.success) {
       toast({
         title: "Proveedor eliminado",
@@ -105,7 +106,7 @@ export default function ProveedorDetailPage({ params }: { params: { id: string }
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <Button variant="outline" onClick={() => router.push(`/proveedores/${params.id}/editar`)}>
+              <Button variant="outline" onClick={() => router.push(`/proveedores/${id}/editar`)}>
                 <Edit className="h-4 w-4 mr-2" />
                 Editar
               </Button>

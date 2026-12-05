@@ -40,9 +40,9 @@ interface FacturaData {
  * - Tabla de conceptos CON precios
  * - Totales con IVA
  */
-export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const facturaId = params.id
+    const facturaId = (await params).id
 
     // 1. Obtener datos de la factura
     const facturaData = await obtenerFactura(facturaId)

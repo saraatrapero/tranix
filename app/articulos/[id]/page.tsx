@@ -8,15 +8,15 @@ import Link from "next/link"
 import { getArticuloById, getHistorialArticulo } from "@/app/actions/articulos-actions"
 import { notFound } from "next/navigation"
 
-export default async function ArticuloDetallePage({ params }: { params: { id: string } }) {
-  const result = await getArticuloById(params.id)
+export default async function ArticuloDetallePage({ params }: { params: Promise<{ id: string }> }) {
+  const result = await getArticuloById((await params).id)
   
   if (!result.success || !result.data) {
     notFound()
   }
 
   const articulo = result.data
-  const historialResult = await getHistorialArticulo(params.id)
+  const historialResult = await getHistorialArticulo((await params).id)
   const historial = historialResult.success ? historialResult.data : []
 
   return (

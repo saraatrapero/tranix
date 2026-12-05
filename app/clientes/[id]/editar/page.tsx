@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, use } from "react"
 import { Sidebar } from "@/components/sidebar"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -15,7 +15,8 @@ import { useRouter } from "next/navigation"
 import { getClienteById, updateCliente } from "@/app/actions/clientes-actions"
 import { DireccionSearch } from "@/components/ui/direccion-search"
 
-export default function EditarClientePage({ params }: { params: { id: string } }) {
+export default function EditarClientePage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params)
   const router = useRouter()
   const [loading, setLoading] = useState(false)
   const [loadingData, setLoadingData] = useState(true)
@@ -41,8 +42,8 @@ export default function EditarClientePage({ params }: { params: { id: string } }
   useEffect(() => {
     const cargarCliente = async () => {
       setLoadingData(true)
-      console.log("[ClienteEditar] Cargando cliente:", params.id)
-      const result = await getClienteById(params.id)
+      console.log("[ClienteEditar] Cargando cliente:", id)
+      const result = await getClienteById(id)
       console.log("[ClienteEditar] Resultado:", result)
       if (result.success && result.data) {
         const cliente = result.data
@@ -71,7 +72,7 @@ export default function EditarClientePage({ params }: { params: { id: string } }
       setLoadingData(false)
     }
     cargarCliente()
-  }, [params.id])
+  }, [id])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -79,7 +80,7 @@ export default function EditarClientePage({ params }: { params: { id: string } }
 
     console.log("[Cliente] Actualizando cliente con data:", formData)
 
-    const result = await updateCliente(params.id, {
+    const result = await updateCliente(id, {
       nombre: formData.nombre,
       apellidos: formData.apellidos,
       email: formData.email,
@@ -99,7 +100,7 @@ export default function EditarClientePage({ params }: { params: { id: string } }
 
     if (result.success) {
       alert("✅ Cliente actualizado exitosamente")
-      router.push(`/clientes/${params.id}`)
+      router.push(`/clientes/${id}`)
     } else {
       alert(`❌ Error al actualizar cliente: ${result.error}`)
     }
@@ -125,7 +126,7 @@ export default function EditarClientePage({ params }: { params: { id: string } }
       <div className="flex-1 flex flex-col">
         <main className="flex-1 p-6 space-y-6">
           <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" onClick={() => router.push(`/clientes/${params.id}`)}>
+            <Button variant="ghost" size="icon" onClick={() => router.push(`/clientes/${id}`)}>
               <ArrowLeft className="h-4 w-4" />
             </Button>
             <div>
@@ -265,7 +266,7 @@ export default function EditarClientePage({ params }: { params: { id: string } }
             </Card>
 
             <div className="flex justify-end gap-4">
-              <Button type="button" variant="outline" onClick={() => router.push(`/clientes/${params.id}`)}>
+              <Button type="button" variant="outline" onClick={() => router.push(`/clientes/${id}`)}>
                 Cancelar
               </Button>
               <Button type="submit" disabled={loading}>
