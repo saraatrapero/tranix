@@ -52,7 +52,7 @@ export default function NuevoClientePage() {
       calle: direccionData.calle || undefined,
       codigo_postal: direccionData.codigoPostal || undefined,
       ciudad: direccionData.ciudad || undefined,
-      provincia: direccionData.provincia || undefined,
+      provincia: (direccionData as any).provincia || undefined,
     })
 
     setLoading(false)

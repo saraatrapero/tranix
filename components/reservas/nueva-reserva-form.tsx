@@ -42,8 +42,9 @@ type Articulo = {
 
 type Cliente = {
   id: string
+  apellido?: string
   nombre: string
-  apellidos: string
+  apellidos?: string
   email: string
   telefono?: string
   empresa?: string
@@ -421,7 +422,7 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
                   disabled={
                     pasoActual === 1 && (
                       articulosSeleccionados.length === 0 ||
-                      (formData.fechaInicio && formData.fechaFin && !todosDisponibles)
+                      !!(formData.fechaInicio && formData.fechaFin && !todosDisponibles)
                     )
                   }
                   title={pasoActual === 1 ? `Disponibilidad: ${todosDisponibles}, Artículos: ${articulosSeleccionados.length}` : ''}
@@ -435,7 +436,7 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
                   disabled={
                     guardando ||
                     articulosSeleccionados.length === 0 ||
-                    (formData.fechaInicio && formData.fechaFin && !todosDisponibles)
+                    !!(formData.fechaInicio && formData.fechaFin && !todosDisponibles)
                   }
                 >
                   {guardando ? 'Guardando...' : (tipo === 'reserva' ? 'Crear Reserva' : 'Crear Pedido')}
@@ -523,7 +524,7 @@ function PasoPrincipal({
       setArticulos(resultado.data)
       setArticulosFiltrados(resultado.data)
     } else {
-      console.log("[v0] Error cargando artículos:", resultado.error)
+      console.log("[v0] Error cargando artículos:", (resultado as any).error)
     }
     setCargando(false)
   }
@@ -1586,7 +1587,7 @@ function PasoPagos({
 
   // Calcular subtotal respetando el tipo de facturación de cada artículo
   const subtotalArticulos = articulosSeleccionados.reduce((sum, art) => {
-    const multiplicador = getMultiplicadorPorTipo(art.tipo_facturacion)
+    const multiplicador = getMultiplicadorPorTipo(art.tipo_facturacion || "dia")
     return sum + art.cantidad * art.precio_unitario * multiplicador
   }, 0)
   
@@ -1617,7 +1618,7 @@ function PasoPagos({
               ) : (
                 <>
                   {articulosSeleccionados.map((articulo) => {
-                    const mult = getMultiplicadorPorTipo(articulo.tipo_facturacion)
+                    const mult = getMultiplicadorPorTipo(articulo.tipo_facturacion || "dia")
                     const etiquetaMultiplicador = {
                       dia: `× ${dias} días`,
                       diaCalendario: `× ${dias} días`,

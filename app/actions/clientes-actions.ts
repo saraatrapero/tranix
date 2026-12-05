@@ -57,6 +57,8 @@ export async function getClientes(filters?: { search?: string; tipo?: string }) 
 }
 
 export async function createCliente(formData: {
+  provincia?: string
+  notas?: string
   nombre: string
   apellidos?: string
   email: string
@@ -101,7 +103,7 @@ export async function createCliente(formData: {
       ciudad: formData.ciudad || null,
       codigo_postal: formData.codigo_postal || null,
       pais: formData.pais || "España",
-      observaciones: formData.notas || null,
+      observaciones: (formData as any).notas || null,
     }
 
     const { data, error } = await supabase.from("clientes").insert([insertData]).select().single()

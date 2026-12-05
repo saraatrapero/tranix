@@ -227,23 +227,23 @@ export default function ConfiguracionPage() {
   const cargarDatos = async () => {
     // Cargar departamentos
     const deptRes = await getDepartamentos()
-    if (deptRes.success) setDepartamentos(deptRes.data)
+    if (deptRes.success) setDepartamentos(deptRes.data ?? [])
 
     // Cargar categorías
     const catRes = await getCategorias()
-    if (catRes.success) setCategorias(catRes.data)
+    if (catRes.success) setCategorias(catRes.data ?? [])
 
     // Cargar transportes
     const transRes = await getTiposTransporte()
-    if (transRes.success) setTransportes(transRes.data)
+    if (transRes.success) setTransportes(transRes.data ?? [])
 
     // Cargar estados
     const estadosRes = await getEstadosPedido()
-    if (estadosRes.success) setEstadosPedido(estadosRes.data)
+    if (estadosRes.success) setEstadosPedido(estadosRes.data ?? [])
 
     // Cargar tipos de albarán
     const tiposRes = await getTiposAlbaran()
-    if (tiposRes.success) setTiposAlbaran(tiposRes.data)
+    if (tiposRes.success) setTiposAlbaran(tiposRes.data ?? [])
   }
 
   const handleEditDept = (d: any) => {

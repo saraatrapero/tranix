@@ -2,6 +2,7 @@
 // Simula una base de datos local hasta que Supabase esté configurado
 
 export interface Articulo {
+  precios?: any
   id: string
   codigo: string
   nombre: string

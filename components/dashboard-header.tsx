@@ -25,7 +25,7 @@ export function DashboardHeader() {
     try {
       const result = await getConfiguracionEmpresa()
       if (result.success && result.data) {
-        setCompanyInfo(result.data)
+        setCompanyInfo(result.data as any)
       }
     } catch (error) {
       console.error("Error al cargar info de empresa:", error)

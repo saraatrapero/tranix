@@ -41,7 +41,7 @@ export async function UpcomingDeliveries() {
                 <Calendar className="w-4 h-4 text-muted-foreground" />
                 <div className="flex-1">
                   <p className="font-medium">{delivery.numero_pedido}</p>
-                  <p className="text-sm text-muted-foreground">{delivery.usuarios?.nombre || "Cliente desconocido"}</p>
+                  <p className="text-sm text-muted-foreground">{(delivery.usuarios as any)?.nombre || "Cliente desconocido"}</p>
                   <p className="text-xs text-muted-foreground mt-1">{formatDeliveryDate(delivery.fecha_entrega)}</p>
                 </div>
               </div>

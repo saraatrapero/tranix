@@ -428,7 +428,7 @@ export async function createReserva(formData: {
       var numero_reserva = `RES-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${random}`
       console.log("[Reservas] Número generado manualmente:", numero_reserva)
     } else {
-      var numero_reserva = numeroData
+      numero_reserva = numeroData
       console.log("[Reservas] Número generado por función:", numero_reserva)
     }
 

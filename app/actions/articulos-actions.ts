@@ -89,7 +89,7 @@ export async function createArticulo(formData: {
       stock_total: formData.cantidad_total,
       stock_disponible: formData.cantidad_total,
       imagenes: formData.imagenes || (formData.imagen_url ? [formData.imagen_url] : []),
-      precios: formData.precios,
+      precios: (formData as any).precios,
     })
     revalidatePath("/articulos")
     return { success: true, data: newArticulo }
@@ -206,7 +206,7 @@ export async function updateArticulo(
       categoria: formData.categoria,
       descripcion: formData.descripcion,
       precio_dia: formData.precio_dia,
-      precios: formData.precios,
+      precios: (formData as any).precios,
       stock_total: formData.cantidad_total,
       stock_disponible: formData.cantidad_total,
       imagenes: formData.imagenes || (formData.imagen_url ? [formData.imagen_url] : undefined),

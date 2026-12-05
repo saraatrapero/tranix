@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache"
 import { getUsuarioActual } from "@/lib/auth-helpers"
 
 export interface Albaran {
+  pedido?: any
+  subalbaranes?: any[]
   id: string
   numero_albaran: string
   pedido_id: string

@@ -90,8 +90,8 @@ export default function EditarPedidoPage() {
           cliente_telefono: resultado.data.cliente_telefono || "",
         })
       } else {
-        console.error('Error al cargar pedido:', resultado.error)
-        alert(`❌ Error al cargar el pedido: ${resultado.error || 'Error desconocido'}`)
+        console.error('Error al cargar pedido:', (resultado as any).error)
+        alert(`❌ Error al cargar el pedido: ${(resultado as any).error || 'Error desconocido'}`)
       }
     } catch (error) {
       console.error('Error inesperado al cargar pedido:', error)

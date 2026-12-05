@@ -65,7 +65,7 @@ export function FacturacionRecurrenteManager({
       setDias(diasCalculados)
 
       // Verificar si requiere facturación recurrente
-      const { success, requiere: req, configuracion: conf } = await verificarRequiereFacturacionRecurrente(pedidoId)
+      const { success, requiere: req, configuracion: conf } = (await verificarRequiereFacturacionRecurrente(pedidoId)) as any
       
       if (success) {
         setRequiere(req)
