@@ -77,8 +77,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   // Asegurar que cada item tiene el nombre del artículo
   const itemsConNombre = items?.map(item => ({
     ...item,
-    articulo_codigo: item.articulo_codigo || item.articulos?.codigo || '-',
-    articulo_nombre: item.articulo_nombre || item.articulos?.nombre || 'Sin nombre',
+    articulo_codigo: item.articulo_codigo || (item.articulos as any)?.codigo || '-',
+    articulo_nombre: item.articulo_nombre || (item.articulos as any)?.nombre || 'Sin nombre',
     cantidad: item.cantidad || 0,
     precio_unitario: item.precio_unitario || 0,
     subtotal: item.subtotal || 0

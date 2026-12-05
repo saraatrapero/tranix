@@ -32,8 +32,8 @@ export async function GET(request: Request) {
       return NextResponse.json({
         success: true,
         message: 'Facturas recurrentes procesadas correctamente',
-        procesadas: resultado.data.procesadas,
-        errores: resultado.data.errores,
+        procesadas: resultado.data?.procesadas,
+        errores: resultado.data?.errores,
         timestamp: new Date().toISOString()
       })
     } else {

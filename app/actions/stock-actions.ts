@@ -276,8 +276,8 @@ export async function obtenerCalendarioOcupacion(params: {
     if (reservasItems) {
       for (const item of reservasItems) {
         if (item.reservas) {
-          const inicio = new Date(item.reservas.fecha_inicio)
-          const fin = new Date(item.reservas.fecha_fin)
+          const inicio = new Date((item.reservas as any).fecha_inicio)
+          const fin = new Date((item.reservas as any).fecha_fin)
 
           for (
             let d = new Date(inicio);
@@ -302,9 +302,9 @@ export async function obtenerCalendarioOcupacion(params: {
     // Procesar pedidos
     if (pedidosItems) {
       for (const item of pedidosItems) {
-        if (item.pedidos?.fecha_inicio && item.pedidos?.fecha_fin) {
-          const inicio = new Date(item.pedidos.fecha_inicio)
-          const fin = new Date(item.pedidos.fecha_fin)
+        if ((item.pedidos as any)?.fecha_inicio && (item.pedidos as any)?.fecha_fin) {
+          const inicio = new Date((item.pedidos as any)?.fecha_inicio)
+          const fin = new Date((item.pedidos as any)?.fecha_fin)
 
           for (
             let d = new Date(inicio);
