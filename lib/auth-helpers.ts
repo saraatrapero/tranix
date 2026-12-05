@@ -30,7 +30,7 @@ export interface UsuarioSistema {
  * Obtener usuario actual desde la sesión
  */
 export async function getUsuarioActual(): Promise<UsuarioSistema | null> {
-  const cookieStore = cookies()
+  const cookieStore = await cookies()
   const sessionCookie = cookieStore.get("user_session")
 
   if (!sessionCookie) {
@@ -331,7 +331,7 @@ export async function verificarCredenciales(
 /**
  * Crear sesión de usuario
  */
-export function crearSesion(usuarioId: string, username: string, roles: string[], permisos?: Record<string, any>) {
+export async function crearSesion(usuarioId: string, username: string, roles: string[], permisos?: Record<string, any>) {
   const sessionData = {
     userId: usuarioId,
     username,
@@ -340,7 +340,7 @@ export function crearSesion(usuarioId: string, username: string, roles: string[]
     timestamp: Date.now(),
   }
 
-  cookies().set("user_session", JSON.stringify(sessionData), {
+  ;(await cookies()).set("user_session", JSON.stringify(sessionData), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
@@ -352,8 +352,8 @@ export function crearSesion(usuarioId: string, username: string, roles: string[]
 /**
  * Cerrar sesión
  */
-export function cerrarSesion() {
-  cookies().delete("user_session")
+export async function cerrarSesion() {
+  ;(await cookies()).delete("user_session")
 }
 
 /**

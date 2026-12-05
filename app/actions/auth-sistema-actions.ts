@@ -23,7 +23,7 @@ export async function loginAction(username: string, password: string) {
 
   if (resultado.success && resultado.usuario) {
     // Crear sesión con roles y permisos
-    crearSesion(
+    await crearSesion(
       resultado.usuario.id, 
       resultado.usuario.username, 
       resultado.usuario.roles,
@@ -40,6 +40,6 @@ export async function loginAction(username: string, password: string) {
  * Acción de logout
  */
 export async function logoutAction() {
-  cerrarSesion()
+  await cerrarSesion()
   return { success: true }
 }

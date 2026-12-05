@@ -4,12 +4,16 @@ import * as React from "react"
 import { X } from "lucide-react"
 import { cn } from "@/lib/utils"
 
+export type ToastActionElement = React.ReactElement
+
 export interface ToastProps {
   id: string
   title?: string
   description?: string
   variant?: "default" | "success" | "error" | "warning" | "destructive"
   duration?: number
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
 }
 
 const variantStyles = {

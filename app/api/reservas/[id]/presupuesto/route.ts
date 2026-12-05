@@ -550,6 +550,7 @@ async function generarPDFPresupuestoReserva(data: {
   
   // Generar código QR
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'
+  const qrSize = 70
   const firmaUrl = `${baseUrl}/reservas/presupuesto/firmar/${reserva.id}`
   
   try {
@@ -569,7 +570,6 @@ async function generarPDFPresupuestoReserva(data: {
     const qrImage = await pdfDoc.embedPng(qrImageBytes)
     
     // Dibujar QR en la esquina inferior derecha
-    const qrSize = 70
     page.drawImage(qrImage, {
       x: width - qrSize - 55,
       y: 50,
