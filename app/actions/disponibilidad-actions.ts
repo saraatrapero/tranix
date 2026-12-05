@@ -15,6 +15,7 @@ export async function getDisponibilidadArticulos(params: {
 }) {
   try {
     const supabase = createAdminClient()
+    if (!supabase) throw new Error("Supabase no configurado")
     const { fechaInicio, fechaFin, categoriaId, search } = params
 
     // 1. Obtener artículos con entidades físicas
@@ -157,6 +158,7 @@ export async function getDisponibilidadArticulos(params: {
 export async function getCategoriasArticulos() {
   try {
     const supabase = createAdminClient()
+    if (!supabase) throw new Error("Supabase no configurado")
 
     const { data, error } = await supabase
       .from("categorias")
@@ -193,6 +195,7 @@ export async function crearReservaRapida(params: {
 }) {
   try {
     const supabase = createAdminClient()
+    if (!supabase) throw new Error("Supabase no configurado")
 
     // 1. Crear la reserva principal
     const { data: reserva, error: reservaError } = await supabase

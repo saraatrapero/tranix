@@ -16,6 +16,7 @@ export async function verificarDisponibilidad(params: {
 }) {
   try {
     const supabase = createAdminClient()
+    if (!supabase) throw new Error("Supabase no configurado")
     const {
       articulo_id,
       cantidad_solicitada,
@@ -219,6 +220,7 @@ export async function obtenerCalendarioOcupacion(params: {
 }) {
   try {
     const supabase = createAdminClient()
+    if (!supabase) throw new Error("Supabase no configurado")
     const { articulo_id, fecha_inicio, fecha_fin } = params
 
     // Obtener todas las reservas y pedidos en el rango

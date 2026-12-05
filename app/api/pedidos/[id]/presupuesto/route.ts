@@ -21,6 +21,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     console.error("[PDF Presupuesto] Error al crear cliente Supabase:", error)
     return new Response("Error de configuración", { status: 500 })
   }
+  if (!supabase) {
+    return new Response("Error de configuración", { status: 500 })
+  }
 
   // Obtener el pedido
   const { data: pedido, error: pedidoError } = await supabase

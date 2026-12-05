@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/server"
 export async function uploadImage(formData: FormData) {
   try {
     const supabase = createAdminClient()
+    if (!supabase) throw new Error("Supabase no configurado")
 
     const file = formData.get("file") as File
     if (!file) {
@@ -48,6 +49,7 @@ export async function uploadImage(formData: FormData) {
 export async function deleteImage(path: string) {
   try {
     const supabase = createAdminClient()
+    if (!supabase) throw new Error("Supabase no configurado")
 
     const { error } = await supabase.storage.from("imagenes").remove([path])
 
