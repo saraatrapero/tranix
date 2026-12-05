@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, use } from "react"
 import { getClienteById, deleteCliente } from "@/app/actions/clientes-actions"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -9,7 +9,8 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Sidebar } from "@/components/sidebar"
 
-export default function ClienteDetailPage({ params }: { params: { id: string } }) {
+export default function ClienteDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params)
   const router = useRouter()
   const [cliente, setCliente] = useState<any>(null)
   const [loading, setLoading] = useState(true)
@@ -17,8 +18,8 @@ export default function ClienteDetailPage({ params }: { params: { id: string } }
   useEffect(() => {
     const cargarCliente = async () => {
       setLoading(true)
-      console.log("[ClienteDetail] Cargando cliente:", params.id)
-      const result = await getClienteById(params.id)
+      console.log("[ClienteDetail] Cargando cliente:", id)
+      const result = await getClienteById(id)
       console.log("[ClienteDetail] Resultado:", result)
       if (result.success && result.data) {
         setCliente(result.data)
@@ -28,14 +29,14 @@ export default function ClienteDetailPage({ params }: { params: { id: string } }
       setLoading(false)
     }
     cargarCliente()
-  }, [params.id])
+  }, [id])
 
   const handleEliminar = async () => {
     if (!confirm(`¿Está seguro de eliminar al cliente ${cliente?.nombre}? Esta acción no se puede deshacer.`)) {
       return
     }
 
-    const result = await deleteCliente(params.id)
+    const result = await deleteCliente(id)
     if (result.success) {
       alert("✅ Cliente eliminado exitosamente")
       router.push("/clientes")
@@ -97,7 +98,7 @@ export default function ClienteDetailPage({ params }: { params: { id: string } }
             </div>
             <div className="flex items-center gap-2">
               <Button variant="outline" asChild>
-                <Link href={`/clientes/${params.id}/editar`}>
+                <Link href={`/clientes/${id}/editar`}>
                   <Edit className="h-4 w-4 mr-2" />
                   Editar
                 </Link>

@@ -3,12 +3,12 @@ import { createAdminClient } from "@/lib/supabase/server"
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const supabase = createAdminClient()
     if (!supabase) throw new Error("Supabase no configurado")
-    const articuloId = params.id
+    const articuloId = (await params).id
 
     const { data, error } = await supabase
       .from("entidades_articulos")
