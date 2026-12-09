@@ -1,5 +1,6 @@
 "use client"
 
+import { agruparPorFamilia } from "@/lib/familias"
 import { useState, useEffect, useMemo } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -161,7 +162,8 @@ export function DisponibilidadCalendar({
           filtered = filtered.filter((art: any) => art.disponibles < art.cantidad)
         }
 
-        setArticulos(filtered)
+        // Ordenar agrupando por familia (las dos columnas usan este mismo orden)
+        setArticulos(agruparPorFamilia(filtered, (a: any) => a.categoria, (a: any) => a.nombre).flatMap((g) => g.articulos))
       } else {
         console.error("[DisponibilidadCalendar] Error:", resultDisp.error)
         toast({
