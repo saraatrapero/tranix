@@ -3,6 +3,7 @@ import { createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib"
 import { getConfiguracionEmpresa } from "@/app/actions/configuracion-empresa-actions"
 import QRCode from "qrcode"
+import { agruparPorFamilia } from "@/lib/familias"
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   console.log("[PDF Presupuesto] ===== INICIO: Generando presupuesto =====")
@@ -55,7 +56,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       *,
       articulos (
         codigo,
-        nombre
+        nombre,
+        categoria
       )
     `)
     .eq("pedido_id", pedidoId)
@@ -406,29 +408,43 @@ async function generarPDFPresupuesto(data: {
   let subtotalArticulos = 0
 
   // Items
-  for (const item of items) {
-    if (yPos < 100) {
-      // Nueva página si no hay espacio
-      const newPage = pdfDoc.addPage([595, 842])
+  const gruposItems = agruparPorFamilia(
+    items as any[],
+    (it: any) => it.articulos?.categoria,
+    (it: any) => it.articulo_nombre || it.articulos?.nombre || "",
+  )
+  for (const grupo of gruposItems) {
+    if (yPos < 110) {
+      pdfDoc.addPage([595, 842])
       yPos = height - 50
     }
+    page.drawRectangle({ x: 45, y: yPos - 4, width: width - 90, height: 14, color: rgb(0.88, 0.92, 0.98) })
+    page.drawText(truncate(String(grupo.nombre).toUpperCase(), 50), { x: colCodigo, y: yPos, size: 9, font: fontBold, color: rgb(0.1, 0.25, 0.55) })
+    yPos -= 18
+    for (const item of grupo.articulos as any[]) {
+      if (yPos < 100) {
+        // Nueva página si no hay espacio
+        const newPage = pdfDoc.addPage([595, 842])
+        yPos = height - 50
+      }
 
-    const codigo = item.articulo_codigo || item.articulos?.codigo || '-'
-    const nombre = item.articulo_nombre || item.articulos?.nombre || 'Sin nombre'
-    const cantidad = item.cantidad || 0
-    const precioUnitario = item.precio_unitario || 0
-    const totalLinea = cantidad * precioUnitario * dias
+      const codigo = item.articulo_codigo || item.articulos?.codigo || '-'
+      const nombre = item.articulo_nombre || item.articulos?.nombre || 'Sin nombre'
+      const cantidad = item.cantidad || 0
+      const precioUnitario = item.precio_unitario || 0
+      const totalLinea = cantidad * precioUnitario * dias
 
-    subtotalArticulos += totalLinea
+      subtotalArticulos += totalLinea
 
-    page.drawText(truncate(codigo, 10), { x: colCodigo, y: yPos, size: 8, font })
-    page.drawText(truncate(nombre, 30), { x: colDescripcion, y: yPos, size: 8, font })
-    page.drawText(cantidad.toString(), { x: colCantidad, y: yPos, size: 8, font })
-    page.drawText(formatCurrency(precioUnitario), { x: colPrecio, y: yPos, size: 8, font })
-    page.drawText(dias.toString(), { x: colDias, y: yPos, size: 8, font })
-    page.drawText(formatCurrency(totalLinea), { x: colTotal, y: yPos, size: 8, font })
+      page.drawText(truncate(codigo, 10), { x: colCodigo, y: yPos, size: 8, font })
+      page.drawText(truncate(nombre, 30), { x: colDescripcion, y: yPos, size: 8, font })
+      page.drawText(cantidad.toString(), { x: colCantidad, y: yPos, size: 8, font })
+      page.drawText(formatCurrency(precioUnitario), { x: colPrecio, y: yPos, size: 8, font })
+      page.drawText(dias.toString(), { x: colDias, y: yPos, size: 8, font })
+      page.drawText(formatCurrency(totalLinea), { x: colTotal, y: yPos, size: 8, font })
 
-    yPos -= 15
+      yPos -= 15
+    }
   }
 
   // Línea separadora
