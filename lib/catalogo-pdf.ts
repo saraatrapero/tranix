@@ -1,3 +1,4 @@
+import { agruparPorFamilia } from "./familias"
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage } from "pdf-lib"
 
 export interface ArticuloCatalogo {
@@ -93,18 +94,30 @@ export async function generarCatalogoPdf(articulos: ArticuloCatalogo[], op: Opci
   const celdaW = (PAGE_W - 2 * MARGIN - GAP * (COLS - 1)) / COLS
   const celdaH = (PAGE_H - 2 * MARGIN - HEADER_H - GAP * (ROWS - 1)) / ROWS
   const porPagina = COLS * ROWS
-  const paginas = Math.max(1, Math.ceil(articulos.length / porPagina))
+  // Cada familia empieza en página nueva y ocupa tantas páginas como necesite
+  const paginasDef: { familia: string; lote: ArticuloCatalogo[] }[] = []
+  for (const g of agruparPorFamilia(articulos, (a) => a.categoria, (a) => a.nombre)) {
+    for (let i = 0; i < g.articulos.length; i += porPagina) {
+      paginasDef.push({ familia: g.nombre, lote: g.articulos.slice(i, i + porPagina) })
+    }
+  }
+  if (paginasDef.length === 0) paginasDef.push({ familia: "", lote: [] })
+  const paginas = paginasDef.length
   const cacheImg = new Map<string, PDFImage | null>()
 
   for (let p = 0; p < paginas; p++) {
     const page = pdf.addPage([PAGE_W, PAGE_H])
+    const { familia, lote } = paginasDef[p]
+    if (familia) {
+      const f = limpiarTexto(familia)
+      page.drawText(f, { x: PAGE_W - MARGIN - negrita.widthOfTextAtSize(f, 16), y: PAGE_H - MARGIN - 18, size: 16, font: negrita, color: rgb(0.1, 0.35, 0.65) })
+    }
     page.drawText(limpiarTexto(op.titulo), { x: MARGIN, y: PAGE_H - MARGIN - 18, size: 20, font: negrita, color: rgb(0.1, 0.1, 0.1) })
     page.drawText(limpiarTexto(op.empresa), { x: MARGIN, y: PAGE_H - MARGIN - 36, size: 10, font: normal, color: rgb(0.4, 0.4, 0.4) })
     const pie = `${op.fecha ? limpiarTexto(op.fecha) + "  -  " : ""}Pagina ${p + 1} de ${paginas}`
     page.drawText(pie, { x: PAGE_W - MARGIN - normal.widthOfTextAtSize(pie, 8), y: MARGIN - 20, size: 8, font: normal, color: rgb(0.5, 0.5, 0.5) })
     page.drawLine({ start: { x: MARGIN, y: PAGE_H - MARGIN - 46 }, end: { x: PAGE_W - MARGIN, y: PAGE_H - MARGIN - 46 }, thickness: 0.8, color: rgb(0.8, 0.8, 0.8) })
 
-    const lote = articulos.slice(p * porPagina, (p + 1) * porPagina)
     for (let i = 0; i < lote.length; i++) {
       const a = lote[i]
       const col = i % COLS
@@ -137,10 +150,6 @@ export async function generarCatalogoPdf(articulos: ArticuloCatalogo[], op: Opci
       for (const l of ajustar(a.nombre, negrita, 11, celdaW - 16, 2)) {
         page.drawText(l, { x: x + 8, y, size: 11, font: negrita, color: rgb(0.1, 0.1, 0.1) })
         y -= 13
-      }
-      if (a.categoria) {
-        page.drawText(limpiarTexto(a.categoria).slice(0, 40), { x: x + 8, y, size: 8, font: normal, color: rgb(0.45, 0.45, 0.45) })
-        y -= 11
       }
       for (const l of ajustar(a.descripcion || "", normal, 8, celdaW - 16, 2)) {
         page.drawText(l, { x: x + 8, y, size: 8, font: normal, color: rgb(0.3, 0.3, 0.3) })

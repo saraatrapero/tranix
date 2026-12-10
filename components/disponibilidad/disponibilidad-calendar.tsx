@@ -1,7 +1,7 @@
 "use client"
 
-import { agruparPorFamilia } from "@/lib/familias"
-import { useState, useEffect, useMemo } from "react"
+import { agruparPorFamilia, claveFamilia } from "@/lib/familias"
+import { Fragment, useState, useEffect, useMemo } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -283,6 +283,17 @@ export function DisponibilidadCalendar({
     )
   }
 
+  // Familias (los artículos ya vienen ordenados por familia): nombre y nº de artículos
+  const infoFamilias = new Map(
+    agruparPorFamilia(articulos, (a: any) => a.categoria, (a: any) => a.nombre).map((g) => [g.clave, g]),
+  )
+  const cabeceraFamilia = (articulo: any, idx: number) => {
+    const clave = claveFamilia(articulo.categoria)
+    if (idx > 0 && claveFamilia(articulos[idx - 1].categoria) === clave) return null
+    const g = infoFamilias.get(clave)
+    return g ? { nombre: g.nombre, total: g.articulos.length } : null
+  }
+
   return (
     <div className="flex gap-6 h-[600px]">
       {/* Panel izquierdo - Lista de artículos */}
@@ -292,11 +303,19 @@ export function DisponibilidadCalendar({
         </div>
         <ScrollArea className="h-[560px]">
           <div className="space-y-2 pr-4">
-            {articulos.map((articulo) => {
+            {articulos.map((articulo, idxArt) => {
               const isExpanded = expandedArticulos.includes(articulo.id)
               const entidades = articulo.entidades || []
+              const cab = cabeceraFamilia(articulo, idxArt)
               return (
-                <Card key={articulo.id} className="">
+                <Fragment key={articulo.id}>
+                {cab && (
+                  <div className="flex items-center justify-between px-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    <span>{cab.nombre}</span>
+                    <Badge variant="secondary" className="text-xs">{cab.total}</Badge>
+                  </div>
+                )}
+                <Card className="">
                   <CardContent className="p-0">
                     <div
                       className="flex items-center gap-3 p-3 cursor-pointer hover:bg-muted/50"
@@ -372,6 +391,7 @@ export function DisponibilidadCalendar({
                     )}
                   </CardContent>
                 </Card>
+                </Fragment>
               )
             })}
           </div>
@@ -432,12 +452,20 @@ export function DisponibilidadCalendar({
               {/* Contenido del timeline */}
               <ScrollArea className="h-[calc(100%-60px)]">
                 <div className="space-y-0">
-                  {articulos.map((articulo) => {
+                  {articulos.map((articulo, idxArt) => {
                     const isExpanded = expandedArticulos.includes(articulo.id)
                     const entidades = articulo.entidades || []
                     const itemsToShow = isExpanded && entidades.length > 0 ? entidades : [articulo]
+                    const cab = cabeceraFamilia(articulo, idxArt)
 
-                    return itemsToShow.map((item: any, index: number) => {
+                    return (
+                    <Fragment key={articulo.id}>
+                    {cab && (
+                      <div className="border-b bg-muted/60 px-2 py-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        {cab.nombre} ({cab.total})
+                      </div>
+                    )}
+                    {itemsToShow.map((item: any, index: number) => {
                       const isEntidad = item.id !== articulo.id
                       const estaDisponible = isEntidad ? item.disponible : articulo.disponibles > 0
                       const config = ZOOM_CONFIG[zoomLevel] || ZOOM_CONFIG["24h"]
@@ -492,7 +520,9 @@ export function DisponibilidadCalendar({
                           </div>
                         </div>
                       )
-                    })
+                    })}
+                    </Fragment>
+                    )
                   })}
                 </div>
               </ScrollArea>
