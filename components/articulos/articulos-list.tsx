@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useMemo } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -10,6 +10,8 @@ import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { getArticulos, deleteArticulo } from "@/app/actions/articulos-actions"
 import { formatCurrency } from "@/lib/utils"
+import { agruparPorFamilia } from "@/lib/familias"
+import { FamiliaSeccion } from "@/components/articulos/familia-seccion"
 
 interface ArticulosListProps {
   searchQuery?: string
@@ -78,6 +80,8 @@ export function ArticulosList({ searchQuery = "" }: ArticulosListProps) {
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid")
   const [articulos, setArticulos] = useState<Articulo[]>([])
   const [loading, setLoading] = useState(true)
+  // Familias plegadas por el usuario (por defecto todas desplegadas)
+  const [plegadas, setPlegadas] = useState<Set<string>>(new Set())
 
   const cargarArticulos = useCallback(async () => {
     console.log("[ArticulosList] Iniciando carga de artículos...")
@@ -143,10 +147,23 @@ export function ArticulosList({ searchQuery = "" }: ArticulosListProps) {
     return (
       articulo.nombre.toLowerCase().includes(query) ||
       articulo.codigo.toLowerCase().includes(query) ||
-      articulo.categoria.toLowerCase().includes(query) ||
+      (articulo.categoria || "").toLowerCase().includes(query) ||
       (articulo.descripcion?.toLowerCase() || "").includes(query)
     )
   })
+
+  const familias = useMemo(
+    () => agruparPorFamilia(articulosFiltrados, (a) => a.categoria, (a) => a.nombre),
+    [articulosFiltrados],
+  )
+  // Al buscar se despliega todo para no ocultar resultados
+  const estaAbierta = (clave: string) => !!searchQuery || !plegadas.has(clave)
+  const alternarFamilia = (clave: string) =>
+    setPlegadas((prev) => {
+      const n = new Set(prev)
+      n.has(clave) ? n.delete(clave) : n.add(clave)
+      return n
+    })
 
   if (loading) {
     return (
@@ -177,6 +194,12 @@ export function ArticulosList({ searchQuery = "" }: ArticulosListProps) {
           Mostrando <span className="font-semibold text-gray-900">{articulosFiltrados.length}</span> de <span className="font-semibold text-gray-900">{articulos.length}</span> artículos
         </p>
         <div className="flex items-center gap-2">
+          <Button variant="ghost" size="sm" onClick={() => setPlegadas(new Set())}>
+            Expandir todo
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => setPlegadas(new Set(familias.map((f) => f.clave)))}>
+            Contraer todo
+          </Button>
           <Button variant={viewMode === "grid" ? "default" : "outline"} size="sm" className="rounded-lg px-4" onClick={() => setViewMode("grid")}> 
             Cuadrícula
           </Button>
@@ -186,19 +209,37 @@ export function ArticulosList({ searchQuery = "" }: ArticulosListProps) {
         </div>
       </div>
 
-      {viewMode === "grid" ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
-          {articulosFiltrados.map((articulo) => (
-            <ArticuloGridItem key={articulo.id} articulo={articulo} onEliminar={handleEliminar} onDuplicar={handleDuplicar} />
-          ))}
-        </div>
-      ) : (
-        <div className="space-y-6">
-          {articulosFiltrados.map((articulo) => (
-            <ArticuloListItem key={articulo.id} articulo={articulo} onEliminar={handleEliminar} onDuplicar={handleDuplicar} />
-          ))}
-        </div>
+      {familias.length === 0 && (
+        <p className="py-8 text-center text-gray-500">Ningún artículo coincide con la búsqueda</p>
       )}
+
+      {familias.map((familia) => {
+        const disponibles = familia.articulos.reduce((sum, a) => sum + (a.stock_disponible || 0), 0)
+        return (
+          <FamiliaSeccion
+            key={familia.clave}
+            nombre={familia.nombre}
+            total={familia.articulos.length}
+            detalle={`${disponibles} uds. disponibles`}
+            abierta={estaAbierta(familia.clave)}
+            onToggle={() => alternarFamilia(familia.clave)}
+          >
+            {viewMode === "grid" ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
+                {familia.articulos.map((articulo) => (
+                  <ArticuloGridItem key={articulo.id} articulo={articulo} onEliminar={handleEliminar} onDuplicar={handleDuplicar} />
+                ))}
+              </div>
+            ) : (
+              <div className="space-y-6">
+                {familia.articulos.map((articulo) => (
+                  <ArticuloListItem key={articulo.id} articulo={articulo} onEliminar={handleEliminar} onDuplicar={handleDuplicar} />
+                ))}
+              </div>
+            )}
+          </FamiliaSeccion>
+        )
+      })}
     </div>
   )
 }

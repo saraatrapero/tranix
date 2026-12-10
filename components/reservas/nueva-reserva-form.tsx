@@ -20,6 +20,8 @@ import { DireccionSearch } from "@/components/ui/direccion-search"
 import { SelectorEntidadesModal } from "@/components/reservas/selector-entidades-modal"
 import { VerificadorStockMultiple } from "@/components/stock/verificador-stock"
 import { formatCurrency } from "@/lib/utils"
+import { agruparPorFamilia } from "@/lib/familias"
+import { FamiliaSeccion } from "@/components/articulos/familia-seccion"
 
 const pasos = [
   { id: 1, nombre: "Paso principal", descripcion: "Selección de artículos y fechas", icono: Package },
@@ -495,6 +497,7 @@ function PasoPrincipal({
   const [articulosFiltrados, setArticulosFiltrados] = useState<any[]>([])
   const [busqueda, setBusqueda] = useState("")
   const [cargando, setCargando] = useState(true)
+  const [plegadas, setPlegadas] = useState<Set<string>>(new Set())
 
   useEffect(() => {
     cargarArticulos()
@@ -842,7 +845,21 @@ function PasoPrincipal({
                   <p className="text-sm text-muted-foreground">
                     Mostrando {articulosFiltrados.length} de {articulos.length} artículos
                   </p>
-                  {articulosFiltrados.map((articulo) => {
+                  {agruparPorFamilia(articulosFiltrados, (a: any) => a.categoria, (a: any) => a.nombre).map((familia) => (
+                  <FamiliaSeccion
+                    key={familia.clave}
+                    nombre={familia.nombre}
+                    total={familia.articulos.length}
+                    abierta={busqueda.trim() !== "" || !plegadas.has(familia.clave)}
+                    onToggle={() =>
+                      setPlegadas((prev) => {
+                        const n = new Set(prev)
+                        n.has(familia.clave) ? n.delete(familia.clave) : n.add(familia.clave)
+                        return n
+                      })
+                    }
+                  >
+                  {familia.articulos.map((articulo: any) => {
                     const seleccionado = articulosSeleccionados.find((a) => a.id === articulo.id)
 
                     return (
@@ -912,6 +929,8 @@ function PasoPrincipal({
                       </div>
                     )
                   })}
+                  </FamiliaSeccion>
+                  ))}
                 </>
               )}
             </div>
