@@ -5,14 +5,20 @@ import { AlbaranesList } from "./albaranes-list"
 import { FacturasList } from "./facturas-list"
 import { FacturacionPorCliente } from "./facturacion-por-cliente"
 import { FacturasProveedorPanel } from "./facturas-proveedor-panel"
+import { FacturacionResumen } from "./facturacion-resumen"
 
 export function FacturacionTabs() {
   return (
-    <Tabs defaultValue="clientes-emitidas" className="w-full">
-      <TabsList className="grid w-full grid-cols-2 max-w-md">
+    <Tabs defaultValue="resumen" className="w-full">
+      <TabsList className="grid w-full grid-cols-3 max-w-lg">
+        <TabsTrigger value="resumen">Resumen</TabsTrigger>
         <TabsTrigger value="clientes-emitidas">Clientes</TabsTrigger>
         <TabsTrigger value="proveedores-recibidas">Proveedores</TabsTrigger>
       </TabsList>
+
+      <TabsContent value="resumen" className="mt-6">
+        <FacturacionResumen />
+      </TabsContent>
 
       <TabsContent value="clientes-emitidas" className="mt-6">
         <Tabs defaultValue="facturas" className="w-full">
