@@ -5,8 +5,16 @@ import { NextResponse } from "next/server"
 // HEADERS DE SEGURIDAD
 // ============================================
 
+// Solo para probar en la vista previa de Google AI Studio: STUDIO_PREVIEW=true
+// (no activar en producción). Permite incrustar la web únicamente desde dominios de Google.
+const STUDIO_PREVIEW = process.env.STUDIO_PREVIEW === 'true'
+
+const FRAME_HEADERS: Record<string, string> = STUDIO_PREVIEW
+  ? { 'Content-Security-Policy': "frame-ancestors 'self' https://aistudio.google.com https://*.google.com https://*.googleusercontent.com https://*.usercontent.goog https://*.run.app" }
+  : { 'X-Frame-Options': 'DENY' }
+
 const SECURITY_HEADERS = {
-  'X-Frame-Options': 'DENY',
+  ...FRAME_HEADERS,
   'X-Content-Type-Options': 'nosniff',
   'X-XSS-Protection': '1; mode=block',
   'Referrer-Policy': 'strict-origin-when-cross-origin',

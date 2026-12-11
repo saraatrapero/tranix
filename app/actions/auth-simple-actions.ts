@@ -213,8 +213,8 @@ export async function loginSimple(username: string, password: string): Promise<L
     const cookieStore = await cookies()
     cookieStore.set("user_session", JSON.stringify(userData), {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production" || process.env.STUDIO_PREVIEW === "true",
+      sameSite: process.env.STUDIO_PREVIEW === "true" ? "none" : "lax",
       path: "/",
       maxAge: 60 * 60 * 24 * 7, // 7 días
     })
