@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { Mic, Send, ThumbsDown, ThumbsUp, Volume2, VolumeX, X, ArrowRight } from "lucide-react"
-import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 
 type Msg = { role: "user" | "bot"; text: string; irA?: string; irANombre?: string; voto?: "util" | "no_util" }
@@ -119,8 +118,8 @@ export function BotAyuda() {
   return (
     <div className="fixed bottom-4 right-4 z-50 print:hidden">
       {abierto && (
-        <div className="mb-3 flex h-[30rem] w-[22rem] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl border bg-background shadow-xl">
-          <div className="flex items-center justify-between bg-primary px-4 py-3 text-primary-foreground">
+        <div className="mb-3 flex h-[30rem] w-[22rem] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl border border-gray-200 bg-white text-gray-900 shadow-xl">
+          <div className="flex items-center justify-between bg-blue-700 px-4 py-3 text-white">
             <div className="flex items-center gap-2">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/bot-avatar.jpg" alt="" className="h-7 w-7 rounded-full object-cover" />
@@ -140,25 +139,25 @@ export function BotAyuda() {
               <div key={i} className={m.role === "user" ? "flex justify-end" : "flex flex-col items-start gap-1"}>
                 <div
                   className={`max-w-[85%] whitespace-pre-wrap rounded-lg px-3 py-2 ${
-                    m.role === "user" ? "bg-primary text-primary-foreground" : "bg-muted"
+                    m.role === "user" ? "bg-blue-600 text-white" : "bg-gray-100 text-gray-900"
                   }`}
                 >
                   {m.text}
                 </div>
                 {m.irA && (
-                  <Button
-                    size="sm"
-                    variant="outline"
+                  <button
+                    type="button"
+                    className="inline-flex items-center rounded-md border border-blue-600 bg-white px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-50"
                     onClick={() => {
                       router.push(m.irA as string)
                       setAbierto(false)
                     }}
                   >
                     Ir a {m.irANombre} <ArrowRight className="ml-1 h-3 w-3" />
-                  </Button>
+                  </button>
                 )}
                 {m.role === "bot" && m !== SALUDO && (
-                  <div className="flex gap-1 text-muted-foreground">
+                  <div className="flex gap-1 text-gray-500">
                     <button type="button" aria-label="Útil" disabled={!!m.voto} onClick={() => valorar(i, "util")} className={m.voto === "util" ? "text-green-600" : ""}>
                       <ThumbsUp className="h-3.5 w-3.5" />
                     </button>
@@ -169,25 +168,35 @@ export function BotAyuda() {
                 )}
               </div>
             ))}
-            {enviando && <p className="text-xs text-muted-foreground">Escribiendo…</p>}
+            {enviando && <p className="text-xs text-gray-500">Escribiendo…</p>}
             <div ref={fin} />
           </div>
           <form
-            className="flex gap-2 border-t p-2"
+            className="flex gap-2 border-t border-gray-200 bg-white p-2"
             onSubmit={(e) => {
               e.preventDefault()
               enviar()
             }}
           >
             {puedeEscuchar && (
-              <Button type="button" size="icon" variant={escuchando ? "destructive" : "outline"} onClick={escuchar} aria-label="Hablar">
+              <button
+                type="button"
+                onClick={escuchar}
+                aria-label="Hablar"
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md border ${escuchando ? "border-red-600 bg-red-600 text-white" : "border-gray-300 bg-white text-gray-700 hover:bg-gray-100"}`}
+              >
                 <Mic className="h-4 w-4" />
-              </Button>
+              </button>
             )}
-            <Input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={escuchando ? "Te escucho…" : "Escribe tu duda…"} maxLength={500} />
-            <Button type="submit" size="icon" disabled={enviando || !texto.trim()} aria-label="Enviar">
+            <Input className="bg-white" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={escuchando ? "Te escucho…" : "Escribe tu duda…"} maxLength={500} />
+            <button
+              type="submit"
+              disabled={enviando || !texto.trim()}
+              aria-label="Enviar"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
+            >
               <Send className="h-4 w-4" />
-            </Button>
+            </button>
           </form>
         </div>
       )}
@@ -195,7 +204,7 @@ export function BotAyuda() {
         type="button"
         onClick={() => setAbierto((a) => !a)}
         aria-label="Abrir ayuda"
-        className="ml-auto block h-14 w-14 overflow-hidden rounded-full border-2 border-background shadow-lg"
+        className="ml-auto block h-14 w-14 overflow-hidden rounded-full border-2 border-white shadow-lg"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/bot-avatar.jpg" alt="Asistente Tranix" className="h-full w-full object-cover" />
