@@ -7,7 +7,9 @@ import { Input } from "@/components/ui/input"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { MoreHorizontal, Eye, Download, Send, Edit, Trash2, Search } from "lucide-react"
 import { useState, useEffect } from "react"
+import { toast } from "sonner"
 import { getFacturas } from "@/app/actions/facturacion-actions"
+import { AgrupadoPorCliente, claveCliente } from "@/components/ui/agrupado-por-cliente"
 
 const statusColors = {
   pendiente: "bg-orange-100 text-orange-800",
@@ -44,6 +46,7 @@ interface Factura {
 
 export function FacturasList() {
   const [searchTerm, setSearchTerm] = useState("")
+  const [visibles, setVisibles] = useState(30)
   const [facturas, setFacturas] = useState<Factura[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -68,9 +71,23 @@ export function FacturasList() {
     window.open(`/api/facturas/${id}/pdf`, "_blank")
   }
 
-  const handleEnviarEmail = (id: string, cliente: string) => {
-    console.log("Enviando factura por email:", id)
-    alert(`Enviando factura ${id} a ${cliente}...`)
+  const handleEnviarEmail = async (factura: Factura, cliente: string) => {
+    const sugerido = (factura.cliente as any)?.email || ""
+    const destino = window.prompt(`Enviar la factura ${factura.numero_factura} a (email):`, sugerido)
+    if (!destino) return
+    const t = toast.loading(`Enviando factura a ${destino}...`)
+    try {
+      const res = await fetch(`/api/facturas/${factura.id}/send-email`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: destino.trim() }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok && data.success) toast.success(`Factura enviada a ${destino}`, { id: t })
+      else toast.error(data.error || "No se pudo enviar la factura", { id: t })
+    } catch {
+      toast.error("No se pudo enviar la factura", { id: t })
+    }
   }
 
   const facturasFiltradas = facturas.filter((factura) => {
@@ -106,7 +123,10 @@ export function FacturasList() {
           <Input
             placeholder="Buscar por número de factura, cliente..."
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => {
+              setSearchTerm(e.target.value)
+              setVisibles(30)
+            }}
             className="pl-10"
           />
         </div>
@@ -115,7 +135,16 @@ export function FacturasList() {
       </div>
 
       <div className="space-y-4">
-        {facturasFiltradas.map((factura) => {
+        <AgrupadoPorCliente
+          items={facturasFiltradas}
+          etiqueta="facturas"
+          abrirTodo={!!searchTerm.trim()}
+          getCliente={(f: any) =>
+            claveCliente(f.cliente_id || f.cliente?.id, `${f.cliente?.nombre || ""} ${f.cliente?.apellidos || ""}`.trim(), f.cliente?.empresa)
+          }
+          getFecha={(f: any) => f.updated_at || f.created_at || f.fecha_emision || ""}
+          getTotal={(f: any) => Number(f.total) || 0}
+          renderItem={(factura: any) => {
           const nombreCompleto = `${factura.cliente?.nombre || ""} ${factura.cliente?.apellidos || ""}`.trim()
           const pendiente = factura.total // Por ahora asumimos que todo está pendiente
           const pagado = 0
@@ -151,7 +180,7 @@ export function FacturasList() {
                         <Download className="mr-2 h-4 w-4" />
                         Descargar PDF
                       </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => handleEnviarEmail(factura.id, nombreCompleto)}>
+                      <DropdownMenuItem onClick={() => handleEnviarEmail(factura, nombreCompleto)}>
                         <Send className="mr-2 h-4 w-4" />
                         Enviar por email
                       </DropdownMenuItem>
@@ -200,7 +229,7 @@ export function FacturasList() {
                       <Download className="w-4 h-4 mr-2" />
                       Descargar
                     </Button>
-                    <Button size="sm" onClick={() => handleEnviarEmail(factura.id, nombreCompleto)}>
+                    <Button size="sm" onClick={() => handleEnviarEmail(factura, nombreCompleto)}>
                       <Send className="w-4 h-4 mr-2" />
                       Enviar
                     </Button>
@@ -209,7 +238,8 @@ export function FacturasList() {
               </CardContent>
             </Card>
           )
-        })}
+        }}
+        />
       </div>
     </div>
   )

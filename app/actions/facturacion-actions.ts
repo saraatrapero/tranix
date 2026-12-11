@@ -1,10 +1,14 @@
 "use server"
 
+import { exigirModulo } from "@/lib/auth-helpers"
+import { tokenFirmaAlbaran } from "@/lib/session"
 import { createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import { mockStore } from "@/lib/mock-data-store"
 
 export async function crearFacturaParaCliente(clienteId: string) {
+  const __auth = await exigirModulo("facturacion", "crear")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   if (!shouldUseSupabase()) {
     // Modo mock: facturar albaranes confirmados del cliente
     const reservas = mockStore.getReservas().filter((r) => r.cliente_id === clienteId && r.estado === "confirmado")
@@ -155,6 +159,8 @@ export async function crearFacturaParaCliente(clienteId: string) {
 }
 
 export async function getFacturas() {
+  const __auth = await exigirModulo("facturacion", "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error, data: [] }
   console.log("[getFacturas] Iniciando carga de facturas - VERSION NUEVA SIN CONFLICTOS")
   
   if (!shouldUseSupabase()) {
@@ -217,6 +223,8 @@ export async function getFacturas() {
 }
 
 export async function getFacturaDetalle(facturaId: string) {
+  const __auth = await exigirModulo("facturacion", "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   if (!shouldUseSupabase()) {
     const f = mockStore.getFacturas().find((x) => x.id === facturaId)
     return { success: true, data: f || null }
@@ -248,6 +256,8 @@ export async function getFacturaDetalle(facturaId: string) {
 }
 
 export async function getAlbaranDetalle(albaranId: string) {
+  const __auth = await exigirModulo("facturacion", "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   console.log("[Albaranes] ===== getAlbaranDetalle() LLAMADO =====", { albaranId })
   const supabase = createAdminClient()
   if (!supabase) return { success: false, error: "Supabase no configurado" }
@@ -289,7 +299,7 @@ export async function getAlbaranDetalle(albaranId: string) {
       console.log("[Albaranes] Cliente obtenido:", cliente?.nombre || "No encontrado")
     }
 
-    const resultado = { ...albaran, items, cliente }
+    const resultado = { ...albaran, items, cliente, token_firma: await tokenFirmaAlbaran(albaran.id) }
     console.log("[Albaranes] Devolviendo detalle completo:", {
       tiene_items: !!items && items.length > 0,
       num_items: items?.length || 0
@@ -317,6 +327,8 @@ export async function crearFacturaDesdeAlbaranes(datos: {
     descuento: number
   }>
 }) {
+  const __auth = await exigirModulo("facturacion", "crear")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   if (!shouldUseSupabase()) {
     return { success: false, error: "Modo mock no soportado para esta operación" }
   }

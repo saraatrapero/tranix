@@ -1,5 +1,6 @@
 "use server"
 
+import { exigirModulo } from "@/lib/auth-helpers"
 import { createAdminClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 
@@ -146,6 +147,8 @@ export interface ResumenIVA {
 // ============================================
 
 export async function getConfiguracionFiscal() {
+  const __auth = await exigirModulo("contabilidad", "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
@@ -235,6 +238,8 @@ export async function getConfiguracionFiscal() {
 }
 
 export async function guardarConfiguracionFiscal(config: Partial<ConfiguracionFiscal>) {
+  const __auth = await exigirModulo("contabilidad", "editar")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
@@ -319,6 +324,8 @@ export async function generarCodigoQRVerifactu(
 // ============================================
 
 export async function registrarFacturaVerifactu(facturaId: string) {
+  const __auth = await exigirModulo("contabilidad", "crear")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
@@ -540,6 +547,8 @@ export async function registrarFacturaVerifactu(facturaId: string) {
 
 // Obtener detalles completos de un registro Verifactu con la factura y sus líneas
 export async function getDetalleRegistroVerifactu(registroId: string) {
+  const __auth = await exigirModulo("contabilidad", "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
@@ -616,6 +625,8 @@ export async function getRegistrosVerifactu(filtros?: {
   desde?: string
   hasta?: string
 }) {
+  const __auth = await exigirModulo("contabilidad", "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error, data: [] }
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado", data: [] }
@@ -667,6 +678,8 @@ export async function getRegistrosVerifactu(filtros?: {
 // ============================================
 
 export async function enviarFacturaAEAT(registroId: string) {
+  const __auth = await exigirModulo("contabilidad", "editar")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
@@ -731,6 +744,8 @@ export async function enviarFacturaAEAT(registroId: string) {
 // ============================================
 
 export async function getLibroIVAEmitidas(ejercicio: number, periodo?: string) {
+  const __auth = await exigirModulo("contabilidad", "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error, data: [] }
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado", data: [] }
@@ -765,6 +780,8 @@ export async function getLibroIVAEmitidas(ejercicio: number, periodo?: string) {
 }
 
 export async function getLibroIVARecibidas(ejercicio: number, periodo?: string) {
+  const __auth = await exigirModulo("contabilidad", "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error, data: [] }
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado", data: [] }
@@ -810,6 +827,8 @@ export async function registrarFacturaRecibida(datos: {
   total_factura: number
   documento_url?: string
 }) {
+  const __auth = await exigirModulo("contabilidad", "crear")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
@@ -851,6 +870,8 @@ export async function getResumenIVA(ejercicio: number, periodo?: string): Promis
   data?: ResumenIVA
   error?: string
 }> {
+  const __auth = await exigirModulo("contabilidad", "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
@@ -926,6 +947,8 @@ export async function getResumenIVA(ejercicio: number, periodo?: string): Promis
 // ============================================
 
 export async function getCuentasContables(filtros?: { tipo?: string, nivel?: number }) {
+  const __auth = await exigirModulo("contabilidad", "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error, data: [] }
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado", data: [] }
@@ -968,6 +991,8 @@ export async function getAsientosContables(filtros?: {
   desde?: string
   hasta?: string
 }) {
+  const __auth = await exigirModulo("contabilidad", "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error, data: [] }
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado", data: [] }
@@ -1028,6 +1053,8 @@ export async function crearAsientoContable(asiento: {
     tercero_nombre?: string
   }>
 }) {
+  const __auth = await exigirModulo("contabilidad", "crear")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
@@ -1111,6 +1138,8 @@ export async function crearAsientoContable(asiento: {
 // ============================================
 
 export async function getEstadisticasContabilidad(ejercicio: number) {
+  const __auth = await exigirModulo("contabilidad", "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }

@@ -1,5 +1,7 @@
 "use server"
 
+import { exigirModulo } from "@/lib/auth-helpers"
+
 import { createAdminClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 
@@ -47,6 +49,8 @@ export async function getArticulosParaVentaBaja(params?: {
   categoria?: string
   soloAmortizados?: boolean
 }) {
+  const __auth = await exigirModulo(["inventario", "articulos"], "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error, data: [] }
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
@@ -138,6 +142,8 @@ export async function registrarVentaArticulo(params: {
   fecha?: string
   notas?: string
 }) {
+  const __auth = await exigirModulo(["inventario", "articulos"], "editar")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
@@ -267,6 +273,8 @@ export async function registrarBajaArticulo(params: {
   fecha?: string
   notas?: string
 }) {
+  const __auth = await exigirModulo(["inventario", "articulos"], "editar")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
@@ -390,6 +398,8 @@ export async function getHistorialMovimientos(params?: {
   fecha_hasta?: string
   limit?: number
 }) {
+  const __auth = await exigirModulo(["inventario", "articulos"], "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error, data: [] }
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
@@ -456,6 +466,8 @@ export async function getResumenVentasBajas(params?: {
   fecha_desde?: string
   fecha_hasta?: string
 }) {
+  const __auth = await exigirModulo(["inventario", "articulos"], "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error, data: [] }
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
@@ -555,6 +567,8 @@ async function registrarMovimientoContable(params: {
 // ============================================
 
 export async function getCategoriasArticulos() {
+  const __auth = await exigirModulo(["inventario", "articulos"], "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error, data: [] }
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }

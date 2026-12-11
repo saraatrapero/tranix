@@ -100,10 +100,15 @@ export default function ClientesPage() {
               <h1 className="text-3xl font-bold tracking-tight">Clientes</h1>
               <p className="text-muted-foreground">Gestión de clientes y contactos</p>
             </div>
-            <Button onClick={() => router.push("/clientes/nuevo")}>
-              <UserPlus className="w-4 h-4 mr-2" />
-              Nuevo Cliente
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={() => router.push("/clientes/actividad")}>
+                Vista por cliente
+              </Button>
+              <Button onClick={() => router.push("/clientes/nuevo")}>
+                <UserPlus className="w-4 h-4 mr-2" />
+                Nuevo Cliente
+              </Button>
+            </div>
           </div>
 
           {/* Stats Cards */}

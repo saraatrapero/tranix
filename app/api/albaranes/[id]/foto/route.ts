@@ -1,3 +1,5 @@
+import { verificarTokenFirma } from "@/lib/session"
+import { tienePermiso } from "@/lib/auth-helpers"
 import { NextRequest, NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
 
@@ -6,6 +8,12 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id: albaranId } = await params
+
+  // Solo con el token del enlace de firma o con sesión de facturación
+  const tokenFirma = request.headers.get("x-firma-token")
+  if (!(await verificarTokenFirma(albaranId, tokenFirma)) && !(await tienePermiso("facturacion", "ver"))) {
+    return NextResponse.json({ error: "Enlace de firma no válido" }, { status: 401 })
+  }
 
   try {
     const formData = await request.formData()

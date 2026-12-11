@@ -5,7 +5,8 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 
 export function SupabaseSetupBanner() {
-  const useSupabase = process.env.NEXT_PUBLIC_USE_SUPABASE_TABLES === "true"
+  const raw = process.env.NEXT_PUBLIC_USE_SUPABASE_TABLES
+  const useSupabase = !raw || raw.trim().toLowerCase() === "true"
 
   if (useSupabase) {
     return null

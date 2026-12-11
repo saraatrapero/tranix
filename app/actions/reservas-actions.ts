@@ -1,6 +1,7 @@
 "use server"
 
 import { createServerClient, createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
+import { exigirModulo } from "@/lib/auth-helpers"
 import { revalidatePath } from "next/cache"
 import { recalcularTotalesReservaPublic, recalcularTotalesPedidoPublic } from "./extras-actions"
 
@@ -82,6 +83,8 @@ export async function getReservas(filters?: {
   fecha_fin?: string
   search?: string 
 }) {
+  const __auth = await exigirModulo("reservas", "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error, data: [] }
   if (!shouldUseSupabase()) {
     return { success: true, data: [] }
   }
@@ -130,6 +133,8 @@ export async function getReservas(filters?: {
  * Obtener una reserva por ID
  */
 export async function getReservaById(id: string) {
+  const __auth = await exigirModulo("reservas", "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   if (!shouldUseSupabase()) {
     return { success: false, error: "Supabase no configurado" }
   }
@@ -200,6 +205,8 @@ export async function updateReserva(id: string, datos: {
     cantidad: number
   }>
 }) {
+  const __auth = await exigirModulo("reservas", "editar")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   if (!shouldUseSupabase()) {
     return { success: false, error: "Supabase no configurado" }
   }
@@ -274,6 +281,8 @@ async function getItemPrecio(itemId: string, supabase: any): Promise<number> {
  * Eliminar un item de una reserva
  */
 export async function eliminarItemReserva(itemId: string, reservaId: string) {
+  const __auth = await exigirModulo("reservas", "editar")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   if (!shouldUseSupabase()) {
     return { success: false, error: "Supabase no configurado" }
   }
@@ -327,6 +336,8 @@ export async function agregarItemReserva(reservaId: string, item: {
   cantidad: number
   precio_unitario: number
 }) {
+  const __auth = await exigirModulo("reservas", "editar")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   if (!shouldUseSupabase()) {
     return { success: false, error: "Supabase no configurado" }
   }
@@ -402,6 +413,8 @@ export async function createReserva(formData: {
   notas?: string
   dias_expiracion?: number // Días hasta que expire la reserva
 }) {
+  const __auth = await exigirModulo("reservas", "crear")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   if (!shouldUseSupabase()) {
     console.error("[Reservas] Supabase no está habilitado. NEXT_PUBLIC_USE_SUPABASE_TABLES =", process.env.NEXT_PUBLIC_USE_SUPABASE_TABLES)
     return { success: false, error: "Supabase no configurado" }
@@ -586,6 +599,12 @@ export async function createReserva(formData: {
  * Convertir una reserva en pedido confirmado
  */
 export async function convertirReservaAPedido(reservaId: string) {
+  const __auth = await exigirModulo("reservas", "editar")
+  if (!__auth.ok) return { success: false, error: __auth.error }
+  return convertirReservaAPedidoInterno(reservaId)
+}
+
+async function convertirReservaAPedidoInterno(reservaId: string) {
   if (!shouldUseSupabase()) {
     return { success: false, error: "Supabase no configurado" }
   }
@@ -754,6 +773,8 @@ export async function convertirReservaAPedido(reservaId: string) {
  * Cancelar una reserva
  */
 export async function cancelarReserva(reservaId: string, motivo?: string) {
+  const __auth = await exigirModulo("reservas", "editar")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   if (!shouldUseSupabase()) {
     return { success: false, error: "Supabase no configurado" }
   }
@@ -810,7 +831,7 @@ export async function firmarPresupuestoReserva(reservaId: string, firmaJSON: str
     if (updateError) throw updateError
 
     // Convertir la reserva en pedido
-    const resultado = await convertirReservaAPedido(reservaId)
+    const resultado = await convertirReservaAPedidoInterno(reservaId)
     
     if (!resultado.success) {
       throw new Error(resultado.error || "Error al convertir reserva en pedido")

@@ -34,8 +34,21 @@ export async function createClient() {
     }
   }
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  let supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim().replace(/\/+$/, "")
+  let supabaseAnonKey = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "").trim()
+
+  if ((!supabaseUrl || !supabaseAnonKey) && typeof window !== "undefined") {
+    try {
+      const res = await fetch("/api/public-config", { cache: "no-store" })
+      if (res.ok) {
+        const cfg = await res.json()
+        supabaseUrl = supabaseUrl || (cfg.supabaseUrl || "").trim().replace(/\/+$/, "")
+        supabaseAnonKey = supabaseAnonKey || (cfg.supabaseAnonKey || "").trim()
+      }
+    } catch {
+      // ignore and throw standard error below if still missing
+    }
+  }
 
   if (!supabaseUrl || !supabaseAnonKey) {
     console.error("[Supabase Client] ❌ Variables de entorno no configuradas")
@@ -46,7 +59,7 @@ export async function createClient() {
   if (typeof window !== "undefined") {
     const w = window as any
     w.__SUPABASE_CLIENT_INIT_PROMISE__ = (async () => {
-      client = createBrowserClient(supabaseUrl, supabaseAnonKey, {
+      client = createBrowserClient(supabaseUrl!, supabaseAnonKey!, {
         auth: {
           storageKey: 'sb-auth-token', // Usar clave consistente con server
           flowType: 'pkce',

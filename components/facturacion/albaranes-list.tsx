@@ -72,6 +72,7 @@ const statusLabels: { [key: string]: string } = {
 export function AlbaranesList() {
   const router = useRouter()
   const [searchTerm, setSearchTerm] = useState("")
+  const [visibleGroups, setVisibleGroups] = useState(50)
   const [albaranes, setAlbaranes] = useState<Albaran[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [showSignatureModal, setShowSignatureModal] = useState(false)
@@ -126,6 +127,10 @@ export function AlbaranesList() {
     fetchData()
   }, [])
 
+  useEffect(() => {
+    setVisibleGroups(50)
+  }, [searchTerm])
+
   const filteredAlbaranes = albaranes.filter((albaran) => {
     const searchLower = searchTerm.toLowerCase()
     return (
@@ -145,11 +150,24 @@ export function AlbaranesList() {
   }
 
   // Agrupar albaranes por número base
+  const totalGrupos = useMemo(
+    () => new Set(filteredAlbaranes.map((a) => getNumeroBase(a.numero_albaran))).size,
+    [filteredAlbaranes],
+  )
+
   const albaranesAgrupados = useMemo(() => {
     const grupos: { [key: string]: Albaran[] } = {}
     
+    // Paginación por grupo: solo se pintan los primeros N números base (el resto con "Mostrar más")
+    const basesVisibles = new Set<string>()
+    for (const alb of filteredAlbaranes) {
+      const b = getNumeroBase(alb.numero_albaran)
+      if (basesVisibles.size < visibleGroups || basesVisibles.has(b)) basesVisibles.add(b)
+    }
+
     filteredAlbaranes.forEach(albaran => {
       const numeroBase = getNumeroBase(albaran.numero_albaran)
+      if (!basesVisibles.has(numeroBase)) return
       if (!grupos[numeroBase]) {
         grupos[numeroBase] = []
       }
@@ -179,7 +197,38 @@ export function AlbaranesList() {
     })
     
     return grupos
-  }, [filteredAlbaranes])
+  }, [filteredAlbaranes, visibleGroups])
+
+  // Albaranes agrupados primero por cliente, ordenados por su último movimiento
+  const [clientesAbiertos, setClientesAbiertos] = useState<Record<string, boolean>>({})
+  const clientesAlbaranes = useMemo(() => {
+    type CG = {
+      clave: string
+      nombre: string
+      email: string
+      ultimo: string
+      multiples: [string, Albaran[]][]
+      simples: [string, Albaran[]][]
+    }
+    const mapa = new Map<string, CG>()
+    for (const entrada of Object.entries(albaranesAgrupados) as [string, Albaran[]][]) {
+      const primero = entrada[1][0] as any
+      const id = primero?.cliente?.id || primero?.cliente_id
+      const nombre = String(primero?.cliente?.nombre || "").trim()
+      const clave = id ? `id:${id}` : `n:${nombre.toLowerCase() || "sin-cliente"}`
+      let g = mapa.get(clave)
+      if (!g) {
+        g = { clave, nombre: nombre || "Sin cliente", email: primero?.cliente?.email || "", ultimo: "", multiples: [], simples: [] }
+        mapa.set(clave, g)
+      }
+      for (const a of entrada[1] as any[]) {
+        const f = String(a.updated_at || a.created_at || a.fecha_emision || "")
+        if (f > g.ultimo) g.ultimo = f
+      }
+      ;(entrada[1].length > 1 ? g.multiples : g.simples).push(entrada)
+    }
+    return [...mapa.values()].sort((a, b) => b.ultimo.localeCompare(a.ultimo))
+  }, [albaranesAgrupados])
 
   // Estado para controlar qué grupos están expandidos
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set())
@@ -208,53 +257,7 @@ export function AlbaranesList() {
     return <div className="text-center p-8 text-lg font-medium">Cargando albaranes...</div>
   }
 
-  return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Buscar por ID, Cliente, Email, Pedido, Tipo o Estado..."
-            className="pl-9 w-[400px]"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-        </div>
-        <Button onClick={() => router.push("/facturacion/albaran/nuevo")}>Crear Nuevo Albarán</Button>
-      </div>
-
-      <Card>
-        <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-border">
-              <thead className="bg-muted/50">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                    ID
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                    Tipo
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                    Cliente/Email
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                    Fecha Entrega
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                    Estado
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                    Firma
-                  </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                    Acciones
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-card divide-y divide-border">
-                {/* Grupos múltiples (expandibles) */}
-                {gruposMultiples.map(([numeroBase, items]) => {
+  const renderGrupoMultiple = ([numeroBase, items]: [string, Albaran[]]) => {
                   const isExpanded = expandedGroups.has(numeroBase)
                   const primerAlbaran = items[0]
                   const cantidadLimpiezas = items.filter(a => a.tipo === 'limpieza').length
@@ -344,10 +347,9 @@ export function AlbaranesList() {
                       ))}
                     </React.Fragment>
                   )
-                })}
-                
-                {/* Albaranes simples (sin agrupar) */}
-                {gruposSimples.map(([_, items]) => {
+                }
+
+  const renderGrupoSimple = ([_, items]: [string, Albaran[]]) => {
                   const albaran = items[0]
                   return (
                     <AlbaranRow 
@@ -363,6 +365,82 @@ export function AlbaranesList() {
                       getAlbaranDetalle={getAlbaranDetalle}
                     />
                   )
+                }
+
+
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-between items-center">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Buscar por ID, Cliente, Email, Pedido, Tipo o Estado..."
+            className="pl-9 w-[400px]"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+        </div>
+        <Button onClick={() => router.push("/facturacion/albaran/nuevo")}>Crear Nuevo Albarán</Button>
+      </div>
+
+      <Card>
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-border">
+              <thead className="bg-muted/50">
+                <tr>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                    ID
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                    Tipo
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                    Cliente/Email
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                    Fecha Entrega
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                    Estado
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                    Firma
+                  </th>
+                  <th className="px-6 py-3 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                    Acciones
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="bg-card divide-y divide-border">
+                {/* Grupos múltiples (expandibles) */}
+                {clientesAlbaranes.map((cg) => {
+                  const abierto = clientesAbiertos[cg.clave] ?? (searchTerm.trim() !== "" || clientesAlbaranes.length <= 2)
+                  const totalAlb = cg.multiples.reduce((n, [, it]) => n + it.length, 0) + cg.simples.length
+                  return (
+                    <React.Fragment key={cg.clave}>
+                      <tr
+                        className="bg-indigo-50 hover:bg-indigo-100 cursor-pointer"
+                        onClick={() => setClientesAbiertos((m) => ({ ...m, [cg.clave]: !abierto }))}
+                      >
+                        <td colSpan={7} className="px-6 py-3">
+                          <div className="flex flex-wrap items-center gap-3">
+                            {abierto ? <ChevronDown className="h-4 w-4 text-indigo-700" /> : <ChevronRight className="h-4 w-4 text-indigo-700" />}
+                            <span className="font-semibold text-indigo-900">{cg.nombre}</span>
+                            {cg.email && <span className="text-xs text-muted-foreground">{cg.email}</span>}
+                            <Badge variant="outline" className="bg-indigo-100 text-indigo-800 border-indigo-300">
+                              {totalAlb} albaranes
+                            </Badge>
+                            <span className="ml-auto text-xs text-muted-foreground">
+                              Último movimiento: {cg.ultimo ? new Date(cg.ultimo).toLocaleDateString("es-ES") : "—"}
+                            </span>
+                          </div>
+                        </td>
+                      </tr>
+                      {abierto && cg.multiples.map(renderGrupoMultiple)}
+                      {abierto && cg.simples.map(renderGrupoSimple)}
+                    </React.Fragment>
+                  )
                 })}
                 
                 {gruposMultiples.length === 0 && gruposSimples.length === 0 && (
@@ -374,6 +452,16 @@ export function AlbaranesList() {
                 )}
               </tbody>
             </table>
+            {totalGrupos > visibleGroups && (
+              <div className="flex items-center justify-center gap-3 border-t p-4 text-sm text-muted-foreground">
+                <span>
+                  Mostrando {Math.min(visibleGroups, totalGrupos)} de {totalGrupos}
+                </span>
+                <Button variant="outline" size="sm" onClick={() => setVisibleGroups((v) => v + 50)}>
+                  Mostrar más
+                </Button>
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -528,7 +616,7 @@ function AlbaranDetalleCard({ detalle }: { detalle: any }) {
       if (!detalle || detalle.firma_cliente) return
       try {
         const QRCode = (await import("qrcode")).default
-        const signUrl = `${window.location.origin}/facturacion/albaran/firmar/${detalle.id}`
+        const signUrl = `${window.location.origin}/facturacion/albaran/firmar/${detalle.id}?t=${encodeURIComponent(detalle.token_firma || "")}`
         const dataUrl = await QRCode.toDataURL(signUrl, { width: 200, margin: 1 })
         setQrDataUrl(dataUrl)
       } catch (e) {
@@ -654,14 +742,14 @@ function AlbaranDetalleCard({ detalle }: { detalle: any }) {
             <div className="text-xs">
               <div className="uppercase text-muted-foreground mb-1">Firmar desde móvil</div>
               <a
-                href={`/facturacion/albaran/firmar/${albaran.id}`}
+                href={`/facturacion/albaran/firmar/${albaran.id}?t=${encodeURIComponent(albaran.token_firma || "")}`}
                 className="text-primary hover:underline"
                 target="_blank"
                 rel="noopener noreferrer"
               >
                 {typeof window !== "undefined"
-                  ? `${window.location.origin}/facturacion/albaran/firmar/${albaran.id}`
-                  : `/facturacion/albaran/firmar/${albaran.id}`}
+                  ? `${window.location.origin}/facturacion/albaran/firmar/${albaran.id}?t=${encodeURIComponent(albaran.token_firma || "")}`
+                  : `/facturacion/albaran/firmar/${albaran.id}?t=${encodeURIComponent(albaran.token_firma || "")}`}
               </a>
             </div>
             {/* Checkbox para enviar PDF por email */}

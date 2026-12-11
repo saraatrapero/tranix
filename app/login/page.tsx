@@ -8,7 +8,6 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { AlertCircle, LogIn } from "lucide-react"
-import { loginSimple } from "@/app/actions/auth-simple-actions"
 
 export default function LoginPage() {
   const router = useRouter()
@@ -41,6 +40,7 @@ export default function LoginPage() {
     checkSession()
   }, [mounted])
 
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     console.log("[Login] handleSubmit llamado - username:", username)
@@ -48,16 +48,18 @@ export default function LoginPage() {
     setLoading(true)
 
     try {
-      console.log("[Login] Llamando a loginSimple...")
-      const result = await loginSimple(username, password)
+      console.log("[Login] Enviando credenciales a /api/auth/login...")
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ username, password }),
+      })
+      const result = await response.json()
       console.log("[Login] Resultado:", result)
 
       if (result.success) {
-        console.log("[Login] Login exitoso, esperando que la cookie se guarde...")
-        // Pequeño retraso para asegurar que la cookie se guarde
-        await new Promise(resolve => setTimeout(resolve, 500))
-        console.log("[Login] Redirigiendo a /")
-        // Usar window.location para forzar recarga completa y que la cookie se envíe
+        console.log("[Login] Login exitoso, redirigiendo al dashboard...")
         window.location.href = "/"
       } else {
         setError(result.error || "Error al iniciar sesión")

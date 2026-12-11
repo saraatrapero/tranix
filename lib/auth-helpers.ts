@@ -1,3 +1,4 @@
+import { signSession, verifySession } from "@/lib/session"
 /**
  * Helpers para autenticación y gestión de permisos
  */
@@ -38,7 +39,8 @@ export async function getUsuarioActual(): Promise<UsuarioSistema | null> {
   }
 
   try {
-    const sessionData = JSON.parse(sessionCookie.value)
+    const sessionData = await verifySession(sessionCookie.value)
+    if (!sessionData) return null
     const userId = sessionData.userId
 
     const supabase = createAdminClient()
@@ -179,6 +181,26 @@ export async function tienePermiso(
     default:
       return false
   }
+}
+
+/**
+ * Guardia para acciones de servidor: exige sesión válida y permiso sobre el módulo.
+ * Las acciones de servidor son endpoints públicos, así que no basta con que la página esté protegida.
+ */
+export async function exigirModulo(
+  modulo: string | string[],
+  tipo: "ver" | "crear" | "editar" | "eliminar" = "ver"
+): Promise<{ ok: true; usuario: UsuarioSistema } | { ok: false; error: string }> {
+  const usuario = await getUsuarioActual()
+  if (!usuario) return { ok: false, error: "No autenticado" }
+  if (usuario.roles?.includes("admin")) return { ok: true, usuario }
+
+  const modulos = Array.isArray(modulo) ? modulo : [modulo]
+  const permitido = modulos.some((m) => {
+    const p: any = usuario.permisos?.[m]
+    return tipo === "ver" ? p?.puede_ver : tipo === "crear" ? p?.puede_crear : tipo === "editar" ? p?.puede_editar : p?.puede_eliminar
+  })
+  return permitido ? { ok: true, usuario } : { ok: false, error: "No tienes permiso para esta acción" }
 }
 
 /**
@@ -340,7 +362,7 @@ export async function crearSesion(usuarioId: string, username: string, roles: st
     timestamp: Date.now(),
   }
 
-  ;(await cookies()).set("user_session", JSON.stringify(sessionData), {
+  ;(await cookies()).set("user_session", await signSession(sessionData), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production" || process.env.STUDIO_PREVIEW === "true",
     sameSite: process.env.STUDIO_PREVIEW === "true" ? "none" : "lax",

@@ -7,8 +7,11 @@ import {
   markTablesAsNonExistent,
 } from "@/lib/supabase/server"
 import { mockStore } from "@/lib/mock-data-store"
+import { exigirModulo } from "@/lib/auth-helpers"
 
 export async function getDashboardStats() {
+  const __auth = await exigirModulo("dashboard", "ver")
+  if (!__auth.ok) return { ingresosMes: 0, ingresosMesAnterior: null as number | null, pedidosActivos: 0, articulosDisponibles: 0, totalClientes: 0 }
   if (!shouldUseSupabase()) {
     const reservas = mockStore.getReservas()
     const articulos = mockStore.getArticulos()
@@ -19,6 +22,7 @@ export async function getDashboardStats() {
       pedidosActivos: reservas.filter((r) => r.estado === "confirmado" || r.estado === "pendiente").length,
       articulosDisponibles: articulos.filter((a) => a.stock_disponible > 0).length,
       totalClientes: clientes.length,
+      ingresosMesAnterior: null as number | null,
     }
   }
 
@@ -33,6 +37,7 @@ export async function getDashboardStats() {
       pedidosActivos: reservas.filter((r) => r.estado === "confirmado" || r.estado === "pendiente").length,
       articulosDisponibles: articulos.filter((a) => a.stock_disponible > 0).length,
       totalClientes: clientes.length,
+      ingresosMesAnterior: null as number | null,
     }
   }
 
@@ -58,12 +63,22 @@ export async function getDashboardStats() {
           pedidosActivos: reservas.filter((r) => r.estado === "confirmado" || r.estado === "pendiente").length,
           articulosDisponibles: articulos.filter((a) => a.stock_disponible > 0).length,
           totalClientes: clientes.length,
+      ingresosMesAnterior: null as number | null,
         }
       }
       throw pedidosError
     }
 
     const ingresosMes = pedidos?.reduce((sum, p) => sum + (p.total || 0), 0) || 0
+
+    const startOfPrevMonth = new Date(startOfMonth)
+    startOfPrevMonth.setMonth(startOfPrevMonth.getMonth() - 1)
+    const { data: pedidosPrev } = await supabase
+      .from("pedidos")
+      .select("total")
+      .gte("fecha_pedido", startOfPrevMonth.toISOString())
+      .lt("fecha_pedido", startOfMonth.toISOString())
+    const ingresosMesAnterior = pedidosPrev ? pedidosPrev.reduce((sum, p) => sum + (p.total || 0), 0) : null
 
     const { count: pedidosActivos, error: activosError } = await supabase
       .from("pedidos")
@@ -88,25 +103,20 @@ export async function getDashboardStats() {
 
     return {
       ingresosMes: ingresosMes,
+      ingresosMesAnterior,
       pedidosActivos: pedidosActivos || 0,
       articulosDisponibles: articulosDisponibles || 0,
       totalClientes: totalClientes || 0,
     }
   } catch (error) {
-    const reservas = mockStore.getReservas()
-    const articulos = mockStore.getArticulos()
-    const clientes = mockStore.getClientes()
-
-    return {
-      ingresosMes: reservas.reduce((sum, r) => sum + r.total, 0),
-      pedidosActivos: reservas.filter((r) => r.estado === "confirmado" || r.estado === "pendiente").length,
-      articulosDisponibles: articulos.filter((a) => a.stock_disponible > 0).length,
-      totalClientes: clientes.length,
-    }
+    console.error("[dashboard] error", error)
+    return { ingresosMes: 0, ingresosMesAnterior: null as number | null, pedidosActivos: 0, articulosDisponibles: 0, totalClientes: 0 }
   }
 }
 
 export async function getRecentOrders() {
+  const __auth = await exigirModulo("dashboard", "ver")
+  if (!__auth.ok) return []
   if (!shouldUseSupabase()) {
     return mockStore
       .getReservas()
@@ -166,22 +176,14 @@ export async function getRecentOrders() {
 
     return data || []
   } catch (error) {
-    return mockStore
-      .getReservas()
-      .slice(0, 5)
-      .map((r) => ({
-        id: r.id,
-        numero_pedido: r.numeroPedido,
-        fecha_pedido: r.fecha_desde,
-        fecha_entrega: r.fecha_hasta,
-        estado: r.estado,
-        total: r.total,
-        usuarios: { nombre: r.cliente, email: r.email },
-      }))
+    console.error("[dashboard] error", error)
+    return []
   }
 }
 
 export async function getUpcomingDeliveries() {
+  const __auth = await exigirModulo("dashboard", "ver")
+  if (!__auth.ok) return []
   if (!shouldUseSupabase()) {
     return mockStore
       .getReservasConfirmadas()
@@ -238,14 +240,7 @@ export async function getUpcomingDeliveries() {
 
     return data || []
   } catch (error) {
-    return mockStore
-      .getReservasConfirmadas()
-      .slice(0, 5)
-      .map((r) => ({
-        id: r.id,
-        numero_pedido: r.numeroPedido,
-        fecha_entrega: r.fecha_hasta,
-        usuarios: { nombre: r.cliente },
-      }))
+    console.error("[dashboard] error", error)
+    return []
   }
 }

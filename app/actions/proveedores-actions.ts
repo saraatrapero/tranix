@@ -1,6 +1,7 @@
 "use server"
 
 import { createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
+import { exigirModulo } from "@/lib/auth-helpers"
 import { revalidatePath } from "next/cache"
 
 export interface Proveedor {
@@ -16,6 +17,8 @@ export interface Proveedor {
 }
 
 export async function getProveedores(search?: string) {
+  const __auth = await exigirModulo(["proveedores", "articulos", "contabilidad", "inventario"], "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error, data: [] }
   if (!shouldUseSupabase()) {
     // Mock data
     const mockProveedores: Proveedor[] = [
@@ -91,6 +94,8 @@ export async function createProveedor(formData: {
   cif?: string
   notas?: string
 }) {
+  const __auth = await exigirModulo("proveedores", "crear")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   if (!shouldUseSupabase()) {
     return { success: true, data: { id: Date.now().toString(), ...formData, activo: true } }
   }
@@ -124,6 +129,8 @@ export async function createProveedor(formData: {
 }
 
 export async function getProveedorById(id: string) {
+  const __auth = await exigirModulo(["proveedores", "articulos", "contabilidad", "inventario"], "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   if (!shouldUseSupabase()) {
     const mockProveedores: Proveedor[] = [
       {
@@ -199,6 +206,8 @@ export async function updateProveedor(
     activo?: boolean
   }
 ) {
+  const __auth = await exigirModulo("proveedores", "editar")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   if (!shouldUseSupabase()) {
     return { success: true, data: { id, ...formData } }
   }
@@ -234,6 +243,8 @@ export async function updateProveedor(
 }
 
 export async function deleteProveedor(id: string) {
+  const __auth = await exigirModulo("proveedores", "eliminar")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   if (!shouldUseSupabase()) {
     return { success: true }
   }

@@ -23,14 +23,19 @@ interface DisponibilidadHeaderProps {
   onFiltersChange?: (filters: any) => void
 }
 
+function hoyISO() {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
+}
+
 export function DisponibilidadHeader({
   onDateRangeChange,
   onZoomChange,
   onSearchChange,
   onFiltersChange,
 }: DisponibilidadHeaderProps) {
-  const [fechaDesde, setFechaDesde] = useState("2025-01-05")
-  const [fechaHasta, setFechaHasta] = useState("2025-01-05")
+  const [fechaDesde, setFechaDesde] = useState(() => hoyISO())
+  const [fechaHasta, setFechaHasta] = useState(() => hoyISO())
   const [zoomLevel, setZoomLevel] = useState("24h")
   const [searchTerm, setSearchTerm] = useState("")
   const [isFiltersOpen, setIsFiltersOpen] = useState(false)
@@ -46,10 +51,9 @@ export function DisponibilidadHeader({
 
   const handleDateDesdeChange = (fecha: string) => {
     setFechaDesde(fecha)
-    if (fecha > fechaHasta) {
-      setFechaHasta(fecha)
-    }
-    onDateRangeChange?.(fecha, fechaHasta)
+    const hasta = fecha > fechaHasta ? fecha : fechaHasta
+    if (hasta !== fechaHasta) setFechaHasta(hasta)
+    onDateRangeChange?.(fecha, hasta)
   }
 
   const handleDateHastaChange = (fecha: string) => {

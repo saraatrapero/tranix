@@ -1,3 +1,5 @@
+import { verificarTokenFirma } from "@/lib/session"
+import { tienePermiso } from "@/lib/auth-helpers"
 import { NextRequest, NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { getConfiguracionEmpresa } from "@/app/actions/configuracion-empresa-actions"
@@ -7,6 +9,12 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id: albaranId } = await params
+
+  // Solo con el token del enlace de firma o con sesión de facturación
+  const tokenFirma = request.headers.get("x-firma-token")
+  if (!(await verificarTokenFirma(albaranId, tokenFirma)) && !(await tienePermiso("facturacion", "ver"))) {
+    return NextResponse.json({ error: "Enlace de firma no válido" }, { status: 401 })
+  }
 
   try {
     const body = await request.json()
@@ -66,9 +74,11 @@ export async function POST(
 
     // Generar el PDF llamando a nuestra propia API
     const baseUrl = process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin
-    const pdfResponse = await fetch(`${baseUrl}/api/albaranes/${albaranId}/pdf`)
+    const pdfResponse = await fetch(`${baseUrl}/api/albaranes/${albaranId}/pdf`, {
+      headers: { "x-internal-token": process.env.SESSION_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || "" },
+    })
     
-    if (!pdfResponse.ok) {
+    if (!pdfResponse.ok || !(pdfResponse.headers.get("content-type") || "").includes("pdf")) {
       console.error("[SendEmail] Error generando PDF:", pdfResponse.status)
       return NextResponse.json(
         { error: "Error al generar el PDF del albarán" },

@@ -5,33 +5,40 @@ import { getDashboardStats } from "@/app/actions/dashboard-actions"
 export async function DashboardStats() {
   const stats = await getDashboardStats()
 
+  const prev = stats.ingresosMesAnterior
+  const variacion = prev && prev > 0 ? ((stats.ingresosMes - prev) / prev) * 100 : null
+
   const statsDisplay = [
     {
       title: "Ingresos del Mes",
       value: `€${stats.ingresosMes.toFixed(2)}`,
-      change: "+12.5%",
-      trend: "up" as const,
+      change: variacion === null ? "Sin datos del mes anterior" : `${variacion >= 0 ? "+" : ""}${variacion.toFixed(1)}%`,
+      trend: (variacion !== null && variacion < 0 ? "down" : "up") as "up" | "down",
+      comparar: variacion !== null,
       icon: Euro,
     },
     {
       title: "Pedidos Activos",
       value: stats.pedidosActivos.toString(),
-      change: "+3",
-      trend: "up" as const,
+      change: "En curso",
+      trend: "up" as "up" | "down",
+      comparar: false,
       icon: Calendar,
     },
     {
       title: "Artículos Disponibles",
       value: stats.articulosDisponibles.toString(),
-      change: "-8",
-      trend: "down" as const,
+      change: "En catálogo",
+      trend: "up" as "up" | "down",
+      comparar: false,
       icon: Package,
     },
     {
       title: "Clientes Totales",
       value: stats.totalClientes.toString(),
-      change: "+5",
-      trend: "up" as const,
+      change: "Registrados",
+      trend: "up" as "up" | "down",
+      comparar: false,
       icon: Users,
     },
   ]
@@ -47,13 +54,19 @@ export async function DashboardStats() {
           <CardContent>
             <div className="text-2xl font-bold">{stat.value}</div>
             <div className="flex items-center text-xs text-muted-foreground">
-              {stat.trend === "up" ? (
-                <TrendingUp className="mr-1 h-3 w-3 text-green-500" />
+              {stat.comparar ? (
+                <>
+                  {stat.trend === "up" ? (
+                    <TrendingUp className="mr-1 h-3 w-3 text-green-500" />
+                  ) : (
+                    <TrendingDown className="mr-1 h-3 w-3 text-red-500" />
+                  )}
+                  <span className={stat.trend === "up" ? "text-green-500" : "text-red-500"}>{stat.change}</span>
+                  <span className="ml-1">desde el mes pasado</span>
+                </>
               ) : (
-                <TrendingDown className="mr-1 h-3 w-3 text-red-500" />
+                <span>{stat.change}</span>
               )}
-              <span className={stat.trend === "up" ? "text-green-500" : "text-red-500"}>{stat.change}</span>
-              <span className="ml-1">desde el mes pasado</span>
             </div>
           </CardContent>
         </Card>

@@ -1,0 +1,49 @@
+name: Tareas programadas
+
+# Llama a las rutas de cron de la app desplegada (Cloud Run / AI Studio).
+# Requiere dos secretos del repositorio (Settings -> Secrets and variables -> Actions):
+#   APP_URL      -> https://tranix-xxxx.a.run.app   (sin barra final)
+#   CRON_SECRET  -> el mismo valor que la variable CRON_SECRET de la app
+# Las horas son UTC (en Madrid: +1 invierno, +2 verano).
+
+on:
+  schedule:
+    - cron: "0 2 * * 0"   # copia de seguridad, domingos
+    - cron: "0 4 * * 0"   # verificacion de la copia, domingos
+    - cron: "0 5 * * *"   # facturas recurrentes, diario
+  workflow_dispatch:
+    inputs:
+      ruta:
+        description: "Ruta a lanzar a mano (ej. /api/backup/verificar)"
+        required: true
+        default: "/api/backup/verificar"
+
+permissions: {}
+
+jobs:
+  lanzar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Llamar a la ruta
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SCHEDULE: ${{ github.event.schedule }}
+          RUTA_MANUAL: ${{ github.event.inputs.ruta }}
+        run: |
+          set -euo pipefail
+          if [ -z "${APP_URL:-}" ] || [ -z "${CRON_SECRET:-}" ]; then
+            echo "Faltan los secretos APP_URL y/o CRON_SECRET"; exit 1
+          fi
+          case "$SCHEDULE" in
+            "0 2 * * 0")  RUTA=/api/backup ;;
+            "0 4 * * 0")  RUTA=/api/backup/verificar ;;
+            "0 5 * * *")  RUTA=/api/cron/facturas-recurrentes ;;
+            *)            RUTA="${RUTA_MANUAL:-/api/backup/verificar}" ;;
+          esac
+          case "$RUTA" in /api/backup*|/api/cron/*) ;; *) echo "Ruta no permitida"; exit 1 ;; esac
+          echo "GET $RUTA"
+          curl -sS --retry 2 --max-time 120 -o resp.txt -w "HTTP %{http_code}\n" \
+            -H "Authorization: Bearer ${CRON_SECRET}" "${APP_URL%/}${RUTA}" | tee status.txt
+          head -c 600 resp.txt; echo
+          grep -q "HTTP 2" status.txt

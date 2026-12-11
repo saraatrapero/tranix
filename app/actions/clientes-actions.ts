@@ -1,11 +1,14 @@
 "use server"
 
 import { shouldUseSupabase, createAdminClient } from "@/lib/supabase/server"
+import { exigirModulo } from "@/lib/auth-helpers"
 import { mockStore } from "@/lib/mock-data-store"
 import { revalidatePath } from "next/cache"
 import { logger } from "@/lib/logger"
 
 export async function getClientes(filters?: { search?: string; tipo?: string }) {
+  const __auth = await exigirModulo(["clientes", "reservas", "pedidos", "facturacion", "informes", "inventario", "contabilidad", "dashboard"], "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error, data: [] }
   if (!shouldUseSupabase()) {
     logger.log("[v0] Usando datos mock para clientes")
     let clientes = mockStore.getClientes()
@@ -70,6 +73,8 @@ export async function createCliente(formData: {
   empresa?: string
   nif?: string
 }) {
+  const __auth = await exigirModulo("clientes", "crear")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   if (!shouldUseSupabase()) {
     const newCliente = mockStore.addCliente({
       nombre: formData.nombre,
@@ -126,6 +131,8 @@ export async function createCliente(formData: {
 }
 
 export async function updateCliente(id: string, formData: any) {
+  const __auth = await exigirModulo("clientes", "editar")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   if (!shouldUseSupabase()) {
     return { success: true, data: null }
   }
@@ -175,6 +182,8 @@ export async function updateCliente(id: string, formData: any) {
 }
 
 export async function deleteCliente(id: string) {
+  const __auth = await exigirModulo("clientes", "eliminar")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   if (!shouldUseSupabase()) {
     return { success: true }
   }
@@ -214,6 +223,8 @@ export async function deleteCliente(id: string) {
 }
 
 export async function getClienteById(id: string) {
+  const __auth = await exigirModulo(["clientes", "reservas", "pedidos", "facturacion", "informes", "inventario", "contabilidad", "dashboard"], "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   logger.log("[v0] getClienteById - INICIO - ID:", id, "- Usar Supabase:", shouldUseSupabase())
   
   if (!shouldUseSupabase()) {
@@ -333,6 +344,8 @@ export async function getClienteById(id: string) {
 }
 
 export async function getClientePedidos(clienteId: string) {
+  const __auth = await exigirModulo(["clientes", "reservas", "pedidos", "facturacion", "informes", "inventario", "contabilidad", "dashboard"], "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error, data: [] }
   if (!shouldUseSupabase()) {
     return { success: true, data: [] }
   }
@@ -360,6 +373,8 @@ export async function getClientePedidos(clienteId: string) {
 
 // Obtener clientes que tienen pedidos confirmados (para crear albaranes)
 export async function getClientesConPedidosConfirmados() {
+  const __auth = await exigirModulo(["clientes", "reservas", "pedidos", "facturacion", "informes", "inventario", "contabilidad", "dashboard"], "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error, data: [] }
   if (!shouldUseSupabase()) {
     return { success: true, data: mockStore.getClientes() }
   }

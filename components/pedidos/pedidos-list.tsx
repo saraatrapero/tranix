@@ -474,6 +474,9 @@ export function PedidosList() {
                         Contactar Cliente
                       </Button>
                     )}
+                    <Button variant="outline" size="sm" onClick={() => router.push(`/pedidos/${pedido.id}/contrato`)}>
+                      Contrato
+                    </Button>
                     <Button size="sm" onClick={() => handleVerDetalles(pedido.id)}>
                       Ver Detalles
                     </Button>

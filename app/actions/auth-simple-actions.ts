@@ -1,6 +1,7 @@
 "use server"
 
 import { createAdminClient } from "@/lib/supabase/server"
+import { signSession } from "@/lib/session"
 import { cookies, headers } from "next/headers"
 import bcrypt from "bcryptjs"
 import { checkRateLimit, clearRateLimit, RATE_LIMIT_CONFIGS, logSecurityEvent, sanitizeUsername } from "@/lib/security"
@@ -211,7 +212,7 @@ export async function loginSimple(username: string, password: string): Promise<L
 
     // Guardar sesión en cookie
     const cookieStore = await cookies()
-    cookieStore.set("user_session", JSON.stringify(userData), {
+    cookieStore.set("user_session", await signSession(userData), {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production" || process.env.STUDIO_PREVIEW === "true",
       sameSite: process.env.STUDIO_PREVIEW === "true" ? "none" : "lax",

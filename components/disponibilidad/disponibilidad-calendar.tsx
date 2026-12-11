@@ -111,6 +111,47 @@ const ZOOM_CONFIG: Record<string, { slots: number; label: string; format: (i: nu
   }
 }
 
+
+// ---- Intervalos reales de cada columna del calendario ----
+function intervaloSlot(zoom: string, desde: string, i: number): [Date, Date] {
+  const [y, m, d] = (desde || "").split("-").map(Number)
+  const base = new Date(y || new Date().getFullYear(), (m || 1) - 1, d || 1)
+  const hora = (n: number) => new Date(base.getFullYear(), base.getMonth(), base.getDate(), n)
+  const dias = (n: number) => new Date(base.getFullYear(), base.getMonth(), base.getDate() + n)
+  switch (zoom) {
+    case "6h": {
+      const s = Math.max(0, new Date().getHours() - 3)
+      return [hora(s + i), hora(s + i + 1)]
+    }
+    case "12h":
+      return [hora(i * 2), hora(i * 2 + 2)]
+    case "7d":
+    case "14d":
+    case "30d":
+      return [dias(i), dias(i + 1)]
+    case "6mth":
+      return [dias(i * 7), dias(i * 7 + 7)]
+    case "1y":
+      return [new Date(base.getFullYear(), base.getMonth() + i, 1), new Date(base.getFullYear(), base.getMonth() + i + 1, 1)]
+    default:
+      return [hora(i), hora(i + 1)] // 24h y 48h
+  }
+}
+
+const aFechaLocal = (f: string, sumarDias = 0) => {
+  const [y, m, d] = String(f || "").slice(0, 10).split("-").map(Number)
+  return new Date(y, (m || 1) - 1, (d || 1) + sumarDias)
+}
+const aISO = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
+
+/** Una reserva ocupa desde el inicio del día de inicio hasta el final del día de fin */
+const solapaConSlot = (r: any, ini: Date, fin: Date) => {
+  if (!r?.fechaInicio) return false
+  const rIni = aFechaLocal(r.fechaInicio)
+  const rFin = aFechaLocal(r.fechaFin || r.fechaInicio, 1)
+  return rIni < fin && rFin > ini
+}
+
 export function DisponibilidadCalendar({
   searchTerm = "",
   filtros = {},
@@ -137,17 +178,26 @@ export function DisponibilidadCalendar({
   const { toast } = useToast()
 
   // Cargar datos iniciales
+  // Rango real que muestra el calendario según el zoom (para consultar todo lo que se ve)
+  const rangoConsulta = (() => {
+    const desde = fechaDesde || aISO(new Date())
+    const cfg = ZOOM_CONFIG[zoomLevel] || ZOOM_CONFIG["24h"]
+    const [, finUltimo] = intervaloSlot(zoomLevel, desde, cfg.slots - 1)
+    const hasta = aISO(new Date(finUltimo.getFullYear(), finUltimo.getMonth(), finUltimo.getDate() - (finUltimo.getHours() === 0 ? 1 : 0)))
+    return { desde: zoomLevel === "1y" ? aISO(intervaloSlot(zoomLevel, desde, 0)[0]) : desde, hasta: hasta > (fechaHasta || "") ? hasta : fechaHasta || hasta }
+  })()
+
   useEffect(() => {
     cargarDatos()
-  }, [fechaDesde, fechaHasta, filtros.categoria, searchTerm])
+  }, [fechaDesde, fechaHasta, zoomLevel, filtros.categoria, searchTerm])
 
   const cargarDatos = async () => {
     setLoading(true)
     try {
       // Cargar disponibilidad
       const resultDisp = await getDisponibilidadArticulos({
-        fechaInicio: fechaDesde || new Date().toISOString().split("T")[0],
-        fechaFin: fechaHasta || new Date().toISOString().split("T")[0],
+        fechaInicio: rangoConsulta.desde,
+        fechaFin: rangoConsulta.hasta,
         categoriaId: filtros.categoria,
         search: searchTerm,
       })
@@ -426,8 +476,8 @@ export function DisponibilidadCalendar({
             {/* Timeline grid */}
             <div className="relative flex-1 overflow-hidden">
               {/* Header de slots de tiempo */}
-              <div className="flex border-b bg-muted/25 sticky top-0 z-[100]">
-                <div className="w-32 p-2 border-r bg-background flex items-center justify-center flex-shrink-0">
+              <div className="flex border-b bg-gray-50 dark:bg-gray-900 sticky top-0 z-[100]">
+                <div className="w-32 p-2 border-r bg-white dark:bg-gray-950 flex items-center justify-center flex-shrink-0">
                   <span className="text-xs font-medium text-muted-foreground">Artículo</span>
                 </div>
                 <ScrollArea className="flex-1">
@@ -481,36 +531,53 @@ export function DisponibilidadCalendar({
                             <ScrollArea className="h-12">
                               <div className="flex h-12">
                                 {Array.from({ length: config.slots }, (_, slotIndex) => {
-                                  // Determinar si este slot está ocupado por alguna reserva
-                                  let slotOcupado = false
-                                  if (isEntidad && item.reservas && item.reservas.length > 0) {
-                                    // Para vistas de días/semanas/meses, verificar si hay reservas en ese período
-                                    slotOcupado = true
+                                  const [slotIni, slotFin] = intervaloSlot(zoomLevel, rangoConsulta.desde, slotIndex)
+                                  const todasEntidades: any[] = articulo.entidades || []
+                                  let ocupado = false
+                                  let tip = ""
+                                  let etiqueta = ""
+                                  let libres = 0
+                                  if (isEntidad) {
+                                    const r = (item.reservas || []).find((x: any) => solapaConSlot(x, slotIni, slotFin))
+                                    const enMantenimiento = item.estado && item.estado !== "disponible"
+                                    ocupado = !!r || !!enMantenimiento
+                                    if (r) {
+                                      tip = `${r.cliente} · ${r.numero || (r.origen === "pedido" ? "Pedido" : "Reserva")} (${r.estado})`
+                                      const [prevIni, prevFin] = intervaloSlot(zoomLevel, rangoConsulta.desde, slotIndex - 1)
+                                      if (slotIndex === 0 || !solapaConSlot(r, prevIni, prevFin)) etiqueta = r.cliente
+                                    } else if (enMantenimiento) tip = `Estado: ${item.estado}`
+                                  } else {
+                                    libres = todasEntidades.filter(
+                                      (e) => e.estado === "disponible" && !(e.reservas || []).some((x: any) => solapaConSlot(x, slotIni, slotFin)),
+                                    ).length
+                                    ocupado = libres === 0
+                                    tip = ocupado ? "Sin unidades libres" : `${libres} de ${todasEntidades.length} libres`
                                   }
+                                  const parcial = !isEntidad && !ocupado && libres < todasEntidades.length
 
                                   return (
                                     <div
                                       key={slotIndex}
-                                      className={`border-r h-full relative transition-colors flex-shrink-0 ${
-                                        estaDisponible && !slotOcupado
-                                          ? "bg-green-50 hover:bg-green-100 cursor-pointer dark:bg-green-950/30 dark:hover:bg-green-900/40"
-                                          : "bg-red-50 dark:bg-red-950/30"
+                                      className={`border-r h-full relative transition-colors flex-shrink-0 overflow-hidden ${
+                                        ocupado
+                                          ? "bg-red-100 dark:bg-red-950/40"
+                                          : parcial
+                                            ? "bg-amber-50 hover:bg-amber-100 cursor-pointer dark:bg-amber-950/30"
+                                            : "bg-green-50 hover:bg-green-100 cursor-pointer dark:bg-green-950/30 dark:hover:bg-green-900/40"
                                       }`}
                                       style={{ width: config.slotWidth }}
-                                      title={
-                                        estaDisponible && !slotOcupado
-                                          ? "Disponible - Click para reservar"
-                                          : "Ocupado"
-                                      }
+                                      title={tip || "Disponible - Click para reservar"}
                                       onClick={() => {
-                                        if (estaDisponible && !slotOcupado) {
-                                          handleContratar(articulo, isEntidad ? item : undefined)
-                                        }
+                                        if (!ocupado) handleContratar(articulo, isEntidad ? item : undefined)
                                       }}
                                     >
-                                      {/* Barra de estado */}
-                                      {(!estaDisponible || slotOcupado) && (
-                                        <div className="absolute inset-0 bg-red-400/20 dark:bg-red-500/20" />
+                                      {etiqueta && (
+                                        <span className="absolute left-1 top-1 text-[10px] leading-tight font-medium text-red-800 whitespace-nowrap z-10">
+                                          {etiqueta}
+                                        </span>
+                                      )}
+                                      {!isEntidad && !ocupado && todasEntidades.length > 0 && (
+                                        <span className="absolute inset-0 flex items-center justify-center text-[10px] text-gray-500">{libres}</span>
                                       )}
                                     </div>
                                   )
