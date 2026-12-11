@@ -363,17 +363,33 @@ export async function contabilizarFacturasProveedor(formData: FormData): Promise
   return { success: res.contabilizadas > 0, error: res.contabilizadas === 0 ? "No se contabilizó ninguna factura" : undefined, ...res }
 }
 
-/** Facturas de proveedor contabilizadas (más recientes primero). */
-export async function getFacturasProveedor() {
+/** Facturas de proveedor contabilizadas (más recientes primero). Con `proveedorId`/`nif` solo las de ese proveedor. */
+export async function getFacturasProveedor(opts?: { proveedorId?: string; nif?: string; limite?: number }) {
   const __auth = await exigirModulo(["proveedores", "contabilidad"], "ver")
   if (!__auth.ok) return { success: false, error: __auth.error, data: [] as any[] }
   const supabase = createAdminClient()
   if (!supabase) return { success: false, error: "Supabase no configurado", data: [] as any[] }
-  const { data, error } = await supabase
-    .from("libro_iva_recibidas")
-    .select("id, fecha_expedicion, numero_factura, nombre_proveedor, nif_proveedor, base_imponible, tipo_iva, cuota_iva_soportado, total_factura, documento_url")
-    .order("created_at", { ascending: false })
-    .limit(30)
+  const limite = Math.min(Math.max(Number(opts?.limite) || 30, 1), 1000)
+  const campos = "id, fecha_expedicion, numero_factura, nombre_proveedor, nif_proveedor, base_imponible, tipo_iva, cuota_iva_soportado, total_factura, documento_url"
+  const consulta = async (conProveedorId: boolean) => {
+    let q = supabase
+      .from("libro_iva_recibidas")
+      .select(conProveedorId ? `${campos}, proveedor_id` : campos)
+      .order("fecha_expedicion", { ascending: false })
+      .limit(limite)
+    const proveedorId = opts?.proveedorId
+    const nif = (opts?.nif || "").trim()
+    if (proveedorId || nif) {
+      const filtros: string[] = []
+      if (proveedorId && conProveedorId && /^[0-9a-fA-F-]{36}$/.test(proveedorId)) filtros.push(`proveedor_id.eq.${proveedorId}`)
+      if (nif && /^[A-Za-z0-9]{5,20}$/.test(nif)) filtros.push(`nif_proveedor.eq.${nif}`)
+      if (filtros.length === 0) return { data: [] as any[], error: null }
+      q = q.or(filtros.join(","))
+    }
+    return q
+  }
+  let { data, error } = (await consulta(true)) as any
+  if (error && /proveedor_id/.test(error.message || "")) ({ data, error } = (await consulta(false)) as any)
   if (error) return { success: false, error: "No se pudieron cargar las facturas", data: [] as any[] }
   return { success: true, data: data || [] }
 }
