@@ -336,25 +336,8 @@ export async function ensureAdminUser(): Promise<{ success: boolean; message: st
       return { success: true, message: "Usuario admin creado con contraseña admin123" }
     }
 
-    // Si ya existe, actualizar la contraseña para asegurar que sea admin123
-    const bcryptModule = await import("bcryptjs")
-    const bcryptLib = bcryptModule.default || bcryptModule
-    const hashedPassword = await bcryptLib.hash("admin123", 10)
-
-    const { error: updateError } = await supabase
-      .from("usuarios_sistema")
-      .update({
-        password_hash: hashedPassword,
-        activo: true
-      })
-      .eq("username", "admin")
-
-    if (updateError) {
-      console.error("[ensureAdminUser] Error actualizando contraseña admin:", updateError)
-      return { success: false, message: "Error actualizando contraseña admin" }
-    }
-
-    return { success: true, message: "Contraseña de admin actualizada a admin123" }
+    // Si ya existe, no se toca nada (nunca restablecer contraseñas)
+    return { success: true, message: "Usuario admin ya existe" }
   } catch (error) {
     console.error("[ensureAdminUser] Error:", error)
     return { success: false, message: "Error verificando configuración" }
