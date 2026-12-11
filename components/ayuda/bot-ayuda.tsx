@@ -22,6 +22,7 @@ export function BotAyuda() {
   const [enviando, setEnviando] = useState(false)
   const [voz, setVoz] = useState(false)
   const [escuchando, setEscuchando] = useState(false)
+  const [hablando, setHablando] = useState(false)
   const [puedeEscuchar, setPuedeEscuchar] = useState(false)
   const fin = useRef<HTMLDivElement>(null)
   const reco = useRef<any>(null)
@@ -47,6 +48,9 @@ export function BotAyuda() {
     u.lang = "es-ES"
     const v = window.speechSynthesis.getVoices().find((x) => x.lang.startsWith("es"))
     if (v) u.voice = v
+    u.onstart = () => setHablando(true)
+    u.onend = () => setHablando(false)
+    u.onerror = () => setHablando(false)
     window.speechSynthesis.speak(u)
   }
 
@@ -64,7 +68,10 @@ export function BotAyuda() {
     try {
       localStorage.setItem("ayuda_voz", nuevo ? "1" : "0")
     } catch {}
-    if (!nuevo && "speechSynthesis" in window) window.speechSynthesis.cancel()
+    if (!nuevo && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel()
+      setHablando(false)
+    }
   }
 
   const escuchar = () => {
@@ -126,8 +133,23 @@ export function BotAyuda() {
 
   return (
     <div className="fixed bottom-4 right-4 z-50 print:hidden">
+      <style>{`
+        .bot-boca {
+          position: absolute;
+          left: 46%;
+          top: 54.5%;
+          width: 12%;
+          height: 1.5%;
+          transform: translate(-50%, -50%);
+          border-radius: 50%;
+          background: #4a0f1a;
+          animation: bot-habla 0.42s ease-in-out infinite alternate, bot-habla-ancho 0.67s ease-in-out infinite alternate;
+        }
+        @keyframes bot-habla { from { height: 1%; } to { height: 6.5%; } }
+        @keyframes bot-habla-ancho { from { width: 9%; } to { width: 13%; } }
+      `}</style>
       {abierto && (
-        <div className="mb-3 flex h-[30rem] w-[22rem] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl border border-gray-200 bg-white text-gray-900 shadow-xl">
+        <div className="mb-3 flex h-[34rem] w-[22rem] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl border border-gray-200 bg-white text-gray-900 shadow-xl">
           <div className="flex items-center justify-between bg-blue-700 px-4 py-3 text-white">
             <div className="flex items-center gap-2">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -138,9 +160,24 @@ export function BotAyuda() {
               <button type="button" onClick={alternarVoz} aria-label={voz ? "Silenciar voz" : "Activar voz"} title={voz ? "Voz activada" : "Voz desactivada"}>
                 {voz ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
               </button>
-              <button type="button" onClick={() => setAbierto(false)} aria-label="Cerrar ayuda">
+              <button
+                type="button"
+                onClick={() => {
+                  if ("speechSynthesis" in window) window.speechSynthesis.cancel()
+                  setHablando(false)
+                  setAbierto(false)
+                }}
+                aria-label="Cerrar ayuda"
+              >
                 <X className="h-4 w-4" />
               </button>
+            </div>
+          </div>
+          <div className="flex justify-center border-b border-gray-200 bg-gray-50 py-2">
+            <div className={`relative h-24 w-24 overflow-hidden rounded-full border-2 ${hablando ? "border-blue-500" : "border-white"} shadow`}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/bot-cara.jpg" alt="Asistente Tranix" className="h-full w-full object-cover" />
+              {hablando && <span aria-hidden className="bot-boca" />}
             </div>
           </div>
           <div className="flex-1 space-y-2 overflow-y-auto p-3 text-sm">
