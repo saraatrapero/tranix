@@ -22,6 +22,7 @@ import { VerificadorStockMultiple } from "@/components/stock/verificador-stock"
 import { formatCurrency } from "@/lib/utils"
 import { agruparPorFamilia } from "@/lib/familias"
 import { FamiliaSeccion } from "@/components/articulos/familia-seccion"
+import { calcularDistanciaEntrega } from "@/app/actions/distancia-actions"
 
 const pasos = [
   { id: 1, nombre: "Paso principal", descripcion: "Selección de artículos y fechas", icono: Package },
@@ -398,7 +399,7 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
               />
             )}
             {pasoActual === 2 && <PasoExtras extras={extras} setExtras={setExtras} />}
-            {pasoActual === 3 && <PasoEnvioEntrega formData={formData} setFormData={setFormData} direccionEvento={direccionEvento} setDireccionEvento={setDireccionEvento} />}
+            {pasoActual === 3 && <PasoEnvioEntrega formData={formData} setFormData={setFormData} direccionEvento={direccionEvento} setDireccionEvento={setDireccionEvento} extras={extras} setExtras={setExtras} />}
             {pasoActual === 4 && <PasoDatosContacto formData={formData} setFormData={setFormData} />}
             {pasoActual === 5 && (
               <PasoPagos 
@@ -1150,13 +1151,77 @@ function PasoEnvioEntrega({
   formData, 
   setFormData,
   direccionEvento,
-  setDireccionEvento 
+  setDireccionEvento,
+  extras,
+  setExtras,
 }: { 
   formData: any; 
   setFormData: any;
   direccionEvento: any;
   setDireccionEvento: any;
+  extras?: any;
+  setExtras?: any;
 }) {
+  const [medio, setMedio] = useState("")
+  const [km, setKm] = useState("")
+  const [calculando, setCalculando] = useState(false)
+  const [info, setInfo] = useState("")
+  const [errorKm, setErrorKm] = useState("")
+  const [tarifa, setTarifa] = useState(0.5)
+  const [manual, setManual] = useState(false)
+
+  const direccionTxt = `${direccionEvento?.calle || ""} ${direccionEvento?.numero || ""}, ${direccionEvento?.codigoPostal || ""} ${direccionEvento?.ciudad || ""}, ${direccionEvento?.provincia || ""}`
+    .replace(/\s+,/g, ",")
+    .trim()
+  const direccionLista = !!direccionEvento?.calle && (!!direccionEvento?.ciudad || !!direccionEvento?.codigoPostal)
+
+  const aplicarCoste = (k: number, t: number) => {
+    if (!setExtras || !extras || !(k > 0)) return
+    const precio = Math.round(k * t * 100) / 100
+    setExtras({
+      ...extras,
+      transporteIda: { activo: true, precio },
+      transporteVuelta: { activo: true, precio },
+    })
+  }
+
+  const calcular = async () => {
+    setCalculando(true)
+    setErrorKm("")
+    const r = await calcularDistanciaEntrega(direccionTxt)
+    setCalculando(false)
+    if (!r.success || r.km == null) {
+      setErrorKm(r.error || "No se pudo calcular")
+      return
+    }
+    setKm(String(r.km))
+    setManual(false)
+    const t = r.tarifaKm || tarifa
+    setTarifa(t)
+    setInfo(
+      `${r.metodo === "carretera" ? "Por carretera" : "Aproximada"} desde la sede de Tranix (Fuenlabrada)` +
+        (r.minutos ? ` · ${r.minutos} min` : ""),
+    )
+    if (medio !== "cliente") aplicarCoste(r.km, t)
+  }
+
+  // Cálculo automático al completar la dirección (con una pequeña espera)
+  useEffect(() => {
+    if (!direccionLista || manual || medio === "cliente") return
+    const h = setTimeout(calcular, 900)
+    return () => clearTimeout(h)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [direccionTxt, medio])
+
+  useEffect(() => {
+    if (medio === "cliente") {
+      setKm("0")
+      setInfo("El cliente recoge en la sede: sin transporte")
+      if (setExtras && extras) setExtras({ ...extras, transporteIda: { activo: false, precio: 0 }, transporteVuelta: { activo: false, precio: 0 } })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [medio])
+
   return (
     <Card>
       <CardHeader>
@@ -1166,7 +1231,7 @@ function PasoEnvioEntrega({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-2">
             <Label htmlFor="medio-transporte">Medio de Transporte</Label>
-            <Select>
+            <Select value={medio} onValueChange={setMedio}>
               <SelectTrigger>
                 <SelectValue placeholder="Seleccionar transporte" />
               </SelectTrigger>
@@ -1180,8 +1245,31 @@ function PasoEnvioEntrega({
           </div>
           
           <div className="space-y-2">
-            <Label htmlFor="distancia">Distancia (km)</Label>
-            <Input id="distancia" type="number" placeholder="Ej: 25" />
+            <Label htmlFor="distancia">Distancia desde la sede (km)</Label>
+            <div className="flex gap-2">
+              <Input
+                id="distancia"
+                type="number"
+                placeholder="Automática"
+                value={km}
+                onChange={(e) => {
+                  setKm(e.target.value)
+                  setManual(true)
+                }}
+                onBlur={() => manual && aplicarCoste(Number(km), tarifa)}
+              />
+              <Button type="button" variant="outline" onClick={calcular} disabled={!direccionLista || calculando}>
+                {calculando ? "Calculando..." : "Recalcular"}
+              </Button>
+            </div>
+            {!direccionLista && <p className="text-xs text-gray-500">Rellena la dirección de entrega (paso 1) y los km se calculan solos.</p>}
+            {info && <p className="text-xs text-gray-600">{info}</p>}
+            {errorKm && <p className="text-xs text-red-600">{errorKm}</p>}
+            {Number(km) > 0 && medio !== "cliente" && (
+              <p className="text-xs text-gray-600">
+                Transporte sugerido: {km} km × {tarifa.toFixed(2)} €/km = {(Number(km) * tarifa).toFixed(2)} € por trayecto (ida y vuelta se añaden en Extras; puedes cambiarlos).
+              </p>
+            )}
           </div>
         </div>
 
@@ -1339,7 +1427,7 @@ function PasoDatosContacto({ formData, setFormData }: { formData: any; setFormDa
         await cargarClientes()
         seleccionarCliente(creado)
         setMostrarCrearCliente(false)
-        setBusquedaCliente("")
+        setNuevoCliente({ nombre: "", apellidos: "", email: "", telefono: "", empresa: "", nif: "", calle: "", codigo_postal: "", ciudad: "", pais: "España" })
       } else {
         alert(res.error || "No se pudo crear el cliente")
       }
@@ -1373,6 +1461,26 @@ function PasoDatosContacto({ formData, setFormData }: { formData: any; setFormDa
               onFocus={() => setMostrarSugerencias(true)}
             />
           </div>
+
+          {formData.clienteId && (
+            <div className="mt-2 flex items-center justify-between rounded-lg border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-900">
+              <span>
+                ✓ Cliente seleccionado: <strong>{formData.nombre} {formData.apellido}</strong>
+                {formData.email ? ` · ${formData.email}` : ""}
+              </span>
+              <button
+                type="button"
+                className="text-xs underline"
+                onClick={() => {
+                  setClienteSeleccionado(null)
+                  setBusquedaCliente("")
+                  setFormData({ ...formData, clienteId: "" })
+                }}
+              >
+                Cambiar
+              </button>
+            </div>
+          )}
 
           {mostrarSugerencias && (clientesFiltrados.length > 0 || mostrarCrearCliente) && (
             <div className="absolute z-[99999] w-full mt-1 bg-white dark:bg-gray-950 border rounded-lg shadow-lg max-h-60 overflow-y-auto">
@@ -1423,10 +1531,20 @@ function PasoDatosContacto({ formData, setFormData }: { formData: any; setFormDa
                     <Input placeholder="Teléfono*" value={nuevoCliente.telefono} onChange={(e) => setNuevoCliente({ ...nuevoCliente, telefono: e.target.value })} />
                     <Input placeholder="Empresa" value={nuevoCliente.empresa} onChange={(e) => setNuevoCliente({ ...nuevoCliente, empresa: e.target.value })} />
                     <Input placeholder="NIF/CIF" value={nuevoCliente.nif} onChange={(e) => setNuevoCliente({ ...nuevoCliente, nif: e.target.value })} />
-                    <Input placeholder="Calle" value={nuevoCliente.calle} onChange={(e) => setNuevoCliente({ ...nuevoCliente, calle: e.target.value })} />
-                    <Input placeholder="Código Postal" value={nuevoCliente.codigo_postal} onChange={(e) => setNuevoCliente({ ...nuevoCliente, codigo_postal: e.target.value })} />
-                    <Input placeholder="Ciudad" value={nuevoCliente.ciudad} onChange={(e) => setNuevoCliente({ ...nuevoCliente, ciudad: e.target.value })} />
                     <Input placeholder="País" value={nuevoCliente.pais} onChange={(e) => setNuevoCliente({ ...nuevoCliente, pais: e.target.value })} />
+                    <div className="md:col-span-2">
+                      <DireccionSearch
+                        value={{ calle: nuevoCliente.calle, numero: "", codigoPostal: nuevoCliente.codigo_postal, ciudad: nuevoCliente.ciudad, provincia: "" }}
+                        onChange={(d) =>
+                          setNuevoCliente({
+                            ...nuevoCliente,
+                            calle: `${d.calle || ""} ${d.numero || ""}`.trim(),
+                            codigo_postal: d.codigoPostal,
+                            ciudad: d.ciudad,
+                          })
+                        }
+                      />
+                    </div>
                   </div>
                   <div className="flex justify-end gap-2">
                     <Button type="button" variant="outline" onClick={() => setMostrarCrearCliente(false)}>Cancelar</Button>
@@ -1504,26 +1622,27 @@ function PasoDatosContacto({ formData, setFormData }: { formData: any; setFormDa
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="space-y-2">
-            <Label htmlFor="calle">Dirección</Label>
-            <Input
-              id="calle"
-              placeholder="Calle y número"
-              value={formData.calle || ""}
-              onChange={(e) => setFormData({ ...formData, calle: e.target.value })}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="ciudad">Ciudad</Label>
-            <Input
-              id="ciudad"
-              placeholder="Ciudad"
-              value={formData.ciudad || ""}
-              onChange={(e) => setFormData({ ...formData, ciudad: e.target.value })}
-            />
-          </div>
-          <div className="space-y-2">
+        <div className="space-y-4">
+          <Label>Dirección del cliente</Label>
+          <DireccionSearch
+            value={{
+              calle: formData.calle || "",
+              numero: "",
+              codigoPostal: formData.codigoPostal || "",
+              ciudad: formData.ciudad || "",
+              provincia: formData.provincia || "",
+            }}
+            onChange={(d) =>
+              setFormData({
+                ...formData,
+                calle: `${d.calle || ""} ${d.numero || ""}`.trim(),
+                codigoPostal: d.codigoPostal,
+                ciudad: d.ciudad,
+                provincia: d.provincia,
+              })
+            }
+          />
+          <div className="space-y-2 max-w-xs">
             <Label htmlFor="pais">País</Label>
             <Select
               value={formData.pais || "España"}

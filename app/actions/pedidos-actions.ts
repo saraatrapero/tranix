@@ -1,6 +1,7 @@
 "use server"
 
 import { createServerClient, createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
+import { exigirModulo } from "@/lib/auth-helpers"
 import { mockStore } from "@/lib/mock-data-store"
 import { revalidatePath } from "next/cache"
 import { crearAlbaranesPedido } from "./albaranes-actions"
@@ -78,6 +79,8 @@ export async function getPedidos(filters?: {
   fechaHasta?: string
   id?: string
 }) {
+  const __auth = await exigirModulo("pedidos", "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error, data: [] }
   console.log("[Pedidos] ===== getPedidos() LLAMADO =====", { filters })
   
   if (!shouldUseSupabase()) {
@@ -244,6 +247,8 @@ export async function createPedido(formData: {
   }>
   total?: number
 }) {
+  const __auth = await exigirModulo("pedidos", "crear")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   if (!shouldUseSupabase()) {
     console.log("[v0] Usando datos mock para crear pedido")
     const cliente = mockStore.getClientes().find((c) => c.id === formData.cliente_id)
@@ -505,6 +510,8 @@ export async function updatePedido(id: string, datos: {
     cantidad: number
   }>
 }) {
+  const __auth = await exigirModulo("pedidos", "editar")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   if (!shouldUseSupabase()) {
     const updated = mockStore.updateReserva(id, datos as any)
     revalidatePath("/pedidos")
@@ -562,6 +569,8 @@ export async function updatePedido(id: string, datos: {
 }
 
 export async function deletePedido(id: string) {
+  const __auth = await exigirModulo("pedidos", "eliminar")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   if (!shouldUseSupabase()) {
     revalidatePath("/pedidos")
     return { success: true }
@@ -586,6 +595,8 @@ export async function deletePedido(id: string) {
 }
 
 export async function getPedidoById(id: string) {
+  const __auth = await exigirModulo("pedidos", "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   if (!shouldUseSupabase()) {
     const reserva = mockStore.getReservas().find((r) => r.id === id)
     return { success: true, data: reserva || null }
@@ -713,6 +724,8 @@ export async function getPedidoById(id: string) {
 }
 
 export async function convertirReservaAPedido(reservaId: string) {
+  const __auth = await exigirModulo("pedidos", "crear")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   if (!shouldUseSupabase()) {
     console.log("[v0] Usando datos mock para convertir reserva")
     const reserva = mockStore.getReservas().find((r) => r.id === reservaId)
@@ -750,6 +763,8 @@ export async function convertirReservaAPedido(reservaId: string) {
 }
 
 export async function getItemsPedido(pedidoId: string) {
+  const __auth = await exigirModulo("pedidos", "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error, data: [] }
   if (!shouldUseSupabase()) {
     return { success: true, data: [] }
   }
@@ -798,6 +813,8 @@ export async function getItemsPedido(pedidoId: string) {
 }
 
 export async function getExtrasPedido(pedidoId: string) {
+  const __auth = await exigirModulo("pedidos", "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error, data: [] }
   if (!shouldUseSupabase()) {
     return { success: true, data: [] }
   }
@@ -836,6 +853,8 @@ export async function getExtrasPedido(pedidoId: string) {
  * Eliminar un item de un pedido existente
  */
 export async function eliminarItemPedido(itemId: string, pedidoId: string) {
+  const __auth = await exigirModulo("pedidos", "editar")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   if (!shouldUseSupabase()) {
     return { success: false, error: "Supabase no configurado" }
   }
@@ -889,6 +908,8 @@ export async function agregarItemPedido(pedidoId: string, item: {
   cantidad: number
   precio_unitario: number
 }) {
+  const __auth = await exigirModulo("pedidos", "editar")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   if (!shouldUseSupabase()) {
     return { success: false, error: "Supabase no configurado" }
   }

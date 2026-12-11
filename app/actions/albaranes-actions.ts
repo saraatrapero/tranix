@@ -1,5 +1,7 @@
 "use server"
 
+import { exigirModulo } from "@/lib/auth-helpers"
+import { tokenFirmaAlbaran, verificarTokenFirma } from "@/lib/session"
 import { createAdminClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import { getUsuarioActual } from "@/lib/auth-helpers"
@@ -30,6 +32,8 @@ export interface Albaran {
  * Si el usuario tiene solo_asignados=true en facturación, solo verá sus albaranes
  */
 export async function getAlbaranes(filtros?: { conductorId?: string }): Promise<any[]> {
+  const __auth = await exigirModulo(["facturacion", "informes"], "ver")
+  if (!__auth.ok) return []
   const supabase = createAdminClient()
   if (!supabase) {
     return []
@@ -124,6 +128,8 @@ export async function getAlbaranes(filtros?: { conductorId?: string }): Promise<
  * Filtra para mostrar solo los albaranes principales (padres) y sus hijos
  */
 export async function getAlbaranesConJerarquia(filtros?: { conductorId?: string }): Promise<any[]> {
+  const __auth = await exigirModulo(["facturacion", "informes"], "ver")
+  if (!__auth.ok) return []
   const supabase = createAdminClient()
   if (!supabase) {
     return []
@@ -198,7 +204,7 @@ export async function getAlbaranesConJerarquia(filtros?: { conductorId?: string 
   }
 
   // Mapear albaranes con clientes y subalbaranes
-  const albaranes = albaranesData.map((albaran: any) => {
+  const albaranes = await Promise.all(albaranesData.map(async (albaran: any) => {
     const cliente = clientesData.find((c: any) => c.id === albaran.pedido?.cliente_id)
 
     return {
@@ -216,9 +222,13 @@ export async function getAlbaranesConJerarquia(filtros?: { conductorId?: string 
         email: "",
       },
       // Los subalbaranes vienen en la relación
-      subalbaranes: albaran.subalbaranes || []
+      subalbaranes: await Promise.all(
+        (albaran.subalbaranes || []).map(async (sub: any) => ({ ...sub, token_firma: await tokenFirmaAlbaran(sub.id) })),
+      ),
+      // Token para el enlace/QR de firma pública
+      token_firma: await tokenFirmaAlbaran(albaran.id),
     }
-  })
+  }))
 
   console.log("[getAlbaranesConJerarquia] Albaranes cargados:", albaranes.length)
   return albaranes
@@ -227,7 +237,16 @@ export async function getAlbaranesConJerarquia(filtros?: { conductorId?: string 
 /**
  * Obtener el email del cliente asociado a un albarán
  */
-export async function getClienteEmailByAlbaran(albaranId: string): Promise<{ success: boolean; email?: string; nombreCliente?: string; error?: string }> {
+/** Firma pública: vale el token del enlace o una sesión con acceso a facturación. */
+async function puedeFirmar(albaranId: string, token?: string): Promise<boolean> {
+  if (await verificarTokenFirma(albaranId, token)) return true
+  return (await exigirModulo("facturacion", "ver")).ok
+}
+
+export async function getClienteEmailByAlbaran(albaranId: string, token?: string): Promise<{ success: boolean; email?: string; nombreCliente?: string; error?: string }> {
+  if (!(await puedeFirmar(albaranId, token))) {
+    return { success: false, error: "Enlace de firma no válido" }
+  }
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Base de datos no disponible" }
@@ -293,7 +312,11 @@ export async function updateAlbaranFirma(
     observaciones?: string
     fotos?: string[] // Array de fotos en base64
   },
+  token?: string,
 ): Promise<void> {
+  if (!(await puedeFirmar(albaranId, token))) {
+    throw new Error("Enlace de firma no válido")
+  }
   console.log('[updateAlbaranFirma] Iniciando actualización:', {
     albaranId,
     nombre: firmaData.nombre,
@@ -403,6 +426,8 @@ export async function updateAlbaran(id: string, data: {
   observaciones?: string
   estado?: string
 }) {
+  const __auth = await exigirModulo(["facturacion"], "editar")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
@@ -448,6 +473,8 @@ export async function createAlbaran(formData: {
   observaciones?: string
   estado?: string
 }) {
+  const __auth = await exigirModulo(["facturacion"], "crear")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
@@ -503,6 +530,8 @@ export async function createAlbaran(formData: {
 
 // Obtener albaranes de un pedido específico
 export async function getAlbaranesByPedido(pedidoId: string): Promise<any[]> {
+  const __auth = await exigirModulo(["facturacion", "pedidos"], "ver")
+  if (!__auth.ok) return []
   const supabase = createAdminClient()
   if (!supabase) {
     return []
@@ -524,6 +553,8 @@ export async function getAlbaranesByPedido(pedidoId: string): Promise<any[]> {
 
 // Crear albaranes de entrega y recogida para un pedido
 export async function crearAlbaranesPedido(pedidoId: string, pedidoData: any) {
+  const __auth = await exigirModulo(["facturacion", "pedidos"], "crear")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   console.log("[Albaranes] ===== crearAlbaranesPedido() LLAMADO =====", {
     pedidoId,
     fecha_inicio: pedidoData.fecha_inicio,
@@ -677,6 +708,8 @@ export async function crearAlbaranesPedido(pedidoId: string, pedidoData: any) {
  * - No han sido facturados (no están en facturas_albaranes)
  */
 export async function getSubalbaranesParaFacturar(filtros?: { clienteId?: string }): Promise<any[]> {
+  const __auth = await exigirModulo(["facturacion"], "ver")
+  if (!__auth.ok) return []
   const supabase = createAdminClient()
   if (!supabase) {
     return []
@@ -781,6 +814,8 @@ export async function getSubalbaranesParaFacturar(filtros?: { clienteId?: string
 }
 
 export async function getAlbaranesByResponsable(responsable: string): Promise<any[]> {
+  const __auth = await exigirModulo(["facturacion", "pedidos"], "ver")
+  if (!__auth.ok) return []
   const supabase = createAdminClient()
   if (!supabase) {
     return []

@@ -1,11 +1,14 @@
 "use server"
 
 import { createServerClient, createAdminClient, shouldUseSupabase, isTableNotFoundError } from "@/lib/supabase/server"
+import { exigirModulo } from "@/lib/auth-helpers"
 import { mockStore } from "@/lib/mock-data-store"
 import { revalidatePath } from "next/cache"
 
 // ... (la función getArticulos no cambia) ...
 export async function getArticulos(filters?: { categoria?: string; estado?: string; search?: string }) {
+  const __auth = await exigirModulo(["articulos", "reservas", "pedidos"], "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error, data: [] }
   console.log("[getArticulos] Iniciando - shouldUseSupabase:", shouldUseSupabase())
   
   if (!shouldUseSupabase()) {
@@ -79,6 +82,8 @@ export async function createArticulo(formData: {
   conceptos_compra?: Array<{id: string, concepto: string, coste: number}>
   coste_total?: number
 }) {
+  const __auth = await exigirModulo("articulos", "crear")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   if (!shouldUseSupabase()) {
     const newArticulo = mockStore.addArticulo({
       codigo: `ART-${Date.now()}`,
@@ -179,6 +184,77 @@ export async function createArticulo(formData: {
   }
 }
 
+export interface FilaImportArticulo {
+  nombre: string
+  categoria?: string
+  cantidad?: number
+  precio_dia?: number
+  estado?: string
+  descripcion?: string
+}
+
+/**
+ * Importa artículos desde filas ya parseadas (CSV). Crea uno por fila y devuelve
+ * cuántos se crearon y los errores por fila (número de fila del archivo, empezando en 2).
+ */
+export async function importarArticulos(rows: FilaImportArticulo[]) {
+  const __auth = await exigirModulo("articulos", "crear")
+  if (!__auth.ok) return { success: false, error: __auth.error }
+  if (!Array.isArray(rows) || rows.length === 0) {
+    return { success: false, error: "El archivo no contiene filas" }
+  }
+  if (rows.length > 500) {
+    return { success: false, error: "Máximo 500 artículos por importación" }
+  }
+
+  const slug = (t: string) =>
+    t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "")
+
+  // Mapa nombre de categoría -> valor guardado en articulos.categoria
+  const mapaCategorias = new Map<string, string>()
+  if (shouldUseSupabase()) {
+    const admin = createAdminClient()
+    if (admin) {
+      const { data } = await admin.from("categorias_articulos").select("nombre, valor")
+      for (const c of data || []) {
+        mapaCategorias.set(String(c.nombre).toLowerCase().trim(), c.valor)
+        mapaCategorias.set(String(c.valor).toLowerCase().trim(), c.valor)
+      }
+    }
+  }
+
+  let creados = 0
+  const errores: { fila: number; error: string }[] = []
+
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i]
+    const fila = i + 2
+    const nombre = (r.nombre || "").trim()
+    if (!nombre) {
+      errores.push({ fila, error: "Falta el nombre" })
+      continue
+    }
+    const catTexto = (r.categoria || "").trim()
+    const categoria = mapaCategorias.get(catTexto.toLowerCase()) || (catTexto ? slug(catTexto) : "")
+    const cantidad = Number.isFinite(r.cantidad) && (r.cantidad as number) > 0 ? Math.floor(r.cantidad as number) : 1
+    const precio = Number.isFinite(r.precio_dia) && (r.precio_dia as number) >= 0 ? (r.precio_dia as number) : 0
+
+    const res: any = await createArticulo({
+      nombre,
+      descripcion: (r.descripcion || "").trim(),
+      categoria,
+      precio_dia: precio,
+      cantidad_total: cantidad,
+      estado: (r.estado || "activo").trim().toLowerCase(),
+    })
+    if (res?.success) creados++
+    else errores.push({ fila, error: res?.error || "Error desconocido" })
+  }
+
+  revalidatePath("/articulos")
+  return { success: creados > 0, creados, errores, total: rows.length }
+}
+
 // ... (resto de funciones: updateArticulo, deleteArticulo, etc. no cambian) ...
 export async function updateArticulo(
   id: string,
@@ -200,6 +276,8 @@ export async function updateArticulo(
     coste_total?: number
   },
 ) {
+  const __auth = await exigirModulo("articulos", "editar")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   if (!shouldUseSupabase()) {
     const updated = mockStore.updateArticulo(id, {
       nombre: formData.nombre,
@@ -286,6 +364,8 @@ export async function updateArticulo(
 }
 
 export async function deleteArticulo(id: string) {
+  const __auth = await exigirModulo("articulos", "eliminar")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   if (!shouldUseSupabase()) {
     mockStore.deleteArticulo(id)
     revalidatePath("/articulos")
@@ -318,6 +398,8 @@ export async function deleteArticulo(id: string) {
 }
 
 export async function getArticuloById(id: string) {
+  const __auth = await exigirModulo(["articulos", "reservas", "pedidos"], "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   if (!shouldUseSupabase()) {
     const articulo = mockStore.getArticulo(id)
     return { success: true, data: articulo }
@@ -341,6 +423,8 @@ export async function getArticuloById(id: string) {
 }
 
 export async function getHistorialArticulo(articuloId: string) {
+  const __auth = await exigirModulo("articulos", "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error, data: [] }
   // Route Match: /articulos/[id]/historial
   if (!shouldUseSupabase()) {
     return { success: true, data: [] }

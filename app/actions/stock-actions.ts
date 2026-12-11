@@ -1,5 +1,7 @@
 "use server"
 
+import { exigirModulo } from "@/lib/auth-helpers"
+
 import { createAdminClient } from "@/lib/supabase/server"
 
 /**
@@ -14,6 +16,8 @@ export async function verificarDisponibilidad(params: {
   excluir_reserva_id?: string // Para excluir una reserva al editar
   excluir_pedido_id?: string
 }) {
+  const __auth = await exigirModulo(["reservas", "pedidos", "inventario", "articulos"], "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   try {
     const supabase = createAdminClient()
     if (!supabase) throw new Error("Supabase no configurado")
@@ -179,6 +183,8 @@ export async function verificarDisponibilidadMultiple(params: {
   excluir_reserva_id?: string
   excluir_pedido_id?: string
 }) {
+  const __auth = await exigirModulo(["reservas", "pedidos", "inventario", "articulos"], "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   const resultados = await Promise.all(
     params.items.map((item) =>
       verificarDisponibilidad({
@@ -218,6 +224,8 @@ export async function obtenerCalendarioOcupacion(params: {
   fecha_inicio: string
   fecha_fin: string
 }) {
+  const __auth = await exigirModulo(["reservas", "pedidos", "inventario", "articulos"], "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error, data: [] }
   try {
     const supabase = createAdminClient()
     if (!supabase) throw new Error("Supabase no configurado")

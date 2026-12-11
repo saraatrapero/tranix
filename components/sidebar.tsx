@@ -20,6 +20,11 @@ import {
   Calculator,
   Shield,
   TrendingDown,
+  Wallet,
+  AlertTriangle,
+  Wrench,
+  Route,
+  PhoneCall,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useState, useEffect } from "react"
@@ -52,6 +57,11 @@ const navigation: NavItem[] = [
   { name: "Proveedores", href: "/proveedores", icon: Truck, moduleName: "proveedores" },
   { name: "Disponibilidad", href: "/disponibilidad", icon: Calendar, moduleName: "inventario" },
   { name: "Facturación", href: "/facturacion", icon: FileText, moduleName: "facturacion" },
+  { name: "Cobros", href: "/cobros", icon: Wallet, moduleName: "facturacion" },
+  { name: "Incidencias", href: "/incidencias", icon: AlertTriangle, moduleName: "pedidos" },
+  { name: "Mantenimiento", href: "/mantenimiento", icon: Wrench, moduleName: "inventario" },
+  { name: "Rutas", href: "/rutas", icon: Route, moduleName: "pedidos" },
+  { name: "Seguimiento", href: "/seguimiento", icon: PhoneCall, moduleName: "reservas" },
   { name: "Ventas/Baja", href: "/venta-articulos", icon: TrendingDown, moduleName: "articulos" },
   { name: "Contabilidad", href: "/contabilidad", icon: Calculator, moduleName: "contabilidad" },
   { name: "Informes", href: "/informes", icon: BarChart3, moduleName: "informes" },
@@ -65,7 +75,7 @@ function SidebarSkeleton() {
   return (
     <>
       <div className="flex-shrink-0 transition-all duration-300 w-16" />
-      <aside className="flex-shrink-0 border-r bg-background flex flex-col transition-all duration-300 fixed left-0 top-0 h-full z-50 w-16">
+      <aside className="flex-shrink-0 border-r bg-white dark:bg-gray-950 flex flex-col transition-all duration-300 fixed left-0 top-0 h-full z-50 w-16">
         <div className="p-3 border-b flex items-center justify-center min-h-[100px]">
           <div className="w-10 h-10 bg-muted rounded animate-pulse" />
         </div>
@@ -148,7 +158,7 @@ function SidebarContent() {
       )} />
       <aside
         className={cn(
-          "flex-shrink-0 border-r bg-background flex flex-col transition-all duration-300 fixed left-0 top-0 h-full z-50",
+          "flex-shrink-0 border-r bg-white dark:bg-gray-950 flex flex-col transition-all duration-300 fixed left-0 top-0 h-full z-50",
           isHovered ? "w-64" : "w-16",
         )}
         onMouseEnter={() => setIsHovered(true)}

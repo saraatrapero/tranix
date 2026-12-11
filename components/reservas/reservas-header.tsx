@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button"
-import { Plus, Calendar, Download } from "lucide-react"
+import { Plus, Calendar, Sparkles } from "lucide-react"
 import Link from "next/link"
+import { ExportarReservasButton } from "@/components/reservas/exportar-reservas"
 
 export function ReservasHeader() {
   return (
@@ -10,14 +11,19 @@ export function ReservasHeader() {
         <p className="text-muted-foreground mt-1">Gestiona todas las reservas de artículos</p>
       </div>
       <div className="flex items-center gap-3">
-        <Button variant="outline" size="sm">
-          <Calendar className="w-4 h-4 mr-2" />
-          Vista Calendario
-        </Button>
-        <Button variant="outline" size="sm">
-          <Download className="w-4 h-4 mr-2" />
-          Exportar
-        </Button>
+        <Link href="/reservas/calendario">
+          <Button variant="outline" size="sm">
+            <Calendar className="w-4 h-4 mr-2" />
+            Vista Calendario
+          </Button>
+        </Link>
+        <ExportarReservasButton />
+        <Link href="/reservas/agente">
+          <Button variant="outline">
+            <Sparkles className="w-4 h-4 mr-2" />
+            Asistente de presupuestos
+          </Button>
+        </Link>
         <Link href="/reservas/nueva">
           <Button>
             <Plus className="w-4 h-4 mr-2" />

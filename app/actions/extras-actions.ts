@@ -1,5 +1,7 @@
 "use server"
 
+import { exigirModulo } from "@/lib/auth-helpers"
+
 import { createAdminClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 
@@ -190,6 +192,8 @@ export interface TipoExtra {
  * Obtener todos los tipos de extras activos
  */
 export async function getTiposExtras() {
+  const __auth = await exigirModulo(["reservas", "pedidos", "inventario", "facturacion"], "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error, data: [] }
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, data: [], error: "Supabase no configurado" }
@@ -220,6 +224,8 @@ export async function createTipoExtra(datos: {
   tipo_calculo: 'fijo' | 'por_dia' | 'por_articulo'
   precio_base: number
 }) {
+  const __auth = await exigirModulo(["reservas", "pedidos"], "editar")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
@@ -268,6 +274,8 @@ export interface ExtraPedido {
  * Obtener extras de un pedido
  */
 export async function getExtrasPedido(pedidoId: string) {
+  const __auth = await exigirModulo(["reservas", "pedidos", "inventario", "facturacion"], "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error, data: [] }
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, data: [], error: "Supabase no configurado" }
@@ -301,6 +309,8 @@ export async function agregarExtraPedido(datos: {
   precio_unitario: number
   cantidad: number
 }) {
+  const __auth = await exigirModulo("pedidos", "editar")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
@@ -385,6 +395,8 @@ export async function updateExtraPedido(
     cantidad?: number
   }
 ) {
+  const __auth = await exigirModulo("pedidos", "editar")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
@@ -469,6 +481,8 @@ export async function updateExtraPedido(
  * Eliminar extra de pedido
  */
 export async function eliminarExtraPedido(id: string) {
+  const __auth = await exigirModulo("pedidos", "editar")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
@@ -523,6 +537,8 @@ export interface ExtraReserva {
  * Obtener extras de una reserva
  */
 export async function getExtrasReserva(reservaId: string) {
+  const __auth = await exigirModulo(["reservas", "pedidos", "inventario", "facturacion"], "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error, data: [] }
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, data: [], error: "Supabase no configurado" }
@@ -556,6 +572,8 @@ export async function agregarExtraReserva(datos: {
   precio_unitario: number
   cantidad: number
 }) {
+  const __auth = await exigirModulo("reservas", "editar")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
@@ -640,6 +658,8 @@ export async function updateExtraReserva(
     cantidad?: number
   }
 ) {
+  const __auth = await exigirModulo("reservas", "editar")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
@@ -724,6 +744,8 @@ export async function updateExtraReserva(
  * Eliminar extra de reserva
  */
 export async function eliminarExtraReserva(id: string) {
+  const __auth = await exigirModulo("reservas", "editar")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }

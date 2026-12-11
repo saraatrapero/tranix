@@ -24,8 +24,15 @@ const globalForSupabase = globalThis as unknown as {
   adminClient?: AnySupabaseClient
 }
 
+function getEnv(key: string): string | undefined {
+  const env = process.env
+  return env[key]
+}
+
 export function shouldUseSupabase(): boolean {
-  return process.env.NEXT_PUBLIC_USE_SUPABASE_TABLES === "true"
+  const val = getEnv("NEXT_PUBLIC_USE_SUPABASE_TABLES")
+  if (val === undefined || val === "") return true
+  return val.trim().toLowerCase() === "true"
 }
 
 export function isTableNotFoundError(error: any): boolean {
@@ -55,9 +62,9 @@ export function createServerClient(): AnySupabaseClient | null {
     return globalForSupabase.serverClientInstance
   }
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL
+  const supabaseUrl = (getEnv("NEXT_PUBLIC_SUPABASE_URL") || getEnv("SUPABASE_URL") || "").trim().replace(/\/+$/, "")
 
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY
+  const supabaseAnonKey = (getEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY") || getEnv("SUPABASE_ANON_KEY") || "").trim()
 
   if (!supabaseUrl || !supabaseAnonKey) {
     console.warn("[v0] Supabase environment variables not configured")
@@ -97,8 +104,8 @@ export function createAuthClient(): AnySupabaseClient | null {
     return globalForSupabase.authClientInstance
   }
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY
+  const supabaseUrl = (getEnv("NEXT_PUBLIC_SUPABASE_URL") || getEnv("SUPABASE_URL") || "").trim().replace(/\/+$/, "")
+  const supabaseAnonKey = (getEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY") || getEnv("SUPABASE_ANON_KEY") || "").trim()
 
   if (!supabaseUrl || !supabaseAnonKey) {
     console.warn("[Auth] Supabase environment variables not configured")
@@ -139,9 +146,9 @@ export async function createClient(): Promise<AnySupabaseClient | null> {
 
   const cookieStore = await cookies()
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL
+  const supabaseUrl = (getEnv("NEXT_PUBLIC_SUPABASE_URL") || getEnv("SUPABASE_URL") || "").trim().replace(/\/+$/, "")
 
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY
+  const supabaseAnonKey = (getEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY") || getEnv("SUPABASE_ANON_KEY") || "").trim()
 
   if (!supabaseUrl || !supabaseAnonKey) {
     throw new Error("Supabase environment variables not configured")
@@ -177,8 +184,8 @@ export function createAdminClient(): AnySupabaseClient | null {
     return globalForSupabase.adminClient
   }
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL
-  const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+  const supabaseUrl = (getEnv("NEXT_PUBLIC_SUPABASE_URL") || getEnv("SUPABASE_URL") || "").trim().replace(/\/+$/, "")
+  const supabaseServiceRoleKey = (getEnv("SUPABASE_SERVICE_ROLE_KEY") || "").trim()
 
   if (!supabaseUrl || !supabaseServiceRoleKey) {
     // Dev-friendly: don't throw here. Callers already check for a null client

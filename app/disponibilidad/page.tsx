@@ -5,12 +5,17 @@ import { DisponibilidadHeader } from "@/components/disponibilidad/disponibilidad
 import { DisponibilidadCalendar } from "@/components/disponibilidad/disponibilidad-calendar"
 import { useState } from "react"
 
+function hoyISO() {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
+}
+
 export default function DisponibilidadPage() {
   const [searchTerm, setSearchTerm] = useState("")
   const [filtros, setFiltros] = useState({})
   const [zoomLevel, setZoomLevel] = useState("24h")
-  const [fechaDesde, setFechaDesde] = useState("2025-01-05")
-  const [fechaHasta, setFechaHasta] = useState("2025-01-05")
+  const [fechaDesde, setFechaDesde] = useState(() => hoyISO())
+  const [fechaHasta, setFechaHasta] = useState(() => hoyISO())
 
   const handleDateRangeChange = (desde: string, hasta: string) => {
     setFechaDesde(desde)

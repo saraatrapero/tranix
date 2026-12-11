@@ -11,6 +11,7 @@ import { Search, Package, Plus, Phone, Mail, MoreHorizontal, Eye, Edit, Trash2 }
 import { getProveedores, deleteProveedor } from "@/app/actions/proveedores-actions"
 import { useRouter } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
+import { ContabilizarFactura } from "@/components/proveedores/contabilizar-factura"
 
 export default function ProveedoresPage() {
   const router = useRouter()
@@ -94,10 +95,13 @@ export default function ProveedoresPage() {
               <h1 className="text-3xl font-bold tracking-tight">Proveedores</h1>
               <p className="text-muted-foreground">Gestión de proveedores y suministradores</p>
             </div>
-            <Button onClick={() => router.push("/proveedores/nuevo")}>
-              <Plus className="w-4 h-4 mr-2" />
-              Nuevo Proveedor
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <ContabilizarFactura onProveedorCreado={cargarProveedores} />
+              <Button onClick={() => router.push("/proveedores/nuevo")}>
+                <Plus className="w-4 h-4 mr-2" />
+                Nuevo Proveedor
+              </Button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

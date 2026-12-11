@@ -1,5 +1,7 @@
 "use server"
 
+import { exigirModulo } from "@/lib/auth-helpers"
+
 import { createAdminClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 
@@ -13,6 +15,8 @@ export async function getDisponibilidadArticulos(params: {
   categoriaId?: string
   search?: string
 }) {
+  const __auth = await exigirModulo(["reservas", "pedidos", "inventario"], "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error, data: [] }
   try {
     const supabase = createAdminClient()
     if (!supabase) throw new Error("Supabase no configurado")
@@ -56,31 +60,73 @@ export async function getDisponibilidadArticulos(params: {
       return { success: true, data: [] }
     }
 
-    // 2. Obtener reservas activas en el rango de fechas
-    const { data: reservasActivas, error: reservasError } = await supabase
+    // 2. Ocupación en el rango: reservas y pedidos vivos que se solapan con las fechas
+    const ocupaciones: {
+      articulo_id: string
+      cantidad: number
+      origen: "reserva" | "pedido"
+      id: string
+      numero: string
+      fecha_inicio: string
+      fecha_fin: string
+      estado: string
+      cliente: string
+    }[] = []
+
+    const { data: itemsRes, error: reservasError } = await supabase
       .from("items_reserva")
-      .select(`
-        id,
-        cantidad,
-        articulo_id,
-        reservas (
-          id,
-          fecha_inicio,
-          fecha_fin,
-          estado,
-          clientes (
-            id,
-            nombre,
-            apellidos
-          )
-        )
-      `)
-      .in("reservas.estado", ["confirmada", "pendiente"])
+      .select(
+        "id, cantidad, articulo_id, reservas!inner(id, numero_reserva, fecha_inicio, fecha_fin, estado, cliente_nombre, cliente_empresa)",
+      )
+      .not("reservas.estado", "in", "(cancelada,expirada,convertida,convertida_a_pedido)")
       .gte("reservas.fecha_fin", fechaInicio)
       .lte("reservas.fecha_inicio", fechaFin)
-
     if (reservasError) {
       console.error("[getDisponibilidadArticulos] Error obteniendo reservas:", reservasError)
+    }
+    for (const it of (itemsRes as any[]) || []) {
+      const r = Array.isArray(it.reservas) ? it.reservas[0] : it.reservas
+      if (!r) continue
+      ocupaciones.push({
+        articulo_id: it.articulo_id,
+        cantidad: Number(it.cantidad) || 1,
+        origen: "reserva",
+        id: r.id,
+        numero: r.numero_reserva || "",
+        fecha_inicio: r.fecha_inicio,
+        fecha_fin: r.fecha_fin,
+        estado: r.estado,
+        cliente: r.cliente_nombre || r.cliente_empresa || "Cliente desconocido",
+      })
+    }
+
+    try {
+      const { data: itemsPed, error: pedErr } = await supabase
+        .from("items_pedido")
+        .select(
+          "id, cantidad, articulo_id, pedidos!inner(id, numero_pedido, fecha_inicio, fecha_fin, estado, cliente_nombre, cliente_empresa)",
+        )
+        .not("pedidos.estado", "in", "(cancelado,cancelada,completado,finalizado,devuelto,borrador)")
+        .gte("pedidos.fecha_fin", fechaInicio)
+        .lte("pedidos.fecha_inicio", fechaFin)
+      if (pedErr) console.error("[getDisponibilidadArticulos] Error obteniendo pedidos:", pedErr)
+      for (const it of (itemsPed as any[]) || []) {
+        const r = Array.isArray(it.pedidos) ? it.pedidos[0] : it.pedidos
+        if (!r) continue
+        ocupaciones.push({
+          articulo_id: it.articulo_id,
+          cantidad: Number(it.cantidad) || 1,
+          origen: "pedido",
+          id: r.id,
+          numero: r.numero_pedido || "",
+          fecha_inicio: r.fecha_inicio,
+          fecha_fin: r.fecha_fin,
+          estado: r.estado,
+          cliente: r.cliente_nombre || r.cliente_empresa || "Cliente desconocido",
+        })
+      }
+    } catch (e) {
+      console.error("[getDisponibilidadArticulos] pedidos no disponibles:", e)
     }
 
     // 3. Calcular disponibilidad por artículo
@@ -88,40 +134,50 @@ export async function getDisponibilidadArticulos(params: {
       const entidades = articulo.entidades_articulos || []
       const totalEntidades = entidades.length
 
-      // Obtener reservas del artículo
-      const reservasArticulo = (reservasActivas || []).filter(
-        (item: any) => item.articulo_id === articulo.id
-      )
+      // Ocupaciones de este artículo (reservas y pedidos que se solapan con el rango)
+      const reservasArticulo = ocupaciones.filter((o) => o.articulo_id === articulo.id)
 
-      // Calcular cantidad total reservada
-      const cantidadReservada = reservasArticulo.reduce(
-        (sum: number, item: any) => sum + (item.cantidad || 0),
-        0
-      )
+      // Asignación por intervalos: cada unidad reservada va a una unidad física libre en esas fechas
+      const dIni = (o: any) => String(o.fecha_inicio || "").slice(0, 10)
+      const dFin = (o: any) => String(o.fecha_fin || o.fecha_inicio || "").slice(0, 10)
+      const solapa = (x: any, y: any) => dIni(x) <= dFin(y) && dIni(y) <= dFin(x)
+      const porEntidad: (typeof ocupaciones)[number][][] = entidades.map(() => [])
+      const ordenadas = [...reservasArticulo].sort((x, y) => dIni(x).localeCompare(dIni(y)))
+      for (const o of ordenadas) {
+        for (let n = 0; n < o.cantidad; n++) {
+          let destino = porEntidad.findIndex((lista) => !lista.some((q) => solapa(q, o)))
+          if (destino < 0) {
+            // Sobre-reserva: va a la unidad con menos ocupaciones
+            let min = 0
+            porEntidad.forEach((l, i) => {
+              if (l.length < porEntidad[min].length) min = i
+            })
+            destino = min
+          }
+          if (porEntidad[destino] && !porEntidad[destino].includes(o)) porEntidad[destino].push(o)
+        }
+      }
 
-      const disponibles = Math.max(0, totalEntidades - cantidadReservada)
+      // Disponibles = unidades libres durante TODO el rango consultado
+      const ocupadasEnRango = porEntidad.filter((l) => l.length > 0).length
+      const disponibles = Math.max(0, totalEntidades - Math.max(ocupadasEnRango, 0))
 
-      // Mapear entidades con información de disponibilidad
       const entidadesConEstado = entidades.map((entidad: any, index: number) => {
-        // Asignar reservas a las primeras N entidades (simplificado)
-        const estaOcupada = index < cantidadReservada
-        
+        const lista = porEntidad[index] || []
         return {
           id: entidad.id,
           codigo: entidad.codigo_unico,
           estado: entidad.estado,
-          disponible: !estaOcupada && entidad.estado === "disponible",
-          reservas: estaOcupada && reservasArticulo.length > 0 
-            ? reservasArticulo.slice(0, 1).map((item: any) => ({
-                id: item.reservas?.id || "",
-                fechaInicio: item.reservas?.fecha_inicio || "",
-                fechaFin: item.reservas?.fecha_fin || "",
-                estado: item.reservas?.estado || "",
-                cliente: item.reservas?.clientes
-                  ? `${item.reservas.clientes.nombre} ${item.reservas.clientes.apellidos || ""}`.trim()
-                  : "Cliente desconocido",
-              }))
-            : [],
+          disponible: lista.length === 0 && entidad.estado === "disponible",
+          reservas: lista.map((o) => ({
+            id: o.id,
+            numero: o.numero,
+            origen: o.origen,
+            fechaInicio: o.fecha_inicio || "",
+            fechaFin: o.fecha_fin || "",
+            estado: o.estado || "",
+            cliente: o.cliente,
+          })),
         }
       })
 
@@ -156,13 +212,16 @@ export async function getDisponibilidadArticulos(params: {
  * Obtiene las categorías de artículos para filtros
  */
 export async function getCategoriasArticulos() {
+  const __auth = await exigirModulo(["reservas", "pedidos", "inventario", "articulos"], "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error, data: [] }
   try {
     const supabase = createAdminClient()
     if (!supabase) throw new Error("Supabase no configurado")
 
     const { data, error } = await supabase
-      .from("categorias")
-      .select("id, nombre")
+      .from("categorias_articulos")
+      .select("valor, nombre")
+      .eq("activo", true)
       .order("nombre")
 
     if (error) {
@@ -170,7 +229,7 @@ export async function getCategoriasArticulos() {
       return { success: false, error: error.message }
     }
 
-    return { success: true, data: data || [] }
+    return { success: true, data: (data || []).map((c: any) => ({ id: c.valor, nombre: c.nombre })) }
   } catch (error) {
     console.error("[getCategoriasArticulos] Error:", error)
     return {
@@ -193,6 +252,8 @@ export async function crearReservaRapida(params: {
   horaFin?: string
   notas?: string
 }) {
+  const __auth = await exigirModulo("reservas", "crear")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   try {
     const supabase = createAdminClient()
     if (!supabase) throw new Error("Supabase no configurado")

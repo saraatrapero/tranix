@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { Sidebar } from "@/components/sidebar"
+import { AuditoriaSeguridad } from "@/components/admin/auditoria-seguridad"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -488,6 +489,8 @@ export default function SeguridadPage() {
           )}
 
           {/* Tabs principales */}
+          <AuditoriaSeguridad />
+
           <Tabs defaultValue="backups" className="space-y-4">
             <TabsList>
               <TabsTrigger value="backups" className="gap-2">

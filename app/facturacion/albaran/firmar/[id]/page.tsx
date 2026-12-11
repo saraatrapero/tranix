@@ -1,6 +1,6 @@
 "use client"
 
-import { useParams, useRouter } from "next/navigation"
+import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { useRef, useState, useEffect } from "react"
 import SignatureCanvas from "react-signature-canvas"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
@@ -18,6 +18,9 @@ export default function FirmarAlbaranPage() {
   const params = useParams<{ id: string }>()
   const router = useRouter()
   const albaranId = params.id
+  const searchParams = useSearchParams()
+  const tokenFirma = searchParams.get("t") || ""
+  const [enlaceInvalido, setEnlaceInvalido] = useState(false)
   const sigCanvas = useRef<SignatureCanvas>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const cameraInputRef = useRef<HTMLInputElement>(null)
@@ -54,7 +57,7 @@ export default function FirmarAlbaranPage() {
     async function generateQR() {
       try {
         const QRCode = (await import("qrcode")).default
-        const url = `${window.location.origin}/facturacion/albaran/firmar/${albaranId}`
+        const url = `${window.location.origin}/facturacion/albaran/firmar/${albaranId}${tokenFirma ? `?t=${encodeURIComponent(tokenFirma)}` : ""}`
         setSignUrl(url)
         const dataUrl = await QRCode.toDataURL(url, { width: 200, margin: 1 })
         setQrDataUrl(dataUrl)
@@ -63,14 +66,17 @@ export default function FirmarAlbaranPage() {
       }
     }
     generateQR()
-  }, [albaranId])
+  }, [albaranId, tokenFirma])
 
   // Cargar email del cliente al iniciar
   useEffect(() => {
     async function loadClienteEmail() {
       setCargandoEmail(true)
       try {
-        const result = await getClienteEmailByAlbaran(albaranId)
+        const result = await getClienteEmailByAlbaran(albaranId, tokenFirma)
+        if (!result.success && result.error === "Enlace de firma no válido") {
+          setEnlaceInvalido(true)
+        }
         if (result.success) {
           if (result.email) {
             setEmailsCliente([result.email])
@@ -87,7 +93,7 @@ export default function FirmarAlbaranPage() {
       }
     }
     loadClienteEmail()
-  }, [albaranId])
+  }, [albaranId, tokenFirma])
 
   // Limpiar stream al desmontar
   useEffect(() => {
@@ -253,6 +259,7 @@ export default function FirmarAlbaranPage() {
 
       const response = await fetch(`/api/albaranes/${albaranId}/foto`, {
         method: "POST",
+        headers: { "x-firma-token": tokenFirma },
         body: formData,
       })
 
@@ -323,7 +330,7 @@ export default function FirmarAlbaranPage() {
       }
       const firma = canvasElement.toDataURL('image/png')
       // Pasar la URL de la foto como array de strings si existe
-      await updateAlbaranFirma(albaranId, { nombre, dni, firma, observaciones, fotos: fotoUrl ? [fotoUrl] : [] })
+      await updateAlbaranFirma(albaranId, { nombre, dni, firma, observaciones, fotos: fotoUrl ? [fotoUrl] : [] }, tokenFirma)
       setFirmado(true)
       // Enviar email si se ha marcado la opción
       if (enviarEmail && emailsCliente.length > 0) {
@@ -352,6 +359,7 @@ export default function FirmarAlbaranPage() {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
+              "x-firma-token": tokenFirma,
             },
             body: JSON.stringify({ email }),
           })
@@ -373,6 +381,21 @@ export default function FirmarAlbaranPage() {
     } finally {
       setEnviandoEmail(false)
     }
+  }
+
+  if (enlaceInvalido) {
+    return (
+      <div className="flex min-h-screen items-center justify-center p-4">
+        <Card className="max-w-md">
+          <CardHeader>
+            <CardTitle>Enlace de firma no válido</CardTitle>
+            <CardDescription>
+              Este enlace es incorrecto o está incompleto. Pide un enlace o un código QR nuevo a quien te envió el albarán.
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      </div>
+    )
   }
 
   if (firmado) {
@@ -612,7 +635,7 @@ export default function FirmarAlbaranPage() {
                   </Button>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Esta foto se guardará durante 4 meses y luego se eliminará automáticamente.
+                  Esta foto se guardará junto al albarán.
                 </p>
               </>
             )}

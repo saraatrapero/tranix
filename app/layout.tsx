@@ -3,7 +3,7 @@ import { Inter } from "next/font/google"
 import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/sonner"
-import { BotAyuda } from "@/components/ayuda/bot-ayuda"
+import { AsistenteAyuda } from "@/components/asistente-ayuda"
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" })
 
@@ -29,7 +29,7 @@ export default function RootLayout({
         >
           {children}
           <Toaster />
-          <BotAyuda />
+          <AsistenteAyuda />
         </ThemeProvider>
       </body>
     </html>

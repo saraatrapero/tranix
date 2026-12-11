@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server"
 import { NextResponse } from "next/server"
+import { verifySession } from "@/lib/session"
 
 // ============================================
 // HEADERS DE SEGURIDAD
@@ -127,13 +128,28 @@ export async function middleware(request: NextRequest) {
   // Rutas públicas que no requieren autenticación
   const publicPaths = [
     "/login",
-    "/api/check-session",
-    "/api/albaranes",
+    "/api/auth/login",
+    "/api/auth/session",
+    "/api/public-config",
+    // Rutas que se autentican por sí mismas (CRON_SECRET o sesión de admin)
+    "/api/cron/",
+    "/api/backup",
+    "/api/deuda",
     "/facturacion/albaran/firmar",
     "/reservas/presupuesto/firmar",
     "/pedidos/presupuesto/firmar",
   ]
-  const isPublicPath = publicPaths.some((path) => pathname.startsWith(path))
+  // Solo lo que necesita la página pública de firma de albaranes (POST foto / send-email)
+  const isAlbaranFirmaApi =
+    request.method === "POST" && /^\/api\/albaranes\/[^/]+\/(foto|send-email)$/.test(pathname)
+  // Llamadas internas servidor->servidor (envío de emails) para descargar el PDF: token secreto del servidor
+  const tokenInterno = process.env.SESSION_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY
+  const isPdfInterno =
+    request.method === "GET" &&
+    !!tokenInterno &&
+    request.headers.get("x-internal-token") === tokenInterno &&
+    /^\/api\/(albaranes|facturas)\/[^/]+\/pdf$/.test(pathname)
+  const isPublicPath = isAlbaranFirmaApi || isPdfInterno || publicPaths.some((path) => pathname.startsWith(path))
 
   // Si es ruta pública, permitir acceso con headers de seguridad
   if (isPublicPath) {
@@ -158,8 +174,13 @@ export async function middleware(request: NextRequest) {
   try {
     // Validar que la sesión sea válida
     console.log("[Middleware] Cookie encontrada, parseando...")
-    const sessionData = JSON.parse(sessionCookie.value)
-    console.log("[Middleware] Sesión parseada - userId:", sessionData.userId, "roles:", sessionData.roles)
+    const sessionData = await verifySession(sessionCookie.value)
+    if (!sessionData) {
+      console.log("[Middleware] Firma de sesión inválida")
+      const response = NextResponse.redirect(new URL("/login", request.url))
+      response.cookies.delete("user_session")
+      return response
+    }
 
     if (!sessionData.userId || !sessionData.timestamp) {
       console.log("[Middleware] Sesión inválida - falta userId o timestamp")

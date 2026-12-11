@@ -20,6 +20,7 @@ import { uploadImage } from "@/app/actions/upload-actions"
 import { getCategorias } from "@/app/actions/configuracion-actions"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
+import { BuscarImagenes } from "@/components/articulos/buscar-imagenes"
 import { ProveedorCombobox } from "@/components/proveedor-combobox"
 import { PostalCodeInput } from "@/components/postal-code-input"
 import { DireccionAutocomplete } from "@/components/ui/direccion-autocomplete"
@@ -642,6 +643,18 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
                         </button>
                       </p>
                       <p className="text-xs text-muted-foreground">PNG, JPG, GIF hasta 10MB • Máximo 10 imágenes</p>
+                      <div className="pt-2">
+                        <BuscarImagenes
+                          consultaInicial={nombre}
+                          onElegida={(url) => {
+                            if (imagenes.length >= 10) return toast.error("Máximo 10 imágenes permitidas")
+                            setImagenes((prev) => [
+                              ...prev,
+                              { file: null as any, url, name: "Imagen de stock", size: 0, uploaded: true, uploadedUrl: url },
+                            ])
+                          }}
+                        />
+                      </div>
                     </div>
                     <input
                       ref={fileInputRef}

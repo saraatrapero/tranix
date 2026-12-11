@@ -3,6 +3,7 @@
 import { createAdminClient } from "@/lib/supabase/server"
 import { shouldUseSupabase } from "@/lib/supabase/server"
 import { mockDataStore } from "@/lib/mock-data-store"
+import { exigirModulo } from "@/lib/auth-helpers"
 
 // ============================================
 // TIPOS
@@ -77,6 +78,8 @@ export interface InformeInventario {
 // ============================================
 
 export async function getEstadisticasGenerales(): Promise<{ success: boolean; data?: EstadisticasGenerales; error?: string }> {
+  const __auth = await exigirModulo("informes", "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   if (!shouldUseSupabase()) {
     // Mock data
     return {
@@ -172,6 +175,8 @@ export async function getEstadisticasGenerales(): Promise<{ success: boolean; da
 // ============================================
 
 export async function getIngresosPorMes(año?: number): Promise<{ success: boolean; data?: IngresosPorMes[]; error?: string }> {
+  const __auth = await exigirModulo("informes", "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   const yearToUse = año || new Date().getFullYear()
   
   if (!shouldUseSupabase()) {
@@ -242,6 +247,8 @@ export async function getIngresosPorMes(año?: number): Promise<{ success: boole
 // ============================================
 
 export async function getArticulosMasAlquilados(limite: number = 10): Promise<{ success: boolean; data?: ArticuloMasAlquilado[]; error?: string }> {
+  const __auth = await exigirModulo("informes", "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   if (!shouldUseSupabase()) {
     const mockData: ArticuloMasAlquilado[] = [
       { id: "1", nombre: "Carpa 6x3", codigo: "CAR-001", cantidad_total: 45, ingresos_total: 4500, categoria: "Carpas" },
@@ -314,6 +321,8 @@ export async function getArticulosMasAlquilados(limite: number = 10): Promise<{ 
 // ============================================
 
 export async function getClientesTop(limite: number = 10): Promise<{ success: boolean; data?: ClienteTop[]; error?: string }> {
+  const __auth = await exigirModulo("informes", "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   if (!shouldUseSupabase()) {
     const mockData: ClienteTop[] = [
       { id: "1", nombre: "Eventos Madrid S.L.", tipo: "empresa", total_pedidos: 24, total_facturado: 12500, ultimo_pedido: "2024-12-15" },
@@ -389,6 +398,8 @@ export async function getClientesTop(limite: number = 10): Promise<{ success: bo
 // ============================================
 
 export async function getInformeInventario(): Promise<{ success: boolean; data?: InformeInventario; error?: string }> {
+  const __auth = await exigirModulo("informes", "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   if (!shouldUseSupabase()) {
     return {
       success: true,
@@ -469,6 +480,8 @@ export async function getResumenPeriodo(
   fechaInicio?: string,
   fechaFin?: string
 ): Promise<{ success: boolean; data?: ResumenPeriodo; error?: string }> {
+  const __auth = await exigirModulo("informes", "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   const now = new Date()
   let inicio: Date
   let fin: Date
@@ -609,6 +622,8 @@ export async function exportarInforme(
   tipo: 'ventas' | 'inventario' | 'clientes' | 'completo',
   periodo: 'este-mes' | 'mes-anterior' | 'trimestre' | 'año'
 ): Promise<{ success: boolean; data?: any; error?: string }> {
+  const __auth = await exigirModulo("informes", "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error }
   try {
     let datos: any = {}
 
