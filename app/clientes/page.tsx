@@ -11,6 +11,7 @@ import { Search, Users, UserPlus, Phone, Mail, Building2, MapPin, MoreHorizontal
 import { getClientes, deleteCliente } from "@/app/actions/clientes-actions"
 import { useRouter } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
+import { ResumenClientes } from "@/components/resumen/resumen-clientes"
 
 export default function ClientesPage() {
   const router = useRouter()
@@ -110,6 +111,8 @@ export default function ClientesPage() {
               </Button>
             </div>
           </div>
+
+          <ResumenClientes />
 
           {/* Stats Cards */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

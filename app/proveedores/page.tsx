@@ -11,6 +11,7 @@ import { Search, Package, Plus, Phone, Mail, MoreHorizontal, Eye, Edit, Trash2 }
 import { getProveedores, deleteProveedor } from "@/app/actions/proveedores-actions"
 import { useRouter } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
+import { ResumenProveedores } from "@/components/resumen/resumen-proveedores"
 import { ContabilizarFactura } from "@/components/proveedores/contabilizar-factura"
 
 export default function ProveedoresPage() {
@@ -103,6 +104,8 @@ export default function ProveedoresPage() {
               </Button>
             </div>
           </div>
+
+          <ResumenProveedores />
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <Card>

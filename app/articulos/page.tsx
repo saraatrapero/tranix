@@ -3,6 +3,7 @@
 import { Sidebar } from "@/components/sidebar"
 import { ArticulosHeader } from "@/components/articulos/articulos-header"
 import { ArticulosList } from "@/components/articulos/articulos-list"
+import { ResumenArticulos } from "@/components/resumen/resumen-articulos"
 import { useState } from "react"
 
 export default function ArticulosPage() {
@@ -14,6 +15,7 @@ export default function ArticulosPage() {
       <div className="flex-1 flex flex-col">
         <main className="flex-1 p-6 space-y-6">
           <ArticulosHeader onSearchChange={setSearchQuery} />
+          <ResumenArticulos />
           <ArticulosList searchQuery={searchQuery} />
         </main>
       </div>
