@@ -12,7 +12,8 @@ import { useRouter } from "next/navigation"
 import { getPedidos } from "@/app/actions/pedidos-actions"
 import { formatCurrency } from "@/lib/utils"
 import { FamiliaSeccion } from "@/components/articulos/familia-seccion"
-import { agruparPorCliente } from "@/lib/agrupar-clientes"
+import { agruparPorCliente, type OrdenAgrupacion } from "@/lib/agrupar-clientes"
+import { OrdenSelector } from "@/components/comunes/orden-selector"
 
 const statusColors = {
   pendiente: "bg-yellow-100 text-yellow-800",
@@ -38,6 +39,7 @@ export function PedidosList() {
   const router = useRouter()
   const [pedidos, setPedidos] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [orden, setOrden] = useState<OrdenAgrupacion>("cliente-az")
   const [plegados, setPlegados] = useState<Set<string>>(new Set())
   const alternar = (clave: string) =>
     setPlegados((prev) => {
@@ -301,6 +303,10 @@ export function PedidosList() {
         </div>
       </div>
 
+      <div className="flex justify-end">
+        <OrdenSelector valor={orden} onChange={setOrden} />
+      </div>
+
       {pedidosFiltrados.length === 0 ? (
         <Card>
           <CardContent className="p-12 text-center">
@@ -312,7 +318,11 @@ export function PedidosList() {
         </Card>
       ) : (
         <div className="space-y-4">
-          {agruparPorCliente(pedidosFiltrados, (p) => p.cliente_nombre || p.cliente).map((grupo) => (
+          {agruparPorCliente(pedidosFiltrados, (p) => p.cliente_nombre || p.cliente, {
+            orden,
+            getFecha: (p) => p.fecha_inicio || p.fecha_pedido || p.fechaRecogida,
+            getImporte: (p) => calcularTotalPedido(p),
+          }).map((grupo) => (
             <FamiliaSeccion
               key={grupo.clave}
               nombre={grupo.nombre}
