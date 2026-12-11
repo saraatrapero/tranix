@@ -40,9 +40,9 @@ export function PedidosList() {
   const [pedidos, setPedidos] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [orden, setOrden] = useState<OrdenAgrupacion>("cliente-az")
-  const [plegados, setPlegados] = useState<Set<string>>(new Set())
+  const [desplegados, setDesplegados] = useState<Set<string>>(new Set())
   const alternar = (clave: string) =>
-    setPlegados((prev) => {
+    setDesplegados((prev) => {
       const n = new Set(prev)
       n.has(clave) ? n.delete(clave) : n.add(clave)
       return n
@@ -327,7 +327,7 @@ export function PedidosList() {
               key={grupo.clave}
               nombre={grupo.nombre}
               total={grupo.items.length}
-              abierta={!plegados.has(grupo.clave)}
+              abierta={desplegados.has(grupo.clave)}
               onToggle={() => alternar(grupo.clave)}
             >
             <div className="space-y-4 border-l-2 ml-2 pl-4">

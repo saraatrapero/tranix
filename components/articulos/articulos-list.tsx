@@ -80,8 +80,8 @@ export function ArticulosList({ searchQuery = "" }: ArticulosListProps) {
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid")
   const [articulos, setArticulos] = useState<Articulo[]>([])
   const [loading, setLoading] = useState(true)
-  // Familias plegadas por el usuario (por defecto todas desplegadas)
-  const [plegadas, setPlegadas] = useState<Set<string>>(new Set())
+  // Familias desplegadas por el usuario (por defecto todas contraídas)
+  const [desplegadas, setDesplegadas] = useState<Set<string>>(new Set())
 
   const cargarArticulos = useCallback(async () => {
     console.log("[ArticulosList] Iniciando carga de artículos...")
@@ -157,9 +157,9 @@ export function ArticulosList({ searchQuery = "" }: ArticulosListProps) {
     [articulosFiltrados],
   )
   // Al buscar se despliega todo para no ocultar resultados
-  const estaAbierta = (clave: string) => !!searchQuery || !plegadas.has(clave)
+  const estaAbierta = (clave: string) => !!searchQuery || desplegadas.has(clave)
   const alternarFamilia = (clave: string) =>
-    setPlegadas((prev) => {
+    setDesplegadas((prev) => {
       const n = new Set(prev)
       n.has(clave) ? n.delete(clave) : n.add(clave)
       return n
@@ -194,10 +194,10 @@ export function ArticulosList({ searchQuery = "" }: ArticulosListProps) {
           Mostrando <span className="font-semibold text-gray-900">{articulosFiltrados.length}</span> de <span className="font-semibold text-gray-900">{articulos.length}</span> artículos
         </p>
         <div className="flex items-center gap-2">
-          <Button variant="ghost" size="sm" onClick={() => setPlegadas(new Set())}>
+          <Button variant="ghost" size="sm" onClick={() => setDesplegadas(new Set(familias.map((f) => f.clave)))}>
             Expandir todo
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => setPlegadas(new Set(familias.map((f) => f.clave)))}>
+          <Button variant="ghost" size="sm" onClick={() => setDesplegadas(new Set())}>
             Contraer todo
           </Button>
           <Button variant={viewMode === "grid" ? "default" : "outline"} size="sm" className="rounded-lg px-4" onClick={() => setViewMode("grid")}> 
