@@ -10,7 +10,8 @@ import { useRouter } from "next/navigation"
 import { getReservas, convertirReservaAPedido, cancelarReserva } from "@/app/actions/reservas-actions"
 import { formatCurrency } from "@/lib/utils"
 import { FamiliaSeccion } from "@/components/articulos/familia-seccion"
-import { agruparPorCliente } from "@/lib/agrupar-clientes"
+import { agruparPorCliente, type OrdenAgrupacion } from "@/lib/agrupar-clientes"
+import { OrdenSelector } from "@/components/comunes/orden-selector"
 
 const statusColors = {
   provisional: "bg-yellow-100 text-yellow-800",
@@ -33,6 +34,7 @@ export function ReservasList() {
   const [reservas, setReservas] = useState<any[]>([])
   const [cargando, setCargando] = useState(true)
   const [convirtiendo, setConvirtiendo] = useState<string | null>(null)
+  const [orden, setOrden] = useState<OrdenAgrupacion>("cliente-az")
   const [plegados, setPlegados] = useState<Set<string>>(new Set())
   const alternar = (clave: string) =>
     setPlegados((prev) => {
@@ -124,7 +126,11 @@ export function ReservasList() {
     }
   }
 
-  const gruposClientes = agruparPorCliente(reservas, (r) => r.cliente_nombre)
+  const gruposClientes = agruparPorCliente(reservas, (r) => r.cliente_nombre, {
+    orden,
+    getFecha: (r) => r.fecha_inicio,
+    getImporte: (r) => calcularTotalReserva(r),
+  })
 
   if (cargando) {
     return (
@@ -141,6 +147,7 @@ export function ReservasList() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <p className="text-sm text-muted-foreground">Mostrando {reservas.length} reservas</p>
+        <OrdenSelector valor={orden} onChange={setOrden} />
       </div>
 
       <div className="space-y-4">
