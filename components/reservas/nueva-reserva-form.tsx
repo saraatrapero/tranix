@@ -497,7 +497,7 @@ function PasoPrincipal({
   const [articulosFiltrados, setArticulosFiltrados] = useState<any[]>([])
   const [busqueda, setBusqueda] = useState("")
   const [cargando, setCargando] = useState(true)
-  const [plegadas, setPlegadas] = useState<Set<string>>(new Set())
+  const [desplegadas, setDesplegadas] = useState<Set<string>>(new Set())
 
   useEffect(() => {
     cargarArticulos()
@@ -850,9 +850,9 @@ function PasoPrincipal({
                     key={familia.clave}
                     nombre={familia.nombre}
                     total={familia.articulos.length}
-                    abierta={busqueda.trim() !== "" || !plegadas.has(familia.clave)}
+                    abierta={busqueda.trim() !== "" || desplegadas.has(familia.clave)}
                     onToggle={() =>
-                      setPlegadas((prev) => {
+                      setDesplegadas((prev) => {
                         const n = new Set(prev)
                         n.has(familia.clave) ? n.delete(familia.clave) : n.add(familia.clave)
                         return n
