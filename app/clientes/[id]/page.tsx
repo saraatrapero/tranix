@@ -8,6 +8,7 @@ import { ArrowLeft, Mail, Phone, Building2, MapPin, User, Edit, Trash2 } from "l
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Sidebar } from "@/components/sidebar"
+import { FacturasDeCliente } from "@/components/facturacion/facturas-de-cliente"
 
 export default function ClienteDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
@@ -188,6 +189,16 @@ export default function ClienteDetailPage({ params }: { params: Promise<{ id: st
               </CardContent>
             </Card>
           )}
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Facturas</CardTitle>
+              <CardDescription>Facturas emitidas a este cliente</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <FacturasDeCliente clienteId={String(cliente.id)} />
+            </CardContent>
+          </Card>
 
           {cliente.created_at && (
             <Card>

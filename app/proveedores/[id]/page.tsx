@@ -9,6 +9,7 @@ import { ArrowLeft, Edit, Trash2, Package, Phone, Mail, MapPin, FileText, Buildi
 import { useRouter } from "next/navigation"
 import { getProveedorById, deleteProveedor } from "@/app/actions/proveedores-actions"
 import { useToast } from "@/hooks/use-toast"
+import { FacturasDeProveedor } from "@/components/facturacion/facturas-proveedor-panel"
 
 export default function ProveedorDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
@@ -180,6 +181,16 @@ export default function ProveedorDetailPage({ params }: { params: Promise<{ id: 
                 ) : (
                   <p className="text-sm text-muted-foreground">No se ha registrado dirección</p>
                 )}
+              </CardContent>
+            </Card>
+
+            <Card className="md:col-span-2">
+              <CardHeader>
+                <CardTitle>Facturas</CardTitle>
+                <CardDescription>Facturas recibidas de este proveedor</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <FacturasDeProveedor proveedorId={String(proveedor.id)} nif={proveedor.cif || undefined} />
               </CardContent>
             </Card>
 
