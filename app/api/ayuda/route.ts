@@ -5,7 +5,36 @@ import { RUTAS_AYUDA } from "@/lib/ayuda-rutas"
 
 export const maxDuration = 30
 
-const MODELO = process.env.GEMINI_MODEL || "gemini-2.5-flash"
+const MODELO_FIJO = process.env.GEMINI_MODEL || ""
+
+// Los modelos de Gemini caducan con frecuencia: se consulta la lista vigente de la cuenta
+// y se prueban los "flash" más recientes que admitan generateContent.
+let cacheModelos: { t: number; lista: string[] } | null = null
+async function modelosDisponibles(apiKey: string): Promise<string[]> {
+  if (cacheModelos && Date.now() - cacheModelos.t < 3600_000) return cacheModelos.lista
+  let lista: string[] = []
+  try {
+    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", {
+      headers: { "x-goog-api-key": apiKey },
+    })
+    if (r.ok) {
+      const j = await r.json()
+      const version = (n: string) => parseFloat(/gemini-(\d+(?:\.\d+)?)/.exec(n)?.[1] || "0")
+      lista = (j.models || [])
+        .filter((m: any) => (m.supportedGenerationMethods || []).includes("generateContent"))
+        .map((m: any) => String(m.name).replace(/^models\//, ""))
+        .filter((n: string) => /flash/.test(n) && !/image|tts|audio|live|embed|robot|computer|thinking|exp|customtools/.test(n))
+        .sort((a: string, b: string) => {
+          const lite = (n: string) => (/lite/.test(n) ? 1 : 0)
+          return version(b) - version(a) || lite(a) - lite(b) // más nuevo primero; a igualdad, el no-lite
+        })
+        .slice(0, 4)
+    }
+  } catch {}
+  if (lista.length === 0) lista = ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.1-flash-lite"]
+  cacheModelos = { t: Date.now(), lista }
+  return lista
+}
 
 const BASE = `Eres el asistente de ayuda de Tranix, un sistema de gestión de alquiler de equipos para eventos (módulos, vallas, WC, mobiliario...).
 Habla en español, con un tono cercano y frases cortas (tus respuestas se leen en voz alta). Usa pasos numerados al explicar un proceso.
@@ -96,8 +125,7 @@ export async function POST(request: NextRequest) {
       systemInstruction: { parts: [{ text: sistema }] },
       contents,
       generationConfig: {
-        maxOutputTokens: 700,
-        temperature: 0.4,
+        maxOutputTokens: 2000,
         ...(conSchema
           ? {
               responseMimeType: "application/json",
@@ -120,12 +148,8 @@ export async function POST(request: NextRequest) {
 
   try {
     // Reintentos: sin formato JSON estricto y con modelos alternativos
-    const intentos: [string, boolean][] = [
-      [MODELO, true],
-      [MODELO, false],
-      ["gemini-2.0-flash", false],
-      ["gemini-2.5-flash-lite", false],
-    ]
+    const modelos = MODELO_FIJO ? [MODELO_FIJO] : await modelosDisponibles(apiKey)
+    const intentos: [string, boolean][] = modelos.flatMap((m): [string, boolean][] => [[m, true], [m, false]])
     let res: Response | null = null
     let detalle = ""
     for (const [modelo, conSchema] of intentos) {
@@ -139,6 +163,7 @@ export async function POST(request: NextRequest) {
       }
       console.error("[ayuda] Gemini error", res.status, modelo, conSchema, detalle.slice(0, 300))
       if (res.status === 429 || res.status === 401 || res.status === 403) break // reintentar no ayuda
+      if (res.status === 404) cacheModelos = null
     }
     if (!res || !res.ok) {
       const st = res?.status
