@@ -9,6 +9,8 @@ import { MoreHorizontal, Edit, Trash2, Eye, Calendar, MapPin, User, CheckCircle,
 import { useRouter } from "next/navigation"
 import { getReservas, convertirReservaAPedido, cancelarReserva } from "@/app/actions/reservas-actions"
 import { formatCurrency } from "@/lib/utils"
+import { FamiliaSeccion } from "@/components/articulos/familia-seccion"
+import { agruparPorCliente } from "@/lib/agrupar-clientes"
 
 const statusColors = {
   provisional: "bg-yellow-100 text-yellow-800",
@@ -31,6 +33,13 @@ export function ReservasList() {
   const [reservas, setReservas] = useState<any[]>([])
   const [cargando, setCargando] = useState(true)
   const [convirtiendo, setConvirtiendo] = useState<string | null>(null)
+  const [plegados, setPlegados] = useState<Set<string>>(new Set())
+  const alternar = (clave: string) =>
+    setPlegados((prev) => {
+      const n = new Set(prev)
+      n.has(clave) ? n.delete(clave) : n.add(clave)
+      return n
+    })
 
   useEffect(() => {
     cargarReservas()
@@ -115,6 +124,8 @@ export function ReservasList() {
     }
   }
 
+  const gruposClientes = agruparPorCliente(reservas, (r) => r.cliente_nombre)
+
   if (cargando) {
     return (
       <div className="flex items-center justify-center p-12">
@@ -140,7 +151,16 @@ export function ReservasList() {
             </CardContent>
           </Card>
         ) : (
-          reservas.map((reserva) => {
+          gruposClientes.map((grupo) => (
+            <FamiliaSeccion
+              key={grupo.clave}
+              nombre={grupo.nombre}
+              total={grupo.items.length}
+              abierta={!plegados.has(grupo.clave)}
+              onToggle={() => alternar(grupo.clave)}
+            >
+            <div className="space-y-4 border-l-2 ml-2 pl-4">
+          {grupo.items.map((reserva) => {
             const direccion = `${reserva.calle || ''}, ${reserva.codigo_postal || ''} ${reserva.ciudad || ''}`.trim()
             const itemsCount = reserva.items_reserva?.length || 0
             
@@ -268,7 +288,10 @@ export function ReservasList() {
                 </CardContent>
               </Card>
             )
-          })
+          })}
+            </div>
+            </FamiliaSeccion>
+          ))
         )}
       </div>
     </div>

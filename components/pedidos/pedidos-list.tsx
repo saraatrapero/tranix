@@ -11,6 +11,8 @@ import { MoreHorizontal, Edit, Trash2, Eye, Calendar, MapPin, User, Euro, Phone,
 import { useRouter } from "next/navigation"
 import { getPedidos } from "@/app/actions/pedidos-actions"
 import { formatCurrency } from "@/lib/utils"
+import { FamiliaSeccion } from "@/components/articulos/familia-seccion"
+import { agruparPorCliente } from "@/lib/agrupar-clientes"
 
 const statusColors = {
   pendiente: "bg-yellow-100 text-yellow-800",
@@ -36,6 +38,13 @@ export function PedidosList() {
   const router = useRouter()
   const [pedidos, setPedidos] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [plegados, setPlegados] = useState<Set<string>>(new Set())
+  const alternar = (clave: string) =>
+    setPlegados((prev) => {
+      const n = new Set(prev)
+      n.has(clave) ? n.delete(clave) : n.add(clave)
+      return n
+    })
 
   const [mostrarFiltros, setMostrarFiltros] = useState(false)
   const [filtros, setFiltros] = useState({
@@ -303,7 +312,16 @@ export function PedidosList() {
         </Card>
       ) : (
         <div className="space-y-4">
-          {pedidosFiltrados.map((pedido) => {
+          {agruparPorCliente(pedidosFiltrados, (p) => p.cliente_nombre || p.cliente).map((grupo) => (
+            <FamiliaSeccion
+              key={grupo.clave}
+              nombre={grupo.nombre}
+              total={grupo.items.length}
+              abierta={!plegados.has(grupo.clave)}
+              onToggle={() => alternar(grupo.clave)}
+            >
+            <div className="space-y-4 border-l-2 ml-2 pl-4">
+          {grupo.items.map((pedido) => {
             const nombreCliente = pedido.cliente_nombre || pedido.cliente || 'Cliente'
             const empresa = pedido.cliente_empresa || pedido.empresa
             const telefono = pedido.cliente_telefono || pedido.telefono || ''
@@ -455,6 +473,9 @@ export function PedidosList() {
             </Card>
             )
           })}
+            </div>
+            </FamiliaSeccion>
+          ))}
         </div>
       )}
     </div>
