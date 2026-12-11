@@ -91,28 +91,63 @@ export async function POST(request: NextRequest) {
     parts: [{ text: String(x.text ?? "").slice(0, 2000) }],
   }))
 
-  try {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODELO}:generateContent`, {
+  const cuerpo = (conSchema: boolean) =>
+    JSON.stringify({
+      systemInstruction: { parts: [{ text: sistema }] },
+      contents,
+      generationConfig: {
+        maxOutputTokens: 700,
+        temperature: 0.4,
+        ...(conSchema
+          ? {
+              responseMimeType: "application/json",
+              responseSchema: {
+                type: "OBJECT",
+                properties: { respuesta: { type: "STRING" }, ir_a: { type: "STRING" } },
+                required: ["respuesta"],
+              },
+            }
+          : {}),
+      },
+    })
+
+  const llamar = (modelo: string, conSchema: boolean) =>
+    fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: sistema }] },
-        contents,
-        generationConfig: {
-          maxOutputTokens: 700,
-          temperature: 0.4,
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: "OBJECT",
-            properties: { respuesta: { type: "STRING" }, ir_a: { type: "STRING" } },
-            required: ["respuesta"],
-          },
-        },
-      }),
+      body: cuerpo(conSchema),
     })
-    if (!res.ok) {
-      console.error("[ayuda] Gemini error", res.status)
-      const msg = res.status === 429 ? "Se ha agotado la cuota gratuita por ahora. Inténtalo más tarde." : "El asistente no ha podido responder."
+
+  try {
+    // Reintentos: sin formato JSON estricto y con modelos alternativos
+    const intentos: [string, boolean][] = [
+      [MODELO, true],
+      [MODELO, false],
+      ["gemini-2.0-flash", false],
+      ["gemini-2.5-flash-lite", false],
+    ]
+    let res: Response | null = null
+    let detalle = ""
+    for (const [modelo, conSchema] of intentos) {
+      res = await llamar(modelo, conSchema)
+      if (res.ok) break
+      const txt = await res.text().catch(() => "")
+      try {
+        detalle = JSON.parse(txt)?.error?.message || txt
+      } catch {
+        detalle = txt
+      }
+      console.error("[ayuda] Gemini error", res.status, modelo, conSchema, detalle.slice(0, 300))
+      if (res.status === 429 || res.status === 401 || res.status === 403) break // reintentar no ayuda
+    }
+    if (!res || !res.ok) {
+      const st = res?.status
+      const msg =
+        st === 429
+          ? "Se ha agotado la cuota gratuita por ahora. Inténtalo en un minuto."
+          : st === 401 || st === 403
+            ? "La clave de Gemini no es válida o no tiene permiso. Revisa GEMINI_API_KEY."
+            : `El asistente no ha podido responder (error ${st ?? "de red"}: ${detalle.slice(0, 160)})`
       return NextResponse.json({ error: msg }, { status: 502 })
     }
     const data = await res.json()
