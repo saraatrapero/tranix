@@ -119,9 +119,7 @@ export async function middleware(request: NextRequest) {
   // Rutas públicas que no requieren autenticación
   const publicPaths = [
     "/login",
-    "/api/setup-admin",
     "/api/check-session",
-    "/api/generate-hash",
     "/api/albaranes",
     "/facturacion/albaran/firmar",
     "/reservas/presupuesto/firmar",
