@@ -30,7 +30,7 @@ export function BotAyuda() {
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
     setPuedeEscuchar(!!SR)
     try {
-      setVoz(localStorage.getItem("ayuda_voz") === "1")
+      setVoz(localStorage.getItem("ayuda_voz") !== "0")
     } catch {}
   }, [])
 
@@ -47,6 +47,14 @@ export function BotAyuda() {
     u.lang = "es-ES"
     const v = window.speechSynthesis.getVoices().find((x) => x.lang.startsWith("es"))
     if (v) u.voice = v
+    window.speechSynthesis.speak(u)
+  }
+
+  // Safari/iOS solo deja hablar tras un gesto del usuario: "desbloqueamos" la voz al enviar.
+  const desbloquearVoz = () => {
+    if (!voz || !("speechSynthesis" in window)) return
+    const u = new SpeechSynthesisUtterance(" ")
+    u.volume = 0
     window.speechSynthesis.speak(u)
   }
 
@@ -83,6 +91,7 @@ export function BotAyuda() {
   const enviar = async (forzado?: string) => {
     const t = (forzado ?? texto).trim()
     if (!t || enviando) return
+    desbloquearVoz()
     const nuevos: Msg[] = [...mensajes, { role: "user", text: t }]
     setMensajes(nuevos)
     setTexto("")
