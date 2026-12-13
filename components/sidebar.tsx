@@ -60,6 +60,7 @@ const navigation: NavItem[] = [
   { name: "Cobros", href: "/cobros", icon: Wallet, moduleName: "facturacion" },
   { name: "Incidencias", href: "/incidencias", icon: AlertTriangle, moduleName: "pedidos" },
   { name: "Mantenimiento", href: "/mantenimiento", icon: Wrench, moduleName: "inventario" },
+  { name: "Servicios", href: "/servicios", icon: Truck, moduleName: "facturacion" },
   { name: "Rutas", href: "/rutas", icon: Route, moduleName: "pedidos" },
   { name: "Seguimiento", href: "/seguimiento", icon: PhoneCall, moduleName: "reservas" },
   { name: "Ventas/Baja", href: "/venta-articulos", icon: TrendingDown, moduleName: "articulos" },
