@@ -49,17 +49,35 @@ export async function verifySession<T = any>(value: string | undefined | null): 
   }
 }
 
-/** Token de enlace de firma de un albarán: HMAC del id (determinista; cambia si cambia SESSION_SECRET). */
-export async function tokenFirmaAlbaran(albaranId: string): Promise<string> {
-  const sig = await crypto.subtle.sign("HMAC", await hmacKey("sign"), enc.encode(`firma-albaran:${albaranId}`))
-  return toB64Url(new Uint8Array(sig))
+/** Duración de un enlace/QR de firma de albarán. */
+export const TTL_FIRMA_MS = 10 * 60 * 1000
+
+/** Token de enlace de firma: `caducidad.firma` (HMAC del id y la caducidad). Dura 10 minutos. */
+export async function tokenFirmaAlbaran(albaranId: string, ttlMs: number = TTL_FIRMA_MS): Promise<string> {
+  const exp = Date.now() + ttlMs
+  const sig = await crypto.subtle.sign("HMAC", await hmacKey("sign"), enc.encode(`firma-albaran:${albaranId}:${exp}`))
+  return `${exp.toString(36)}.${toB64Url(new Uint8Array(sig))}`
 }
 
-export async function verificarTokenFirma(albaranId: string, token?: string | null): Promise<boolean> {
-  if (!token) return false
+export type EstadoTokenFirma = "valido" | "caducado" | "invalido"
+
+/** Comprueba un token de firma. `graciaMs` amplía la caducidad (para terminar una firma ya empezada). */
+export async function estadoTokenFirma(albaranId: string, token?: string | null, graciaMs = 0): Promise<EstadoTokenFirma> {
+  if (!token) return "invalido"
+  const [e, s] = token.split(".")
+  // Enlaces antiguos (sin caducidad): ya no sirven, se tratan como caducados
+  if (!s) return /^[A-Za-z0-9_-]{43}$/.test(token) ? "caducado" : "invalido"
+  const exp = parseInt(e, 36)
+  if (!Number.isFinite(exp)) return "invalido"
   try {
-    return await crypto.subtle.verify("HMAC", await hmacKey("verify"), fromB64Url(token), enc.encode(`firma-albaran:${albaranId}`))
+    const ok = await crypto.subtle.verify("HMAC", await hmacKey("verify"), fromB64Url(s), enc.encode(`firma-albaran:${albaranId}:${exp}`))
+    if (!ok) return "invalido"
   } catch {
-    return false
+    return "invalido"
   }
+  return Date.now() <= exp + graciaMs ? "valido" : "caducado"
+}
+
+export async function verificarTokenFirma(albaranId: string, token?: string | null, graciaMs = 0): Promise<boolean> {
+  return (await estadoTokenFirma(albaranId, token, graciaMs)) === "valido"
 }

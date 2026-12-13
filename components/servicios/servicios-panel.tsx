@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Loader2, MapPin, Phone, Route, Sparkles } from "lucide-react"
-import { getServicios, planificarRuta, getCobrosConductor, asignarConductor, type Servicio, type PlanRuta, type CobroCliente } from "@/app/actions/servicios-actions"
+import { getServicios, planificarRuta, getCobrosConductor, asignarConductor, getAvisosConductor, marcarAvisoLeido, type AvisoConductor, type Servicio, type PlanRuta, type CobroCliente } from "@/app/actions/servicios-actions"
 import { getUsuariosPorRol } from "@/app/actions/admin-usuarios-actions"
 
 type Vista = "dia" | "semana" | "mes" | "anio" | "rango"
@@ -181,6 +181,8 @@ export function ServiciosPanel() {
         </CardContent>
       </Card>
 
+      <AvisosConductor />
+
       <CobrosConductor restringido={restringido} conductorSel={conductor} />
 
       <AgenteRuta restringido={restringido} conductores={conductores} conductorSel={conductor} fechaInicial={vista === "dia" ? ancla : hoy} />
@@ -244,7 +246,7 @@ export function ServiciosPanel() {
                     )}
                     {s.categoria !== "realizado" && (
                       <Button asChild size="sm" variant="outline" className="mt-1">
-                        <a href={`/facturacion/albaran/firmar/${s.id}?t=${encodeURIComponent(s.firmaToken)}`}>{s.tipo === "recogida" ? "Confirmar recogida y firma" : "Confirmar entrega y firma"}</a>
+                        <a href={`/facturacion/albaran/firmar/${s.id}`}>{s.tipo === "recogida" ? "Confirmar recogida y firma" : "Confirmar entrega y firma"}</a>
                       </Button>
                     )}
                   </div>
@@ -428,6 +430,36 @@ function CobrosConductor({ restringido, conductorSel }: { restringido: boolean; 
           )}
         </CardContent>
       )}
+    </Card>
+  )
+}
+
+function AvisosConductor() {
+  const [avisos, setAvisos] = useState<AvisoConductor[]>([])
+  const cargar = () => getAvisosConductor().then((r) => setAvisos(r.avisos)).catch(() => {})
+  useEffect(() => {
+    cargar()
+    const t = setInterval(cargar, 60000)
+    return () => clearInterval(t)
+  }, [])
+  if (avisos.length === 0) return null
+  return (
+    <Card className="bg-orange-50 border-orange-300">
+      <CardContent className="p-4 space-y-3">
+        <p className="font-semibold text-orange-900">Avisos ({avisos.length})</p>
+        {avisos.map((a) => (
+          <div key={a.id} className="text-sm space-y-2">
+            <p>{a.mensaje}</p>
+            <p className="text-xs text-gray-500">{new Date(a.fecha).toLocaleString("es-ES")}</p>
+            <div className="flex flex-wrap gap-2">
+              {a.albaranId && (
+                <Button asChild size="sm"><a href={`/facturacion/albaran/firmar/${a.albaranId}`}>Abrir firma y generar QR nuevo</a></Button>
+              )}
+              <Button size="sm" variant="outline" onClick={() => marcarAvisoLeido(a.id).then(cargar)}>Entendido</Button>
+            </div>
+          </div>
+        ))}
+      </CardContent>
     </Card>
   )
 }

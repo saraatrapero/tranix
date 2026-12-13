@@ -11,7 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Check, Eraser, Camera, X, Upload, ImageIcon, Video, Mail, Loader2, QrCode, Share2, AlertTriangle, Plus, Trash2 } from "lucide-react"
-import { updateAlbaranFirma, getClienteEmailByAlbaran, getEstadoAlbaranFirma } from "@/app/actions/albaranes-actions"
+import { updateAlbaranFirma, getClienteEmailByAlbaran, getEstadoAlbaranFirma, generarEnlaceFirma, avisarConductorFirma } from "@/app/actions/albaranes-actions"
 import Image from "next/image"
 
 export default function FirmarAlbaranPage() {
@@ -21,6 +21,9 @@ export default function FirmarAlbaranPage() {
   const searchParams = useSearchParams()
   const tokenFirma = searchParams.get("t") || ""
   const [enlaceInvalido, setEnlaceInvalido] = useState(false)
+  const [caducado, setCaducado] = useState(false)
+  const [avisoEstado, setAvisoEstado] = useState<"idle" | "enviando" | "enviado" | "error">("idle")
+  const [avisoMsg, setAvisoMsg] = useState("")
   const sigCanvas = useRef<SignatureCanvas>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const cameraInputRef = useRef<HTMLInputElement>(null)
@@ -72,20 +75,22 @@ export default function FirmarAlbaranPage() {
   const [showQR, setShowQR] = useState(false)
   const [signUrl, setSignUrl] = useState<string>("")
 
-  // Generar QR al cargar
-  useEffect(() => {
-    async function generateQR() {
-      try {
-        const QRCode = (await import("qrcode")).default
-        const url = `${window.location.origin}/facturacion/albaran/firmar/${albaranId}${tokenFirma ? `?t=${encodeURIComponent(tokenFirma)}` : ""}`
-        setSignUrl(url)
-        const dataUrl = await QRCode.toDataURL(url, { width: 200, margin: 1 })
-        setQrDataUrl(dataUrl)
-      } catch (e) {
-        console.error("Error generando QR:", e)
-      }
+  // Generar QR con un enlace nuevo (dura 10 minutos)
+  const generateQR = async () => {
+    try {
+      const r = await generarEnlaceFirma(albaranId, tokenFirma)
+      if (!r.success || !r.token) return
+      const QRCode = (await import("qrcode")).default
+      const url = `${window.location.origin}/facturacion/albaran/firmar/${albaranId}?t=${encodeURIComponent(r.token)}`
+      setSignUrl(url)
+      setQrDataUrl(await QRCode.toDataURL(url, { width: 200, margin: 1 }))
+    } catch (e) {
+      console.error("Error generando QR:", e)
     }
+  }
+  useEffect(() => {
     generateQR()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [albaranId, tokenFirma])
 
   // Cargar email del cliente al iniciar
@@ -94,7 +99,8 @@ export default function FirmarAlbaranPage() {
       setCargandoEmail(true)
       try {
         const result = await getClienteEmailByAlbaran(albaranId, tokenFirma)
-        if (!result.success && result.error === "Enlace de firma no válido") {
+        if (!result.success && result.error === "Enlace de firma caducado") setCaducado(true)
+        else if (!result.success && result.error === "Enlace de firma no válido") {
           setEnlaceInvalido(true)
         }
         if (result.success) {
@@ -125,6 +131,15 @@ export default function FirmarAlbaranPage() {
   }, [stream])
 
   const clearSignature = () => sigCanvas.current?.clear()
+
+  // Los navegadores solo dejan cerrar ventanas abiertas por un enlace propio: si no se puede, se vuelve atrás o se muestra una página en blanco
+  const cerrarVentana = () => {
+    window.close()
+    setTimeout(() => {
+      if (logueado) router.push("/servicios")
+      else window.location.replace("about:blank")
+    }, 250)
+  }
 
   // Funciones para gestionar emails
   const addEmail = () => {
@@ -358,6 +373,10 @@ export default function FirmarAlbaranPage() {
       }
     } catch (e: any) {
       console.error('[Firma] Error:', e)
+      if (/caducado/i.test(e?.message || "")) {
+        setCaducado(true)
+        return
+      }
       alert(`Error al firmar: ${e.message || 'Por favor, inténtalo de nuevo.'}`)
     } finally {
       setIsSaving(false)
@@ -401,6 +420,39 @@ export default function FirmarAlbaranPage() {
     } finally {
       setEnviandoEmail(false)
     }
+  }
+
+  if (caducado) {
+    const avisar = async () => {
+      setAvisoEstado("enviando")
+      const r = await avisarConductorFirma(albaranId, tokenFirma).catch(() => ({ success: false, error: "No se pudo avisar" }))
+      setAvisoEstado(r.success ? "enviado" : "error")
+      setAvisoMsg(r.success ? "" : r.error || "No se pudo avisar")
+    }
+    return (
+      <div className="flex min-h-screen items-center justify-center p-4">
+        <Card className="max-w-md w-full">
+          <CardHeader>
+            <CardTitle>El enlace ha caducado</CardTitle>
+            <CardDescription>
+              Por seguridad, los enlaces de firma duran 10 minutos. Pide un enlace nuevo al conductor para poder firmar.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {avisoEstado === "enviado" ? (
+              <p className="text-sm text-green-700">Hemos avisado al conductor de que quieres firmar otra vez. Te enviará un enlace nuevo.</p>
+            ) : (
+              <Button onClick={avisar} disabled={avisoEstado === "enviando"} className="w-full">
+                {avisoEstado === "enviando" && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                Avisar al conductor
+              </Button>
+            )}
+            {avisoEstado === "error" && <p className="text-sm text-red-600">{avisoMsg}</p>}
+            <Button variant="outline" className="w-full" onClick={() => cerrarVentana()}>Cerrar</Button>
+          </CardContent>
+        </Card>
+      </div>
+    )
   }
 
   if (enlaceInvalido) {
@@ -471,7 +523,7 @@ export default function FirmarAlbaranPage() {
                 <Button variant="outline" onClick={() => router.back()}>Atrás</Button>
               </div>
             ) : (
-              <p className="text-sm text-muted-foreground">Puedes cerrar esta ventana.</p>
+              <Button variant="outline" onClick={() => cerrarVentana()}>Cerrar</Button>
             )}
           </CardContent>
         </Card>
@@ -516,7 +568,7 @@ export default function FirmarAlbaranPage() {
                 <Button variant="outline" onClick={() => router.back()}>Atrás</Button>
               </div>
             ) : (
-              <p className="text-sm text-muted-foreground">Puedes cerrar esta ventana.</p>
+              <Button variant="outline" onClick={() => cerrarVentana()}>Cerrar</Button>
             )}
           </CardContent>
         </Card>
