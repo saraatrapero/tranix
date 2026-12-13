@@ -11,7 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Check, Eraser, Camera, X, Upload, ImageIcon, Video, Mail, Loader2, QrCode, Share2, AlertTriangle, Plus, Trash2 } from "lucide-react"
-import { updateAlbaranFirma, getClienteEmailByAlbaran } from "@/app/actions/albaranes-actions"
+import { updateAlbaranFirma, getClienteEmailByAlbaran, getEstadoAlbaranFirma } from "@/app/actions/albaranes-actions"
 import Image from "next/image"
 
 export default function FirmarAlbaranPage() {
@@ -47,6 +47,26 @@ export default function FirmarAlbaranPage() {
   const [emailEnviado, setEmailEnviado] = useState(false)
   const [emailError, setEmailError] = useState<string | null>(null)
   
+  // Estado actual del albarán (al leer el QR) y sesión
+  const [estadoAlb, setEstadoAlb] = useState<Awaited<ReturnType<typeof getEstadoAlbaranFirma>> | null>(null)
+  const [logueado, setLogueado] = useState(false)
+
+  useEffect(() => {
+    getEstadoAlbaranFirma(albaranId, tokenFirma)
+      .then((r) => {
+        setEstadoAlb(r)
+        if (r?.success && !r.firmado && r.observaciones) setObservaciones((o) => o || r.observaciones || "")
+      })
+      .catch(() => {})
+  }, [albaranId, tokenFirma])
+
+  useEffect(() => {
+    fetch("/api/auth/session", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((j) => setLogueado(!!j?.authenticated))
+      .catch(() => {})
+  }, [])
+
   // Estado para QR
   const [qrDataUrl, setQrDataUrl] = useState<string>("")
   const [showQR, setShowQR] = useState(false)
@@ -292,7 +312,7 @@ export default function FirmarAlbaranPage() {
 
     try {
       // Subir foto si existe y obtener la URL
-      let fotoUrl = null
+      let fotoUrl: string | null = estadoAlb?.fotos?.[0] || null
       if (photo) {
         const uploadResult = await uploadPhoto()
         if (uploadResult) {
@@ -445,9 +465,59 @@ export default function FirmarAlbaranPage() {
               </div>
             )}
             
-            <p className="text-sm text-muted-foreground">
-              Puedes cerrar esta ventana.
-            </p>
+            {logueado ? (
+              <div className="flex flex-col sm:flex-row gap-2 justify-center pt-2">
+                <Button onClick={() => router.push("/servicios")}>Volver a mis servicios</Button>
+                <Button variant="outline" onClick={() => router.back()}>Atrás</Button>
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">Puedes cerrar esta ventana.</p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  // Albarán ya firmado: se muestra su estado actual (con firmante, observaciones y fotos)
+  if (estadoAlb?.success && estadoAlb.firmado) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6">
+        <Card className="w-full max-w-xl">
+          <CardHeader>
+            <CardTitle>Albarán {estadoAlb.numero} · ya firmado</CardTitle>
+            <CardDescription className="capitalize">
+              {estadoAlb.tipo} · {estadoAlb.estado}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="flex items-center gap-2 text-green-700">
+              <Check className="w-5 h-5" />
+              <span>Firmado{estadoAlb.firmante ? ` por ${estadoAlb.firmante}` : ""}{estadoAlb.fechaHora ? ` el ${estadoAlb.fechaHora}` : ""}</span>
+            </div>
+            {estadoAlb.observaciones && (
+              <div>
+                <p className="text-sm font-medium">Observaciones</p>
+                <p className="text-sm text-muted-foreground whitespace-pre-wrap">{estadoAlb.observaciones}</p>
+              </div>
+            )}
+            {(estadoAlb.fotos?.length ?? 0) > 0 && (
+              <div className="space-y-2">
+                <p className="text-sm font-medium">Foto de la entrega</p>
+                {estadoAlb.fotos?.map((u) => (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img key={u} src={u} alt="Foto de la entrega" className="w-full rounded-md border" />
+                ))}
+              </div>
+            )}
+            {logueado ? (
+              <div className="flex flex-col sm:flex-row gap-2 pt-2">
+                <Button onClick={() => router.push("/servicios")}>Volver a mis servicios</Button>
+                <Button variant="outline" onClick={() => router.back()}>Atrás</Button>
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">Puedes cerrar esta ventana.</p>
+            )}
           </CardContent>
         </Card>
       </div>
@@ -504,12 +574,39 @@ export default function FirmarAlbaranPage() {
         <CardContent className="space-y-4">
           <Input placeholder="Nombre completo" value={nombre} onChange={(e) => setNombre(e.target.value)} />
           <Input placeholder="DNI / NIF" value={dni} onChange={(e) => setDni(e.target.value)} />
+          <div className="flex flex-wrap gap-2">
+            {["Todo correcto", "Falta material", "Material dañado"].map((op) => {
+              const activo = observaciones.split("\n").includes(op)
+              return (
+                <Button
+                  key={op}
+                  type="button"
+                  size="sm"
+                  variant={activo ? "default" : "outline"}
+                  onClick={() => {
+                    const lineas = observaciones.split("\n").filter((l) => l.trim() !== "")
+                    setObservaciones((activo ? lineas.filter((l) => l !== op) : [op, ...lineas]).join("\n"))
+                  }}
+                >
+                  {activo && <Check className="w-3 h-3 mr-1" />}
+                  {op}
+                </Button>
+              )
+            })}
+          </div>
           <Textarea
             placeholder="Observaciones (opcional)"
             value={observaciones}
             onChange={(e) => setObservaciones(e.target.value)}
             rows={3}
           />
+          {(estadoAlb?.fotos?.length ?? 0) > 0 && !photoPreview && (
+            <div className="space-y-1">
+              <p className="text-sm font-medium">Foto ya adjunta</p>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={estadoAlb?.fotos?.[0]} alt="Foto adjunta" className="w-full max-h-64 object-contain rounded-md border" />
+            </div>
+          )}
 
           {/* Sección de foto */}
           <div className="space-y-2">
