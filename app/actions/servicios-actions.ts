@@ -1,6 +1,7 @@
 "use server"
 
-import { exigirServicios, esSoloConductor } from "@/lib/auth-helpers"
+import { exigirServicios, exigirModulo, esSoloConductor } from "@/lib/auth-helpers"
+import { revalidatePath } from "next/cache"
 import { createAdminClient } from "@/lib/supabase/server"
 import { generarJSON, iaConfigurada } from "@/lib/ai"
 import { tokenFirmaAlbaran } from "@/lib/session"
@@ -42,7 +43,8 @@ async function cargarServicios(opts: { desde: string; hasta: string; conductorId
   const supabase = createAdminClient()
   if (!supabase) return { error: "Supabase no configurado", servicios: [] as Servicio[], restringido: false }
   const restringido = esRestringido(usuario)
-  const conductorId = restringido ? String(usuario.id) : opts.conductorId
+  const sinAsignar = !restringido && opts.conductorId === "sin"
+  const conductorId = restringido ? String(usuario.id) : sinAsignar ? undefined : opts.conductorId
 
   let q = supabase
     .from("albaranes")
@@ -53,7 +55,7 @@ async function cargarServicios(opts: { desde: string; hasta: string; conductorId
   const { data, error } = await q
   if (error) return { error: "No se pudieron cargar los servicios", servicios: [] as Servicio[], restringido }
 
-  const albs = (data || []).filter((a: any) => a.es_subalbaran !== true && !["cancelado", "anulado"].includes(String(a.estado || "").toLowerCase()))
+  const albs = (data || []).filter((a: any) => (!sinAsignar || !a.responsable_entrega) && a.es_subalbaran !== true && !["cancelado", "anulado"].includes(String(a.estado || "").toLowerCase()))
 
   const clienteIds = [...new Set(albs.map((a: any) => a.pedido?.cliente_id).filter(Boolean))]
   const condIds = [...new Set(albs.map((a: any) => a.responsable_entrega).filter(Boolean))]
@@ -397,4 +399,30 @@ export async function getCobrosConductor(conductorId?: string): Promise<{
     totalVencido: lista.reduce((s, c) => s + c.vencido, 0),
     cobradasRecientes: cobradas.sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 15),
   }
+}
+
+// ---------- Asignar conductor ----------
+/** Asigna (o quita, con cadena vacía) el conductor de uno o varios servicios (albaranes). Solo gestión: un conductor no puede. */
+export async function asignarConductor(albaranIds: string[], conductorId: string): Promise<{ success: boolean; error?: string; actualizados?: number }> {
+  const auth = await exigirModulo(["facturacion", "pedidos"], "editar")
+  if (!auth.ok) return { success: false, error: auth.error }
+  const ids = [...new Set((albaranIds || []).map(String))].filter((x) => /^[0-9a-fA-F-]{36}$/.test(x)).slice(0, 200)
+  if (ids.length === 0) return { success: false, error: "No hay servicios que asignar" }
+  const supabase = createAdminClient()
+  if (!supabase) return { success: false, error: "Supabase no configurado" }
+
+  if (conductorId) {
+    const { data } = await supabase.from("usuarios_sistema").select("id, activo, usuarios_sistema_roles!inner(roles!inner(nombre))").eq("id", conductorId).eq("usuarios_sistema_roles.roles.nombre", "conductor").maybeSingle()
+    if (!data) return { success: false, error: "Ese usuario no es un conductor" }
+    if ((data as any).activo === false) return { success: false, error: "Ese conductor está desactivado" }
+  }
+  const { error, count } = await supabase
+    .from("albaranes")
+    .update({ responsable_entrega: conductorId || null }, { count: "exact" })
+    .in("id", ids)
+    .not("estado", "in", "(entregado,facturado)")
+  if (error) return { success: false, error: "No se pudo asignar el conductor" }
+  revalidatePath("/servicios")
+  revalidatePath("/facturacion")
+  return { success: true, actualizados: count ?? ids.length }
 }

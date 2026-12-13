@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Loader2, MapPin, Phone, Route, Sparkles } from "lucide-react"
-import { getServicios, planificarRuta, getCobrosConductor, type Servicio, type PlanRuta, type CobroCliente } from "@/app/actions/servicios-actions"
+import { getServicios, planificarRuta, getCobrosConductor, asignarConductor, type Servicio, type PlanRuta, type CobroCliente } from "@/app/actions/servicios-actions"
 import { getUsuariosPorRol } from "@/app/actions/admin-usuarios-actions"
 
 type Vista = "dia" | "semana" | "mes" | "anio" | "rango"
@@ -62,6 +62,15 @@ export function ServiciosPanel() {
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState("")
   const [abiertos, setAbiertos] = useState<Set<string>>(new Set())
+  const [version, setVersion] = useState(0)
+  const [aviso, setAviso] = useState("")
+
+  const asignar = async (ids: string[], conductorId: string) => {
+    const r = await asignarConductor(ids, conductorId === "ninguno" ? "" : conductorId)
+    setAviso(r.success ? `Asignado en ${r.actualizados} servicio(s)` : r.error || "No se pudo asignar")
+    if (r.success) setVersion((v) => v + 1)
+  }
+  const nombreCond = (c: any) => `${c.nombre || ""} ${c.apellidos || ""}`.trim() || c.username || c.email
 
   const [desde, hasta] = useMemo(() => rangoDe(vista, ancla, d1, d2), [vista, ancla, d1, d2])
 
@@ -82,7 +91,7 @@ export function ServiciosPanel() {
     return () => {
       vivo = false
     }
-  }, [desde, hasta, conductor])
+  }, [desde, hasta, conductor, version])
 
   useEffect(() => {
     getUsuariosPorRol("conductor")
@@ -152,13 +161,15 @@ export function ServiciosPanel() {
                 <SelectTrigger className="w-48 bg-white"><SelectValue placeholder="Conductor" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="todos">Todos los conductores</SelectItem>
+                  <SelectItem value="sin">Sin asignar</SelectItem>
                   {conductores.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>{`${c.nombre || ""} ${c.apellidos || ""}`.trim() || c.username || c.email}</SelectItem>
+                    <SelectItem key={c.id} value={c.id}>{nombreCond(c)}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             )}
           </div>
+          {aviso && <p className="text-xs text-green-700">{aviso}</p>}
           <p className="text-sm font-medium capitalize">{titulo}{restringido ? " · mis servicios" : ""}</p>
           <div className="flex flex-wrap gap-2">
             {(["todos", "pendiente", "futuro", "realizado"] as Filtro[]).map((f) => (
@@ -188,6 +199,18 @@ export function ServiciosPanel() {
                 {abiertoDia(fecha) ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
               </span>
             </button>
+            {abiertoDia(fecha) && !restringido && lista.some((s) => s.categoria !== "realizado") && (
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                <span className="text-gray-600">Asignar todo el día a:</span>
+                <Select value="" onValueChange={(v) => asignar(lista.filter((s) => s.categoria !== "realizado").map((s) => s.id), v)}>
+                  <SelectTrigger className="w-48 bg-white"><SelectValue placeholder="Elegir conductor" /></SelectTrigger>
+                  <SelectContent>
+                    {conductores.map((c) => (<SelectItem key={c.id} value={c.id}>{nombreCond(c)}</SelectItem>))}
+                    <SelectItem value="ninguno">Quitar conductor</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
             {abiertoDia(fecha) && (
               <div className="mt-3 divide-y">
                 {lista.map((s) => (
@@ -205,11 +228,20 @@ export function ServiciosPanel() {
                       </a>
                     )}
                     <div className="flex flex-wrap gap-3 text-xs text-gray-500">
-                      {!restringido && <span>Conductor: {s.conductor}</span>}
+                      {!restringido && s.categoria === "realizado" && <span>Conductor: {s.conductor}</span>}
                       {s.telefono && (
                         <a className="flex items-center gap-1 text-blue-700" href={`tel:${s.telefono}`}><Phone className="w-3 h-3" /> {s.telefono}</a>
                       )}
                     </div>
+                    {!restringido && s.categoria !== "realizado" && (
+                      <Select value={s.conductorId || "sin"} onValueChange={(v) => v !== "sin" && asignar([s.id], v)}>
+                        <SelectTrigger className="w-52 h-8 bg-white text-xs"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="sin" disabled>Sin conductor</SelectItem>
+                          {conductores.map((c) => (<SelectItem key={c.id} value={c.id}>{nombreCond(c)}</SelectItem>))}
+                        </SelectContent>
+                      </Select>
+                    )}
                     {s.categoria !== "realizado" && (
                       <Button asChild size="sm" variant="outline" className="mt-1">
                         <a href={`/facturacion/albaran/firmar/${s.id}?t=${encodeURIComponent(s.firmaToken)}`}>{s.tipo === "recogida" ? "Confirmar recogida y firma" : "Confirmar entrega y firma"}</a>
