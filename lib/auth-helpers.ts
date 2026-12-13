@@ -187,6 +187,21 @@ export async function tienePermiso(
  * Guardia para acciones de servidor: exige sesión válida y permiso sobre el módulo.
  * Las acciones de servidor son endpoints públicos, así que no basta con que la página esté protegida.
  */
+/** Perfil "solo conductor": tiene el rol conductor y ningún rol de gestión (admin u otros). */
+export function esSoloConductor(roles: string[] | undefined | null): boolean {
+  const r = roles || []
+  return r.includes("conductor") && !r.includes("admin") && r.every((x) => x === "conductor" || x === "empleado")
+}
+
+/** Guardia del módulo Servicios: admin, conductores o quien tenga permiso de facturación/pedidos/informes. */
+export async function exigirServicios(): Promise<{ ok: true; usuario: UsuarioSistema } | { ok: false; error: string }> {
+  const usuario = await getUsuarioActual()
+  if (!usuario) return { ok: false, error: "No autenticado" }
+  if (usuario.roles?.includes("admin") || usuario.roles?.includes("conductor")) return { ok: true, usuario }
+  const ok = ["facturacion", "pedidos", "informes"].some((m) => (usuario.permisos?.[m] as any)?.puede_ver)
+  return ok ? { ok: true, usuario } : { ok: false, error: "No tienes permiso para esta acción" }
+}
+
 export async function exigirModulo(
   modulo: string | string[],
   tipo: "ver" | "crear" | "editar" | "eliminar" = "ver"
@@ -194,6 +209,8 @@ export async function exigirModulo(
   const usuario = await getUsuarioActual()
   if (!usuario) return { ok: false, error: "No autenticado" }
   if (usuario.roles?.includes("admin")) return { ok: true, usuario }
+  // Un conductor solo puede usar el módulo Servicios (exigirServicios): nada más, ni siquiera si tiene permisos sueltos
+  if (esSoloConductor(usuario.roles)) return { ok: false, error: "Tu perfil de conductor solo permite ver tus servicios" }
 
   const modulos = Array.isArray(modulo) ? modulo : [modulo]
   const permitido = modulos.some((m) => {

@@ -201,6 +201,14 @@ export async function middleware(request: NextRequest) {
       return response
     }
 
+    // Perfil conductor: solo Servicios (sus albaranes, cobros y rutas). Todo lo demás vuelve a Servicios.
+    const rolesSesion: string[] = sessionData.roles || []
+    const soloConductor =
+      rolesSesion.includes("conductor") && !rolesSesion.includes("admin") && rolesSesion.every((r) => r === "conductor" || r === "empleado")
+    if (soloConductor && !(pathname === "/servicios" || pathname.startsWith("/servicios/") || pathname.startsWith("/api/albaranes/"))) {
+      return NextResponse.redirect(new URL("/servicios", request.url))
+    }
+
     // Dashboard siempre accesible para usuarios autenticados
     if (pathname === "/" || pathname === "/dashboard") {
       console.log("[Middleware] Acceso a dashboard permitido para:", sessionData.username)
@@ -226,10 +234,11 @@ export async function middleware(request: NextRequest) {
       }
 
       // Verificar si tiene permiso para el módulo
-      const permisos = sessionData.permisos || {}
-      const permisoModulo = permisos[modulo]
+      // La cookie no guarda permisos (se leen de la base de datos en cada acción): solo se comprueban si vienen en la sesión
+      const permisos = sessionData.permisos
+      const permisoModulo = permisos?.[modulo]
 
-      if (!permisoModulo?.puede_ver) {
+      if (permisos && !permisoModulo?.puede_ver) {
         console.log(`[Middleware] Usuario sin permiso para módulo '${modulo}', redirigiendo al dashboard`)
         return NextResponse.redirect(new URL("/", request.url))
       }

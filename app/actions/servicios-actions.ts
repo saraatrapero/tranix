@@ -1,8 +1,9 @@
 "use server"
 
-import { exigirModulo } from "@/lib/auth-helpers"
+import { exigirServicios, esSoloConductor } from "@/lib/auth-helpers"
 import { createAdminClient } from "@/lib/supabase/server"
 import { generarJSON, iaConfigurada } from "@/lib/ai"
+import { tokenFirmaAlbaran } from "@/lib/session"
 import { parseVentana, optimizar, simular, hhmm, type ParadaRuta } from "@/lib/ruta-optima"
 
 const SEDE = process.env.TRANIX_SEDE_DIRECCION || "Km 10, M-506, 28942 Fuenlabrada, Madrid, España"
@@ -24,6 +25,7 @@ export interface Servicio {
   numeroPedido: string
   conductorId: string
   conductor: string
+  firmaToken: string
 }
 
 const dia = (v: unknown) => (v ? String(v).slice(0, 10) : "")
@@ -32,7 +34,7 @@ const hoyISO = () => new Date().toISOString().slice(0, 10)
 /** ¿Debe ver solo sus servicios? Conductores y usuarios con "solo asignados". */
 function esRestringido(u: any): boolean {
   if (u.roles?.includes("admin")) return false
-  if (u.roles?.includes("conductor")) return true
+  if (esSoloConductor(u.roles) || u.roles?.includes("conductor")) return true
   return MODULOS.some((m) => u.permisos?.[m]?.solo_asignados)
 }
 
@@ -87,6 +89,7 @@ async function cargarServicios(opts: { desde: string; hasta: string; conductorId
       pedidoId: a.pedido_id || p.id || "",
       numeroPedido: p.numero_pedido || "",
       conductorId: a.responsable_entrega || "",
+      firmaToken: hecho ? "" : await tokenFirmaAlbaran(String(a.id)),
       conductor: cond ? `${cond.nombre || ""} ${cond.apellidos || ""}`.trim() || cond.username : a.responsable_entrega ? "Conductor" : "Sin asignar",
     })
   }
@@ -96,7 +99,7 @@ async function cargarServicios(opts: { desde: string; hasta: string; conductorId
 
 /** Servicios (entregas y recogidas) en un rango de fechas. Un conductor solo ve los suyos. */
 export async function getServicios(desde: string, hasta: string, conductorId?: string) {
-  const auth = await exigirModulo(MODULOS, "ver")
+  const auth = await exigirServicios()
   if (!auth.ok) return { success: false as const, error: auth.error, servicios: [] as Servicio[], restringido: false }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(desde) || !/^\d{4}-\d{2}-\d{2}$/.test(hasta)) return { success: false as const, error: "Fechas no válidas", servicios: [] as Servicio[], restringido: false }
   const r = await cargarServicios({ desde, hasta, conductorId }, auth.usuario)
@@ -172,7 +175,7 @@ export interface PlanRuta {
 
 /** Agente: ordena las entregas/recogidas pendientes de un conductor en un día según ventanas horarias, distancia por carretera y tráfico previsto. */
 export async function planificarRuta(fecha: string, conductorId?: string, salidaHHMM = "08:00"): Promise<PlanRuta> {
-  const auth = await exigirModulo(MODULOS, "ver")
+  const auth = await exigirServicios()
   if (!auth.ok) return { success: false, error: auth.error }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return { success: false, error: "Fecha no válida" }
   const ms = salidaHHMM.match(/^(\d{1,2}):(\d{2})$/)
@@ -323,5 +326,75 @@ export async function planificarRuta(fecha: string, conductorId?: string, salida
     avisos,
     ajustadoPorIA,
     usaIA,
+  }
+}
+
+// ---------- Cobros de mis clientes ----------
+export interface CobroCliente {
+  clienteId: string
+  cliente: string
+  telefono: string
+  pendiente: number
+  vencido: number
+  facturas: { id: string; numero: string; vencimiento: string; total: number; estado: string; vencida: boolean }[]
+}
+
+/** Deuda pendiente y facturas cobradas recientemente de los clientes de MIS servicios (un conductor solo ve los suyos). */
+export async function getCobrosConductor(conductorId?: string): Promise<{
+  success: boolean
+  error?: string
+  clientes?: CobroCliente[]
+  totalPendiente?: number
+  totalVencido?: number
+  cobradasRecientes?: { numero: string; cliente: string; total: number; fecha: string }[]
+}> {
+  const auth = await exigirServicios()
+  if (!auth.ok) return { success: false, error: auth.error }
+  const supabase = createAdminClient()
+  if (!supabase) return { success: false, error: "Supabase no configurado" }
+  const restringido = esRestringido(auth.usuario)
+  const cid = restringido ? String(auth.usuario.id) : conductorId
+
+  let q = supabase.from("albaranes").select("pedido_id, pedido:pedidos(cliente_id)").limit(3000)
+  if (cid) q = q.eq("responsable_entrega", cid)
+  const { data: albs, error } = await q
+  if (error) return { success: false, error: "No se pudieron cargar los cobros" }
+  const clienteIds = [...new Set((albs || []).map((a: any) => a.pedido?.cliente_id).filter(Boolean))] as string[]
+  if (clienteIds.length === 0) return { success: true, clientes: [], totalPendiente: 0, totalVencido: 0, cobradasRecientes: [] }
+
+  const [fac, cli] = await Promise.all([
+    supabase.from("facturas").select("id, numero_factura, cliente_id, fecha_emision, fecha_vencimiento, total, estado, updated_at").in("cliente_id", clienteIds),
+    supabase.from("clientes").select("id, nombre, apellidos, empresa, telefono").in("id", clienteIds),
+  ])
+  const clientes = new Map<string, any>(((cli.data as any[]) || []).map((c) => [c.id, c]))
+  const nombre = (id: string) => {
+    const c = clientes.get(id)
+    return c ? `${c.nombre || ""} ${c.apellidos || ""}`.trim() || c.empresa || "Cliente" : "Cliente"
+  }
+  const hoy = hoyISO()
+  const hace90 = new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10)
+  const mapa = new Map<string, CobroCliente>()
+  const cobradas: { numero: string; cliente: string; total: number; fecha: string }[] = []
+  for (const f of ((fac.data as any[]) || [])) {
+    if (f.estado === "cancelada") continue
+    if (f.estado === "pagada") {
+      if (dia(f.updated_at || f.fecha_emision) >= hace90) cobradas.push({ numero: f.numero_factura, cliente: nombre(f.cliente_id), total: Number(f.total) || 0, fecha: dia(f.updated_at || f.fecha_emision) })
+      continue
+    }
+    const total = Number(f.total) || 0
+    const vencida = f.estado === "vencida" || (!!dia(f.fecha_vencimiento) && dia(f.fecha_vencimiento) < hoy)
+    const g = mapa.get(f.cliente_id) ?? { clienteId: f.cliente_id, cliente: nombre(f.cliente_id), telefono: clientes.get(f.cliente_id)?.telefono || "", pendiente: 0, vencido: 0, facturas: [] as CobroCliente["facturas"] }
+    g.pendiente += total
+    if (vencida) g.vencido += total
+    g.facturas.push({ id: f.id, numero: f.numero_factura, vencimiento: dia(f.fecha_vencimiento), total, estado: f.estado, vencida })
+    mapa.set(f.cliente_id, g)
+  }
+  const lista = [...mapa.values()].sort((a, b) => b.vencido - a.vencido || b.pendiente - a.pendiente)
+  return {
+    success: true,
+    clientes: lista,
+    totalPendiente: lista.reduce((s, c) => s + c.pendiente, 0),
+    totalVencido: lista.reduce((s, c) => s + c.vencido, 0),
+    cobradasRecientes: cobradas.sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 15),
   }
 }
