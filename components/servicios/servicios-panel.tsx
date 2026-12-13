@@ -1,0 +1,318 @@
+"use client"
+
+import { useEffect, useMemo, useState } from "react"
+import { Card, CardContent } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Loader2, MapPin, Phone, Route, Sparkles } from "lucide-react"
+import { getServicios, planificarRuta, type Servicio, type PlanRuta } from "@/app/actions/servicios-actions"
+import { getUsuariosPorRol } from "@/app/actions/admin-usuarios-actions"
+
+type Vista = "dia" | "semana" | "mes" | "anio" | "rango"
+type Filtro = "todos" | "realizado" | "pendiente" | "futuro"
+
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
+const desdeISO = (s: string) => new Date(`${s}T12:00:00`)
+const fechaLarga = (s: string) => desdeISO(s).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+
+function rangoDe(vista: Vista, ancla: string, d1: string, d2: string): [string, string] {
+  const a = desdeISO(ancla)
+  if (vista === "dia") return [ancla, ancla]
+  if (vista === "semana") {
+    const lun = new Date(a)
+    lun.setDate(a.getDate() - ((a.getDay() + 6) % 7))
+    const dom = new Date(lun)
+    dom.setDate(lun.getDate() + 6)
+    return [iso(lun), iso(dom)]
+  }
+  if (vista === "mes") return [iso(new Date(a.getFullYear(), a.getMonth(), 1)), iso(new Date(a.getFullYear(), a.getMonth() + 1, 0))]
+  if (vista === "anio") return [`${a.getFullYear()}-01-01`, `${a.getFullYear()}-12-31`]
+  return d1 <= d2 ? [d1, d2] : [d2, d1]
+}
+
+function mover(vista: Vista, ancla: string, sentido: number): string {
+  const a = desdeISO(ancla)
+  if (vista === "dia") a.setDate(a.getDate() + sentido)
+  else if (vista === "semana") a.setDate(a.getDate() + 7 * sentido)
+  else if (vista === "mes") a.setMonth(a.getMonth() + sentido)
+  else if (vista === "anio") a.setFullYear(a.getFullYear() + sentido)
+  return iso(a)
+}
+
+const colorCat: Record<string, string> = {
+  realizado: "bg-green-100 text-green-800",
+  pendiente: "bg-orange-100 text-orange-800",
+  futuro: "bg-blue-100 text-blue-800",
+}
+const labelCat: Record<string, string> = { realizado: "Realizado", pendiente: "Pendiente", futuro: "Futuro" }
+
+export function ServiciosPanel() {
+  const hoy = iso(new Date())
+  const [vista, setVista] = useState<Vista>("semana")
+  const [ancla, setAncla] = useState(hoy)
+  const [d1, setD1] = useState(hoy)
+  const [d2, setD2] = useState(hoy)
+  const [filtro, setFiltro] = useState<Filtro>("todos")
+  const [conductor, setConductor] = useState("todos")
+  const [conductores, setConductores] = useState<any[]>([])
+  const [servicios, setServicios] = useState<Servicio[]>([])
+  const [restringido, setRestringido] = useState(false)
+  const [cargando, setCargando] = useState(true)
+  const [error, setError] = useState("")
+  const [abiertos, setAbiertos] = useState<Set<string>>(new Set())
+
+  const [desde, hasta] = useMemo(() => rangoDe(vista, ancla, d1, d2), [vista, ancla, d1, d2])
+
+  useEffect(() => {
+    let vivo = true
+    setCargando(true)
+    getServicios(desde, hasta, conductor === "todos" ? undefined : conductor)
+      .then((r) => {
+        if (!vivo) return
+        if (r.success) {
+          setServicios(r.servicios)
+          setRestringido(r.restringido)
+          setError("")
+        } else setError(r.error || "No se pudieron cargar los servicios")
+      })
+      .catch(() => vivo && setError("No se pudieron cargar los servicios"))
+      .finally(() => vivo && setCargando(false))
+    return () => {
+      vivo = false
+    }
+  }, [desde, hasta, conductor])
+
+  useEffect(() => {
+    getUsuariosPorRol("conductor")
+      .then((r: any) => setConductores(r?.data || []))
+      .catch(() => {})
+  }, [])
+
+  const cuentas = useMemo(
+    () => ({
+      todos: servicios.length,
+      realizado: servicios.filter((s) => s.categoria === "realizado").length,
+      pendiente: servicios.filter((s) => s.categoria === "pendiente").length,
+      futuro: servicios.filter((s) => s.categoria === "futuro").length,
+    }),
+    [servicios],
+  )
+
+  const visibles = servicios.filter((s) => filtro === "todos" || s.categoria === filtro)
+  const porDia = useMemo(() => {
+    const m = new Map<string, Servicio[]>()
+    for (const s of visibles) m.set(s.fecha, [...(m.get(s.fecha) || []), s])
+    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]))
+  }, [visibles])
+
+  const alternar = (k: string) =>
+    setAbiertos((x) => {
+      const n = new Set(x)
+      n.has(k) ? n.delete(k) : n.add(k)
+      return n
+    })
+  const abiertoDia = (k: string) => vista === "dia" || abiertos.has(k)
+
+  const titulo =
+    vista === "dia" ? fechaLarga(ancla) : vista === "anio" ? `Año ${desdeISO(ancla).getFullYear()}` : vista === "mes" ? desdeISO(ancla).toLocaleDateString("es-ES", { month: "long", year: "numeric" }) : `${desdeISO(desde).toLocaleDateString("es-ES")} – ${desdeISO(hasta).toLocaleDateString("es-ES")}`
+
+  return (
+    <div className="space-y-4">
+      <Card className="bg-white">
+        <CardContent className="p-4 space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Select value={vista} onValueChange={(v) => setVista(v as Vista)}>
+              <SelectTrigger className="w-36 bg-white"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="dia">Día</SelectItem>
+                <SelectItem value="semana">Semana</SelectItem>
+                <SelectItem value="mes">Mes</SelectItem>
+                <SelectItem value="anio">Año</SelectItem>
+                <SelectItem value="rango">Rango</SelectItem>
+              </SelectContent>
+            </Select>
+            {vista === "rango" ? (
+              <div className="flex items-center gap-2">
+                <Input type="date" value={d1} onChange={(e) => setD1(e.target.value)} className="w-40 bg-white" />
+                <span>–</span>
+                <Input type="date" value={d2} onChange={(e) => setD2(e.target.value)} className="w-40 bg-white" />
+              </div>
+            ) : (
+              <div className="flex items-center gap-1">
+                <Button size="icon" variant="outline" onClick={() => setAncla(mover(vista, ancla, -1))}><ChevronLeft className="w-4 h-4" /></Button>
+                <Input type="date" value={ancla} onChange={(e) => e.target.value && setAncla(e.target.value)} className="w-40 bg-white" />
+                <Button size="icon" variant="outline" onClick={() => setAncla(mover(vista, ancla, 1))}><ChevronRight className="w-4 h-4" /></Button>
+                <Button variant="outline" onClick={() => setAncla(hoy)}>Hoy</Button>
+              </div>
+            )}
+            {!restringido && (
+              <Select value={conductor} onValueChange={setConductor}>
+                <SelectTrigger className="w-48 bg-white"><SelectValue placeholder="Conductor" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todos">Todos los conductores</SelectItem>
+                  {conductores.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>{`${c.nombre || ""} ${c.apellidos || ""}`.trim() || c.username || c.email}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </div>
+          <p className="text-sm font-medium capitalize">{titulo}{restringido ? " · mis servicios" : ""}</p>
+          <div className="flex flex-wrap gap-2">
+            {(["todos", "pendiente", "futuro", "realizado"] as Filtro[]).map((f) => (
+              <Button key={f} size="sm" variant={filtro === f ? "default" : "outline"} onClick={() => setFiltro(f)}>
+                {f === "todos" ? "Todos" : f === "pendiente" ? "Pendientes" : f === "futuro" ? "Futuros" : "Realizados"} ({cuentas[f]})
+              </Button>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+
+      <AgenteRuta restringido={restringido} conductores={conductores} conductorSel={conductor} fechaInicial={vista === "dia" ? ancla : hoy} />
+
+      {error && <p className="text-sm text-red-600">{error}</p>}
+      {cargando && <p className="text-sm text-gray-500 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Cargando servicios...</p>}
+      {!cargando && !error && porDia.length === 0 && <p className="text-sm text-gray-500">No hay servicios en este periodo.</p>}
+
+      {porDia.map(([fecha, lista]) => (
+        <Card key={fecha} className="bg-white">
+          <CardContent className="p-4">
+            <button type="button" onClick={() => alternar(fecha)} className="flex w-full items-center justify-between text-left">
+              <span className="font-semibold capitalize">{fechaLarga(fecha)}</span>
+              <span className="flex items-center gap-2 text-sm text-gray-500">
+                {lista.length} {lista.length === 1 ? "servicio" : "servicios"}
+                {abiertoDia(fecha) ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+              </span>
+            </button>
+            {abiertoDia(fecha) && (
+              <div className="mt-3 divide-y">
+                {lista.map((s) => (
+                  <div key={s.id} className="py-3 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="outline" className="capitalize">{s.tipo}</Badge>
+                      <Badge className={colorCat[s.categoria]}>{labelCat[s.categoria]}</Badge>
+                      {s.horario && <span className="text-sm font-medium">{s.horario}</span>}
+                      {s.numeroPedido && <span className="text-xs text-gray-500">{s.numeroPedido}</span>}
+                    </div>
+                    <p className="text-sm font-medium">{s.cliente}</p>
+                    {s.direccion && (
+                      <a className="text-sm text-blue-700 flex items-center gap-1" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.direccion)}`}>
+                        <MapPin className="w-3 h-3 shrink-0" /> {s.direccion}
+                      </a>
+                    )}
+                    <div className="flex flex-wrap gap-3 text-xs text-gray-500">
+                      {!restringido && <span>Conductor: {s.conductor}</span>}
+                      {s.telefono && (
+                        <a className="flex items-center gap-1 text-blue-700" href={`tel:${s.telefono}`}><Phone className="w-3 h-3" /> {s.telefono}</a>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  )
+}
+
+function AgenteRuta({ restringido, conductores, conductorSel, fechaInicial }: { restringido: boolean; conductores: any[]; conductorSel: string; fechaInicial: string }) {
+  const [abierto, setAbierto] = useState(false)
+  const [fecha, setFecha] = useState(fechaInicial)
+  const [salida, setSalida] = useState("08:00")
+  const [cond, setCond] = useState(conductorSel)
+  const [plan, setPlan] = useState<PlanRuta | null>(null)
+  const [cargando, setCargando] = useState(false)
+
+  useEffect(() => setCond(conductorSel), [conductorSel])
+
+  const calcular = async () => {
+    setCargando(true)
+    setPlan(null)
+    try {
+      setPlan(await planificarRuta(fecha, restringido || cond === "todos" ? undefined : cond, salida))
+    } catch {
+      setPlan({ success: false, error: "No se pudo planificar la ruta" })
+    } finally {
+      setCargando(false)
+    }
+  }
+
+  return (
+    <Card className="bg-white">
+      <button type="button" onClick={() => setAbierto(!abierto)} className="flex w-full items-center justify-between p-4 text-left">
+        <span className="flex items-center gap-2 font-semibold"><Route className="w-4 h-4" /> Ruta óptima del día (agente)</span>
+        {abierto ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+      </button>
+      {abierto && (
+        <CardContent className="space-y-3 pt-0">
+          <p className="text-xs text-gray-500">Ordena las entregas y recogidas pendientes según su hora, la distancia por carretera y el tráfico previsto a cada hora.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Input type="date" value={fecha} onChange={(e) => e.target.value && setFecha(e.target.value)} className="w-40 bg-white" />
+            <label className="text-sm flex items-center gap-1">Salida <Input type="time" value={salida} onChange={(e) => setSalida(e.target.value)} className="w-28 bg-white" /></label>
+            {!restringido && (
+              <Select value={cond} onValueChange={setCond}>
+                <SelectTrigger className="w-48 bg-white"><SelectValue placeholder="Conductor" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todos">Todos los servicios</SelectItem>
+                  {conductores.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>{`${c.nombre || ""} ${c.apellidos || ""}`.trim() || c.username || c.email}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            <Button onClick={calcular} disabled={cargando}>
+              {cargando ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Sparkles className="w-4 h-4 mr-2" />} Planificar ruta
+            </Button>
+          </div>
+
+          {plan && !plan.success && <p className="text-sm text-red-600">{plan.error}</p>}
+          {plan?.success && (
+            <div className="space-y-3">
+              {(plan.paradas?.length ?? 0) > 0 && (
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 text-sm">
+                  <div className="rounded border bg-gray-50 p-2"><p className="text-xs text-gray-500">Salida → regreso</p><b>{plan.salida} → {plan.regreso}</b></div>
+                  <div className="rounded border bg-gray-50 p-2"><p className="text-xs text-gray-500">Distancia</p><b>{plan.kmTotal} km</b></div>
+                  <div className="rounded border bg-gray-50 p-2"><p className="text-xs text-gray-500">Duración</p><b>{Math.floor((plan.minutosTotal || 0) / 60)} h {(plan.minutosTotal || 0) % 60} min</b></div>
+                  <div className="rounded border bg-gray-50 p-2"><p className="text-xs text-gray-500">Paradas</p><b>{plan.paradas?.length}</b></div>
+                </div>
+              )}
+              {plan.ajustadoPorIA && <p className="text-xs text-purple-700">El agente ha ajustado el orden respecto al cálculo base.</p>}
+              {plan.avisos?.map((a, i) => <p key={i} className="text-sm text-orange-700">⚠ {a}</p>)}
+              <ol className="space-y-2">
+                {plan.paradas?.map((p) => (
+                  <li key={p.servicioId} className="rounded border p-3 text-sm">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <b>{p.orden}.</b> <span className="font-semibold">{p.llegada}</span>
+                      <Badge variant="outline" className="capitalize">{p.tipo}</Badge>
+                      {p.ventana && <span className="text-xs text-gray-500">hora pedida {p.ventana}</span>}
+                      {p.tardeMin > 0 && <Badge className="bg-red-100 text-red-800">{p.tardeMin} min tarde</Badge>}
+                      {p.esperaMin > 0 && <span className="text-xs text-gray-500">espera {p.esperaMin} min</span>}
+                    </div>
+                    <p className="font-medium">{p.cliente}</p>
+                    <p className="text-gray-600">{p.direccion}</p>
+                    <p className="text-xs text-gray-500">{p.tramoKm} km · {p.tramoMin} min de viaje</p>
+                  </li>
+                ))}
+              </ol>
+              {plan.sinLocalizar && plan.sinLocalizar.length > 0 && (
+                <div className="text-sm text-gray-600">
+                  <p className="font-medium">Sin localizar (revisa la dirección):</p>
+                  {plan.sinLocalizar.map((p) => <p key={p.servicioId}>{p.cliente} · {p.direccion || "sin dirección"}</p>)}
+                </div>
+              )}
+              {plan.consejos?.map((c, i) => <p key={i} className="text-sm text-gray-700">💡 {c}</p>)}
+              {plan.mapsUrl && (plan.paradas?.length ?? 0) > 0 && (
+                <Button asChild variant="outline"><a href={plan.mapsUrl} target="_blank" rel="noreferrer">Abrir ruta en Google Maps</a></Button>
+              )}
+              <p className="text-xs text-gray-400">El tráfico se estima por franja horaria (horas punta de Madrid), no en tiempo real. {plan.usaIA ? "" : "Sin IA configurada: solo cálculo automático."}</p>
+            </div>
+          )}
+        </CardContent>
+      )}
+    </Card>
+  )
+}
