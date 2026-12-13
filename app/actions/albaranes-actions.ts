@@ -243,6 +243,48 @@ async function puedeFirmar(albaranId: string, token?: string): Promise<boolean> 
   return (await exigirModulo("facturacion", "ver")).ok
 }
 
+/** Estado actual de un albarán para la pantalla del QR: si está firmado, observaciones y fotos. */
+export async function getEstadoAlbaranFirma(albaranId: string, token?: string): Promise<{
+  success: boolean
+  error?: string
+  numero?: string
+  tipo?: string
+  estado?: string
+  firmado?: boolean
+  firmante?: string
+  fechaHora?: string
+  observaciones?: string
+  fotos?: string[]
+}> {
+  if (!(await puedeFirmar(albaranId, token))) return { success: false, error: "Enlace de firma no válido" }
+  const supabase = createAdminClient()
+  if (!supabase) return { success: false, error: "Base de datos no disponible" }
+  const { data: a, error } = await supabase
+    .from("albaranes")
+    .select("numero_albaran, tipo, estado, observaciones, firma_cliente, foto_entrega")
+    .eq("id", albaranId)
+    .maybeSingle()
+  if (error || !a) return { success: false, error: "Albarán no encontrado" }
+  let f: any = null
+  try {
+    f = a.firma_cliente ? JSON.parse(a.firma_cliente) : null
+  } catch {
+    f = a.firma_cliente ? {} : null
+  }
+  const fotos = [...new Set([...(Array.isArray(f?.fotos) ? f.fotos : []), ...(a.foto_entrega ? [a.foto_entrega] : [])])].filter((u: any) => typeof u === "string" && /^https?:\/\//.test(u))
+  return {
+    success: true,
+    numero: a.numero_albaran,
+    tipo: a.tipo,
+    estado: a.estado,
+    firmado: !!a.firma_cliente,
+    firmante: f?.nombre || undefined,
+    fechaHora: f?.fechaHora || undefined,
+    observaciones: a.observaciones || undefined,
+    fotos,
+  }
+}
+
 export async function getClienteEmailByAlbaran(albaranId: string, token?: string): Promise<{ success: boolean; email?: string; nombreCliente?: string; error?: string }> {
   if (!(await puedeFirmar(albaranId, token))) {
     return { success: false, error: "Enlace de firma no válido" }
@@ -332,11 +374,20 @@ export async function updateAlbaranFirma(
     throw new Error("Supabase no configurado")
   }
 
+  // Un albarán firmado queda bloqueado
+  const { data: previo } = await supabase.from("albaranes").select("firma_cliente").eq("id", albaranId).maybeSingle()
+  if (previo?.firma_cliente) throw new Error("Este albarán ya está firmado")
+
   // Subir fotos al storage si existen
   let fotosUrls: string[] = []
   if (firmaData.fotos && firmaData.fotos.length > 0) {
     for (let i = 0; i < firmaData.fotos.length; i++) {
       const fotoBase64 = firmaData.fotos[i]
+      // Foto ya subida (URL): se conserva tal cual, no se vuelve a subir
+      if (/^https?:\/\//.test(fotoBase64)) {
+        fotosUrls.push(fotoBase64)
+        continue
+      }
       const base64Data = fotoBase64.replace(/^data:image\/\w+;base64,/, '')
       const buffer = Buffer.from(base64Data, 'base64')
       const fileName = `albaranes/${albaranId}/foto_${Date.now()}_${i}.jpg`
