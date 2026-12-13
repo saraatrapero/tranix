@@ -4,7 +4,6 @@ import { exigirServicios, exigirModulo, esSoloConductor } from "@/lib/auth-helpe
 import { revalidatePath } from "next/cache"
 import { createAdminClient } from "@/lib/supabase/server"
 import { generarJSON, iaConfigurada } from "@/lib/ai"
-import { tokenFirmaAlbaran } from "@/lib/session"
 import { parseVentana, optimizar, simular, hhmm, type ParadaRuta } from "@/lib/ruta-optima"
 
 const SEDE = process.env.TRANIX_SEDE_DIRECCION || "Km 10, M-506, 28942 Fuenlabrada, Madrid, España"
@@ -26,7 +25,6 @@ export interface Servicio {
   numeroPedido: string
   conductorId: string
   conductor: string
-  firmaToken: string
 }
 
 const dia = (v: unknown) => (v ? String(v).slice(0, 10) : "")
@@ -91,7 +89,6 @@ async function cargarServicios(opts: { desde: string; hasta: string; conductorId
       pedidoId: a.pedido_id || p.id || "",
       numeroPedido: p.numero_pedido || "",
       conductorId: a.responsable_entrega || "",
-      firmaToken: hecho ? "" : await tokenFirmaAlbaran(String(a.id)),
       conductor: cond ? `${cond.nombre || ""} ${cond.apellidos || ""}`.trim() || cond.username : a.responsable_entrega ? "Conductor" : "Sin asignar",
     })
   }
@@ -425,4 +422,36 @@ export async function asignarConductor(albaranIds: string[], conductorId: string
   revalidatePath("/servicios")
   revalidatePath("/facturacion")
   return { success: true, actualizados: count ?? ids.length }
+}
+
+// ---------- Avisos al conductor ----------
+export interface AvisoConductor {
+  id: string
+  albaranId: string
+  mensaje: string
+  fecha: string
+}
+
+/** Avisos sin leer del conductor (la gestión ve todos). */
+export async function getAvisosConductor(): Promise<{ success: boolean; avisos: AvisoConductor[] }> {
+  const auth = await exigirServicios()
+  if (!auth.ok) return { success: false, avisos: [] }
+  const supabase = createAdminClient()
+  if (!supabase) return { success: false, avisos: [] }
+  let q = supabase.from("avisos_conductor").select("id, albaran_id, mensaje, created_at").eq("leido", false).order("created_at", { ascending: false }).limit(30)
+  if (esRestringido(auth.usuario)) q = q.eq("conductor_id", String(auth.usuario.id))
+  const { data, error } = await q
+  if (error) return { success: false, avisos: [] }
+  return { success: true, avisos: (data || []).map((a: any) => ({ id: a.id, albaranId: a.albaran_id || "", mensaje: a.mensaje, fecha: a.created_at })) }
+}
+
+export async function marcarAvisoLeido(id: string): Promise<{ success: boolean }> {
+  const auth = await exigirServicios()
+  if (!auth.ok || !/^[0-9a-fA-F-]{36}$/.test(id)) return { success: false }
+  const supabase = createAdminClient()
+  if (!supabase) return { success: false }
+  let q = supabase.from("avisos_conductor").update({ leido: true }).eq("id", id)
+  if (esRestringido(auth.usuario)) q = q.eq("conductor_id", String(auth.usuario.id))
+  const { error } = await q
+  return { success: !error }
 }

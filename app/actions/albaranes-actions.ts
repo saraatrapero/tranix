@@ -1,7 +1,8 @@
 "use server"
 
 import { exigirModulo } from "@/lib/auth-helpers"
-import { tokenFirmaAlbaran, verificarTokenFirma } from "@/lib/session"
+import { tokenFirmaAlbaran, estadoTokenFirma } from "@/lib/session"
+import { accesoFirma, msgAcceso } from "@/lib/firma-acceso"
 import { createAdminClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import { getUsuarioActual } from "@/lib/auth-helpers"
@@ -239,8 +240,46 @@ export async function getAlbaranesConJerarquia(filtros?: { conductorId?: string 
  */
 /** Firma pública: vale el token del enlace o una sesión con acceso a facturación. */
 async function puedeFirmar(albaranId: string, token?: string): Promise<boolean> {
-  if (await verificarTokenFirma(albaranId, token)) return true
-  return (await exigirModulo("facturacion", "ver")).ok
+  return (await accesoFirma(albaranId, token)) === "ok"
+}
+
+/** Nuevo token de 10 minutos para el QR (solo quien ya tiene acceso al albarán). */
+export async function generarEnlaceFirma(albaranId: string, token?: string): Promise<{ success: boolean; token?: string; error?: string }> {
+  const a = await accesoFirma(albaranId, token)
+  if (a !== "ok") return { success: false, error: msgAcceso(a) }
+  return { success: true, token: await tokenFirmaAlbaran(albaranId) }
+}
+
+/** El cliente pide otro enlace: se avisa al conductor asignado (el enlace debe ser genuino, aunque haya caducado). */
+export async function avisarConductorFirma(albaranId: string, token?: string): Promise<{ success: boolean; error?: string }> {
+  if ((await estadoTokenFirma(albaranId, token, 0)) === "invalido") return { success: false, error: "Enlace de firma no válido" }
+  const supabase = createAdminClient()
+  if (!supabase) return { success: false, error: "Base de datos no disponible" }
+  const { data: a } = await supabase.from("albaranes").select("id, numero_albaran, responsable_entrega, firma_cliente, pedido:pedidos(cliente_id, cliente_nombre)").eq("id", albaranId).maybeSingle()
+  if (!a) return { success: false, error: "Albarán no encontrado" }
+  if (a.firma_cliente) return { success: false, error: "Este albarán ya está firmado" }
+  if (!a.responsable_entrega) return { success: false, error: "Este albarán no tiene conductor asignado. Contacta con la empresa." }
+  const hace5 = new Date(Date.now() - 5 * 60000).toISOString()
+  const { data: reciente } = await supabase.from("avisos_conductor").select("id").eq("albaran_id", albaranId).eq("tipo", "firma_caducada").gte("created_at", hace5).limit(1)
+  if (reciente && reciente.length > 0) return { success: true }
+  let cliente = (a.pedido as any)?.cliente_nombre || ""
+  if (!cliente && (a.pedido as any)?.cliente_id) {
+    const { data: c } = await supabase.from("clientes").select("nombre, apellidos, empresa").eq("id", (a.pedido as any).cliente_id).maybeSingle()
+    cliente = c ? `${c.nombre || ""} ${c.apellidos || ""}`.trim() || c.empresa || "" : ""
+  }
+  const { error } = await supabase.from("avisos_conductor").insert([
+    {
+      albaran_id: albaranId,
+      conductor_id: a.responsable_entrega,
+      tipo: "firma_caducada",
+      mensaje: `${cliente || "El cliente"} ha solicitado otra vez la firma del albarán ${a.numero_albaran} porque el enlace ha caducado.`,
+    },
+  ])
+  if (error) {
+    const falta = error.code === "42P01" || /does not exist|schema cache/i.test(error.message || "")
+    return { success: false, error: falta ? "Falta crear la tabla de avisos (script 61). Pide un enlace nuevo al conductor." : "No se pudo avisar al conductor" }
+  }
+  return { success: true }
 }
 
 /** Estado actual de un albarán para la pantalla del QR: si está firmado, observaciones y fotos. */
@@ -256,7 +295,8 @@ export async function getEstadoAlbaranFirma(albaranId: string, token?: string): 
   observaciones?: string
   fotos?: string[]
 }> {
-  if (!(await puedeFirmar(albaranId, token))) return { success: false, error: "Enlace de firma no válido" }
+  const acceso = await accesoFirma(albaranId, token)
+  if (acceso !== "ok") return { success: false, error: msgAcceso(acceso) }
   const supabase = createAdminClient()
   if (!supabase) return { success: false, error: "Base de datos no disponible" }
   const { data: a, error } = await supabase
@@ -286,8 +326,9 @@ export async function getEstadoAlbaranFirma(albaranId: string, token?: string): 
 }
 
 export async function getClienteEmailByAlbaran(albaranId: string, token?: string): Promise<{ success: boolean; email?: string; nombreCliente?: string; error?: string }> {
-  if (!(await puedeFirmar(albaranId, token))) {
-    return { success: false, error: "Enlace de firma no válido" }
+  const acceso = await accesoFirma(albaranId, token)
+  if (acceso !== "ok") {
+    return { success: false, error: msgAcceso(acceso) }
   }
   const supabase = createAdminClient()
   if (!supabase) {
@@ -356,8 +397,9 @@ export async function updateAlbaranFirma(
   },
   token?: string,
 ): Promise<void> {
-  if (!(await puedeFirmar(albaranId, token))) {
-    throw new Error("Enlace de firma no válido")
+  const acceso = await accesoFirma(albaranId, token, true)
+  if (acceso !== "ok") {
+    throw new Error(msgAcceso(acceso))
   }
   console.log('[updateAlbaranFirma] Iniciando actualización:', {
     albaranId,
