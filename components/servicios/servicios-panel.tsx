@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Loader2, MapPin, Phone, Route, Sparkles } from "lucide-react"
-import { getServicios, planificarRuta, type Servicio, type PlanRuta } from "@/app/actions/servicios-actions"
+import { getServicios, planificarRuta, getCobrosConductor, type Servicio, type PlanRuta, type CobroCliente } from "@/app/actions/servicios-actions"
 import { getUsuariosPorRol } from "@/app/actions/admin-usuarios-actions"
 
 type Vista = "dia" | "semana" | "mes" | "anio" | "rango"
@@ -170,6 +170,8 @@ export function ServiciosPanel() {
         </CardContent>
       </Card>
 
+      <CobrosConductor restringido={restringido} conductorSel={conductor} />
+
       <AgenteRuta restringido={restringido} conductores={conductores} conductorSel={conductor} fechaInicial={vista === "dia" ? ancla : hoy} />
 
       {error && <p className="text-sm text-red-600">{error}</p>}
@@ -208,6 +210,11 @@ export function ServiciosPanel() {
                         <a className="flex items-center gap-1 text-blue-700" href={`tel:${s.telefono}`}><Phone className="w-3 h-3" /> {s.telefono}</a>
                       )}
                     </div>
+                    {s.categoria !== "realizado" && (
+                      <Button asChild size="sm" variant="outline" className="mt-1">
+                        <a href={`/facturacion/albaran/firmar/${s.id}?t=${encodeURIComponent(s.firmaToken)}`}>{s.tipo === "recogida" ? "Confirmar recogida y firma" : "Confirmar entrega y firma"}</a>
+                      </Button>
+                    )}
                   </div>
                 ))}
               </div>
@@ -310,6 +317,82 @@ function AgenteRuta({ restringido, conductores, conductorSel, fechaInicial }: { 
               )}
               <p className="text-xs text-gray-400">El tráfico se estima por franja horaria (horas punta de Madrid), no en tiempo real. {plan.usaIA ? "" : "Sin IA configurada: solo cálculo automático."}</p>
             </div>
+          )}
+        </CardContent>
+      )}
+    </Card>
+  )
+}
+
+const eur = (n: number) => `€${n.toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+
+function CobrosConductor({ restringido, conductorSel }: { restringido: boolean; conductorSel: string }) {
+  const [abierto, setAbierto] = useState(false)
+  const [cargando, setCargando] = useState(false)
+  const [datos, setDatos] = useState<Awaited<ReturnType<typeof getCobrosConductor>> | null>(null)
+  const [verCliente, setVerCliente] = useState<string | null>(null)
+
+  const cargar = async () => {
+    setCargando(true)
+    try {
+      setDatos(await getCobrosConductor(conductorSel === "todos" ? undefined : conductorSel))
+    } catch {
+      setDatos({ success: false, error: "No se pudieron cargar los cobros" })
+    } finally {
+      setCargando(false)
+    }
+  }
+  const alternar = () => {
+    const a = !abierto
+    setAbierto(a)
+    if (a && !datos) cargar()
+  }
+
+  return (
+    <Card className="bg-white">
+      <button type="button" onClick={alternar} className="flex w-full items-center justify-between p-4 text-left">
+        <span className="font-semibold">{restringido ? "Mis cobros y deudas de clientes" : "Cobros y deudas de los clientes de estos servicios"}</span>
+        {abierto ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+      </button>
+      {abierto && (
+        <CardContent className="space-y-3 pt-0">
+          {cargando && <p className="text-sm text-gray-500 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Cargando...</p>}
+          {datos && !datos.success && <p className="text-sm text-red-600">{datos.error}</p>}
+          {datos?.success && (
+            <>
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                <div className="rounded border bg-gray-50 p-2"><p className="text-xs text-gray-500">Pendiente de cobro</p><b>{eur(datos.totalPendiente || 0)}</b></div>
+                <div className="rounded border bg-gray-50 p-2"><p className="text-xs text-gray-500">Vencido</p><b className={(datos.totalVencido || 0) > 0 ? "text-red-600" : ""}>{eur(datos.totalVencido || 0)}</b></div>
+              </div>
+              {(datos.clientes?.length ?? 0) === 0 && <p className="text-sm text-gray-500">Tus clientes no tienen deuda pendiente.</p>}
+              {datos.clientes?.map((c: CobroCliente) => (
+                <div key={c.clienteId} className="rounded border p-3 text-sm">
+                  <button type="button" className="flex w-full justify-between gap-2 text-left" onClick={() => setVerCliente(verCliente === c.clienteId ? null : c.clienteId)}>
+                    <span className="font-medium truncate">{c.cliente}</span>
+                    <span className="shrink-0"><b>{eur(c.pendiente)}</b>{c.vencido > 0 && <span className="text-red-600 text-xs ml-2">{eur(c.vencido)} vencido</span>}</span>
+                  </button>
+                  {c.telefono && <a className="text-xs text-blue-700" href={`tel:${c.telefono}`}>{c.telefono}</a>}
+                  {verCliente === c.clienteId && (
+                    <div className="mt-2 divide-y">
+                      {c.facturas.map((f) => (
+                        <div key={f.id} className="flex justify-between py-1 text-xs">
+                          <span>{f.numero} · vence {f.vencimiento ? new Date(f.vencimiento).toLocaleDateString("es-ES") : "-"}</span>
+                          <b className={f.vencida ? "text-red-600" : ""}>{eur(f.total)}</b>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+              {(datos.cobradasRecientes?.length ?? 0) > 0 && (
+                <div>
+                  <p className="text-sm font-medium mb-1">Cobradas en los últimos 90 días</p>
+                  {datos.cobradasRecientes?.map((f, i) => (
+                    <div key={i} className="flex justify-between text-xs py-0.5"><span>{f.numero} · {f.cliente}</span><b className="text-green-700">{eur(f.total)}</b></div>
+                  ))}
+                </div>
+              )}
+            </>
           )}
         </CardContent>
       )}

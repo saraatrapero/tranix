@@ -139,7 +139,11 @@ function SidebarContent() {
   }
 
   // Filtrar navegación según permisos
+  const roles: string[] = user?.roles || []
+  const soloConductor = roles.includes("conductor") && !roles.includes("admin") && roles.every((r) => r === "conductor" || r === "empleado")
   const filteredNavigation = navigation.filter((item) => {
+    // El conductor solo ve Servicios
+    if (soloConductor) return item.href === "/servicios"
     // Si no tiene moduleName, mostrar siempre (por compatibilidad)
     if (!item.moduleName) return true
 
