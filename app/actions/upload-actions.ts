@@ -75,7 +75,7 @@ export async function deleteImage(path: string) {
 
 /**
  * Búsqueda gratuita de fotos de stock (Pexels, Pixabay y Openverse). Ver lib/fotos-stock.ts.
- * Variables: PEXELS_API_KEY (recomendada) y/o PIXABAY_API_KEY. Las fotos son orientativas.
+ * Variables opcionales: PIXABAY_API_KEY, UNSPLASH_ACCESS_KEY, PEXELS_API_KEY. Las fotos son orientativas.
  */
 export interface ImagenStock {
   id: number | string
@@ -96,7 +96,7 @@ export async function buscarImagenesStock(
   const { buscarFotosStock } = await import("@/lib/fotos-stock")
   const { fotos, sinProveedores } = await buscarFotosStock(q, 12)
   if (sinProveedores) {
-    return { success: false, error: "Falta PEXELS_API_KEY (gratuita en pexels.com/api) en las variables de la app" }
+    return { success: false, error: "No hay resultados y no hay ninguna clave de fotos configurada (PIXABAY_API_KEY o UNSPLASH_ACCESS_KEY)" }
   }
   return { success: true, data: fotos }
 }

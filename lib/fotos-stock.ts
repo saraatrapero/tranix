@@ -1,6 +1,7 @@
 /**
  * Búsqueda de fotos de stock gratuitas en varios proveedores (solo servidor).
- *  - Pexels   (PEXELS_API_KEY, gratuita en pexels.com/api) → la mejor relevancia
+ *  - Pexels   (PEXELS_API_KEY; ahora mismo Pexels no emite claves nuevas)
+ *  - Unsplash (UNSPLASH_ACCESS_KEY, gratuita en unsplash.com/developers)
  *  - Pixabay  (PIXABAY_API_KEY, opcional)
  *  - Openverse (sin clave) → último recurso
  * Y verificación opcional con IA (Gemini): comprueba que la foto realmente muestra el artículo.
@@ -13,7 +14,7 @@ export interface FotoStock {
   url: string
   autor: string
   enlace: string
-  fuente: "pexels" | "pixabay" | "openverse"
+  fuente: "pexels" | "unsplash" | "pixabay" | "openverse"
 }
 
 const TIMEOUT = 15000
@@ -37,6 +38,31 @@ async function pexels(q: string, n: number): Promise<FotoStock[]> {
         autor: p.photographer || "Pexels",
         enlace: p.url,
         fuente: "pexels" as const,
+      }))
+  } catch {
+    return []
+  }
+}
+
+async function unsplash(q: string, n: number): Promise<FotoStock[]> {
+  const key = process.env.UNSPLASH_ACCESS_KEY
+  if (!key) return []
+  try {
+    const res = await fetch(
+      `https://api.unsplash.com/search/photos?query=${encodeURIComponent(q)}&per_page=${n}&content_filter=high`,
+      { headers: { Authorization: `Client-ID ${key}` }, signal: AbortSignal.timeout(TIMEOUT) },
+    )
+    if (!res.ok) return []
+    const json = await res.json()
+    return (json?.results || [])
+      .filter((p: any) => p?.urls?.regular)
+      .map((p: any) => ({
+        id: `unsplash-${p.id}`,
+        miniatura: p.urls.small,
+        url: p.urls.regular,
+        autor: p.user?.name || "Unsplash",
+        enlace: p.links?.html,
+        fuente: "unsplash" as const,
       }))
   } catch {
     return []
@@ -95,9 +121,9 @@ async function openverse(q: string, n: number): Promise<FotoStock[]> {
 /** Busca en todos los proveedores configurados, en orden de calidad, hasta reunir `max` fotos. */
 export async function buscarFotosStock(consulta: string, max = 8): Promise<{ fotos: FotoStock[]; sinProveedores: boolean }> {
   const q = consulta.trim().slice(0, 100)
-  const hayClave = !!process.env.PEXELS_API_KEY || !!process.env.PIXABAY_API_KEY
+  const hayClave = !!process.env.PEXELS_API_KEY || !!process.env.UNSPLASH_ACCESS_KEY || !!process.env.PIXABAY_API_KEY
   const fotos: FotoStock[] = []
-  for (const proveedor of [pexels, pixabay, openverse]) {
+  for (const proveedor of [pexels, unsplash, pixabay, openverse]) {
     if (fotos.length >= max) break
     fotos.push(...(await proveedor(q, max)))
   }
@@ -109,6 +135,7 @@ export function origenPermitido(host: string): boolean {
   return (
     host === "pixabay.com" || host.endsWith(".pixabay.com") ||
     host === "images.pexels.com" ||
+    host === "images.unsplash.com" ||
     host === "api.openverse.org"
   )
 }
