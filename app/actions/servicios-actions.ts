@@ -12,9 +12,11 @@ const UA = "Tranix/1.0 (gestion de alquileres)"
 const MODULOS = ["facturacion", "pedidos", "informes"]
 const HECHOS = ["entregado", "facturado", "completado", "recogido"]
 
+export type TipoServicio = "entrega" | "recogida" | "limpieza"
+
 export interface Servicio {
   id: string
-  tipo: "entrega" | "recogida"
+  tipo: TipoServicio
   estado: string
   categoria: "realizado" | "pendiente" | "futuro"
   fecha: string
@@ -85,7 +87,8 @@ async function cargarServicios(opts: { desde: string; hasta: string; conductorId
   const servicios: Servicio[] = []
   for (const a of albs as any[]) {
     const p = a.pedido || {}
-    const tipo: "entrega" | "recogida" = a.tipo === "recogida" ? "recogida" : "entrega"
+    const t = String(a.tipo || "").toLowerCase()
+    const tipo: TipoServicio = t === "recogida" || t === "retirada" ? "recogida" : t === "limpieza" ? "limpieza" : "entrega"
     const fecha = dia(a.fecha_entrega) || dia(tipo === "recogida" ? p.fecha_fin : p.fecha_inicio) || dia(a.fecha_emision)
     if (!fecha || fecha < opts.desde || fecha > opts.hasta) continue
     const hecho = HECHOS.includes(String(a.estado || "").toLowerCase())
@@ -142,7 +145,7 @@ function kmRecta(a: P, b: P) {
 export interface ParadaPlan {
   orden: number
   servicioId: string
-  tipo: "entrega" | "recogida"
+  tipo: TipoServicio
   cliente: string
   telefono: string
   numeroPedido: string

@@ -46,6 +46,12 @@ const colorCat: Record<string, string> = {
   pendiente: "bg-orange-100 text-orange-800",
   futuro: "bg-blue-100 text-blue-800",
 }
+const labelTipo: Record<string, string> = { entrega: "ENTREGA", recogida: "RECOGIDA / RETIRADA", limpieza: "LIMPIEZA" }
+const colorTipo: Record<string, string> = {
+  entrega: "bg-sky-600 text-white",
+  recogida: "bg-violet-600 text-white",
+  limpieza: "bg-teal-600 text-white",
+}
 const labelCat: Record<string, string> = { realizado: "Realizado", pendiente: "Pendiente", futuro: "Futuro" }
 
 export function ServiciosPanel() {
@@ -281,7 +287,7 @@ export function ServiciosPanel() {
                       {!restringido && s.categoria !== "realizado" && (
                         <input type="checkbox" aria-label="Seleccionar servicio" checked={seleccion.has(s.id)} onChange={() => alternarSel(s.id)} />
                       )}
-                      <Badge variant="outline" className="capitalize">{s.tipo}</Badge>
+                      <Badge className={colorTipo[s.tipo]}>{labelTipo[s.tipo]}</Badge>
                       <Badge className={colorCat[s.categoria]}>{labelCat[s.categoria]}</Badge>
                       {s.horario && <span className="text-sm font-medium">{s.horario}</span>}
                       {s.numeroAlbaran && <span className="text-xs text-gray-500">Albarán {s.numeroAlbaran}</span>}
@@ -290,7 +296,7 @@ export function ServiciosPanel() {
                     <p className="text-sm font-medium">{s.cliente}{s.evento ? <span className="font-normal text-gray-500"> · {s.evento}</span> : null}</p>
                     {s.direccion ? (
                       <a className="text-sm text-blue-700 flex items-center gap-1" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.direccion)}`}>
-                        <MapPin className="w-3 h-3 shrink-0" /> <span><span className="text-gray-500">{s.tipo === "recogida" ? "Recoger en: " : "Entregar en: "}</span>{s.direccion}</span>
+                        <MapPin className="w-3 h-3 shrink-0" /> <span><span className="text-gray-500">{s.tipo === "recogida" ? "Recoger en: " : s.tipo === "limpieza" ? "Limpiar en: " : "Entregar en: "}</span>{s.direccion}</span>
                       </a>
                     ) : (
                       <p className="text-sm text-red-700 flex items-center gap-1">
@@ -315,7 +321,7 @@ export function ServiciosPanel() {
                     )}
                     {s.categoria !== "realizado" && (
                       <Button asChild size="sm" variant="outline" className="mt-1">
-                        <a href={`/facturacion/albaran/firmar/${s.id}`}>{s.tipo === "recogida" ? "Confirmar recogida y firma" : "Confirmar entrega y firma"}</a>
+                        <a href={`/facturacion/albaran/firmar/${s.id}`}>{s.tipo === "recogida" ? "Confirmar recogida y firma" : s.tipo === "limpieza" ? "Confirmar limpieza y firma" : "Confirmar entrega y firma"}</a>
                       </Button>
                     )}
                   </div>
@@ -397,7 +403,7 @@ function AgenteRuta({ restringido, conductores, conductorSel, fechaInicial }: { 
                   <li key={p.servicioId} className="rounded border p-3 text-sm">
                     <div className="flex flex-wrap items-center gap-2">
                       <b>{p.orden}.</b> <span className="font-semibold">{p.llegada}</span>
-                      <Badge variant="outline" className="capitalize">{p.tipo}</Badge>
+                      <Badge className={colorTipo[p.tipo]}>{labelTipo[p.tipo]}</Badge>
                       {p.ventana && <span className="text-xs text-gray-500">hora pedida {p.ventana}</span>}
                       {p.tardeMin > 0 && <Badge className="bg-red-100 text-red-800">{p.tardeMin} min tarde</Badge>}
                       {p.esperaMin > 0 && <span className="text-xs text-gray-500">espera {p.esperaMin} min</span>}
