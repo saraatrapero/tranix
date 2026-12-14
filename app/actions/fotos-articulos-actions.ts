@@ -93,7 +93,7 @@ export async function proponerFotosArticulos(): Promise<{
     if (!hit) {
       const b = await buscarParaArticulo(a)
       if (b.sinProveedores) {
-        return { success: false, error: "Falta PEXELS_API_KEY (gratuita en pexels.com/api) en las variables de la app" }
+        return { success: false, error: "No hay resultados y no hay ninguna clave de fotos configurada (PIXABAY_API_KEY o UNSPLASH_ACCESS_KEY)" }
       }
       const v = await verificar(b.fotos, a)
       hit = { consulta: b.consulta, candidatas: v.ordenadas.slice(0, 4) }
@@ -146,7 +146,7 @@ export async function asignarFotosLote(excluir: string[] = []): Promise<Resultad
       if (b.sinProveedores) {
         return {
           success: false,
-          error: "Falta PEXELS_API_KEY (gratuita en pexels.com/api) en las variables de la app",
+          error: "No hay resultados y no hay ninguna clave de fotos configurada (PIXABAY_API_KEY o UNSPLASH_ACCESS_KEY)",
           asignados,
           omitidos,
           restantes: sinFoto.length - asignados - omitidos.length,

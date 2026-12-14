@@ -103,7 +103,7 @@ export function AgenteFotos() {
         <DialogHeader>
           <DialogTitle>Poner fotos a los artículos</DialogTitle>
           <DialogDescription>
-            Busca fotos de stock gratuitas (Pexels) parecidas al nombre de cada artículo que no tiene foto. Son orientativas, no tu artículo real. Elige la que mejor encaje y aplica.
+            Busca fotos de stock gratuitas parecidas al nombre de cada artículo que no tiene foto. Son orientativas, no tu artículo real. Elige la que mejor encaje y aplica.
           </DialogDescription>
         </DialogHeader>
         <Button variant="secondary" onClick={asignarTodas} disabled={cargando || aplicando}>
