@@ -16,6 +16,7 @@ import { createReserva } from "@/app/actions/reservas-actions"
 import { createPedido } from "@/app/actions/pedidos-actions"
 import { getAdminUsuarios } from "@/app/actions/admin-usuarios-actions"
 import { useRouter } from "next/navigation"
+import { useVolver } from "@/lib/use-volver"
 import { DireccionSearch } from "@/components/ui/direccion-search"
 import { SelectorEntidadesModal } from "@/components/reservas/selector-entidades-modal"
 import { VerificadorStockMultiple } from "@/components/stock/verificador-stock"
@@ -60,6 +61,7 @@ type Cliente = {
 
 export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "pedido" }) {
   const router = useRouter()
+  const volver = useVolver("/reservas")
   const [pasoActual, setPasoActual] = useState(1)
   const [articulosSeleccionados, setArticulosSeleccionados] = useState<
     Array<{
@@ -326,7 +328,7 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
         
         if (tipo === 'reserva') {
           alert("✅ Reserva creada exitosamente. El cliente tiene 7 días para confirmarla.")
-          router.push("/reservas")
+          volver()
         } else {
           alert("✅ Pedido creado exitosamente.")
           router.push("/pedidos")

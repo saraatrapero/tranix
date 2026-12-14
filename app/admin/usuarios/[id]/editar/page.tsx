@@ -2,6 +2,7 @@
 
 import { useState, useEffect, use } from "react"
 import { useRouter } from "next/navigation"
+import { useVolver } from "@/lib/use-volver"
 import { Sidebar } from "@/components/sidebar"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -16,6 +17,7 @@ import { Separator } from "@/components/ui/separator"
 export default function EditarUsuarioPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
   const router = useRouter()
+  const volver = useVolver("/admin/usuarios")
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [usuario, setUsuario] = useState<any>(null)
@@ -56,7 +58,7 @@ export default function EditarUsuarioPage({ params }: { params: Promise<{ id: st
         description: "ID de usuario inválido",
         variant: "destructive",
       })
-      router.push("/admin/usuarios")
+      volver()
       setLoading(false)
       return
     }
@@ -76,7 +78,7 @@ export default function EditarUsuarioPage({ params }: { params: Promise<{ id: st
         description: result.error || "No se pudo cargar el usuario",
         variant: "destructive",
       })
-      router.push("/admin/usuarios")
+      volver()
     }
     setLoading(false)
   }
@@ -123,7 +125,7 @@ export default function EditarUsuarioPage({ params }: { params: Promise<{ id: st
         title: "Éxito",
         description: "Usuario actualizado correctamente",
       })
-      router.push("/admin/usuarios")
+      volver()
     } else {
       toast({
         title: "Error",
@@ -217,7 +219,7 @@ export default function EditarUsuarioPage({ params }: { params: Promise<{ id: st
       <div className="flex-1 flex flex-col">
         <main className="flex-1 p-6 space-y-6">
           <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" onClick={() => router.push("/admin/usuarios")}>
+            <Button variant="ghost" size="icon" onClick={() => volver()}>
               <ArrowLeft className="h-4 w-4" />
             </Button>
             <div>
@@ -297,7 +299,7 @@ export default function EditarUsuarioPage({ params }: { params: Promise<{ id: st
                   <Separator />
 
                   <div className="flex justify-end gap-2">
-                    <Button type="button" variant="outline" onClick={() => router.push("/admin/usuarios")}>
+                    <Button type="button" variant="outline" onClick={() => volver()}>
                       Cancelar
                     </Button>
                     <Button type="submit" disabled={saving}>

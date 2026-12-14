@@ -7,12 +7,14 @@ import { getClientes } from "@/app/actions/clientes-actions"
 import { crearFacturaParaCliente } from "@/app/actions/facturacion-actions"
 import { FilePlus2 } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { useVolver } from "@/lib/use-volver"
 
 export function FacturarCliente() {
   const [clientes, setClientes] = useState<any[]>([])
   const [clienteId, setClienteId] = useState<string>("")
   const [isPending, startTransition] = useTransition()
   const router = useRouter()
+  const volver = useVolver("/facturacion")
 
   useEffect(() => {
     const load = async () => {
@@ -28,7 +30,7 @@ export function FacturarCliente() {
       const res = await crearFacturaParaCliente(clienteId)
       if (res.success) {
         alert("Factura creada: " + (res.data?.numero_factura || ""))
-        router.push("/facturacion")
+        volver()
       } else {
         alert(res.error || "No se pudo crear la factura")
       }

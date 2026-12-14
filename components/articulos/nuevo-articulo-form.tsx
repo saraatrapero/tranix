@@ -19,6 +19,7 @@ import { createArticulo, updateArticulo } from "@/app/actions/articulos-actions"
 import { uploadImage } from "@/app/actions/upload-actions"
 import { getCategorias } from "@/app/actions/configuracion-actions"
 import { useRouter } from "next/navigation"
+import { useVolver } from "@/lib/use-volver"
 import { toast } from "sonner"
 import { BuscarImagenes } from "@/components/articulos/buscar-imagenes"
 import { ProveedorCombobox } from "@/components/proveedor-combobox"
@@ -51,6 +52,7 @@ interface NuevoArticuloFormProps {
 
 export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticuloFormProps) {
   const router = useRouter()
+  const volver = useVolver("/articulos")
   const [isLoading, setIsLoading] = useState(false)
   const [uploadingImages, setUploadingImages] = useState(false)
   const [errors, setErrors] = useState<ValidationErrors>({})
@@ -1170,7 +1172,7 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
       </Tabs>
 
       <div className="flex justify-end space-x-4">
-        <Button variant="outline" onClick={() => router.push("/articulos")} disabled={isLoading}>
+        <Button variant="outline" onClick={() => volver()} disabled={isLoading}>
           Cancelar
         </Button>
         <Button variant="outline" disabled={isLoading}>

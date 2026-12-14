@@ -12,12 +12,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea"
 import { ArrowLeft } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { useVolver } from "@/lib/use-volver"
 import { getClienteById, updateCliente } from "@/app/actions/clientes-actions"
 import { DireccionSearch } from "@/components/ui/direccion-search"
 
 export default function EditarClientePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
   const router = useRouter()
+  const volver = useVolver(`/clientes/${id}`)
   const [loading, setLoading] = useState(false)
   const [loadingData, setLoadingData] = useState(true)
   const [formData, setFormData] = useState({
@@ -100,7 +102,7 @@ export default function EditarClientePage({ params }: { params: Promise<{ id: st
 
     if (result.success) {
       alert("✅ Cliente actualizado exitosamente")
-      router.push(`/clientes/${id}`)
+      volver()
     } else {
       alert(`❌ Error al actualizar cliente: ${result.error}`)
     }
@@ -126,7 +128,7 @@ export default function EditarClientePage({ params }: { params: Promise<{ id: st
       <div className="flex-1 flex flex-col">
         <main className="flex-1 p-6 space-y-6">
           <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" onClick={() => router.push(`/clientes/${id}`)}>
+            <Button variant="ghost" size="icon" onClick={() => volver()}>
               <ArrowLeft className="h-4 w-4" />
             </Button>
             <div>
@@ -266,7 +268,7 @@ export default function EditarClientePage({ params }: { params: Promise<{ id: st
             </Card>
 
             <div className="flex justify-end gap-4">
-              <Button type="button" variant="outline" onClick={() => router.push(`/clientes/${id}`)}>
+              <Button type="button" variant="outline" onClick={() => volver()}>
                 Cancelar
               </Button>
               <Button type="submit" disabled={loading}>

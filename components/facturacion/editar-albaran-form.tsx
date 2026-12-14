@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
+import { useVolver } from "@/lib/use-volver"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -16,6 +17,7 @@ import { getUsuariosPorRol } from "@/app/actions/admin-usuarios-actions"
 
 export function EditarAlbaranForm({ albaranId }: { albaranId: string }) {
   const router = useRouter()
+  const volver = useVolver("/facturacion")
   const [cargando, setCargando] = useState(true)
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState("")
@@ -30,6 +32,9 @@ export function EditarAlbaranForm({ albaranId }: { albaranId: string }) {
     responsable_entrega: "",
     observaciones: "",
   })
+  // Un albarán firmado queda bloqueado, salvo la dirección cuando está vacía (documento incompleto)
+  const [direccionVacia, setDireccionVacia] = useState(false) // dirección vacía al cargar (no cambia al teclear)
+  const direccionEditable = !firmado || direccionVacia
   const set = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }))
 
   useEffect(() => {
@@ -43,12 +48,14 @@ export function EditarAlbaranForm({ albaranId }: { albaranId: string }) {
         }
         const a = r.data
         setFirmado(!!a.firma_cliente)
+        const vacia = /^(direcci[oó]n no especificada|n\/d)?[\s,.\-]*$/i.test(String(a.direccion_entrega || "").trim())
+        setDireccionVacia(vacia)
         setF({
           numero_albaran: a.numero_albaran || "",
           tipo: a.tipo || "entrega",
           fecha_emision: String(a.fecha_emision || "").slice(0, 10),
           fecha_entrega: String(a.fecha_entrega || "").slice(0, 10),
-          direccion_entrega: a.direccion_entrega || "",
+          direccion_entrega: vacia ? "" : a.direccion_entrega,
           responsable_entrega: a.responsable_entrega || "",
           observaciones: a.observaciones || "",
         })
@@ -69,7 +76,7 @@ export function EditarAlbaranForm({ albaranId }: { albaranId: string }) {
     }
     setGuardando(true)
     try {
-      const r = await updateAlbaran(albaranId, {
+      const r = await updateAlbaran(albaranId, firmado ? { direccion_entrega: f.direccion_entrega.trim() } : {
         numero_albaran: f.numero_albaran.trim(),
         tipo: f.tipo as any,
         fecha_emision: f.fecha_emision || undefined,
@@ -79,7 +86,7 @@ export function EditarAlbaranForm({ albaranId }: { albaranId: string }) {
         observaciones: f.observaciones,
       })
       if (!r.success) setError(r.error || "No se pudo guardar")
-      else router.push("/facturacion")
+      else volver()
     } catch {
       setError("No se pudo guardar")
     } finally {
@@ -94,9 +101,9 @@ export function EditarAlbaranForm({ albaranId }: { albaranId: string }) {
   return (
     <Card className="max-w-2xl bg-white">
       <CardHeader>
-        <Button variant="ghost" size="sm" className="w-fit -ml-2" onClick={() => router.push("/facturacion")}><ArrowLeft className="w-4 h-4 mr-1" /> Volver</Button>
+        <Button variant="ghost" size="sm" className="w-fit -ml-2" onClick={() => volver()}><ArrowLeft className="w-4 h-4 mr-1" /> Volver</Button>
         <CardTitle>Editar albarán {f.numero_albaran}</CardTitle>
-        <CardDescription>{firmado ? "Este albarán ya está firmado: está bloqueado y no se puede editar." : "Cambia los datos y guarda."}</CardDescription>
+        <CardDescription>{firmado ? (direccionVacia ? "Este albarán ya está firmado y bloqueado. Solo puedes añadir la dirección, que está vacía." : "Este albarán ya está firmado: está bloqueado y no se puede editar.") : "Cambia los datos y guarda."}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid sm:grid-cols-2 gap-3">
@@ -119,7 +126,7 @@ export function EditarAlbaranForm({ albaranId }: { albaranId: string }) {
           <Label>Dirección de entrega</Label>
           <DireccionAutocomplete
             value={f.direccion_entrega}
-            disabled={firmado}
+            disabled={!direccionEditable}
             onChange={(v) => set("direccion_entrega", v)}
             onSelect={(d) => set("direccion_entrega", [d.calle, [d.codigo_postal, d.ciudad].filter(Boolean).join(" ")].filter(Boolean).join(", "))}
             placeholder="Escribe calle y número para buscar..."
@@ -137,10 +144,10 @@ export function EditarAlbaranForm({ albaranId }: { albaranId: string }) {
         </div>
         <div className="space-y-1"><Label>Observaciones</Label><Textarea rows={3} value={f.observaciones} disabled={firmado} onChange={(e) => set("observaciones", e.target.value)} /></div>
         {error && <p className="text-sm text-red-600">{error}</p>}
-        {!firmado && (
+        {direccionEditable && (
           <div className="flex gap-2">
             <Button onClick={guardar} disabled={guardando}>{guardando && <Loader2 className="w-4 h-4 mr-2 animate-spin" />} Guardar cambios</Button>
-            <Button variant="outline" onClick={() => router.push("/facturacion")}>Cancelar</Button>
+            <Button variant="outline" onClick={() => volver()}>Cancelar</Button>
           </div>
         )}
       </CardContent>

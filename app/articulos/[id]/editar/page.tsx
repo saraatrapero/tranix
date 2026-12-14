@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
+import { useVolver } from "@/lib/use-volver"
 import { useEffect, useState } from "react"
 import { getArticuloById } from "@/app/actions/articulos-actions"
 import { NuevoArticuloForm } from "@/components/articulos/nuevo-articulo-form"
@@ -12,6 +13,7 @@ import { NuevoArticuloForm } from "@/components/articulos/nuevo-articulo-form"
 export default function EditarArticuloPage() {
   const params = useParams()
   const router = useRouter()
+  const volver = useVolver("/articulos")
   const [articulo, setArticulo] = useState<any>(null)
   const [loading, setLoading] = useState(true)
 
@@ -23,7 +25,7 @@ export default function EditarArticuloPage() {
       if (result.success && result.data) {
         setArticulo(result.data)
       } else {
-        router.push("/articulos")
+        volver()
       }
       setLoading(false)
     }

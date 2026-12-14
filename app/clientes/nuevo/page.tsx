@@ -11,11 +11,13 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ArrowLeft } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { useVolver } from "@/lib/use-volver"
 import { createCliente } from "@/app/actions/clientes-actions"
 import { DireccionSearch } from "@/components/ui/direccion-search"
 
 export default function NuevoClientePage() {
   const router = useRouter()
+  const volver = useVolver("/clientes")
   const [loading, setLoading] = useState(false)
   const [formData, setFormData] = useState({
     nombre: "",
@@ -60,7 +62,7 @@ export default function NuevoClientePage() {
     if (result.success) {
       console.log("[v0] Cliente created, redirecting to /clientes")
       router.refresh()
-      router.push("/clientes")
+      volver()
     } else {
       console.error("[v0] Error creating cliente:", result.error)
       alert("Error al crear cliente: " + result.error)
