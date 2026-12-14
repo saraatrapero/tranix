@@ -18,8 +18,10 @@ export interface Servicio {
   id: string
   tipo: TipoServicio
   estado: string
-  categoria: "realizado" | "pendiente" | "futuro"
+  categoria: "realizado" | "pendiente" | "futuro" | "sin_fecha"
+  /** Vacía si el servicio está "sin definir" */
   fecha: string
+  sinFecha: boolean
   horario: string
   direccion: string
   /** true si el albarán ni el pedido tienen una dirección de entrega utilizable */
@@ -56,7 +58,7 @@ function esRestringido(u: any): boolean {
   return MODULOS.some((m) => u.permisos?.[m]?.solo_asignados)
 }
 
-async function cargarServicios(opts: { desde: string; hasta: string; conductorId?: string; soloPendientes?: boolean }, usuario: any) {
+async function cargarServicios(opts: { desde: string; hasta: string; conductorId?: string; soloPendientes?: boolean; incluirSinFecha?: boolean }, usuario: any) {
   const supabase = createAdminClient()
   if (!supabase) return { error: "Supabase no configurado", servicios: [] as Servicio[], restringido: false }
   const restringido = esRestringido(usuario)
@@ -89,9 +91,11 @@ async function cargarServicios(opts: { desde: string; hasta: string; conductorId
     const p = a.pedido || {}
     const t = String(a.tipo || "").toLowerCase()
     const tipo: TipoServicio = t === "recogida" || t === "retirada" ? "recogida" : t === "limpieza" ? "limpieza" : "entrega"
-    const fecha = dia(a.fecha_entrega) || dia(tipo === "recogida" ? p.fecha_fin : p.fecha_inicio) || dia(a.fecha_emision)
-    if (!fecha || fecha < opts.desde || fecha > opts.hasta) continue
     const hecho = HECHOS.includes(String(a.estado || "").toLowerCase())
+    const sinFecha = a.fecha_pendiente === true && !hecho
+    if (sinFecha && !opts.incluirSinFecha) continue
+    const fecha = sinFecha ? "" : dia(a.fecha_entrega) || dia(tipo === "recogida" ? p.fecha_fin : p.fecha_inicio) || dia(a.fecha_emision)
+    if (!sinFecha && (!fecha || fecha < opts.desde || fecha > opts.hasta)) continue
     if (opts.soloPendientes && hecho) continue
     const c = clientes.get(p.cliente_id)
     const cond = conductores.get(a.responsable_entrega)
@@ -101,8 +105,9 @@ async function cargarServicios(opts: { desde: string; hasta: string; conductorId
       id: a.id,
       tipo,
       estado: a.estado || "pendiente",
-      categoria: hecho ? "realizado" : fecha <= hoy ? "pendiente" : "futuro",
+      categoria: hecho ? "realizado" : sinFecha ? "sin_fecha" : fecha <= hoy ? "pendiente" : "futuro",
       fecha,
+      sinFecha,
       horario,
       direccion,
       sinDireccion: !direccion,
@@ -116,7 +121,7 @@ async function cargarServicios(opts: { desde: string; hasta: string; conductorId
       conductor: cond ? `${cond.nombre || ""} ${cond.apellidos || ""}`.trim() || cond.username : a.responsable_entrega ? "Conductor" : "Sin asignar",
     })
   }
-  servicios.sort((a, b) => a.fecha.localeCompare(b.fecha) || a.horario.localeCompare(b.horario))
+  servicios.sort((a, b) => (a.sinFecha ? 1 : 0) - (b.sinFecha ? 1 : 0) || a.fecha.localeCompare(b.fecha) || a.horario.localeCompare(b.horario))
   return { servicios, restringido, error: undefined as string | undefined }
 }
 
@@ -125,7 +130,7 @@ export async function getServicios(desde: string, hasta: string, conductorId?: s
   const auth = await exigirServicios()
   if (!auth.ok) return { success: false as const, error: auth.error, servicios: [] as Servicio[], restringido: false }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(desde) || !/^\d{4}-\d{2}-\d{2}$/.test(hasta)) return { success: false as const, error: "Fechas no válidas", servicios: [] as Servicio[], restringido: false }
-  const r = await cargarServicios({ desde, hasta, conductorId }, auth.usuario)
+  const r = await cargarServicios({ desde, hasta, conductorId, incluirSinFecha: true }, auth.usuario)
   if (r.error) return { success: false as const, error: r.error, servicios: [] as Servicio[], restringido: r.restringido }
   return { success: true as const, servicios: r.servicios, restringido: r.restringido, error: undefined }
 }
@@ -456,6 +461,32 @@ export async function asignarConductor(
   revalidatePath("/facturacion")
   const actualizados = count ?? ids.length
   return { success: true, actualizados, omitidos: Math.max(ids.length - actualizados, 0), conductor: nombre }
+}
+
+// ---------- Fecha de los servicios ----------
+/**
+ * Pone fecha a uno o varios servicios, o los deja "sin definir" (fecha = null) para fijarla más adelante.
+ * Los ya entregados/facturados no se tocan. Solo gestión.
+ */
+export async function asignarFechaServicio(albaranIds: string[], fecha: string | null): Promise<{ success: boolean; error?: string; actualizados?: number; omitidos?: number }> {
+  const auth = await exigirModulo(["facturacion", "pedidos"], "editar")
+  if (!auth.ok) return { success: false, error: auth.error }
+  if (fecha !== null && !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return { success: false, error: "Fecha no válida" }
+  const ids = [...new Set((albaranIds || []).map(String))].filter((x) => /^[0-9a-fA-F-]{36}$/.test(x)).slice(0, 200)
+  if (ids.length === 0) return { success: false, error: "No hay servicios" }
+  const supabase = createAdminClient()
+  if (!supabase) return { success: false, error: "Supabase no configurado" }
+
+  const cambios = fecha === null ? { fecha_entrega: null, fecha_pendiente: true } : { fecha_entrega: fecha, fecha_pendiente: false }
+  const { error, count } = await supabase.from("albaranes").update(cambios, { count: "exact" }).in("id", ids).not("estado", "in", "(entregado,facturado)")
+  if (error) {
+    const falta = /fecha_pendiente/i.test(error.message || "")
+    return { success: false, error: falta ? "Falta ejecutar scripts/64-servicios-sin-fecha.sql en Supabase" : "No se pudo guardar la fecha" }
+  }
+  revalidatePath("/servicios")
+  revalidatePath("/facturacion")
+  const n = count ?? ids.length
+  return { success: true, actualizados: n, omitidos: Math.max(ids.length - n, 0) }
 }
 
 // ---------- Avisos al conductor ----------

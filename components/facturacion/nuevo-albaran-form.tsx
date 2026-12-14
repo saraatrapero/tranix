@@ -31,6 +31,7 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
     tipo: "entrega",
     fechaEmision: new Date().toISOString().split("T")[0],
     fechaEntrega: "",
+    limpiezasSinFecha: false,
     direccionEntrega: "",
     responsableEntrega: "",
     observaciones: "",
@@ -336,6 +337,7 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
             tipo: "limpieza",
             fecha_emision: formData.fechaEmision,
             fecha_entrega: pedido.fecha_fin || formData.fechaEntrega,
+            fecha_pendiente: formData.limpiezasSinFecha,
             direccion_entrega: formData.direccionEntrega,
             responsable_entrega: formData.responsableEntrega,
             observaciones: `Limpieza ${contadorLimpieza}: ${limpieza.nombre || 'Limpieza post-evento'}${formData.observaciones ? ' - ' + formData.observaciones : ''}`.trim(),
@@ -607,6 +609,11 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
                 placeholder="Escribe calle y número para buscar..."
               />
             </div>
+
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={formData.limpiezasSinFecha} onChange={(e) => setFormData(prev => ({ ...prev, limpiezasSinFecha: e.target.checked }))} />
+              Limpiezas sin fecha definida (la pondré más adelante en Servicios)
+            </label>
 
             <div>
               <Label htmlFor="responsableEntrega">Responsable de Entrega (Conductor)</Label>
