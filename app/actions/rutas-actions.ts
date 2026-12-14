@@ -2,32 +2,14 @@
 
 import { exigirModulo } from "@/lib/auth-helpers"
 import { createAdminClient } from "@/lib/supabase/server"
+import { geocodificar } from "@/lib/geocoding-server"
 
 const SEDE = process.env.TRANIX_SEDE_DIRECCION || "Km 10, M-506, 28942 Fuenlabrada, Madrid, España"
 const UA = "Tranix/1.0 (gestion de alquileres)"
 type P = { lat: number; lon: number }
-const cache = new Map<string, P | null>()
 let sedeP: P | null = null
 
-const pausa = (ms: number) => new Promise((r) => setTimeout(r, ms))
-
-async function geo(q: string): Promise<P | null> {
-  const k = q.toLowerCase()
-  if (cache.has(k)) return cache.get(k)!
-  try {
-    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=es&q=${encodeURIComponent(q)}`, {
-      headers: { "User-Agent": UA, "Accept-Language": "es" },
-      signal: AbortSignal.timeout(8000),
-    })
-    const j: any[] = r.ok ? await r.json() : []
-    const p = j?.[0] ? { lat: Number(j[0].lat), lon: Number(j[0].lon) } : null
-    cache.set(k, p)
-    await pausa(1100) // Nominatim: máximo 1 petición por segundo
-    return p
-  } catch {
-    return null
-  }
-}
+const geo = (q: string): Promise<P | null> => geocodificar(q)
 
 function km(a: P, b: P) {
   const R = 6371

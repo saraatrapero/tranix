@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from "react"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Loader2, MapPin, Search } from "lucide-react"
-import { cn } from "@/lib/utils"
+import { buscarDireccionesApi, completarDireccionApi, type DireccionSugerida } from "@/lib/geocoding-client"
 
 interface DireccionData {
   calle: string
@@ -20,32 +20,14 @@ interface DireccionSearchProps {
   disabled?: boolean
 }
 
-interface NominatimResult {
-  display_name: string
-  address: {
-    road?: string
-    pedestrian?: string
-    street?: string
-    house_number?: string
-    postcode?: string
-    city?: string
-    town?: string
-    village?: string
-    municipality?: string
-    state?: string
-    province?: string
-  }
-  lat: string
-  lon: string
-}
-
 export function DireccionSearch({ value, onChange, disabled }: DireccionSearchProps) {
   const [busqueda, setBusqueda] = useState("")
   const [loading, setLoading] = useState(false)
-  const [sugerencias, setSugerencias] = useState<NominatimResult[]>([])
+  const [sugerencias, setSugerencias] = useState<DireccionSugerida[]>([])
   const [mostrarSugerencias, setMostrarSugerencias] = useState(false)
   const wrapperRef = useRef<HTMLDivElement>(null)
   const timeoutRef = useRef<NodeJS.Timeout | undefined>(undefined)
+  const saltarBusqueda = useRef(false)
 
   // Cerrar sugerencias al hacer clic fuera
   useEffect(() => {
@@ -60,6 +42,10 @@ export function DireccionSearch({ value, onChange, disabled }: DireccionSearchPr
 
   // Buscar direcciones con debounce
   useEffect(() => {
+    if (saltarBusqueda.current) {
+      saltarBusqueda.current = false
+      return
+    }
     if (timeoutRef.current) {
       clearTimeout(timeoutRef.current)
     }
@@ -83,66 +69,20 @@ export function DireccionSearch({ value, onChange, disabled }: DireccionSearchPr
 
   const buscarDirecciones = async (query: string) => {
     setLoading(true)
-    try {
-      // Usar Nominatim de OpenStreetMap con countrycodes=es para solo España
-      const url = `https://nominatim.openstreetmap.org/search?` +
-        `q=${encodeURIComponent(query)}&` +
-        `countrycodes=es&` +
-        `format=json&` +
-        `addressdetails=1&` +
-        `limit=10`
-
-      const response = await fetch(url, {
-        headers: {
-          "Accept": "application/json",
-          "User-Agent": "TranixApp/1.0",
-        },
-      })
-
-      if (!response.ok) {
-        console.warn("Servicio de direcciones no disponible (HTTP", response.status, "). Puedes escribir la dirección manualmente.")
-        setSugerencias([])
-        setMostrarSugerencias(false)
-        return
-      }
-
-      const data = await response.json()
-
-      if (!Array.isArray(data)) {
-        console.warn("Respuesta inválida del servicio de direcciones")
-        setSugerencias([])
-        setMostrarSugerencias(false)
-        return
-      }
-
-      if (data.length === 0) {
-        console.log("No se encontraron resultados para:", query)
-        setSugerencias([])
-        setMostrarSugerencias(false)
-        return
-      }
-
-      console.log("Resultados encontrados:", data.length)
-      setSugerencias(data)
-      setMostrarSugerencias(true)
-    } catch (error) {
-      console.warn("El servicio de búsqueda de direcciones no está disponible. Puedes escribir manualmente.", error)
-      setSugerencias([])
-      setMostrarSugerencias(false)
-    } finally {
-      setLoading(false)
-    }
+    // Vía /api/geocode (servidor): CartoCiudad -> Photon. El navegador no llama a servicios externos.
+    const data = await buscarDireccionesApi(query)
+    setSugerencias(data)
+    setMostrarSugerencias(data.length > 0)
+    setLoading(false)
   }
 
-  const seleccionarDireccion = (resultado: NominatimResult) => {
-    const address = resultado.address
-
-    // Extraer componentes de la dirección
-    const calle = address.road || address.pedestrian || address.street || ""
-    const numero = address.house_number || ""
-    const codigoPostal = address.postcode || ""
-    const ciudad = address.city || address.town || address.village || address.municipality || ""
-    const provincia = address.province || address.state || ""
+  const seleccionarDireccion = async (sugerida: DireccionSugerida) => {
+    const resultado = await completarDireccionApi(sugerida)
+    const calle = resultado.road || ""
+    const numero = resultado.house_number || ""
+    const codigoPostal = resultado.postcode || ""
+    const ciudad = resultado.city || ""
+    const provincia = resultado.province || ""
 
     // Actualizar todos los campos
     onChange({
@@ -164,6 +104,7 @@ export function DireccionSearch({ value, onChange, disabled }: DireccionSearchPr
       .filter(Boolean)
       .join(", ")
     
+    saltarBusqueda.current = true
     setBusqueda(direccionCompleta)
     setMostrarSugerencias(false)
     setSugerencias([])
@@ -217,19 +158,12 @@ export function DireccionSearch({ value, onChange, disabled }: DireccionSearchPr
                   <MapPin className="h-4 w-4 mt-1 flex-shrink-0 text-blue-600 dark:text-blue-400" />
                   <div className="flex-1 min-w-0">
                     <div className="text-sm font-medium truncate">
-                      {[
-                        resultado.address.road || resultado.address.pedestrian || resultado.address.street,
-                        resultado.address.house_number,
-                      ]
+                      {[resultado.road, resultado.house_number]
                         .filter(Boolean)
                         .join(" ")}
                     </div>
                     <div className="text-xs text-muted-foreground truncate">
-                      {[
-                        resultado.address.postcode,
-                        resultado.address.city || resultado.address.town || resultado.address.village,
-                        resultado.address.province || resultado.address.state,
-                      ]
+                      {[resultado.postcode, resultado.city, resultado.province]
                         .filter(Boolean)
                         .join(", ")}
                     </div>

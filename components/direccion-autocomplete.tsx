@@ -5,16 +5,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Loader2, MapPin } from "lucide-react"
 import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command"
-import { 
-  GEOCODING_CONFIG, 
-  buildCartoCiudadSearchUrl,
-  buildNominatimSearchUrl, 
-  buildPostalCodeUrl, 
-  getNominatimHeaders,
-  isValidSpanishPostalCode,
-  parseCartoCiudadResult,
-  type ParsedAddress
-} from "@/lib/geocoding-config"
+import { GEOCODING_CONFIG, isValidSpanishPostalCode } from "@/lib/geocoding-config"
+import { buscarDireccionesApi, completarDireccionApi, municipioPorCPApi, type DireccionSugerida } from "@/lib/geocoding-client"
 
 interface DireccionData {
   calle: string
@@ -29,24 +21,9 @@ interface DireccionAutocompleteProps {
   disabled?: boolean
 }
 
-interface NominatimResult {
-  display_name: string
-  address: {
-    road?: string
-    house_number?: string
-    postcode?: string
-    city?: string
-    town?: string
-    village?: string
-    municipality?: string
-    state?: string
-    province?: string
-  }
-}
-
 export function DireccionAutocomplete({ value, onChange, disabled }: DireccionAutocompleteProps) {
   const [loading, setLoading] = useState(false)
-  const [searchResults, setSearchResults] = useState<ParsedAddress[]>([])
+  const [searchResults, setSearchResults] = useState<DireccionSugerida[]>([])
   const [showSuggestions, setShowSuggestions] = useState(false)
   const [cpLoading, setCpLoading] = useState(false)
   const wrapperRef = useRef<HTMLDivElement>(null)
@@ -62,116 +39,66 @@ export function DireccionAutocomplete({ value, onChange, disabled }: DireccionAu
     return () => document.removeEventListener("mousedown", handleClickOutside)
   }, [])
 
-  // Buscar direcciones mientras escribes la calle usando CartoCiudad (API oficial española)
+  // Buscar direcciones mientras escribes la calle (vía /api/geocode: CartoCiudad -> Photon)
+  const saltarBusqueda = useRef(false)
   useEffect(() => {
+    if (saltarBusqueda.current) {
+      saltarBusqueda.current = false
+      return
+    }
     const searchQuery = value.calle?.trim()
-    
+
     if (!searchQuery || searchQuery.length < GEOCODING_CONFIG.MIN_SEARCH_LENGTH) {
       setSearchResults([])
       return
     }
 
-    const buscarDirecciones = async () => {
+    const ctrl = new AbortController()
+    const timeoutId = setTimeout(async () => {
       setLoading(true)
-      try {
-        // Primero intenta con CartoCiudad (más preciso para España)
-        const cartoCiudadUrl = buildCartoCiudadSearchUrl(searchQuery)
-        const response = await fetch(cartoCiudadUrl)
-        
-        if (response.ok) {
-          const data = await response.json()
-          console.log("[Direccion] CartoCiudad respuesta:", data)
-          
-          if (data && Array.isArray(data)) {
-            const parsed = data.map(parseCartoCiudadResult)
-            setSearchResults(parsed)
-            setShowSuggestions(parsed.length > 0)
-            setLoading(false)
-            return
-          }
-        }
-        
-        // Fallback a Nominatim si CartoCiudad falla
-        console.log("[Direccion] Fallback a Nominatim")
-        const nominatimUrl = buildNominatimSearchUrl(searchQuery)
-        const nominatimResponse = await fetch(nominatimUrl, {
-          headers: getNominatimHeaders()
-        })
-        
-        if (nominatimResponse.ok) {
-          const nominatimData: NominatimResult[] = await nominatimResponse.json()
-          const parsed: ParsedAddress[] = nominatimData.map(r => ({
-            display_name: r.display_name,
-            road: r.address.road,
-            house_number: r.address.house_number,
-            postcode: r.address.postcode,
-            city: r.address.city || r.address.town || r.address.village,
-            province: r.address.state || r.address.province
-          }))
-          setSearchResults(parsed)
-          setShowSuggestions(parsed.length > 0)
-        }
-      } catch (error) {
-        console.error("Error buscando direcciones:", error)
-      } finally {
-        setLoading(false)
-      }
-    }
+      const res = await buscarDireccionesApi(searchQuery, ctrl.signal)
+      if (ctrl.signal.aborted) return
+      setSearchResults(res)
+      setShowSuggestions(res.length > 0)
+      setLoading(false)
+    }, GEOCODING_CONFIG.DEBOUNCE_SEARCH)
 
-    // Debounce
-    const timeoutId = setTimeout(buscarDirecciones, GEOCODING_CONFIG.DEBOUNCE_SEARCH)
-    
-    return () => clearTimeout(timeoutId)
+    return () => {
+      clearTimeout(timeoutId)
+      ctrl.abort()
+      setLoading(false)
+    }
   }, [value.calle])
 
-  // Buscar por código postal (solo España)
+  // Buscar municipio y provincia por código postal (solo España)
   useEffect(() => {
     const cp = value.codigoPostal?.trim()
-    
-    if (!cp || !isValidSpanishPostalCode(cp)) {
-      return
-    }
-
-    const buscarPorCP = async () => {
+    if (!cp || !isValidSpanishPostalCode(cp)) return
+    let vivo = true
+    const timeoutId = setTimeout(async () => {
       setCpLoading(true)
-      try {
-        // Búsqueda centralizada de códigos postales españoles
-        const url = buildPostalCodeUrl(cp)
-        const response = await fetch(url)
-        
-        if (response.ok) {
-          const data = await response.json()
-          
-          if (data.places && data.places.length > 0) {
-            const place = data.places[0]
-            onChange({
-              ...value,
-              municipio: place["place name"] || value.municipio,
-              provincia: place.state || value.provincia,
-            })
-          }
-        }
-      } catch (error) {
-        console.error("Error buscando CP:", error)
-      } finally {
-        setCpLoading(false)
+      const r = await municipioPorCPApi(cp)
+      if (vivo && r) {
+        onChange({ ...value, municipio: r.municipio || value.municipio, provincia: r.provincia || value.provincia })
       }
+      if (vivo) setCpLoading(false)
+    }, GEOCODING_CONFIG.DEBOUNCE_CP)
+    return () => {
+      vivo = false
+      clearTimeout(timeoutId)
     }
-
-    // Debounce
-    const timeoutId = setTimeout(buscarPorCP, GEOCODING_CONFIG.DEBOUNCE_CP)
-    
-    return () => clearTimeout(timeoutId)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value.codigoPostal])
 
-  const seleccionarDireccion = (result: ParsedAddress) => {
+  const seleccionarDireccion = async (sugerida: DireccionSugerida) => {
+    const result = await completarDireccionApi(sugerida)
+    saltarBusqueda.current = true
     onChange({
-      calle: [result.road, result.house_number].filter(Boolean).join(" ") || result.full_address?.split(",")[0] || result.display_name.split(",")[0],
+      calle: [result.road, result.house_number].filter(Boolean).join(" ") || result.display_name.split(",")[0],
       codigoPostal: result.postcode || value.codigoPostal,
       municipio: result.city || value.municipio,
       provincia: result.province || value.provincia,
     })
-    
     setShowSuggestions(false)
     setSearchResults([])
   }

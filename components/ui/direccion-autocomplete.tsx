@@ -1,15 +1,9 @@
 "use client"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
-import { 
-  GEOCODING_CONFIG, 
-  buildCartoCiudadSearchUrl,
-  buildNominatimSearchUrl, 
-  getNominatimHeaders,
-  parseCartoCiudadResult,
-  type ParsedAddress
-} from "@/lib/geocoding-config"
+import { GEOCODING_CONFIG } from "@/lib/geocoding-config"
+import { buscarDireccionesApi, completarDireccionApi, type DireccionSugerida } from "@/lib/geocoding-client"
 
 export function DireccionAutocomplete({
   value,
@@ -30,68 +24,44 @@ export function DireccionAutocomplete({
   placeholder?: string
   disabled?: boolean
 }) {
-  const [results, setResults] = useState<ParsedAddress[]>([])
+  const [results, setResults] = useState<DireccionSugerida[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string>()
 
-  const handleSearch = async (query: string) => {
-    setLoading(true)
-    setError(undefined)
-    setResults([])
-    try {
-      // Primero intenta con CartoCiudad (API oficial española - más precisa)
-      const cartoCiudadUrl = buildCartoCiudadSearchUrl(query)
-      const response = await fetch(cartoCiudadUrl)
-      
-      if (response.ok) {
-        const data = await response.json()
-        console.log("[DireccionUI] CartoCiudad respuesta:", data)
-        
-        if (data && Array.isArray(data)) {
-          const parsed = data.map(parseCartoCiudadResult)
-          setResults(parsed)
-          setLoading(false)
-          return
-        }
-      }
-      
-      // Fallback a Nominatim
-      console.log("[DireccionUI] Fallback a Nominatim")
-      const nominatimUrl = buildNominatimSearchUrl(query)
-      const nominatimResponse = await fetch(nominatimUrl, {
-        headers: getNominatimHeaders()
-      })
-      
-      if (nominatimResponse.ok) {
-        const nominatimData = await nominatimResponse.json()
-        const parsed: ParsedAddress[] = nominatimData.map((r: any) => ({
-          display_name: r.display_name,
-          road: r.address?.road,
-          house_number: r.address?.house_number,
-          postcode: r.address?.postcode,
-          city: r.address?.city || r.address?.town || r.address?.village,
-          province: r.address?.state || r.address?.province
-        }))
-        setResults(parsed)
-      }
-    } catch (e) {
-      setError("Error buscando dirección")
-      console.error("Error en búsqueda de dirección:", e)
-    } finally {
+  const saltar = useRef(false)
+
+  // Búsqueda con espera (debounce) a través de /api/geocode: CartoCiudad -> Photon
+  useEffect(() => {
+    if (saltar.current) {
+      saltar.current = false
+      return
+    }
+    const q = value.trim()
+    if (q.length <= GEOCODING_CONFIG.MIN_SEARCH_LENGTH) {
+      setResults([])
+      return
+    }
+    const ctrl = new AbortController()
+    const t = setTimeout(async () => {
+      setLoading(true)
+      setError(undefined)
+      const res = await buscarDireccionesApi(q, ctrl.signal)
+      if (ctrl.signal.aborted) return
+      setResults(res)
+      setLoading(false)
+    }, GEOCODING_CONFIG.DEBOUNCE_SEARCH)
+    return () => {
+      clearTimeout(t)
+      ctrl.abort()
       setLoading(false)
     }
-  }
+  }, [value])
 
   return (
     <div className="space-y-2">
       <Input
         value={value}
-        onChange={(e) => {
-          onChange(e.target.value)
-          if (e.target.value.length > GEOCODING_CONFIG.MIN_SEARCH_LENGTH) {
-            handleSearch(e.target.value)
-          }
-        }}
+        onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         disabled={disabled}
         autoComplete="off"
@@ -105,13 +75,15 @@ export function DireccionAutocomplete({
               key={idx}
               type="button"
               className="block w-full text-left px-2 py-1 hover:bg-muted rounded"
-              onClick={() => {
+              onClick={async () => {
+                const d = await completarDireccionApi(r)
+                saltar.current = true
                 onSelect({
-                  calle: r.road || r.full_address?.split(",")[0] || r.display_name.split(",")[0] || "",
-                  ciudad: r.city || "",
-                  codigo_postal: r.postcode || "",
+                  calle: [d.road, d.house_number].filter(Boolean).join(" ") || d.display_name.split(",")[0] || "",
+                  ciudad: d.city || "",
+                  codigo_postal: d.postcode || "",
                   pais: "España",
-                  display_name: r.display_name,
+                  display_name: d.display_name,
                 })
                 setResults([])
               }}

@@ -1,6 +1,7 @@
 "use server"
 
 import { exigirModulo } from "@/lib/auth-helpers"
+import { geocodificar } from "@/lib/geocoding-server"
 
 // Sede de Tranix: punto de salida de las entregas. Se puede cambiar con TRANIX_SEDE_DIRECCION.
 const SEDE_DIRECCION = process.env.TRANIX_SEDE_DIRECCION || "Km 10, M-506, 28942 Fuenlabrada, Madrid, España"
@@ -8,14 +9,6 @@ const UA = "Tranix/1.0 (gestion de alquileres)"
 
 type Punto = { lat: number; lon: number }
 let cacheSede: Punto | null = null
-
-async function geocodificar(q: string): Promise<Punto | null> {
-  const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=es&q=${encodeURIComponent(q)}`
-  const res = await fetch(url, { headers: { "User-Agent": UA, "Accept-Language": "es" }, signal: AbortSignal.timeout(8000) })
-  if (!res.ok) return null
-  const j: any[] = await res.json()
-  return j?.[0] ? { lat: Number(j[0].lat), lon: Number(j[0].lon) } : null
-}
 
 function haversineKm(a: Punto, b: Punto) {
   const R = 6371
