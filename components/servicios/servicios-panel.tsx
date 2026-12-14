@@ -169,7 +169,7 @@ export function ServiciosPanel() {
                       {!restringido && s.categoria !== "realizado" && (
                         <input type="checkbox" aria-label="Seleccionar servicio" checked={seleccion.has(s.id)} onChange={() => alternarSel(s.id)} />
                       )}
-                      <Badge className={colorTipo[s.tipo]}>{labelTipo[s.tipo]}</Badge>
+                      <Badge variant="outline" className={`${s.servicioClase} font-semibold`}>{s.servicioEmoji} {s.servicioDetalle}</Badge>
                       <Badge className={colorCat[s.categoria]}>{labelCat[s.categoria]}</Badge>
                       {s.horario && <span className="text-sm font-medium">{s.horario}</span>}
                       {s.numeroAlbaran && <span className="text-xs text-gray-500">Albarán {s.numeroAlbaran}</span>}
