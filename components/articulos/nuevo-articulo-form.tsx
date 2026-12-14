@@ -277,6 +277,16 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
     setEntidades(nuevasEntidades)
   }
 
+  // En modo individual los campos se ajustan solos a la cantidad (conservando lo ya escrito)
+  useEffect(() => {
+    if (modoCodigos !== "individual" || isEditing) return
+    setEntidades((prev) => {
+      if (cantidad <= 1) return prev.length === 0 ? prev : []
+      if (prev.length === cantidad) return prev
+      return Array.from({ length: cantidad }, (_, i) => prev[i] ?? "")
+    })
+  }, [modoCodigos, cantidad, isEditing])
+
   const cambiarCodigo = (index: number, valor: string) =>
     setEntidades((prev) => prev.map((c, i) => (i === index ? valor : c)))
 
@@ -1053,7 +1063,7 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
                 </div>
                 <div className="space-y-2">
                   <Label>Descripción de las unidades</Label>
-                  <Select value={modoCodigos} onValueChange={(v) => { setModoCodigos(v as "sucesivo" | "individual"); setEntidades([]) }}>
+                  <Select value={modoCodigos} onValueChange={(v) => { setModoCodigos(v as "sucesivo" | "individual"); setEntidades(v === "individual" && !isEditing && cantidad > 1 ? Array.from({ length: cantidad }, () => "") : []) }}>
                     <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
@@ -1065,7 +1075,7 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
                   <p className="text-xs text-muted-foreground">
                     {modoCodigos === "sucesivo"
                       ? "Un texto común y un número que sube en cada unidad"
-                      : "Escribes la descripción de cada unidad, sin numeración automática"}
+                      : "Aparece un campo por unidad para escribir su nombre, sin numeración automática"}
                   </p>
                 </div>
               </div>
@@ -1096,15 +1106,18 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
                     </div>
                   </>
                 )}
-                <div className="flex items-end">
-                  <Button
-                    onClick={() => generarCodigosUnicos(cantidad, prefijo)}
-                    className="w-full"
-                    disabled={isLoading}
-                  >
-                    {modoCodigos === "sucesivo" ? "Generar sucesión" : "Crear campos individuales"}
-                  </Button>
-                </div>
+                {modoCodigos === "sucesivo" && (
+                  <div className="flex items-end">
+                    <Button
+                      type="button"
+                      onClick={() => generarCodigosUnicos(cantidad, prefijo)}
+                      className="w-full"
+                      disabled={isLoading}
+                    >
+                      Generar sucesión
+                    </Button>
+                  </div>
+                )}
               </div>
 
               {entidades.length > 0 && (
@@ -1135,7 +1148,7 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
                 </div>
               )}
 
-              {entidades.length === 0 && cantidad > 1 && (
+              {modoCodigos === "sucesivo" && entidades.length === 0 && cantidad > 1 && (
                 <Alert>
                   <AlertCircle className="h-4 w-4" />
                   <AlertDescription>
