@@ -12,7 +12,7 @@ export function BuscarImagenes({ consultaInicial, onElegida }: { consultaInicial
   const [abierto, setAbierto] = useState(false)
   const [q, setQ] = useState("")
   const [buscando, setBuscando] = useState(false)
-  const [importando, setImportando] = useState<number | null>(null)
+  const [importando, setImportando] = useState<number | string | null>(null)
   const [fotos, setFotos] = useState<ImagenStock[]>([])
 
   const buscar = async () => {
@@ -58,7 +58,7 @@ export function BuscarImagenes({ consultaInicial, onElegida }: { consultaInicial
         <DialogHeader>
           <DialogTitle>Buscar imagen gratuita</DialogTitle>
           <DialogDescription>
-            Fotos de stock de Pixabay (uso libre, sin atribución obligatoria). Son orientativas: no son tu artículo real.
+            Fotos de stock gratuitas (Pexels, Pixabay, Openverse). Son orientativas: no son tu artículo real.
           </DialogDescription>
         </DialogHeader>
         <div className="flex gap-2">

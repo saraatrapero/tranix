@@ -74,15 +74,16 @@ export async function deleteImage(path: string) {
 }
 
 /**
- * Búsqueda gratuita de fotos de stock en Pixabay (https://pixabay.com/api/docs/).
- * Variable: PIXABAY_API_KEY (gratuita). Las fotos son orientativas, no del artículo real.
+ * Búsqueda gratuita de fotos de stock (Pexels, Pixabay y Openverse). Ver lib/fotos-stock.ts.
+ * Variables: PEXELS_API_KEY (recomendada) y/o PIXABAY_API_KEY. Las fotos son orientativas.
  */
 export interface ImagenStock {
-  id: number
+  id: number | string
   miniatura: string
   url: string
   autor: string
   enlace: string
+  fuente?: string
 }
 
 export async function buscarImagenesStock(
@@ -90,33 +91,17 @@ export async function buscarImagenesStock(
 ): Promise<{ success: boolean; data?: ImagenStock[]; error?: string }> {
   const __auth = await exigirModulo("articulos", "editar")
   if (!__auth.ok) return { success: false, error: __auth.error }
-  const key = process.env.PIXABAY_API_KEY
-  if (!key) return { success: false, error: "Falta la variable PIXABAY_API_KEY (es gratuita en pixabay.com/api/docs)" }
   const q = (consulta || "").trim().slice(0, 100)
   if (q.length < 2) return { success: false, error: "Escribe qué buscar" }
-  try {
-    const res = await fetch(
-      `https://pixabay.com/api/?key=${encodeURIComponent(key)}&q=${encodeURIComponent(q)}&image_type=photo&per_page=12&lang=es&safesearch=true`,
-      { signal: AbortSignal.timeout(15000) },
-    )
-    if (!res.ok) return { success: false, error: `Pixabay respondió ${res.status}` }
-    const json = await res.json()
-    const data: ImagenStock[] = (json?.hits || [])
-      .filter((p: any) => typeof p.webformatURL === "string")
-      .map((p: any) => ({
-        id: p.id,
-        miniatura: p.webformatURL,
-        url: p.largeImageURL || p.webformatURL,
-        autor: p.user,
-        enlace: p.pageURL,
-      }))
-    return { success: true, data }
-  } catch {
-    return { success: false, error: "No se pudo conectar con Pixabay" }
+  const { buscarFotosStock } = await import("@/lib/fotos-stock")
+  const { fotos, sinProveedores } = await buscarFotosStock(q, 12)
+  if (sinProveedores) {
+    return { success: false, error: "Falta PEXELS_API_KEY (gratuita en pexels.com/api) en las variables de la app" }
   }
+  return { success: true, data: fotos }
 }
 
-/** Descarga una foto elegida (solo de Pixabay) y la guarda en tu almacenamiento. */
+/** Descarga una foto elegida (solo de proveedores permitidos) y la guarda en tu almacenamiento. */
 export async function importarImagenStock(url: string): Promise<{ success: boolean; url?: string; error?: string }> {
   const __auth = await exigirModulo("articulos", "editar")
   if (!__auth.ok) return { success: false, error: __auth.error }
@@ -126,7 +111,8 @@ export async function importarImagenStock(url: string): Promise<{ success: boole
   } catch {
     return { success: false, error: "URL no válida" }
   }
-  if (u.protocol !== "https:" || u.hostname !== "pixabay.com" && !u.hostname.endsWith(".pixabay.com")) return { success: false, error: "Origen de imagen no permitido" }
+  const { origenPermitido } = await import("@/lib/fotos-stock")
+  if (u.protocol !== "https:" || !origenPermitido(u.hostname)) return { success: false, error: "Origen de imagen no permitido" }
   try {
     const res = await fetch(u.toString(), { signal: AbortSignal.timeout(20000) })
     if (!res.ok) return { success: false, error: "No se pudo descargar la imagen" }
