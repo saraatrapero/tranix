@@ -70,6 +70,8 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
   const [entidades, setEntidades] = useState<string[]>(articulo?.entidades || [])
   const [isDragging, setIsDragging] = useState(false)
   const [prefijo, setPrefijo] = useState(articulo?.prefijo || "ART")
+  const [modoCodigos, setModoCodigos] = useState<"sucesivo" | "individual">("sucesivo")
+  const [inicioCodigos, setInicioCodigos] = useState(1)
   const [costeCompra, setCosteCompra] = useState(articulo?.coste_compra || articulo?.costeCompra || 0)
   const [fechaCompra, setFechaCompra] = useState(articulo?.fecha_compra || articulo?.fechaCompra || "")
   const [proveedor, setProveedor] = useState(articulo?.proveedor_id || articulo?.proveedor || "")
@@ -260,10 +262,36 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
 
   const generarCodigosUnicos = (cantidad: number, prefijo: string) => {
     const nuevasEntidades = []
-    for (let i = 1; i <= cantidad; i++) {
-      nuevasEntidades.push(`${prefijo}-${String(i).padStart(3, "0")}`)
+    const desde = Math.max(0, Math.floor(inicioCodigos) || 1)
+    const base = prefijo.trim()
+    for (let i = 0; i < cantidad; i++) {
+      const n = desde + i
+      if (modoCodigos === "sucesivo") {
+        // Texto + número correlativo (MESA-001, MESA-002...) con el separador "-"
+        nuevasEntidades.push(`${base}-${String(n).padStart(3, "0")}`)
+      } else {
+        // Individual: se parte de huecos para escribir cada descripción a mano
+        nuevasEntidades.push("")
+      }
     }
     setEntidades(nuevasEntidades)
+  }
+
+  const cambiarCodigo = (index: number, valor: string) =>
+    setEntidades((prev) => prev.map((c, i) => (i === index ? valor : c)))
+
+  /** Devuelve un mensaje de error si los códigos están vacíos o repetidos. */
+  const errorCodigos = (): string | null => {
+    if (entidades.length === 0) return null
+    const limpios = entidades.map((c) => c.trim())
+    if (limpios.some((c) => !c)) return "Hay unidades sin descripción/código. Rellénalas todas."
+    const vistos = new Set<string>()
+    for (const c of limpios) {
+      const k = c.toLowerCase()
+      if (vistos.has(k)) return `El código "${c}" está repetido. Cada unidad debe ser distinta.`
+      vistos.add(k)
+    }
+    return null
   }
 
   const generarPrefijoAutomatico = (nombre: string) => {
@@ -441,6 +469,12 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
       return
     }
 
+    const errCodigos = errorCodigos()
+    if (errCodigos) {
+      toast.error(errCodigos)
+      return
+    }
+
     setIsLoading(true)
 
     try {
@@ -472,7 +506,7 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
         coste_compra: costeCompra > 0 ? costeCompra : undefined,
         fecha_compra: fechaCompra || undefined,
         proveedor: proveedor || undefined,
-        entidades: entidades.length > 0 ? entidades : undefined,
+        entidades: entidades.length > 0 ? entidades.map((c) => c.trim()) : undefined,
         prefijo: prefijo,
         conceptos_compra: conceptosCompra.length > 0 ? conceptosCompra : undefined,
         coste_total: calcularCostoTotal()
@@ -1018,23 +1052,57 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
                   {errors.cantidad && <p className="text-sm text-destructive">{errors.cantidad}</p>}
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="prefijo">Prefijo de Código</Label>
-                  <Input
-                    id="prefijo"
-                    value={prefijo}
-                    onChange={(e) => setPrefijo(e.target.value.toUpperCase())}
-                    placeholder="Ej: MESA"
-                    maxLength={10}
-                  />
-                  <p className="text-xs text-muted-foreground">Se genera automáticamente del nombre</p>
+                  <Label>Descripción de las unidades</Label>
+                  <Select value={modoCodigos} onValueChange={(v) => { setModoCodigos(v as "sucesivo" | "individual"); setEntidades([]) }}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="sucesivo">Sucesiva (texto + número)</SelectItem>
+                      <SelectItem value="individual">Individual (una a una)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">
+                    {modoCodigos === "sucesivo"
+                      ? "Un texto común y un número que sube en cada unidad"
+                      : "Escribes la descripción de cada unidad, sin numeración automática"}
+                  </p>
                 </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {modoCodigos === "sucesivo" && (
+                  <>
+                    <div className="space-y-2">
+                      <Label htmlFor="prefijo">Texto base</Label>
+                      <Input
+                        id="prefijo"
+                        value={prefijo}
+                        onChange={(e) => setPrefijo(e.target.value.toUpperCase())}
+                        placeholder="Ej: MESA"
+                        maxLength={30}
+                      />
+                      <p className="text-xs text-muted-foreground">Se propone a partir del nombre, pero puedes cambiarlo</p>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="inicio-codigos">Empezar en el número</Label>
+                      <Input
+                        id="inicio-codigos"
+                        type="number"
+                        min={0}
+                        value={inicioCodigos}
+                        onChange={(e) => setInicioCodigos(Number.parseInt(e.target.value) || 0)}
+                      />
+                    </div>
+                  </>
+                )}
                 <div className="flex items-end">
                   <Button
                     onClick={() => generarCodigosUnicos(cantidad, prefijo)}
                     className="w-full"
                     disabled={isLoading}
                   >
-                    Generar Códigos
+                    {modoCodigos === "sucesivo" ? "Generar sucesión" : "Crear campos individuales"}
                   </Button>
                 </div>
               </div>
@@ -1042,20 +1110,27 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
               {entidades.length > 0 && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <Label>Códigos Únicos Generados ({entidades.length})</Label>
+                    <Label>Unidades ({entidades.length})</Label>
                     <Badge variant="outline" className="text-xs">
                       Cada unidad se puede alquilar y rastrear individualmente
                     </Badge>
                   </div>
-                  <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-2 max-h-48 overflow-y-auto p-4 border rounded-lg bg-muted/50">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-64 overflow-y-auto p-4 border rounded-lg bg-muted/50">
                     {entidades.map((codigo, index) => (
-                      <Badge key={index} variant="secondary" className="justify-center">
-                        {codigo}
-                      </Badge>
+                      <div key={index} className="flex items-center gap-2">
+                        <span className="w-8 shrink-0 text-right text-xs text-muted-foreground">{index + 1}</span>
+                        <Input
+                          value={codigo}
+                          onChange={(e) => cambiarCodigo(index, e.target.value)}
+                          placeholder="Descripción de la unidad"
+                          maxLength={50}
+                          className="h-8"
+                        />
+                      </div>
                     ))}
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Estos códigos se crearán como entidades individuales para seguimiento de rentabilidad por unidad
+                    Puedes retocar cualquiera aunque sea sucesiva. Deben ser distintas entre sí.
                   </p>
                 </div>
               )}
