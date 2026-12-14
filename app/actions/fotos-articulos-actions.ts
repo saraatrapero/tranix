@@ -4,7 +4,7 @@ import { exigirModulo } from "@/lib/auth-helpers"
 import { getArticulos } from "./articulos-actions"
 import type { ImagenStock } from "./upload-actions"
 import { claveGrupoArticulo } from "@/lib/agrupar-articulos"
-import { buscarFotosStock, consultaEnIngles, fotoCoincide, type FotoStock } from "@/lib/fotos-stock"
+import { buscarFotosStock, consultasEnIngles, fotoCoincide, type FotoStock } from "@/lib/fotos-stock"
 
 export interface PropuestaFoto {
   id: string
@@ -37,23 +37,38 @@ const sinFotoDe = (articulos: any[], excluir: Set<string> = new Set()) =>
 
 interface Busqueda {
   consulta: string
+  /** Con IA: solo fotos confirmadas. Sin IA: las encontradas sin verificar. */
   fotos: FotoStock[]
+  comprobado: boolean
   sinProveedores: boolean
 }
 
-/** Busca fotos para un artículo: traduce la consulta (si hay IA), busca y, si no hay nada, reintenta con el nombre en español. */
+/**
+ * Busca fotos para un artículo probando varias consultas (inglés y español) y, si hay IA,
+ * se queda SOLO con las que la IA confirma que muestran el objeto. Se detiene en la primera consulta con aciertos.
+ */
 async function buscarParaArticulo(a: any): Promise<Busqueda> {
   const nombre = String(a.nombre || "")
   const base = consultaDe(nombre)
-  const en = await consultaEnIngles(base, a.descripcion)
-  const consultas = [en, base].filter((q): q is string => !!q && q.length >= 2)
+  const consultas = [...(await consultasEnIngles(base, a.descripcion)), base].filter((q) => q && q.length >= 2)
   let sinProveedores = false
+  let comprobadoAlgunaVez = false
+  let primeraSinVerificar: { consulta: string; fotos: FotoStock[] } | null = null
   for (const q of consultas) {
     const r = await buscarFotosStock(q, 8)
     sinProveedores = r.sinProveedores
-    if (r.fotos.length) return { consulta: q, fotos: r.fotos, sinProveedores }
+    if (!r.fotos.length) continue
+    const v = await verificar(r.fotos, a)
+    if (!v.comprobado) {
+      // Sin IA (o falló la comprobación): se devuelve lo encontrado, sin garantías
+      primeraSinVerificar = primeraSinVerificar || { consulta: q, fotos: r.fotos }
+      break
+    }
+    comprobadoAlgunaVez = true
+    if (v.confirmadas > 0) return { consulta: q, fotos: v.ordenadas.slice(0, v.confirmadas), comprobado: true, sinProveedores }
   }
-  return { consulta: consultas[0] || base, fotos: [], sinProveedores }
+  if (primeraSinVerificar) return { ...primeraSinVerificar, comprobado: false, sinProveedores }
+  return { consulta: consultas[0] || base, fotos: [], comprobado: comprobadoAlgunaVez, sinProveedores }
 }
 
 /** Ordena las candidatas: primero las que la IA confirma. Devuelve también si hubo comprobación real. */
@@ -95,8 +110,7 @@ export async function proponerFotosArticulos(): Promise<{
       if (b.sinProveedores) {
         return { success: false, error: "No hay resultados y no hay ninguna clave de fotos configurada (PIXABAY_API_KEY o UNSPLASH_ACCESS_KEY)" }
       }
-      const v = await verificar(b.fotos, a)
-      hit = { consulta: b.consulta, candidatas: v.ordenadas.slice(0, 4) }
+      hit = { consulta: b.consulta, candidatas: b.fotos.slice(0, 4) }
       cache.set(clave, hit)
     }
     salida.push({ id: a.id, nombre: String(a.nombre || ""), consulta: hit.consulta, candidatas: hit.candidatas })
@@ -153,9 +167,8 @@ export async function asignarFotosLote(excluir: string[] = []): Promise<Resultad
         }
       }
       if (b.fotos.length) {
-        const v = await verificar(b.fotos, a)
-        // Con IA: solo fotos confirmadas. Sin IA: la primera (el orden de proveedores ya prioriza relevancia).
-        const elegida = v.comprobado ? (v.confirmadas > 0 ? v.ordenadas[0] : null) : v.ordenadas[0]
+        // Con IA, b.fotos ya son solo las confirmadas. Sin IA: la primera encontrada.
+        const elegida = b.fotos[0]
         if (elegida) {
           const imp = await importarImagenStock(elegida.url)
           if (imp.success && imp.url) url = imp.url
