@@ -18,6 +18,7 @@ import {
 import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { AgenteCatalogo } from "@/components/articulos/agente-catalogo"
+import { AgenteFotos } from "@/components/articulos/agente-fotos"
 import { importarArticulos, getArticulos } from "@/app/actions/articulos-actions"
 
 // Parser CSV: comillas, saltos de línea dentro de comillas, delimitador , o ;
@@ -204,6 +205,7 @@ export function ArticulosHeader({ onSearchChange }: ArticulosHeaderProps) {
           </Button>
 
           <AgenteCatalogo />
+          <AgenteFotos />
 
           <Dialog open={isImportOpen} onOpenChange={setIsImportOpen}>
             <DialogTrigger asChild>
