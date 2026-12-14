@@ -80,8 +80,10 @@ export function AgenteFotos() {
           fallos++
           continue
         }
-        const r: any = await updateArticulo(p.id, { imagenes: [imp.url] })
-        r?.success ? ok++ : fallos++
+        for (const id of p.ids) {
+          const r: any = await updateArticulo(id, { imagenes: [imp.url] })
+          r?.success ? ok++ : fallos++
+        }
       }
       toast[fallos ? "warning" : "success"](`${ok} fotos asignadas${fallos ? `, ${fallos} con error` : ""}`)
       setPropuestas([])
@@ -130,6 +132,11 @@ export function AgenteFotos() {
                     onCheckedChange={(v) => setSel((s) => ({ ...s, [p.id]: !!v }))}
                   />
                   {p.nombre}
+                  {p.ids.length > 1 && (
+                    <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-800">
+                      se aplicará a los {p.ids.length} artículos con este nombre
+                    </span>
+                  )}
                   <span className="text-xs font-normal text-muted-foreground">(búsqueda: {p.consulta})</span>
                 </label>
                 {p.candidatas.length === 0 ? (

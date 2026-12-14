@@ -7,7 +7,10 @@ import { claveGrupoArticulo } from "@/lib/agrupar-articulos"
 import { buscarFotosStock, consultasEnIngles, fotoCoincide, type FotoStock } from "@/lib/fotos-stock"
 
 export interface PropuestaFoto {
+  /** id del primer artículo del grupo (clave de la tarjeta) */
   id: string
+  /** todos los artículos sin foto con este mismo nombre: la foto elegida se aplica a todos */
+  ids: string[]
   nombre: string
   consulta: string
   candidatas: ImagenStock[]
@@ -100,20 +103,28 @@ export async function proponerFotosArticulos(): Promise<{
   const sinFoto = sinFotoDe(cat.data as any[])
   if (sinFoto.length === 0) return { success: true, data: [], pendientes: 0 }
 
-  const cache = new Map<string, { consulta: string; candidatas: FotoStock[] }>()
-  const salida: PropuestaFoto[] = []
-  for (const a of sinFoto.slice(0, LOTE)) {
+  // Un solo bloque por nombre (p. ej. 111 sanitarios iguales = una tarjeta)
+  const grupos = new Map<string, any[]>()
+  for (const a of sinFoto) {
     const clave = claveGrupoArticulo(String(a.nombre || ""), a.categoria)
-    let hit = cache.get(clave)
-    if (!hit) {
-      const b = await buscarParaArticulo(a)
-      if (b.sinProveedores) {
-        return { success: false, error: "No hay resultados y no hay ninguna clave de fotos configurada (PIXABAY_API_KEY o UNSPLASH_ACCESS_KEY)" }
-      }
-      hit = { consulta: b.consulta, candidatas: b.fotos.slice(0, 4) }
-      cache.set(clave, hit)
+    const g = grupos.get(clave)
+    g ? g.push(a) : grupos.set(clave, [a])
+  }
+
+  const salida: PropuestaFoto[] = []
+  for (const miembros of Array.from(grupos.values()).slice(0, LOTE)) {
+    const a = miembros[0]
+    const b = await buscarParaArticulo(a)
+    if (b.sinProveedores) {
+      return { success: false, error: "No hay resultados y no hay ninguna clave de fotos configurada (PIXABAY_API_KEY o UNSPLASH_ACCESS_KEY)" }
     }
-    salida.push({ id: a.id, nombre: String(a.nombre || ""), consulta: hit.consulta, candidatas: hit.candidatas })
+    salida.push({
+      id: a.id,
+      ids: miembros.map((m) => m.id),
+      nombre: String(a.nombre || ""),
+      consulta: b.consulta,
+      candidatas: b.fotos.slice(0, 4),
+    })
   }
   return { success: true, data: salida, pendientes: sinFoto.length }
 }
@@ -146,44 +157,47 @@ export async function asignarFotosLote(excluir: string[] = []): Promise<Resultad
   const { importarImagenStock } = await import("./upload-actions")
   const { updateArticulo } = await import("./articulos-actions")
 
-  const lote = sinFoto.slice(0, LOTE_AUTO)
-  const urlPorClave = new Map<string, string | null>()
+  // Se trata un grupo (mismo nombre) por vuelta y la foto se aplica a TODOS sus artículos
+  const grupos = new Map<string, any[]>()
+  for (const a of sinFoto) {
+    const clave = claveGrupoArticulo(String(a.nombre || ""), a.categoria)
+    const g = grupos.get(clave)
+    g ? g.push(a) : grupos.set(clave, [a])
+  }
+  const lote = Array.from(grupos.values()).slice(0, LOTE_AUTO)
   let asignados = 0
   const omitidos: string[] = []
+  let tratados = 0
 
-  for (const a of lote) {
-    const clave = claveGrupoArticulo(String(a.nombre || ""), a.categoria)
-    let url = urlPorClave.get(clave)
-    if (url === undefined) {
-      url = null
-      const b = await buscarParaArticulo(a)
-      if (b.sinProveedores) {
-        return {
-          success: false,
-          error: "No hay resultados y no hay ninguna clave de fotos configurada (PIXABAY_API_KEY o UNSPLASH_ACCESS_KEY)",
-          asignados,
-          omitidos,
-          restantes: sinFoto.length - asignados - omitidos.length,
-        }
+  for (const miembros of lote) {
+    const a = miembros[0]
+    tratados += miembros.length
+    let url: string | null = null
+    const b = await buscarParaArticulo(a)
+    if (b.sinProveedores) {
+      return {
+        success: false,
+        error: "No hay resultados y no hay ninguna clave de fotos configurada (PIXABAY_API_KEY o UNSPLASH_ACCESS_KEY)",
+        asignados,
+        omitidos,
+        restantes: sinFoto.length - asignados - omitidos.length,
       }
-      if (b.fotos.length) {
-        // Con IA, b.fotos ya son solo las confirmadas. Sin IA: la primera encontrada.
-        const elegida = b.fotos[0]
-        if (elegida) {
-          const imp = await importarImagenStock(elegida.url)
-          if (imp.success && imp.url) url = imp.url
-        }
-      }
-      urlPorClave.set(clave, url)
+    }
+    // Con IA, b.fotos ya son solo las confirmadas. Sin IA: la primera encontrada.
+    const elegida = b.fotos[0]
+    if (elegida) {
+      const imp = await importarImagenStock(elegida.url)
+      if (imp.success && imp.url) url = imp.url
     }
     if (!url) {
-      omitidos.push(a.id)
+      omitidos.push(...miembros.map((m) => m.id))
       continue
     }
-    const res: any = await updateArticulo(a.id, { imagenes: [url] })
-    if (res?.success) asignados++
-    else omitidos.push(a.id)
+    for (const m of miembros) {
+      const res: any = await updateArticulo(m.id, { imagenes: [url] })
+      res?.success ? asignados++ : omitidos.push(m.id)
+    }
   }
 
-  return { success: true, asignados, omitidos, restantes: Math.max(0, sinFoto.length - lote.length) }
+  return { success: true, asignados, omitidos, restantes: Math.max(0, sinFoto.length - tratados) }
 }
