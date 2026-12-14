@@ -652,28 +652,71 @@ export async function getAlbaranesByPedido(pedidoId: string): Promise<any[]> {
 }
 
 
+export interface PlanLimpieza {
+  frecuencia: string
+  fechas: string[]
+  cantidad: number
+}
+
 /**
- * Aplica a los servicios de limpieza (subalbaranes) el plan elegido al crear el pedido:
- * fecha de realización de cada limpieza, o "sin definir" para fijarla más adelante en Servicios.
+ * Deja los servicios de limpieza del pedido con su fecha de realización según el plan elegido
+ * (o "sin definir" para fijarla más adelante en Servicios).
+ * Si la función SQL no ha creado las limpiezas (hay versiones que no crean subalbaranes), se crean aquí.
  */
-async function aplicarPlanLimpieza(supabase: any, pedidoId: string) {
+async function aplicarPlanLimpieza(supabase: any, pedidoId: string, planArg?: PlanLimpieza) {
   try {
-    const { data: extras } = await supabase.from("extras_pedido").select("*").eq("pedido_id", pedidoId)
-    const plan = (extras || []).find((e: any) => e.limpieza_frecuencia)
+    let plan = planArg
+    if (!plan) {
+      const { data: extras } = await supabase.from("extras_pedido").select("*").eq("pedido_id", pedidoId)
+      const e = (extras || []).find((x: any) => x.limpieza_frecuencia)
+      if (e) plan = { frecuencia: String(e.limpieza_frecuencia), fechas: ((e.limpieza_fechas as any[]) || []).map((f) => String(f).slice(0, 10)), cantidad: Number(e.cantidad) || 0 }
+    }
     if (!plan) return
-    const fechas: string[] = ((plan.limpieza_fechas as any[]) || []).map((f) => String(f).slice(0, 10)).sort()
-    const { data: subs } = await supabase.from("albaranes").select("*").eq("pedido_id", pedidoId).eq("es_subalbaran", true)
-    const limpiezas = (subs || [])
-      .filter((a: any) => infoServicio(a).clave === "limpieza")
-      .sort((a: any, b: any) => (a.numero_limpieza ?? 999) - (b.numero_limpieza ?? 999) || String(a.numero_albaran).localeCompare(String(b.numero_albaran), undefined, { numeric: true }))
-    const etiqueta = String(plan.limpieza_frecuencia) === "fecha" ? "fecha concreta" : String(plan.limpieza_frecuencia).replace("_", " ")
-    for (let i = 0; i < limpiezas.length; i++) {
+    const fechas = [...plan.fechas].sort()
+    const sinDefinir = plan.frecuencia === "sin_definir"
+    const cantidad = sinDefinir ? Math.max(plan.cantidad || 1, 1) : fechas.length
+    if (cantidad < 1) return
+
+    const { data: todos } = await supabase.from("albaranes").select("*").eq("pedido_id", pedidoId)
+    const lista: any[] = todos || []
+    const limpiezas = lista
+      .filter((a) => a.es_subalbaran === true && infoServicio(a).clave === "limpieza")
+      .sort((a, b) => (a.numero_limpieza ?? 999) - (b.numero_limpieza ?? 999) || String(a.numero_albaran).localeCompare(String(b.numero_albaran), undefined, { numeric: true }))
+    const padre = lista.find((a) => a.tipo === "entrega" && a.es_subalbaran !== true)
+    const etiqueta = plan.frecuencia === "fecha" ? "fecha concreta" : plan.frecuencia.replace("_", " ")
+
+    for (let i = 0; i < cantidad; i++) {
       const obs = `Limpieza #${i + 1} · ${etiqueta}`
-      if (plan.limpieza_frecuencia === "sin_definir") {
-        const { error } = await supabase.from("albaranes").update({ fecha_entrega: null, fecha_pendiente: true, observaciones: obs }).eq("id", limpiezas[i].id)
-        if (error) await supabase.from("albaranes").update({ observaciones: obs }).eq("id", limpiezas[i].id)
-      } else if (fechas[i]) {
-        await supabase.from("albaranes").update({ fecha_entrega: fechas[i], observaciones: obs }).eq("id", limpiezas[i].id)
+      const fecha = sinDefinir ? null : fechas[i]
+      const existente = limpiezas[i]
+      if (existente) {
+        const cambios: any = { fecha_entrega: fecha, observaciones: obs }
+        if (sinDefinir) cambios.fecha_pendiente = true
+        const { error } = await supabase.from("albaranes").update(cambios).eq("id", existente.id)
+        if (error && sinDefinir) await supabase.from("albaranes").update({ fecha_entrega: null, observaciones: obs }).eq("id", existente.id)
+      } else if (padre) {
+        const fila: any = {
+          numero_albaran: `${padre.numero_albaran}-L${i + 1}`,
+          pedido_id: pedidoId,
+          tipo: "limpieza",
+          fecha_emision: new Date().toISOString(),
+          fecha_entrega: fecha,
+          direccion_entrega: padre.direccion_entrega || "Direccion no especificada",
+          estado: "pendiente",
+          observaciones: obs,
+          es_subalbaran: true,
+          albaran_padre_id: padre.id,
+          numero_limpieza: i + 1,
+          tipo_servicio: "limpieza",
+          responsable_entrega: padre.responsable_entrega || null,
+        }
+        if (sinDefinir) fila.fecha_pendiente = true
+        let { error } = await supabase.from("albaranes").insert(fila)
+        if (error && sinDefinir) {
+          delete fila.fecha_pendiente
+          ;({ error } = await supabase.from("albaranes").insert(fila))
+        }
+        if (error) console.warn("[Albaranes] No se pudo crear la limpieza", i + 1, error.message)
       }
     }
   } catch (e) {
@@ -682,7 +725,7 @@ async function aplicarPlanLimpieza(supabase: any, pedidoId: string) {
 }
 
 // Crear albaranes de entrega y recogida para un pedido
-export async function crearAlbaranesPedido(pedidoId: string, pedidoData: any) {
+export async function crearAlbaranesPedido(pedidoId: string, pedidoData: any, planLimpieza?: PlanLimpieza) {
   const __auth = await exigirModulo(["facturacion", "pedidos"], "crear")
   if (!__auth.ok) return { success: false, error: __auth.error }
   console.log("[Albaranes] ===== crearAlbaranesPedido() LLAMADO =====", {
@@ -774,7 +817,7 @@ export async function crearAlbaranesPedido(pedidoId: string, pedidoData: any) {
     })
 
     // Fechas de las limpiezas según el plan elegido en el pedido
-    await aplicarPlanLimpieza(supabase, pedidoId)
+    await aplicarPlanLimpieza(supabase, pedidoId, planLimpieza)
 
     // Actualizar el estado del pedido para evitar duplicados
     console.log("[Albaranes] Actualizando estado del pedido a 'confirmado'...")
