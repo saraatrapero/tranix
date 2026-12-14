@@ -12,6 +12,8 @@ import { getArticulos, deleteArticulo } from "@/app/actions/articulos-actions"
 import { formatCurrency } from "@/lib/utils"
 import { agruparPorFamilia } from "@/lib/familias"
 import { FamiliaSeccion } from "@/components/articulos/familia-seccion"
+import { GrupoArticulos } from "@/components/articulos/grupo-articulos"
+import { agruparArticulosIguales } from "@/lib/agrupar-articulos"
 import { BloqueUnidades } from "@/components/articulos/bloque-unidades"
 
 interface ArticulosListProps {
@@ -225,19 +227,31 @@ export function ArticulosList({ searchQuery = "" }: ArticulosListProps) {
             abierta={estaAbierta(familia.clave)}
             onToggle={() => alternarFamilia(familia.clave)}
           >
-            {viewMode === "grid" ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
-                {familia.articulos.map((articulo) => (
-                  <ArticuloGridItem key={articulo.id} articulo={articulo} onEliminar={handleEliminar} onDuplicar={handleDuplicar} onCambio={cargarArticulos} />
-                ))}
-              </div>
-            ) : (
-              <div className="space-y-6">
-                {familia.articulos.map((articulo) => (
-                  <ArticuloListItem key={articulo.id} articulo={articulo} onEliminar={handleEliminar} onDuplicar={handleDuplicar} onCambio={cargarArticulos} />
-                ))}
-              </div>
-            )}
+            {(() => {
+              const grupos = agruparArticulosIguales(familia.articulos)
+              const sueltos = grupos.filter((g) => g.miembros.length === 1).map((g) => g.miembros[0])
+              const bloques = grupos.filter((g) => g.miembros.length > 1)
+              return (
+                <div className="space-y-6">
+                  {bloques.map((g) => (
+                    <GrupoArticulos key={g.clave} nombre={g.nombre} miembros={g.miembros} onCambio={cargarArticulos} />
+                  ))}
+                  {viewMode === "grid" ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
+                      {sueltos.map((articulo) => (
+                        <ArticuloGridItem key={articulo.id} articulo={articulo} onEliminar={handleEliminar} onDuplicar={handleDuplicar} onCambio={cargarArticulos} />
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="space-y-6">
+                      {sueltos.map((articulo) => (
+                        <ArticuloListItem key={articulo.id} articulo={articulo} onEliminar={handleEliminar} onDuplicar={handleDuplicar} onCambio={cargarArticulos} />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )
+            })()}
           </FamiliaSeccion>
         )
       })}
