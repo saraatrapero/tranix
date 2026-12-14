@@ -193,12 +193,12 @@ export function ArticulosHeader({ onSearchChange }: ArticulosHeaderProps) {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Artículos</h1>
           <p className="text-gray-500 mt-1">Gestiona tu inventario de artículos para alquiler</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <Button variant="outline" size="sm" onClick={handleExportar} disabled={exportando}>
             <Download className="w-4 h-4 mr-2" />
             Exportar CSV
