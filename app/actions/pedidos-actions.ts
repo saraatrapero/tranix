@@ -487,7 +487,11 @@ export async function createPedido(formData: {
     
     // Crear automáticamente los albaranes de entrega y recogida
     if (shouldUseSupabase()) {
-      await crearAlbaranesPedido(pedido.id, pedido)
+      const extraLimpieza = (extras || []).find((e: any) => e.limpieza_frecuencia)
+      const planLimpieza = extraLimpieza
+        ? { frecuencia: String(extraLimpieza.limpieza_frecuencia), fechas: (extraLimpieza.limpieza_fechas || []) as string[], cantidad: Number(extraLimpieza.cantidad) || 0 }
+        : undefined
+      await crearAlbaranesPedido(pedido.id, pedido, planLimpieza)
     }
     
     revalidatePath("/pedidos")
