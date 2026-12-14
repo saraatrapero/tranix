@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Loader2, MapPin, Phone, Route, Sparkles } from "lucide-react"
+import { AlertTriangle, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Loader2, MapPin, Phone, Route, Sparkles, UserCheck } from "lucide-react"
 import { getServicios, planificarRuta, getCobrosConductor, asignarConductor, getAvisosConductor, marcarAvisoLeido, type AvisoConductor, type Servicio, type PlanRuta, type CobroCliente } from "@/app/actions/servicios-actions"
 import { getUsuariosPorRol } from "@/app/actions/admin-usuarios-actions"
 
@@ -65,11 +65,32 @@ export function ServiciosPanel() {
   const [version, setVersion] = useState(0)
   const [aviso, setAviso] = useState("")
 
+  const [seleccion, setSeleccion] = useState<Set<string>>(new Set())
+  const [incluirPedido, setIncluirPedido] = useState(false)
+  const [asignando, setAsignando] = useState(false)
+
   const asignar = async (ids: string[], conductorId: string) => {
-    const r = await asignarConductor(ids, conductorId === "ninguno" ? "" : conductorId)
-    setAviso(r.success ? `Asignado en ${r.actualizados} servicio(s)` : r.error || "No se pudo asignar")
-    if (r.success) setVersion((v) => v + 1)
+    setAsignando(true)
+    try {
+      const quitar = conductorId === "ninguno"
+      const r = await asignarConductor(ids, quitar ? "" : conductorId, { incluirPedido })
+      if (r.success) {
+        const n = r.actualizados ?? 0
+        const base = quitar ? `Conductor quitado en ${n} servicio(s)` : `${r.conductor || "Conductor"} asignado en ${n} servicio(s)`
+        setAviso(r.omitidos ? `${base}. ${r.omitidos} ya estaban entregados y no se han cambiado.` : base)
+        setSeleccion(new Set())
+        setVersion((v) => v + 1)
+      } else setAviso(r.error || "No se pudo asignar")
+    } finally {
+      setAsignando(false)
+    }
   }
+  const alternarSel = (id: string) =>
+    setSeleccion((x) => {
+      const n = new Set(x)
+      n.has(id) ? n.delete(id) : n.add(id)
+      return n
+    })
   const nombreCond = (c: any) => `${c.nombre || ""} ${c.apellidos || ""}`.trim() || c.username || c.email
 
   const [desde, hasta] = useMemo(() => rangoDe(vista, ancla, d1, d2), [vista, ancla, d1, d2])
@@ -105,6 +126,8 @@ export function ServiciosPanel() {
       realizado: servicios.filter((s) => s.categoria === "realizado").length,
       pendiente: servicios.filter((s) => s.categoria === "pendiente").length,
       futuro: servicios.filter((s) => s.categoria === "futuro").length,
+      sinConductor: servicios.filter((s) => s.categoria !== "realizado" && !s.conductorId).length,
+      sinDireccion: servicios.filter((s) => s.categoria !== "realizado" && s.sinDireccion).length,
     }),
     [servicios],
   )
@@ -181,6 +204,42 @@ export function ServiciosPanel() {
         </CardContent>
       </Card>
 
+      {!restringido && (cuentas.sinConductor > 0 || cuentas.sinDireccion > 0) && (
+        <Card className="bg-amber-50 border-amber-300">
+          <CardContent className="p-3 flex flex-wrap items-center gap-3 text-sm text-amber-900">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            {cuentas.sinConductor > 0 && (
+              <span className="flex items-center gap-2">
+                <b>{cuentas.sinConductor}</b> servicio(s) pendientes sin conductor
+                {conductor !== "sin" && <Button size="sm" variant="outline" onClick={() => setConductor("sin")}>Ver solo sin asignar</Button>}
+              </span>
+            )}
+            {cuentas.sinDireccion > 0 && <span><b>{cuentas.sinDireccion}</b> sin dirección de entrega (edita el albarán)</span>}
+          </CardContent>
+        </Card>
+      )}
+
+      {!restringido && seleccion.size > 0 && (
+        <Card className="bg-blue-50 border-blue-300 sticky top-2 z-10">
+          <CardContent className="p-3 flex flex-wrap items-center gap-2 text-sm">
+            <UserCheck className="w-4 h-4" />
+            <b>{seleccion.size}</b> seleccionado(s) · asignar a:
+            <Select value="" onValueChange={(v) => asignar([...seleccion], v)} disabled={asignando}>
+              <SelectTrigger className="w-48 bg-white"><SelectValue placeholder="Elegir conductor" /></SelectTrigger>
+              <SelectContent>
+                {conductores.map((c) => (<SelectItem key={c.id} value={c.id}>{nombreCond(c)}</SelectItem>))}
+                <SelectItem value="ninguno">Quitar conductor</SelectItem>
+              </SelectContent>
+            </Select>
+            <label className="flex items-center gap-1 text-xs text-gray-700">
+              <input type="checkbox" checked={incluirPedido} onChange={(e) => setIncluirPedido(e.target.checked)} />
+              También entrega/recogida del mismo pedido
+            </label>
+            <Button size="sm" variant="ghost" onClick={() => setSeleccion(new Set())}>Limpiar selección</Button>
+          </CardContent>
+        </Card>
+      )}
+
       <AvisosConductor />
 
       <CobrosConductor restringido={restringido} conductorSel={conductor} />
@@ -203,6 +262,7 @@ export function ServiciosPanel() {
             </button>
             {abiertoDia(fecha) && !restringido && lista.some((s) => s.categoria !== "realizado") && (
               <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                <button type="button" className="text-blue-700 underline text-xs" onClick={() => setSeleccion((x) => { const n = new Set(x); lista.filter((s) => s.categoria !== "realizado").forEach((s) => n.add(s.id)); return n })}>Seleccionar el día</button>
                 <span className="text-gray-600">Asignar todo el día a:</span>
                 <Select value="" onValueChange={(v) => asignar(lista.filter((s) => s.categoria !== "realizado").map((s) => s.id), v)}>
                   <SelectTrigger className="w-48 bg-white"><SelectValue placeholder="Elegir conductor" /></SelectTrigger>
@@ -218,29 +278,38 @@ export function ServiciosPanel() {
                 {lista.map((s) => (
                   <div key={s.id} className="py-3 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
+                      {!restringido && s.categoria !== "realizado" && (
+                        <input type="checkbox" aria-label="Seleccionar servicio" checked={seleccion.has(s.id)} onChange={() => alternarSel(s.id)} />
+                      )}
                       <Badge variant="outline" className="capitalize">{s.tipo}</Badge>
                       <Badge className={colorCat[s.categoria]}>{labelCat[s.categoria]}</Badge>
                       {s.horario && <span className="text-sm font-medium">{s.horario}</span>}
-                      {s.numeroPedido && <span className="text-xs text-gray-500">{s.numeroPedido}</span>}
+                      {s.numeroAlbaran && <span className="text-xs text-gray-500">Albarán {s.numeroAlbaran}</span>}
+                      {s.numeroPedido && <span className="text-xs text-gray-500">Pedido {s.numeroPedido}</span>}
                     </div>
-                    <p className="text-sm font-medium">{s.cliente}</p>
-                    {s.direccion && (
+                    <p className="text-sm font-medium">{s.cliente}{s.evento ? <span className="font-normal text-gray-500"> · {s.evento}</span> : null}</p>
+                    {s.direccion ? (
                       <a className="text-sm text-blue-700 flex items-center gap-1" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.direccion)}`}>
-                        <MapPin className="w-3 h-3 shrink-0" /> {s.direccion}
+                        <MapPin className="w-3 h-3 shrink-0" /> <span><span className="text-gray-500">{s.tipo === "recogida" ? "Recoger en: " : "Entregar en: "}</span>{s.direccion}</span>
                       </a>
+                    ) : (
+                      <p className="text-sm text-red-700 flex items-center gap-1">
+                        <AlertTriangle className="w-3 h-3 shrink-0" /> Sin dirección de entrega
+                        {!restringido && <a className="underline ml-1" href={`/facturacion/albaran/editar/${s.id}`}>Añadir</a>}
+                      </p>
                     )}
                     <div className="flex flex-wrap gap-3 text-xs text-gray-500">
-                      {!restringido && s.categoria === "realizado" && <span>Conductor: {s.conductor}</span>}
+                      <span className={s.conductorId ? "" : "text-amber-700 font-medium"}>Conductor: {s.conductor}</span>
                       {s.telefono && (
                         <a className="flex items-center gap-1 text-blue-700" href={`tel:${s.telefono}`}><Phone className="w-3 h-3" /> {s.telefono}</a>
                       )}
                     </div>
                     {!restringido && s.categoria !== "realizado" && (
-                      <Select value={s.conductorId || "sin"} onValueChange={(v) => v !== "sin" && asignar([s.id], v)}>
-                        <SelectTrigger className="w-52 h-8 bg-white text-xs"><SelectValue /></SelectTrigger>
+                      <Select value="" onValueChange={(v) => asignar([s.id], v)} disabled={asignando}>
+                        <SelectTrigger className="w-56 h-8 bg-white text-xs"><SelectValue placeholder={s.conductorId ? "Cambiar conductor" : "Asignar conductor"} /></SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="sin" disabled>Sin conductor</SelectItem>
                           {conductores.map((c) => (<SelectItem key={c.id} value={c.id}>{nombreCond(c)}</SelectItem>))}
+                          {s.conductorId && <SelectItem value="ninguno">Quitar conductor</SelectItem>}
                         </SelectContent>
                       </Select>
                     )}

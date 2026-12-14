@@ -2,9 +2,8 @@
  * Configuración centralizada para búsquedas de direcciones y geocodificación
  * Todas las búsquedas están optimizadas para España
  * 
- * APIs utilizadas:
- * 1. CartoCiudad (IGN) - API oficial española, datos precisos
- * 2. Nominatim (OpenStreetMap) - Fallback
+ * Las búsquedas se hacen en el servidor (lib/geocoding-server.ts, ruta /api/geocode):
+ * CartoCiudad (IGN) -> Photon -> Nominatim. Aquí solo quedan constantes y validación de CP.
  */
 
 export const GEOCODING_CONFIG = {
@@ -31,43 +30,6 @@ export const GEOCODING_CONFIG = {
 } as const
 
 /**
- * Construye la URL para búsqueda con CartoCiudad (API oficial española)
- * Más precisa y rápida que Nominatim para direcciones españolas
- */
-export function buildCartoCiudadSearchUrl(query: string, limit?: number): string {
-  const resultLimit = limit || GEOCODING_CONFIG.CARTOCIUDAD_LIMIT
-  return `${GEOCODING_CONFIG.CARTOCIUDAD_URL}/find?q=${encodeURIComponent(query)}&limit=${resultLimit}&no_process=false&countrycode=es`
-}
-
-/**
- * Construye la URL para búsqueda de direcciones en Nominatim (Fallback)
- * Centraliza la lógica de búsqueda solo en España
- */
-export function buildNominatimSearchUrl(query: string, limit?: number): string {
-  const searchQuery = encodeURIComponent(`${query}, ${GEOCODING_CONFIG.COUNTRY}`)
-  const resultLimit = limit || GEOCODING_CONFIG.NOMINATIM_LIMIT
-  
-  return `https://nominatim.openstreetmap.org/search?q=${searchQuery}&format=json&addressdetails=1&countrycodes=${GEOCODING_CONFIG.COUNTRY_CODE}&limit=${resultLimit}`
-}
-
-/**
- * Construye la URL para búsqueda de código postal
- * Solo funciona para códigos postales españoles
- */
-export function buildPostalCodeUrl(postalCode: string): string {
-  return `https://api.zippopotam.us/${GEOCODING_CONFIG.COUNTRY_CODE}/${postalCode}`
-}
-
-/**
- * Headers requeridos para Nominatim API
- */
-export function getNominatimHeaders(): HeadersInit {
-  return {
-    'User-Agent': GEOCODING_CONFIG.USER_AGENT
-  }
-}
-
-/**
  * Valida si un código postal español es válido
  */
 export function isValidSpanishPostalCode(cp: string): boolean {
@@ -79,29 +41,4 @@ export function isValidSpanishPostalCode(cp: string): boolean {
  */
 export function normalizePostalCode(cp: string): string {
   return cp.replace(/\s+/g, '').trim()
-}
-
-/**
- * Parsea resultado de CartoCiudad a formato común
- */
-export interface ParsedAddress {
-  display_name: string
-  road?: string
-  house_number?: string
-  postcode?: string
-  city?: string
-  province?: string
-  full_address?: string
-}
-
-export function parseCartoCiudadResult(result: any): ParsedAddress {
-  return {
-    display_name: result.address || result.label || '',
-    road: result.tip_via || '',
-    house_number: result.portal || '',
-    postcode: result.postalCode || result.cod_postal || '',
-    city: result.municipio || result.muni || '',
-    province: result.provincia || result.prov || '',
-    full_address: result.address || result.label || ''
-  }
 }

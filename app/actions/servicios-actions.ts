@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache"
 import { createAdminClient } from "@/lib/supabase/server"
 import { generarJSON, iaConfigurada } from "@/lib/ai"
 import { parseVentana, optimizar, simular, hhmm, type ParadaRuta } from "@/lib/ruta-optima"
+import { geocodificar } from "@/lib/geocoding-server"
 
 const SEDE = process.env.TRANIX_SEDE_DIRECCION || "Km 10, M-506, 28942 Fuenlabrada, Madrid, España"
 const UA = "Tranix/1.0 (gestion de alquileres)"
@@ -19,12 +20,28 @@ export interface Servicio {
   fecha: string
   horario: string
   direccion: string
+  /** true si el albarán ni el pedido tienen una dirección de entrega utilizable */
+  sinDireccion: boolean
+  numeroAlbaran: string
+  evento: string
   cliente: string
   telefono: string
   pedidoId: string
   numeroPedido: string
   conductorId: string
   conductor: string
+}
+
+const DIRECCION_VACIA = /^(direcci[oó]n no especificada|sin direcci[oó]n|n\/d|null|undefined)?[\s,.\-–]*$/i
+
+/** Dirección de entrega del servicio: la del albarán si es real; si no, la del pedido (calle, CP, ciudad). */
+function direccionServicio(a: any, p: any): string {
+  const propia = String(a.direccion_entrega || "").trim()
+  if (propia && !DIRECCION_VACIA.test(propia)) return propia
+  const delPedido = [p.calle, [p.codigo_postal, p.ciudad].filter(Boolean).join(" ")].map((x: unknown) => String(x || "").trim()).filter(Boolean).join(", ")
+  if (delPedido && !DIRECCION_VACIA.test(delPedido)) return delPedido
+  const ub = String(p.ubicacion || "").trim()
+  return ub && !DIRECCION_VACIA.test(ub) ? ub : ""
 }
 
 const dia = (v: unknown) => (v ? String(v).slice(0, 10) : "")
@@ -75,6 +92,7 @@ async function cargarServicios(opts: { desde: string; hasta: string; conductorId
     if (opts.soloPendientes && hecho) continue
     const c = clientes.get(p.cliente_id)
     const cond = conductores.get(a.responsable_entrega)
+    const direccion = direccionServicio(a, p)
     const horario = String((tipo === "recogida" ? p.horario_recogida : p.horario_entrega) || "").slice(0, 5)
     servicios.push({
       id: a.id,
@@ -83,7 +101,10 @@ async function cargarServicios(opts: { desde: string; hasta: string; conductorId
       categoria: hecho ? "realizado" : fecha <= hoy ? "pendiente" : "futuro",
       fecha,
       horario,
-      direccion: a.direccion_entrega || [p.calle, p.codigo_postal, p.ciudad].filter(Boolean).join(", "),
+      direccion,
+      sinDireccion: !direccion,
+      numeroAlbaran: a.numero_albaran || "",
+      evento: p.nombre_evento || "",
       cliente: p.cliente_nombre || (c ? `${c.nombre || ""} ${c.apellidos || ""}`.trim() || c.empresa : "") || "Sin cliente",
       telefono: p.cliente_telefono || c?.telefono || "",
       pedidoId: a.pedido_id || p.id || "",
@@ -108,28 +129,8 @@ export async function getServicios(desde: string, hasta: string, conductorId?: s
 
 // ---------- Agente de ruta óptima ----------
 type P = { lat: number; lon: number }
-const cacheGeo = new Map<string, P | null>()
 let sedeP: P | null = null
-const pausa = (ms: number) => new Promise((r) => setTimeout(r, ms))
-
-async function geo(q: string): Promise<P | null> {
-  const k = q.toLowerCase().trim()
-  if (!k) return null
-  if (cacheGeo.has(k)) return cacheGeo.get(k)!
-  try {
-    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=es&q=${encodeURIComponent(q)}`, {
-      headers: { "User-Agent": UA, "Accept-Language": "es" },
-      signal: AbortSignal.timeout(8000),
-    })
-    const j: any[] = r.ok ? await r.json() : []
-    const p = j?.[0] ? { lat: Number(j[0].lat), lon: Number(j[0].lon) } : null
-    cacheGeo.set(k, p)
-    await pausa(1100)
-    return p
-  } catch {
-    return null
-  }
-}
+const geo = (q: string): Promise<P | null> => geocodificar(q)
 
 function kmRecta(a: P, b: P) {
   const R = 6371
@@ -399,29 +400,59 @@ export async function getCobrosConductor(conductorId?: string): Promise<{
 }
 
 // ---------- Asignar conductor ----------
-/** Asigna (o quita, con cadena vacía) el conductor de uno o varios servicios (albaranes). Solo gestión: un conductor no puede. */
-export async function asignarConductor(albaranIds: string[], conductorId: string): Promise<{ success: boolean; error?: string; actualizados?: number }> {
+/**
+ * Asigna (o quita, con cadena vacía) el conductor de uno o varios servicios (albaranes). Solo gestión: un conductor no puede.
+ * - Los servicios ya entregados/facturados no se tocan (se cuentan como "omitidos").
+ * - Los subalbaranes del albarán heredan el conductor, para que el conductor los vea al firmar.
+ * - Con `incluirPedido` también se asigna la entrega/recogida del mismo pedido (mismo conductor ida y vuelta).
+ */
+export async function asignarConductor(
+  albaranIds: string[],
+  conductorId: string,
+  opciones?: { incluirPedido?: boolean },
+): Promise<{ success: boolean; error?: string; actualizados?: number; omitidos?: number; conductor?: string }> {
   const auth = await exigirModulo(["facturacion", "pedidos"], "editar")
   if (!auth.ok) return { success: false, error: auth.error }
-  const ids = [...new Set((albaranIds || []).map(String))].filter((x) => /^[0-9a-fA-F-]{36}$/.test(x)).slice(0, 200)
+  let ids = [...new Set((albaranIds || []).map(String))].filter((x) => /^[0-9a-fA-F-]{36}$/.test(x)).slice(0, 200)
   if (ids.length === 0) return { success: false, error: "No hay servicios que asignar" }
   const supabase = createAdminClient()
   if (!supabase) return { success: false, error: "Supabase no configurado" }
 
+  let nombre = ""
   if (conductorId) {
-    const { data } = await supabase.from("usuarios_sistema").select("id, activo, usuarios_sistema_roles!inner(roles!inner(nombre))").eq("id", conductorId).eq("usuarios_sistema_roles.roles.nombre", "conductor").maybeSingle()
+    const { data } = await supabase.from("usuarios_sistema").select("id, nombre, apellidos, username, activo, usuarios_sistema_roles!inner(roles!inner(nombre))").eq("id", conductorId).eq("usuarios_sistema_roles.roles.nombre", "conductor").maybeSingle()
     if (!data) return { success: false, error: "Ese usuario no es un conductor" }
     if ((data as any).activo === false) return { success: false, error: "Ese conductor está desactivado" }
+    nombre = `${(data as any).nombre || ""} ${(data as any).apellidos || ""}`.trim() || (data as any).username || ""
   }
+
+  if (opciones?.incluirPedido) {
+    const { data: base } = await supabase.from("albaranes").select("pedido_id").in("id", ids)
+    const pedidos = [...new Set((base || []).map((a: any) => a.pedido_id).filter(Boolean))]
+    if (pedidos.length) {
+      const { data: hermanos } = await supabase.from("albaranes").select("id").in("pedido_id", pedidos).or("es_subalbaran.is.null,es_subalbaran.eq.false")
+      ids = [...new Set([...ids, ...(hermanos || []).map((a: any) => String(a.id))])].slice(0, 400)
+    }
+  }
+
   const { error, count } = await supabase
     .from("albaranes")
     .update({ responsable_entrega: conductorId || null }, { count: "exact" })
     .in("id", ids)
     .not("estado", "in", "(entregado,facturado)")
   if (error) return { success: false, error: "No se pudo asignar el conductor" }
+
+  // Los subalbaranes (limpiezas, extras) siguen al albarán padre
+  await supabase
+    .from("albaranes")
+    .update({ responsable_entrega: conductorId || null })
+    .in("albaran_padre_id", ids)
+    .not("estado", "in", "(entregado,facturado)")
+
   revalidatePath("/servicios")
   revalidatePath("/facturacion")
-  return { success: true, actualizados: count ?? ids.length }
+  const actualizados = count ?? ids.length
+  return { success: true, actualizados, omitidos: Math.max(ids.length - actualizados, 0), conductor: nombre }
 }
 
 // ---------- Avisos al conductor ----------
