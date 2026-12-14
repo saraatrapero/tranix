@@ -7,7 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { ImageIcon, Loader2 } from "lucide-react"
 import { toast } from "sonner"
-import { proponerFotosArticulos, type PropuestaFoto } from "@/app/actions/fotos-articulos-actions"
+import { proponerFotosArticulos, asignarFotosLote, type PropuestaFoto } from "@/app/actions/fotos-articulos-actions"
 import { importarImagenStock } from "@/app/actions/upload-actions"
 import { updateArticulo } from "@/app/actions/articulos-actions"
 
@@ -34,6 +34,37 @@ export function AgenteFotos() {
       if (d.length === 0) toast.info("Todos los artículos ya tienen foto")
     } finally {
       setCargando(false)
+    }
+  }
+
+  const [progreso, setProgreso] = useState<string | null>(null)
+
+  /** Asigna la primera foto a TODOS los artículos sin foto, en lotes, sin revisión. */
+  const asignarTodas = async () => {
+    if (!confirm("Se pondrá automáticamente la primera foto encontrada a todos los artículos sin foto. ¿Continuar?")) return
+    setAplicando(true)
+    let total = 0
+    const omitidos: string[] = []
+    try {
+      for (let vuelta = 0; vuelta < 200; vuelta++) {
+        setProgreso(`Asignadas ${total}${omitidos.length ? ` · sin resultado ${omitidos.length}` : ""}...`)
+        const r = await asignarFotosLote(omitidos)
+        if (!r.success) {
+          toast.error(r.error || "Se interrumpió el proceso")
+          break
+        }
+        total += r.asignados
+        omitidos.push(...r.omitidos)
+        if (r.restantes === 0) break
+      }
+      toast[omitidos.length ? "warning" : "success"](
+        `${total} fotos asignadas${omitidos.length ? `; ${omitidos.length} sin resultado (ponlas a mano)` : ""}`,
+      )
+      setPropuestas([])
+      router.refresh()
+    } finally {
+      setProgreso(null)
+      setAplicando(false)
     }
   }
 
@@ -75,6 +106,10 @@ export function AgenteFotos() {
             Busca fotos de stock (Pixabay) parecidas al nombre de cada artículo que no tiene foto. Son orientativas, no tu artículo real. Elige la que mejor encaje y aplica.
           </DialogDescription>
         </DialogHeader>
+        <Button variant="secondary" onClick={asignarTodas} disabled={cargando || aplicando}>
+          {aplicando && progreso && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+          {progreso || "Asignar automáticamente a todos los que no tienen foto"}
+        </Button>
         <Button onClick={buscar} disabled={cargando || aplicando}>
           {cargando && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
           {cargando ? "Buscando fotos..." : propuestas.length ? "Volver a buscar" : "Buscar fotos"}

@@ -75,3 +75,79 @@ export async function proponerFotosArticulos(): Promise<{
   if (errorBusqueda && salida.length === 0) return { success: false, error: errorBusqueda }
   return { success: true, data: salida, pendientes: sinFoto.length }
 }
+
+export interface ResultadoLoteFotos {
+  success: boolean
+  error?: string
+  asignados: number
+  /** ids tratados en este lote que no se pudieron resolver (sin resultados o con error): no reintentar */
+  omitidos: string[]
+  /** artículos sin foto que quedan por tratar (sin contar los excluidos) */
+  restantes: number
+}
+
+const LOTE_AUTO = 5
+
+/**
+ * Asigna automáticamente la primera foto de stock a artículos sin imagen.
+ * Se llama en bucle desde la pantalla (lotes pequeños para no agotar el tiempo de la petición).
+ * Los artículos con el mismo nombre reutilizan la misma foto.
+ */
+export async function asignarFotosLote(excluir: string[] = []): Promise<ResultadoLoteFotos> {
+  const vacio = { asignados: 0, omitidos: [] as string[], restantes: 0 }
+  const auth = await exigirModulo("articulos", "editar")
+  if (!auth.ok) return { success: false, error: auth.error, ...vacio }
+
+  const cat = await getArticulos()
+  if (!cat.success || !Array.isArray(cat.data)) return { success: false, error: "No se pudo leer el catálogo", ...vacio }
+  const fuera = new Set(excluir)
+  const sinFoto = (cat.data as any[]).filter(
+    (a) =>
+      a.activo !== false &&
+      !fuera.has(a.id) &&
+      !(Array.isArray(a.imagenes) && a.imagenes.length > 0) &&
+      !String(a.imagen_url ?? "").trim(),
+  )
+  if (sinFoto.length === 0) return { success: true, ...vacio }
+
+  const { importarImagenStock } = await import("./upload-actions")
+  const { updateArticulo } = await import("./articulos-actions")
+
+  const lote = sinFoto.slice(0, LOTE_AUTO)
+  const urlPorClave = new Map<string, string | null>()
+  let asignados = 0
+  const omitidos: string[] = []
+
+  for (const a of lote) {
+    const nombre = String(a.nombre || "")
+    const q = consultaDe(nombre)
+    const clave = claveGrupoArticulo(nombre, a.categoria)
+    let url = urlPorClave.get(clave)
+    if (url === undefined) {
+      url = null
+      if (q.length >= 2) {
+        let r = await buscarImagenesStock(q)
+        if (!r.success) return { success: false, error: r.error, asignados, omitidos, restantes: sinFoto.length - asignados - omitidos.length }
+        if (!r.data?.length && q.split(" ").length > 2) {
+          const r2 = await buscarImagenesStock(q.split(" ").slice(0, 2).join(" "))
+          if (r2.success) r = r2
+        }
+        const primera = r.data?.[0]
+        if (primera) {
+          const imp = await importarImagenStock(primera.url)
+          if (imp.success && imp.url) url = imp.url
+        }
+      }
+      urlPorClave.set(clave, url)
+    }
+    if (!url) {
+      omitidos.push(a.id)
+      continue
+    }
+    const res: any = await updateArticulo(a.id, { imagenes: [url] })
+    if (res?.success) asignados++
+    else omitidos.push(a.id)
+  }
+
+  return { success: true, asignados, omitidos, restantes: Math.max(0, sinFoto.length - lote.length) }
+}
