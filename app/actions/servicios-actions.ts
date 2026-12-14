@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/server"
 import { generarJSON, iaConfigurada } from "@/lib/ai"
 import { parseVentana, optimizar, simular, hhmm, type ParadaRuta } from "@/lib/ruta-optima"
 import { geocodificar } from "@/lib/geocoding-server"
+import { infoServicio } from "@/lib/servicio-albaran"
 
 const SEDE = process.env.TRANIX_SEDE_DIRECCION || "Km 10, M-506, 28942 Fuenlabrada, Madrid, España"
 const UA = "Tranix/1.0 (gestion de alquileres)"
@@ -27,6 +28,11 @@ export interface Servicio {
   /** true si el albarán ni el pedido tienen una dirección de entrega utilizable */
   sinDireccion: boolean
   numeroAlbaran: string
+  /** Servicio concreto: "Limpieza #2", "Montaje", "Transporte de ida"... */
+  servicioDetalle: string
+  servicioEmoji: string
+  servicioClase: string
+  esExtra: boolean
   evento: string
   cliente: string
   telefono: string
@@ -74,7 +80,7 @@ async function cargarServicios(opts: { desde: string; hasta: string; conductorId
   const { data, error } = await q
   if (error) return { error: "No se pudieron cargar los servicios", servicios: [] as Servicio[], restringido }
 
-  const albs = (data || []).filter((a: any) => (!sinAsignar || !a.responsable_entrega) && a.es_subalbaran !== true && !["cancelado", "anulado"].includes(String(a.estado || "").toLowerCase()))
+  const albs = (data || []).filter((a: any) => (!sinAsignar || !a.responsable_entrega) && !["cancelado", "anulado"].includes(String(a.estado || "").toLowerCase()))
 
   const clienteIds = [...new Set(albs.map((a: any) => a.pedido?.cliente_id).filter(Boolean))]
   const condIds = [...new Set(albs.map((a: any) => a.responsable_entrega).filter(Boolean))]
@@ -89,8 +95,9 @@ async function cargarServicios(opts: { desde: string; hasta: string; conductorId
   const servicios: Servicio[] = []
   for (const a of albs as any[]) {
     const p = a.pedido || {}
+    const info = infoServicio(a)
     const t = String(a.tipo || "").toLowerCase()
-    const tipo: TipoServicio = t === "recogida" || t === "retirada" ? "recogida" : t === "limpieza" ? "limpieza" : "entrega"
+    const tipo: TipoServicio = info.clave === "limpieza" ? "limpieza" : t === "recogida" || t === "retirada" || info.clave === "desmontaje" || info.clave === "transporte_vuelta" ? "recogida" : "entrega"
     const hecho = HECHOS.includes(String(a.estado || "").toLowerCase())
     const sinFecha = a.fecha_pendiente === true && !hecho
     if (sinFecha && !opts.incluirSinFecha) continue
@@ -112,6 +119,10 @@ async function cargarServicios(opts: { desde: string; hasta: string; conductorId
       direccion,
       sinDireccion: !direccion,
       numeroAlbaran: a.numero_albaran || "",
+      servicioDetalle: info.detalle,
+      servicioEmoji: info.emoji,
+      servicioClase: info.className,
+      esExtra: info.esExtra,
       evento: p.nombre_evento || "",
       cliente: p.cliente_nombre || (c ? `${c.nombre || ""} ${c.apellidos || ""}`.trim() || c.empresa : "") || "Sin cliente",
       telefono: p.cliente_telefono || c?.telefono || "",

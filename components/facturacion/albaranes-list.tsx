@@ -13,6 +13,7 @@ import { useRouter } from "next/navigation"
 import { SignatureModal } from "./signature-modal"
 import { AlbaranConSubalbaranes } from "./albaran-con-subalbaranes"
 import { Separator } from "@/components/ui/separator"
+import { infoServicio } from "@/lib/servicio-albaran"
 
 // *** TIPADO Y DATOS DE EJEMPLO para reserva (fallback) ***
 // interface Albaran {
@@ -131,7 +132,25 @@ export function AlbaranesList() {
     setVisibleGroups(50)
   }, [searchTerm])
 
-  const filteredAlbaranes = albaranes.filter((albaran) => {
+  // Cada servicio extra (limpieza, montaje, transportes...) es un subalbarán: se muestra como fila propia, junto a su pedido
+  const albaranesPlanos = useMemo(
+    () =>
+      albaranes.flatMap((a: any) => [
+        a,
+        ...((a.subalbaranes || []) as any[]).map((sub) => ({
+          ...sub,
+          es_subalbaran: true,
+          pedido_id: a.pedido_id,
+          pedido: a.pedido,
+          cliente: a.cliente,
+          padre_numero: a.numero_albaran,
+          fecha_emision: sub.fecha_emision || a.fecha_emision,
+        })),
+      ]),
+    [albaranes],
+  )
+
+  const filteredAlbaranes = albaranesPlanos.filter((albaran: any) => {
     const searchLower = searchTerm.toLowerCase()
     return (
       albaran.numero_albaran.toLowerCase().includes(searchLower) ||
@@ -139,6 +158,8 @@ export function AlbaranesList() {
       (albaran.cliente?.email && albaran.cliente.email.toLowerCase().includes(searchLower)) ||
       (albaran.pedido?.numero_pedido && albaran.pedido.numero_pedido.toLowerCase().includes(searchLower)) ||
       (albaran.tipo && albaran.tipo.toLowerCase().includes(searchLower)) ||
+      infoServicio(albaran).detalle.toLowerCase().includes(searchLower) ||
+      String(albaran.observaciones || "").toLowerCase().includes(searchLower) ||
       (albaran.estado && albaran.estado.toLowerCase().includes(searchLower))
     )
   })
@@ -146,7 +167,7 @@ export function AlbaranesList() {
   // Función para obtener el número base del albarán (sin el sufijo -E, -R, -L1, etc.)
   const getNumeroBase = (numero: string) => {
     // Quitar sufijos como -E, -R, -L1, -L2, etc. o -1, -2, etc.
-    return numero.replace(/-(E|R|L\d+|\d+)$/i, '')
+    return numero.replace(/-(E|R|L\d+|S\d+|\d+)$/i, '').replace(/-(E|R)$/i, '')
   }
 
   // Agrupar albaranes por número base
@@ -178,7 +199,7 @@ export function AlbaranesList() {
     Object.keys(grupos).forEach(key => {
       grupos[key].sort((a, b) => {
         const getSuffix = (num: string) => {
-          const match = num.match(/-(E|R|L\d+|\d+)$/i)
+          const match = num.match(/-(E|R|L\d+|S\d+|\d+)$/i)
           return match ? match[1].toUpperCase() : ''
         }
         const sufA = getSuffix(a.numero_albaran)
@@ -189,6 +210,7 @@ export function AlbaranesList() {
           if (suf === 'E') return 0
           if (suf === 'R') return 1
           if (suf.startsWith('L')) return 2 + parseInt(suf.slice(1) || '0')
+          if (suf.startsWith('S')) return 50 + parseInt(suf.slice(1) || '0')
           return 100 + parseInt(suf || '0')
         }
         
@@ -260,7 +282,8 @@ export function AlbaranesList() {
   const renderGrupoMultiple = ([numeroBase, items]: [string, Albaran[]]) => {
                   const isExpanded = expandedGroups.has(numeroBase)
                   const primerAlbaran = items[0]
-                  const cantidadLimpiezas = items.filter(a => a.tipo === 'limpieza').length
+                  const cantidadLimpiezas = items.filter(a => infoServicio(a).clave === 'limpieza').length
+                  const otrosExtras = items.filter(a => infoServicio(a).esExtra && infoServicio(a).clave !== 'limpieza').length
                   
                   return (
                     <React.Fragment key={numeroBase}>
@@ -288,6 +311,9 @@ export function AlbaranesList() {
                             <Badge className="bg-orange-100 text-orange-800 border-orange-300 text-xs">🔄 R</Badge>
                             {cantidadLimpiezas > 0 && (
                               <Badge className="bg-purple-100 text-purple-800 border-purple-300 text-xs">🧹 L×{cantidadLimpiezas}</Badge>
+                            )}
+                            {otrosExtras > 0 && (
+                              <Badge className="bg-sky-100 text-sky-800 border-sky-300 text-xs">🔧 +{otrosExtras} servicios</Badge>
                             )}
                           </div>
                         </td>
@@ -515,7 +541,7 @@ function AlbaranRow({
   handleEdit: (id: string) => void
   getAlbaranDetalle: (id: string) => Promise<any>
 }) {
-  const tipoConfig = getTipoBadge(albaran.tipo || 'entrega')
+  const servicio = infoServicio(albaran)
   
   return (
     <tr className={isGroupChild ? "bg-gray-50/50" : ""}>
@@ -525,12 +551,15 @@ function AlbaranRow({
         </div>
       </td>
       <td className="px-6 py-4 whitespace-nowrap">
-        <Badge 
-          variant="outline"
-          className={tipoConfig.className}
-        >
-          {tipoConfig.emoji} {tipoConfig.label}
+        <Badge variant="outline" className={servicio.className}>
+          {servicio.emoji} {servicio.detalle}
         </Badge>
+        {(albaran as any).es_subalbaran && (
+          <div className="mt-1 text-xs text-muted-foreground max-w-[260px] whitespace-normal">
+            {(albaran as any).padre_numero ? `Servicio de ${(albaran as any).padre_numero}` : "Servicio extra"}
+            {albaran.observaciones && !String(albaran.observaciones).toLowerCase().startsWith(servicio.detalle.toLowerCase()) ? ` · ${albaran.observaciones}` : ""}
+          </div>
+        )}
       </td>
       <td className="px-6 py-4 whitespace-nowrap">
         <div className="text-sm font-medium text-card-foreground">{albaran.cliente?.nombre}</div>

@@ -165,6 +165,9 @@ export async function getAlbaranesConJerarquia(filtros?: { conductorId?: string 
         firma_cliente,
         es_subalbaran,
         numero_limpieza,
+        tipo_servicio,
+        direccion_entrega,
+        responsable_entrega,
         observaciones
       )
     `)
