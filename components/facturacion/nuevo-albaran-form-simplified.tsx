@@ -3,6 +3,7 @@
 import type React from "react"
 import { useState, useEffect, useMemo } from "react"
 import { useRouter } from "next/navigation"
+import { useVolver } from "@/lib/use-volver"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -14,6 +15,7 @@ import { getUsuariosPorRol } from "@/app/actions/admin-usuarios-actions"
 
 export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string; isEditing?: boolean } = {}) {
   const router = useRouter()
+  const volver = useVolver("/facturacion")
 
   const initialFormData = useMemo(() => ({
     numeroAlbaran: `ALB-2025-${String(Math.floor(Math.random() * 1000)).padStart(4, "0")}`,
@@ -144,7 +146,7 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
         </Card>
 
         <div className="flex justify-end gap-3">
-          <Button type="button" variant="outline" onClick={() => router.push("/facturacion")}>
+          <Button type="button" variant="outline" onClick={() => volver()}>
             Cancelar
           </Button>
           <Button type="submit">

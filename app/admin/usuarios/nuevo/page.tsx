@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ArrowLeft, UserPlus } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { useVolver } from "@/lib/use-volver"
 import { toast } from "@/hooks/use-toast"
 import { crearUsuarioSistema, getRoles } from "@/app/actions/usuarios-sistema-actions"
 import { Sidebar } from "@/components/sidebar"
@@ -22,6 +23,7 @@ interface Rol {
 
 export default function NuevoUsuarioPage() {
   const router = useRouter()
+  const volver = useVolver("/admin/usuarios")
   const [loading, setLoading] = useState(false)
   const [roles, setRoles] = useState<Rol[]>([])
   const [formData, setFormData] = useState({
@@ -104,7 +106,7 @@ export default function NuevoUsuarioPage() {
         title: "Éxito",
         description: "Usuario creado correctamente",
       })
-      router.push("/admin/usuarios")
+      volver()
     } else {
       toast({
         title: "Error",

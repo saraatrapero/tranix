@@ -11,11 +11,13 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { ArrowLeft } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { useVolver } from "@/lib/use-volver"
 import { createProveedor } from "@/app/actions/proveedores-actions"
 import { DireccionSearch } from "@/components/ui/direccion-search"
 
 export default function NuevoProveedorPage() {
   const router = useRouter()
+  const volver = useVolver("/proveedores")
   const [loading, setLoading] = useState(false)
   const [formData, setFormData] = useState({
     nombre: "",
@@ -62,7 +64,7 @@ export default function NuevoProveedorPage() {
 
     if (result.success) {
       console.log("[v0] Proveedor creado exitosamente, redirigiendo...")
-      router.push("/proveedores")
+      volver()
     } else {
       console.error("[v0] Error al crear proveedor:", result.error)
       alert("Error al crear proveedor: " + result.error)

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useRouter, useParams } from "next/navigation"
+import { useVolver } from "@/lib/use-volver"
 import { Sidebar } from "@/components/sidebar"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -29,6 +30,7 @@ export default function EditarPedidoPage() {
   const router = useRouter()
   const params = useParams()
   const id = params?.id as string
+  const volver = useVolver(`/pedidos/${id}`)
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -213,7 +215,7 @@ export default function EditarPedidoPage() {
 
     if (resultado.success) {
       alert("✅ Pedido actualizado correctamente")
-      router.push(`/pedidos/${id}`)
+      volver()
     } else {
       alert(`❌ Error al actualizar: ${resultado.error}`)
     }
@@ -261,7 +263,7 @@ export default function EditarPedidoPage() {
               <Button 
                 variant="ghost" 
                 size="icon"
-                onClick={() => router.push(`/pedidos/${id}`)}
+                onClick={() => volver()}
               >
                 <ArrowLeft className="w-5 h-5" />
               </Button>
@@ -505,7 +507,7 @@ export default function EditarPedidoPage() {
               <Button 
                 type="button" 
                 variant="outline"
-                onClick={() => router.push(`/pedidos/${id}`)}
+                onClick={() => volver()}
                 disabled={saving}
               >
                 Cancelar

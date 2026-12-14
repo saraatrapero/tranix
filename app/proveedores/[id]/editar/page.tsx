@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { ArrowLeft } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { useVolver } from "@/lib/use-volver"
 import { getProveedorById, updateProveedor } from "@/app/actions/proveedores-actions"
 import { DireccionSearch } from "@/components/ui/direccion-search"
 import { useToast } from "@/hooks/use-toast"
@@ -18,6 +19,7 @@ import { useToast } from "@/hooks/use-toast"
 export default function EditarProveedorPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
   const router = useRouter()
+  const volver = useVolver("/proveedores")
   const { toast } = useToast()
   const [loading, setLoading] = useState(false)
   const [loadingData, setLoadingData] = useState(true)
@@ -118,7 +120,7 @@ export default function EditarProveedorPage({ params }: { params: Promise<{ id: 
           description: result.error || "No se pudo cargar el proveedor",
           variant: "destructive",
         })
-        router.push("/proveedores")
+        volver()
       }
       setLoadingData(false)
     }
@@ -145,7 +147,7 @@ export default function EditarProveedorPage({ params }: { params: Promise<{ id: 
         title: "Proveedor actualizado",
         description: "Los cambios se han guardado correctamente",
       })
-      router.push(`/proveedores/${id}`)
+      volver()
     } else {
       toast({
         title: "Error",

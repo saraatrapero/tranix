@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useRouter, useParams } from "next/navigation"
+import { useVolver } from "@/lib/use-volver"
 import { Sidebar } from "@/components/sidebar"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -28,6 +29,7 @@ export default function EditarReservaPage() {
   const router = useRouter()
   const params = useParams()
   const id = params?.id as string
+  const volver = useVolver(`/reservas/${id}`)
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -215,7 +217,7 @@ export default function EditarReservaPage() {
     
     if (resultado.success) {
       alert("✅ Reserva actualizada correctamente")
-      router.push(`/reservas/${id}`)
+      volver()
     } else {
       alert(`❌ Error al actualizar: ${resultado.error}`)
     }
@@ -255,7 +257,7 @@ export default function EditarReservaPage() {
               <Button 
                 variant="ghost" 
                 size="icon"
-                onClick={() => router.push(`/reservas/${id}`)}
+                onClick={() => volver()}
               >
                 <ArrowLeft className="w-5 h-5" />
               </Button>
@@ -508,7 +510,7 @@ export default function EditarReservaPage() {
                     <Button 
                       type="button" 
                       variant="outline"
-                      onClick={() => router.push(`/reservas/${id}`)}
+                      onClick={() => volver()}
                       disabled={saving}
                     >
                       Cancelar

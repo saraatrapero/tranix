@@ -4,6 +4,7 @@ import type React from "react"
 import { Suspense } from "react"
 import { useState, useEffect } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
+import { useVolver } from "@/lib/use-volver"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -34,6 +35,7 @@ const servicioInfo: Record<string, { icon: string; label: string; color: string 
 
 function NuevaFacturaFormContent() {
   const router = useRouter()
+  const volver = useVolver("/facturacion")
   const searchParams = useSearchParams()
   const albaranId = searchParams.get("albaran")
 
@@ -301,7 +303,7 @@ function NuevaFacturaFormContent() {
 
       if (resultado.success) {
         alert(resultado.message || "Factura creada exitosamente")
-        router.push("/facturacion")
+        volver()
       } else {
         alert("Error al crear factura: " + (resultado.error || "Error desconocido"))
       }
@@ -658,7 +660,7 @@ function NuevaFacturaFormContent() {
         </Card>
 
         <div className="flex justify-end gap-3">
-          <Button type="button" variant="outline" onClick={() => router.push("/facturacion")}>
+          <Button type="button" variant="outline" onClick={() => volver()}>
             Cancelar
           </Button>
           <Button type="submit">
