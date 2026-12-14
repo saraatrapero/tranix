@@ -5,6 +5,7 @@ import { exigirModulo } from "@/lib/auth-helpers"
 import { mockStore } from "@/lib/mock-data-store"
 import { revalidatePath } from "next/cache"
 import { crearAlbaranesPedido } from "./albaranes-actions"
+import { planDeExtra } from "@/lib/limpieza-plan"
 import { recalcularTotalesPedidoPublic } from "./extras-actions"
 
 /**
@@ -238,6 +239,8 @@ export async function createPedido(formData: {
   articulos?: Array<{ articulo_id: string; cantidad: number; precio_unitario: number; nombre?: string; articulo_codigo?: string; articulo_nombre?: string; tipo_facturacion?: string; unidad_facturacion?: string }>
   items?: Array<{ articulo_id: string; cantidad: number; precio_unitario: number; nombre?: string; articulo_codigo?: string; articulo_nombre?: string; tipo_facturacion?: string; unidad_facturacion?: string }>
   extras?: Array<{
+    limpieza_frecuencia?: string
+    limpieza_fechas?: string[] | null
     tipo_extra_id?: string
     nombre: string
     descripcion?: string
@@ -447,20 +450,23 @@ export async function createPedido(formData: {
 
         console.log(`[Pedidos] Insertando extra: ${extra.nombre}, tipo_calculo: ${extra.tipo_calculo}, cantidad: ${extra.cantidad}, precio_unitario: ${extra.precio_unitario}, subtotal calculado: ${subtotal}`)
         
-        const { data: extraInsertado, error: extraError } = await supabase
-          .from("extras_pedido")
-          .insert({
+        const filaExtra = {
             pedido_id: pedido.id,
-            tipo_extra_id: extra.tipo_extra_id,
-            nombre: extra.nombre,
-            descripcion: extra.descripcion,
-            tipo_calculo: extra.tipo_calculo,
-            precio_unitario: extra.precio_unitario,
-            cantidad: extra.cantidad,
-            subtotal,
-          })
-          .select()
-          .single()
+          tipo_extra_id: extra.tipo_extra_id,
+          nombre: extra.nombre,
+          descripcion: extra.descripcion,
+          tipo_calculo: extra.tipo_calculo,
+          precio_unitario: extra.precio_unitario,
+          cantidad: extra.cantidad,
+          subtotal,
+        }
+        const plan = planDeExtra(extra)
+        let { data: extraInsertado, error: extraError } = await supabase.from("extras_pedido").insert({ ...filaExtra, ...plan }).select().single()
+        if (extraError && Object.keys(plan).length > 0 && /limpieza_/i.test(extraError.message || "")) {
+          // Falta ejecutar scripts/65-limpieza-plan.sql: se guarda el extra sin el plan para no bloquear
+          console.warn("[Extras] Sin columnas de plan de limpieza; ejecutar scripts/65-limpieza-plan.sql")
+          ;({ data: extraInsertado, error: extraError } = await supabase.from("extras_pedido").insert(filaExtra).select().single())
+        }
 
         if (extraError) {
           console.error("[Pedidos] Error insertando extra:", extraError)
