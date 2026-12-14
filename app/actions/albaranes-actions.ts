@@ -561,6 +561,8 @@ export async function createAlbaran(formData: {
   tipo: "entrega" | "recogida" | "limpieza"
   fecha_emision: string
   fecha_entrega: string
+  /** true: servicio "sin definir", la fecha se pone más adelante desde Servicios */
+  fecha_pendiente?: boolean
   direccion_entrega: string
   responsable_entrega: string
   observaciones?: string
@@ -593,7 +595,8 @@ export async function createAlbaran(formData: {
           pedido_id: formData.pedido_id,
           tipo: formData.tipo,
           fecha_emision: formData.fecha_emision,
-          fecha_entrega: formData.fecha_entrega,
+          fecha_entrega: formData.fecha_pendiente ? null : formData.fecha_entrega,
+          ...(formData.fecha_pendiente ? { fecha_pendiente: true } : {}),
           direccion_entrega: formData.direccion_entrega,
           responsable_entrega: formData.responsable_entrega,
           observaciones: formData.observaciones,
