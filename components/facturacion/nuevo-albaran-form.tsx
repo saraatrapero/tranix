@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Textarea } from "@/components/ui/textarea"
+import { DireccionAutocomplete } from "@/components/ui/direccion-autocomplete"
 import { ArrowLeft, Save } from "lucide-react"
 import Link from "next/link"
 import { getClientesConPedidosConfirmados } from "@/app/actions/clientes-actions"
@@ -597,13 +598,11 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
 
             <div>
               <Label htmlFor="direccionEntrega">Dirección de Entrega</Label>
-              <Textarea
-                id="direccionEntrega"
+              <DireccionAutocomplete
                 value={formData.direccionEntrega}
-                onChange={(e) => setFormData(prev => ({ ...prev, direccionEntrega: e.target.value }))}
-                placeholder="Dirección completa de entrega..."
-                rows={2}
-                required
+                onChange={(v) => setFormData(prev => ({ ...prev, direccionEntrega: v }))}
+                onSelect={(d) => setFormData(prev => ({ ...prev, direccionEntrega: [d.calle, [d.codigo_postal, d.ciudad].filter(Boolean).join(" ")].filter(Boolean).join(", ") }))}
+                placeholder="Escribe calle y número para buscar..."
               />
             </div>
 
