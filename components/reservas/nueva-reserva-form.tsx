@@ -17,6 +17,7 @@ import { createPedido } from "@/app/actions/pedidos-actions"
 import { getAdminUsuarios } from "@/app/actions/admin-usuarios-actions"
 import { useRouter } from "next/navigation"
 import { useVolver } from "@/lib/use-volver"
+import { generarFechasLimpieza, ETIQUETA_FRECUENCIA, type FrecuenciaLimpieza } from "@/lib/limpieza-plan"
 import { DireccionSearch } from "@/components/ui/direccion-search"
 import { SelectorEntidadesModal } from "@/components/reservas/selector-entidades-modal"
 import { VerificadorStockMultiple } from "@/components/stock/verificador-stock"
@@ -107,7 +108,7 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
   
   // Estado para los extras
   const [extras, setExtras] = useState({
-    limpieza: { activo: false, cantidad: 1, precio: 0 },
+    limpieza: { activo: false, cantidad: 1, precio: 0, frecuencia: "sin_definir" as FrecuenciaLimpieza, primera: "", fechas: [] as string[] },
     transporteIda: { activo: false, precio: 0 },
     transporteVuelta: { activo: false, precio: 0 },
   })
@@ -256,13 +257,22 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
       const TIPO_TRANSPORTE_VUELTA_ID = '33333333-3333-3333-3333-333333333333'
       
       if (extras.limpieza.activo && extras.limpieza.precio > 0) {
+        const fechasLimpieza = generarFechasLimpieza(extras.limpieza.frecuencia, formData.fechaInicio, formData.fechaFin, extras.limpieza.primera, extras.limpieza.fechas)
+        const cantidadLimpieza = extras.limpieza.frecuencia === "sin_definir" ? extras.limpieza.cantidad : fechasLimpieza.length
+        if (cantidadLimpieza < 1) {
+          alert("⚠️ La frecuencia de limpieza elegida no genera ninguna limpieza en las fechas del pedido. Revisa la primera fecha o elige «Fecha concreta».")
+          setGuardando(false)
+          return
+        }
         extrasArray.push({
+          limpieza_frecuencia: extras.limpieza.frecuencia,
+          limpieza_fechas: fechasLimpieza,
           tipo_extra_id: TIPO_LIMPIEZA_ID,
           nombre: 'Limpieza post-evento',
           descripcion: 'Servicio de limpieza después del evento',
           tipo_calculo: 'fijo' as const,
           precio_unitario: extras.limpieza.precio,
-          cantidad: extras.limpieza.cantidad,
+          cantidad: cantidadLimpieza,
         })
       }
       
@@ -400,7 +410,7 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
                 setTodosDisponibles={setTodosDisponibles}
               />
             )}
-            {pasoActual === 2 && <PasoExtras extras={extras} setExtras={setExtras} />}
+            {pasoActual === 2 && <PasoExtras extras={extras} setExtras={setExtras} fechaInicio={formData.fechaInicio} fechaFin={formData.fechaFin} />}
             {pasoActual === 3 && <PasoEnvioEntrega formData={formData} setFormData={setFormData} direccionEvento={direccionEvento} setDireccionEvento={setDireccionEvento} extras={extras} setExtras={setExtras} />}
             {pasoActual === 4 && <PasoDatosContacto formData={formData} setFormData={setFormData} />}
             {pasoActual === 5 && (
@@ -944,7 +954,12 @@ function PasoPrincipal({
   )
 }
 
-function PasoExtras({ extras, setExtras }: { extras: any; setExtras: any }) {
+function PasoExtras({ extras, setExtras, fechaInicio, fechaFin }: { extras: any; setExtras: any; fechaInicio?: string; fechaFin?: string }) {
+  const lim = extras.limpieza
+  const fechasCalculadas: string[] = generarFechasLimpieza(lim.frecuencia, fechaInicio || "", fechaFin || "", lim.primera, lim.fechas)
+  const cantidadEfectiva: number = lim.frecuencia === "sin_definir" ? lim.cantidad : fechasCalculadas.length
+  const setLim = (cambios: any) => setExtras({ ...extras, limpieza: { ...extras.limpieza, ...cambios } })
+  const fmt = (f: string) => new Date(`${f}T12:00:00`).toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" })
   return (
     <Card>
       <CardHeader>
@@ -979,22 +994,17 @@ function PasoExtras({ extras, setExtras }: { extras: any; setExtras: any }) {
 
           {extras.limpieza.activo && (
             <div className="grid grid-cols-2 gap-4 pl-8">
-              <div className="space-y-2">
-                <Label>Número de limpiezas</Label>
-                <Input
-                  type="number"
-                  min="1"
-                  value={extras.limpieza.cantidad}
-                  onChange={(e) =>
-                    setExtras({
-                      ...extras,
-                      limpieza: {
-                        ...extras.limpieza,
-                        cantidad: parseInt(e.target.value) || 1,
-                      },
-                    })
-                  }
-                />
+              <div className="space-y-2 col-span-2 sm:col-span-1">
+                <Label>¿Cuándo se hacen las limpiezas?</Label>
+                <select
+                  className="w-full h-10 rounded-md border bg-white px-3 text-sm"
+                  value={lim.frecuencia}
+                  onChange={(e) => setLim({ frecuencia: e.target.value as FrecuenciaLimpieza })}
+                >
+                  {(Object.keys(ETIQUETA_FRECUENCIA) as FrecuenciaLimpieza[]).map((k) => (
+                    <option key={k} value={k}>{ETIQUETA_FRECUENCIA[k]}</option>
+                  ))}
+                </select>
               </div>
               <div className="space-y-2">
                 <Label>Precio por limpieza (€)</Label>
@@ -1003,24 +1013,63 @@ function PasoExtras({ extras, setExtras }: { extras: any; setExtras: any }) {
                   min="0"
                   step="0.01"
                   placeholder="0.00"
-                  value={extras.limpieza.precio || ""}
-                  onChange={(e) =>
-                    setExtras({
-                      ...extras,
-                      limpieza: {
-                        ...extras.limpieza,
-                        precio: parseFloat(e.target.value) || 0,
-                      },
-                    })
-                  }
+                  value={lim.precio || ""}
+                  onChange={(e) => setLim({ precio: parseFloat(e.target.value) || 0 })}
                 />
               </div>
+
+              {lim.frecuencia === "sin_definir" && (
+                <div className="space-y-2">
+                  <Label>Número de limpiezas</Label>
+                  <Input type="number" min="1" value={lim.cantidad} onChange={(e) => setLim({ cantidad: parseInt(e.target.value) || 1 })} />
+                  <p className="text-xs text-muted-foreground">Quedarán «sin fecha»; la pondrás en Servicios cuando se sepa.</p>
+                </div>
+              )}
+
+              {(lim.frecuencia === "diaria" || lim.frecuencia === "semanal" || lim.frecuencia === "mensual") && (
+                <div className="space-y-2">
+                  <Label>Primera limpieza</Label>
+                  <Input type="date" value={lim.primera || fechaInicio || ""} min={fechaInicio} max={fechaFin} onChange={(e) => setLim({ primera: e.target.value })} />
+                  <p className="text-xs text-muted-foreground">Se repite hasta el fin del pedido{fechaFin ? ` (${fmt(fechaFin)})` : ""}.</p>
+                </div>
+              )}
+
+              {lim.frecuencia === "fecha" && (
+                <div className="space-y-2 col-span-2">
+                  <Label>Fechas de limpieza (añade una o varias)</Label>
+                  <Input
+                    type="date"
+                    onChange={(e) => {
+                      const v = e.target.value
+                      if (v && !lim.fechas.includes(v)) setLim({ fechas: [...lim.fechas, v].sort() })
+                      e.target.value = ""
+                    }}
+                  />
+                </div>
+              )}
+
+              {lim.frecuencia !== "sin_definir" && (
+                <div className="col-span-2 space-y-1">
+                  <p className="text-sm font-medium">{cantidadEfectiva} limpieza(s)</p>
+                  <div className="flex flex-wrap gap-1">
+                    {fechasCalculadas.slice(0, 40).map((f) => (
+                      <span key={f} className="inline-flex items-center gap-1 rounded bg-purple-100 px-2 py-0.5 text-xs text-purple-800">
+                        🧹 {fmt(f)}
+                        {lim.frecuencia === "fecha" && (
+                          <button type="button" aria-label="Quitar fecha" onClick={() => setLim({ fechas: lim.fechas.filter((x: string) => x !== f) })}>×</button>
+                        )}
+                      </span>
+                    ))}
+                    {fechasCalculadas.length > 40 && <span className="text-xs text-muted-foreground">… y {fechasCalculadas.length - 40} más</span>}
+                    {fechasCalculadas.length === 0 && <span className="text-xs text-amber-700">Ninguna fecha todavía: revisa las fechas del pedido o la primera limpieza.</span>}
+                  </div>
+                </div>
+              )}
+
               <div className="col-span-2 text-right">
                 <p className="text-sm text-muted-foreground">
-                  Subtotal:{" "}
-                  <span className="font-medium text-primary">
-                    {formatCurrency((extras.limpieza.cantidad || 0) * (extras.limpieza.precio || 0))}
-                  </span>
+                  Subtotal ({cantidadEfectiva} × {formatCurrency(lim.precio || 0)}):{" "}
+                  <span className="font-medium text-primary">{formatCurrency(cantidadEfectiva * (lim.precio || 0))}</span>
                 </p>
               </div>
             </div>

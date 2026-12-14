@@ -3,6 +3,7 @@
 import { createServerClient, createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
 import { exigirModulo } from "@/lib/auth-helpers"
 import { revalidatePath } from "next/cache"
+import { planDeExtra } from "@/lib/limpieza-plan"
 import { recalcularTotalesReservaPublic, recalcularTotalesPedidoPublic } from "./extras-actions"
 
 /**
@@ -403,6 +404,8 @@ export async function createReserva(formData: {
     unidad_facturacion?: string
   }>
   extras?: Array<{
+    limpieza_frecuencia?: string
+    limpieza_fechas?: string[] | null
     tipo_extra_id?: string
     nombre: string
     descripcion?: string
@@ -557,20 +560,23 @@ export async function createReserva(formData: {
           subtotal = extra.precio_unitario * extra.cantidad
         }
         
-        const { data: extraInsertado, error: extraError } = await adminClient
-          .from("extras_reserva")
-          .insert({
+        const filaExtra = {
             reserva_id: reserva.id,
-            tipo_extra_id: extra.tipo_extra_id,
-            nombre: extra.nombre,
-            descripcion: extra.descripcion,
-            tipo_calculo: extra.tipo_calculo,
-            precio_unitario: extra.precio_unitario,
-            cantidad: extra.cantidad,
-            subtotal,
-          })
-          .select()
-          .single()
+          tipo_extra_id: extra.tipo_extra_id,
+          nombre: extra.nombre,
+          descripcion: extra.descripcion,
+          tipo_calculo: extra.tipo_calculo,
+          precio_unitario: extra.precio_unitario,
+          cantidad: extra.cantidad,
+          subtotal,
+        }
+        const plan = planDeExtra(extra)
+        let { data: extraInsertado, error: extraError } = await adminClient.from("extras_reserva").insert({ ...filaExtra, ...plan }).select().single()
+        if (extraError && Object.keys(plan).length > 0 && /limpieza_/i.test(extraError.message || "")) {
+          // Falta ejecutar scripts/65-limpieza-plan.sql: se guarda el extra sin el plan para no bloquear
+          console.warn("[Extras] Sin columnas de plan de limpieza; ejecutar scripts/65-limpieza-plan.sql")
+          ;({ data: extraInsertado, error: extraError } = await adminClient.from("extras_reserva").insert(filaExtra).select().single())
+        }
 
         if (extraError) {
           console.error("[Reservas] Error insertando extra:", extraError)
@@ -733,11 +739,18 @@ async function convertirReservaAPedidoInterno(reservaId: string) {
         precio_unitario: extra.precio_unitario,
         cantidad: extra.cantidad,
         subtotal: extra.subtotal,
+        ...(extra.limpieza_frecuencia ? { limpieza_frecuencia: extra.limpieza_frecuencia, limpieza_fechas: extra.limpieza_fechas ?? null } : {}),
       }))
 
-      const { error: extrasError } = await adminClient
+      let { error: extrasError } = await adminClient
         .from("extras_pedido")
         .insert(extrasPedido)
+
+      if (extrasError && /limpieza_/i.test(extrasError.message || "")) {
+        ;({ error: extrasError } = await adminClient
+          .from("extras_pedido")
+          .insert(extrasPedido.map(({ limpieza_frecuencia, limpieza_fechas, ...resto }: any) => resto)))
+      }
 
       if (extrasError) throw extrasError
 
