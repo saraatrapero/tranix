@@ -12,6 +12,7 @@ import { getArticulos, deleteArticulo } from "@/app/actions/articulos-actions"
 import { formatCurrency } from "@/lib/utils"
 import { agruparPorFamilia } from "@/lib/familias"
 import { FamiliaSeccion } from "@/components/articulos/familia-seccion"
+import { BloqueUnidades } from "@/components/articulos/bloque-unidades"
 
 interface ArticulosListProps {
   searchQuery?: string
@@ -227,13 +228,13 @@ export function ArticulosList({ searchQuery = "" }: ArticulosListProps) {
             {viewMode === "grid" ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
                 {familia.articulos.map((articulo) => (
-                  <ArticuloGridItem key={articulo.id} articulo={articulo} onEliminar={handleEliminar} onDuplicar={handleDuplicar} />
+                  <ArticuloGridItem key={articulo.id} articulo={articulo} onEliminar={handleEliminar} onDuplicar={handleDuplicar} onCambio={cargarArticulos} />
                 ))}
               </div>
             ) : (
               <div className="space-y-6">
                 {familia.articulos.map((articulo) => (
-                  <ArticuloListItem key={articulo.id} articulo={articulo} onEliminar={handleEliminar} onDuplicar={handleDuplicar} />
+                  <ArticuloListItem key={articulo.id} articulo={articulo} onEliminar={handleEliminar} onDuplicar={handleDuplicar} onCambio={cargarArticulos} />
                 ))}
               </div>
             )}
@@ -244,7 +245,7 @@ export function ArticulosList({ searchQuery = "" }: ArticulosListProps) {
   )
 }
 
-function ArticuloGridItem({ articulo, onEliminar, onDuplicar }: { articulo: Articulo; onEliminar: (id: string) => void; onDuplicar: (articulo: Articulo) => void }) {
+function ArticuloGridItem({ articulo, onEliminar, onDuplicar, onCambio }: { articulo: Articulo; onEliminar: (id: string) => void; onDuplicar: (articulo: Articulo) => void; onCambio: () => void }) {
   return (
     <Card className="hover:shadow-lg transition-shadow rounded-xl">
       <div className="aspect-square relative overflow-hidden">
@@ -256,7 +257,7 @@ function ArticuloGridItem({ articulo, onEliminar, onDuplicar }: { articulo: Arti
       <CardContent className="p-5">
         <div className="space-y-2">
           <div className="flex items-start justify-between">
-            <h3 className="font-semibold text-base leading-tight text-gray-900">{articulo.nombre}</h3>
+            <h3 className="font-semibold text-base leading-tight text-gray-900">{articulo.nombre} <span className="text-gray-500 font-normal">×{articulo.stock_total}</span></h3>
             <Badge variant="secondary" className="text-xs">
               {articulo.categoria}
             </Badge>
@@ -281,13 +282,14 @@ function ArticuloGridItem({ articulo, onEliminar, onDuplicar }: { articulo: Arti
               />
             </div>
           </div>
+          <BloqueUnidades articuloId={articulo.id} stockTotal={articulo.stock_total} precioDia={articulo.precio_dia} categoria={articulo.categoria} onCambio={onCambio} />
         </div>
       </CardContent>
     </Card>
   )
 }
 
-function ArticuloListItem({ articulo, onEliminar, onDuplicar }: { articulo: Articulo; onEliminar: (id: string) => void; onDuplicar: (articulo: Articulo) => void }) {
+function ArticuloListItem({ articulo, onEliminar, onDuplicar, onCambio }: { articulo: Articulo; onEliminar: (id: string) => void; onDuplicar: (articulo: Articulo) => void; onCambio: () => void }) {
   return (
     <Card className="rounded-xl shadow-sm">
       <CardContent className="p-5">
@@ -298,7 +300,7 @@ function ArticuloListItem({ articulo, onEliminar, onDuplicar }: { articulo: Arti
           <div className="flex-1 min-w-0">
             <div className="flex items-start justify-between">
               <div>
-                <h3 className="font-semibold text-gray-900">{articulo.nombre}</h3>
+                <h3 className="font-semibold text-gray-900">{articulo.nombre} <span className="text-gray-500 font-normal">×{articulo.stock_total}</span></h3>
                 <p className="text-sm text-gray-500">{articulo.descripcion}</p>
               </div>
               <ArticuloAcciones articulo={articulo} onEliminar={onEliminar} onDuplicar={onDuplicar} />
@@ -314,6 +316,9 @@ function ArticuloListItem({ articulo, onEliminar, onDuplicar }: { articulo: Arti
               </Badge>
             </div>
           </div>
+        </div>
+        <div className="mt-3">
+          <BloqueUnidades articuloId={articulo.id} stockTotal={articulo.stock_total} precioDia={articulo.precio_dia} categoria={articulo.categoria} onCambio={onCambio} />
         </div>
       </CardContent>
     </Card>
