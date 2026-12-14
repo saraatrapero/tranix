@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Loader2, ArrowLeft } from "lucide-react"
 import { getAlbaranDetalle } from "@/app/actions/facturacion-actions"
 import { updateAlbaran } from "@/app/actions/albaranes-actions"
+import { DireccionAutocomplete } from "@/components/ui/direccion-autocomplete"
 import { getUsuariosPorRol } from "@/app/actions/admin-usuarios-actions"
 
 export function EditarAlbaranForm({ albaranId }: { albaranId: string }) {
@@ -114,7 +115,16 @@ export function EditarAlbaranForm({ albaranId }: { albaranId: string }) {
           <div className="space-y-1"><Label>Fecha de emisión</Label><Input type="date" value={f.fecha_emision} disabled={firmado} onChange={(e) => set("fecha_emision", e.target.value)} /></div>
           <div className="space-y-1"><Label>Fecha de entrega/recogida</Label><Input type="date" value={f.fecha_entrega} disabled={firmado} onChange={(e) => set("fecha_entrega", e.target.value)} /></div>
         </div>
-        <div className="space-y-1"><Label>Dirección de entrega</Label><Input value={f.direccion_entrega} disabled={firmado} onChange={(e) => set("direccion_entrega", e.target.value)} /></div>
+        <div className="space-y-1">
+          <Label>Dirección de entrega</Label>
+          <DireccionAutocomplete
+            value={f.direccion_entrega}
+            disabled={firmado}
+            onChange={(v) => set("direccion_entrega", v)}
+            onSelect={(d) => set("direccion_entrega", [d.calle, [d.codigo_postal, d.ciudad].filter(Boolean).join(" ")].filter(Boolean).join(", "))}
+            placeholder="Escribe calle y número para buscar..."
+          />
+        </div>
         <div className="space-y-1">
           <Label>Conductor</Label>
           <Select value={f.responsable_entrega || "ninguno"} onValueChange={(v) => set("responsable_entrega", v === "ninguno" ? "" : v)} disabled={firmado}>

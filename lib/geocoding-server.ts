@@ -127,7 +127,7 @@ export async function buscarDirecciones(q: string, limit = 8): Promise<Direccion
 
   let res: DireccionResultado[] = []
 
-  const c = await getJSON(`${CARTO}/candidates?q=${encodeURIComponent(consulta)}&limit=${limit}&countrycode=es`)
+  const c = await getJSON(`${CARTO}/candidates?q=${encodeURIComponent(consulta)}&limit=${limit}&countrycodes=es`)
   const lista = Array.isArray(c) ? c : Array.isArray(c?.results) ? c.results : []
   res = lista.map(parseCartoCiudad).filter(Boolean) as DireccionResultado[]
 
@@ -176,7 +176,7 @@ export async function geocodificar(q: string): Promise<{ lat: number; lon: numbe
 
   let p: { lat: number; lon: number } | null = null
 
-  const c = await getJSON(`${CARTO}/find?q=${encodeURIComponent(texto)}&countrycode=es`)
+  const c = await getJSON(`${CARTO}/find?q=${encodeURIComponent(texto)}&countrycodes=es`)
   const rc = parseCartoCiudad(Array.isArray(c) ? c[0] : c)
   if (rc?.lat !== undefined && rc?.lon !== undefined) p = { lat: rc.lat, lon: rc.lon }
 
