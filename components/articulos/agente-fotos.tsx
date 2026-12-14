@@ -133,7 +133,7 @@ export function AgenteFotos() {
                   <span className="text-xs font-normal text-muted-foreground">(búsqueda: {p.consulta})</span>
                 </label>
                 {p.candidatas.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">Sin resultados. Puedes ponerla a mano desde el artículo.</p>
+                  <p className="text-xs text-muted-foreground">No se ha encontrado ninguna foto fiable (la IA descartó las que no mostraban el artículo). Puedes ponerla a mano desde el artículo.</p>
                 ) : (
                   <div className="grid grid-cols-4 gap-2">
                     {p.candidatas.map((f, i) => (
