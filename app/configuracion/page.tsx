@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DepartamentoCombobox } from "@/components/configuracion/departamento-combobox"
 import { ConfiguracionGeneral } from "@/components/configuracion/configuracion-general"
+import { RegistroActividad } from "@/components/configuracion/registro-actividad"
 import { getDepartamentos, updateDepartamento, deleteDepartamento, getCategorias, createCategoria, updateCategoria, deleteCategoria, getTiposTransporte, createTipoTransporte, updateTipoTransporte, deleteTipoTransporte, getEstadosPedido, createEstadoPedido, updateEstadoPedido, deleteEstadoPedido, getTiposAlbaran, createTipoAlbaran, updateTipoAlbaran, deleteTipoAlbaran } from "@/app/actions/configuracion-actions"
 import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
@@ -450,6 +451,7 @@ export default function ConfiguracionPage() {
               <TabsTrigger value="estados">Estados Pedido</TabsTrigger>
               <TabsTrigger value="albaranes">Tipos Albarán</TabsTrigger>
               <TabsTrigger value="departamentos">Departamentos</TabsTrigger>
+              <TabsTrigger value="actividad">Actividad</TabsTrigger>
             </TabsList>
 
             <TabsContent value="general" className="mt-6">
@@ -526,6 +528,10 @@ export default function ConfiguracionPage() {
                   />
                 </CardContent>
               </Card>
+            </TabsContent>
+
+            <TabsContent value="actividad" className="mt-6">
+              <RegistroActividad />
             </TabsContent>
 
             <TabsContent value="departamentos" className="mt-6">
