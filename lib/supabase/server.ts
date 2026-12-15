@@ -1,6 +1,7 @@
 import { createServerClient as createSupabaseServerClient } from "@supabase/ssr"
 import { cookies } from "next/headers"
 import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js"
+import { instrumentarCliente } from "@/lib/registro-actividad"
 
 /** Cliente sin esquema tipado: evita que las consultas resuelvan a `never`. */
 export type AnySupabaseClient = SupabaseClient<any, "public", any>
@@ -199,7 +200,7 @@ export function createAdminClient(): AnySupabaseClient | null {
 
   try {
     // Create admin client with service role key to bypass RLS
-    globalForSupabase.adminClient = createSupabaseClient(supabaseUrl, supabaseServiceRoleKey, {
+    const clienteAdmin = createSupabaseClient(supabaseUrl, supabaseServiceRoleKey, {
       auth: {
         autoRefreshToken: false,
         persistSession: false,
@@ -212,6 +213,9 @@ export function createAdminClient(): AnySupabaseClient | null {
         },
       },
     })
+
+    // Registro de actividad: cada insert/update/delete queda anotado (quién, cuándo, qué)
+    globalForSupabase.adminClient = instrumentarCliente(clienteAdmin) as AnySupabaseClient
 
     return globalForSupabase.adminClient
   } catch (error) {

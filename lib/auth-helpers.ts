@@ -392,6 +392,12 @@ export async function crearSesion(usuarioId: string, username: string, roles: st
  * Cerrar sesión
  */
 export async function cerrarSesion() {
+  try {
+    const { registrarActividad } = await import("@/lib/registro-actividad")
+    await registrarActividad({ tipo: "logout", resumen: "Cierre de sesión" })
+  } catch {
+    /* no bloquear el cierre */
+  }
   ;(await cookies()).delete("user_session")
 }
 

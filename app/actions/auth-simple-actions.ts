@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/server"
 import { signSession } from "@/lib/session"
 import { cookies, headers } from "next/headers"
 import bcrypt from "bcryptjs"
+import { registrarActividad } from "@/lib/registro-actividad"
 import { checkRateLimit, clearRateLimit, RATE_LIMIT_CONFIGS, logSecurityEvent, sanitizeUsername } from "@/lib/security"
 
 interface LoginResult {
@@ -128,6 +129,7 @@ export async function loginSimple(username: string, password: string): Promise<L
     if (!usuarios || usuarios.length === 0) {
       console.error("[Login] Usuario no encontrado:", sanitizedUsername)
       try { logSecurityEvent({ type: 'login_failure', ip: clientIP, username: sanitizedUsername, details: 'Usuario no encontrado' }) } catch(e) {}
+      await registrarActividad({ tipo: "login_fallido", username: sanitizedUsername, resumen: "Intento de acceso con usuario inexistente" })
       return { success: false, error: "Usuario no encontrado. Verifica que el nombre de usuario sea correcto." }
     }
 
@@ -161,6 +163,7 @@ export async function loginSimple(username: string, password: string): Promise<L
     if (!passwordMatch) {
       console.error("[Login] Contraseña incorrecta para:", sanitizedUsername)
       try { logSecurityEvent({ type: 'login_failure', ip: clientIP, username: sanitizedUsername, userId: usuario.id, details: 'Contraseña incorrecta' }) } catch(e) {}
+      await registrarActividad({ tipo: "login_fallido", usuario_id: usuario.id, username: usuario.username, usuario_nombre: [usuario.nombre, usuario.apellidos].filter(Boolean).join(" ") || null, resumen: "Contraseña incorrecta" })
       return { success: false, error: "Contraseña incorrecta. Verifica que la contraseña sea correcta." }
     }
 
@@ -221,6 +224,15 @@ export async function loginSimple(username: string, password: string): Promise<L
     })
 
     console.log("[Login] Cookie de sesión creada para:", username)
+
+    await registrarActividad({
+      tipo: "login",
+      usuario_id: usuario.id,
+      username: usuario.username,
+      usuario_nombre: [usuario.nombre, usuario.apellidos].filter(Boolean).join(" ") || null,
+      roles: userData.roles,
+      resumen: "Inicio de sesión",
+    })
 
     return {
       success: true,
@@ -375,6 +387,7 @@ export async function getCurrentUserSimple() {
  */
 export async function logoutSimple() {
   try {
+    await registrarActividad({ tipo: "logout", resumen: "Cierre de sesión" })
     const cookieStore = await cookies()
     cookieStore.delete("user_session")
     return { success: true }
