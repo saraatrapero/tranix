@@ -211,6 +211,21 @@ function ConfigSection({
 }
 
 export default function ConfiguracionPage() {
+  // La pestaña "Actividad" está oculta: aparece al teclear la palabra "actividad" en esta pantalla
+  const [mostrarActividad, setMostrarActividad] = useState(false)
+  useEffect(() => {
+    let buffer = ""
+    const alPulsar = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return
+      if (e.key.length !== 1) return
+      buffer = (buffer + e.key.toLowerCase()).slice(-9)
+      if (buffer === "actividad") setMostrarActividad(true)
+    }
+    window.addEventListener("keydown", alPulsar)
+    return () => window.removeEventListener("keydown", alPulsar)
+  }, [])
+
   const [departamentos, setDepartamentos] = useState<Array<any>>([])
   const [categorias, setCategorias] = useState<ConfigItem[]>([])
   const [transportes, setTransportes] = useState<ConfigItem[]>([])
@@ -444,14 +459,14 @@ export default function ConfiguracionPage() {
           </div>
 
           <Tabs defaultValue="general" className="w-full">
-            <TabsList className="grid w-full grid-cols-6">
+            <TabsList className={`grid w-full ${mostrarActividad ? "grid-cols-7" : "grid-cols-6"}`}>
               <TabsTrigger value="general">General</TabsTrigger>
               <TabsTrigger value="categorias">Categorías</TabsTrigger>
               <TabsTrigger value="transportes">Transportes</TabsTrigger>
               <TabsTrigger value="estados">Estados Pedido</TabsTrigger>
               <TabsTrigger value="albaranes">Tipos Albarán</TabsTrigger>
               <TabsTrigger value="departamentos">Departamentos</TabsTrigger>
-              <TabsTrigger value="actividad">Actividad</TabsTrigger>
+              {mostrarActividad && <TabsTrigger value="actividad">Actividad</TabsTrigger>}
             </TabsList>
 
             <TabsContent value="general" className="mt-6">
@@ -530,9 +545,11 @@ export default function ConfiguracionPage() {
               </Card>
             </TabsContent>
 
-            <TabsContent value="actividad" className="mt-6">
-              <RegistroActividad />
-            </TabsContent>
+            {mostrarActividad && (
+              <TabsContent value="actividad" className="mt-6">
+                <RegistroActividad />
+              </TabsContent>
+            )}
 
             <TabsContent value="departamentos" className="mt-6">
               <Card>
