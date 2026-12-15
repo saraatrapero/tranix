@@ -7,6 +7,7 @@ import { accesoFirma, msgAcceso } from "@/lib/firma-acceso"
 import { createAdminClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import { getUsuarioActual } from "@/lib/auth-helpers"
+import { registrarEventoFirma, huellaContenidoAlbaran, sha256 } from "@/lib/firma-evidencias"
 
 export interface Albaran {
   pedido?: any
@@ -251,6 +252,8 @@ async function puedeFirmar(albaranId: string, token?: string): Promise<boolean> 
 export async function generarEnlaceFirma(albaranId: string, token?: string): Promise<{ success: boolean; token?: string; error?: string }> {
   const a = await accesoFirma(albaranId, token)
   if (a !== "ok") return { success: false, error: msgAcceso(a) }
+  const u = await getUsuarioActual().catch(() => null)
+  await registrarEventoFirma(albaranId, "enlace_emitido", u ? [u.nombre, u.apellidos].filter(Boolean).join(" ") || u.username : "aplicación")
   return { success: true, token: await tokenFirmaAlbaran(albaranId) }
 }
 
@@ -309,6 +312,7 @@ export async function getEstadoAlbaranFirma(albaranId: string, token?: string): 
     .eq("id", albaranId)
     .maybeSingle()
   if (error || !a) return { success: false, error: "Albarán no encontrado" }
+  if (!a.firma_cliente) await registrarEventoFirma(albaranId, "enlace_abierto", "cliente (enlace/QR)")
   let f: any = null
   try {
     f = a.firma_cliente ? JSON.parse(a.firma_cliente) : null
@@ -398,6 +402,8 @@ export async function updateAlbaranFirma(
     firma: string
     observaciones?: string
     fotos?: string[] // Array de fotos en base64
+    /** El firmante ha marcado la casilla de consentimiento */
+    consentimiento?: boolean
   },
   token?: string,
 ): Promise<void> {
@@ -419,6 +425,8 @@ export async function updateAlbaranFirma(
     console.error('[updateAlbaranFirma] Supabase no configurado')
     throw new Error("Supabase no configurado")
   }
+
+  if (!firmaData.consentimiento) throw new Error("El firmante debe aceptar el consentimiento para firmar")
 
   // Un albarán firmado queda bloqueado
   const { data: previo } = await supabase.from("albaranes").select("firma_cliente").eq("id", albaranId).maybeSingle()
@@ -466,9 +474,10 @@ export async function updateAlbaranFirma(
     second: '2-digit'
   })
 
+  const { consentimiento, ...firmaGuardar } = firmaData
   const updateData: any = {
     firma_cliente: JSON.stringify({
-      ...firmaData,
+      ...firmaGuardar,
       fotos: fotosUrls.length > 0 ? fotosUrls : undefined,
       foto: fotosUrls.length > 0 ? fotosUrls[0] : undefined, // Primera foto para mostrar en PDF
       timestamp: ahora.toISOString(),
@@ -506,6 +515,19 @@ export async function updateAlbaranFirma(
   }
 
   console.log('[updateAlbaranFirma] Actualización exitosa:', data)
+
+  // Evidencias de firma: consentimiento, firma (con huellas) y cierre del expediente
+  const firmante = firmaData.nombre
+  if (consentimiento) await registrarEventoFirma(albaranId, "consentimiento_aceptado", firmante)
+  await registrarEventoFirma(albaranId, "firma_registrada", firmante, {
+    metodo: "firma manuscrita (dibujada)",
+    firmante,
+    documento_identidad: firmaData.dni,
+    firma_sha256: sha256(firmaData.firma || ""),
+    contenido_sha256: await huellaContenidoAlbaran(albaranId),
+    marca_tiempo_cliente: ahora.toISOString(),
+  })
+  await registrarEventoFirma(albaranId, "expediente_completado", "sistema")
   
   // Revalidar para que el cambio se refleje inmediatamente
   revalidatePath('/facturacion')

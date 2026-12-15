@@ -621,6 +621,14 @@ function AlbaranRow({
                   Ver PDF
                 </a>
               </DropdownMenuItem>
+              {albaran.firma_cliente && (
+                <DropdownMenuItem asChild>
+                  <a href={`/api/albaranes/${albaran.id}/informe-firma`} target="_blank" rel="noopener noreferrer">
+                    <Signature className="mr-2 h-4 w-4" />
+                    Informe de firma
+                  </a>
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem onClick={() => handleSign(albaran)} disabled={!!albaran.firma_cliente}>
                 <Signature className="mr-2 h-4 w-4" />
                 Firmar {!albaran.firma_cliente ? "" : "(Firmado)"}
@@ -763,6 +771,16 @@ function AlbaranDetalleCard({ detalle }: { detalle: any }) {
           </svg>
           Ver PDF del albarán
         </a>
+        {albaran.firma_cliente && (
+          <a
+            href={`/api/albaranes/${albaran.id}/informe-firma`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 text-sm text-primary hover:underline cursor-pointer"
+          >
+            Informe de evidencias de firma
+          </a>
+        )}
         {!firmaData && (
           <div className="flex items-center gap-3">
             {qrDataUrl && (

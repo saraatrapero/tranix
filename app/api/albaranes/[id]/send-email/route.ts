@@ -1,4 +1,5 @@
 import { accesoFirma, msgAcceso } from "@/lib/firma-acceso"
+import { registrarEventoFirma } from "@/lib/firma-evidencias"
 import { NextRequest, NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { getConfiguracionEmpresa } from "@/app/actions/configuracion-empresa-actions"
@@ -137,6 +138,7 @@ export async function POST(
 
     const resendData = await resendResponse.json()
     console.log("[SendEmail] Email enviado correctamente:", resendData.id)
+    await registrarEventoFirma(albaranId, "email_enviado", "sistema", { destinatario: email, proveedor: "Resend", id_proveedor: resendData.id, estado: "enviado" })
 
     return NextResponse.json({
       success: true,
