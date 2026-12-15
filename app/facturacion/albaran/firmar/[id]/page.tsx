@@ -33,6 +33,7 @@ export default function FirmarAlbaranPage() {
   const [observaciones, setObservaciones] = useState("")
   const [isSaving, setIsSaving] = useState(false)
   const [firmado, setFirmado] = useState(false)
+  const [consentimiento, setConsentimiento] = useState(false)
   const [photo, setPhoto] = useState<File | null>(null)
   const [photoPreview, setPhotoPreview] = useState<string | null>(null)
   const [uploadingPhoto, setUploadingPhoto] = useState(false)
@@ -365,7 +366,7 @@ export default function FirmarAlbaranPage() {
       }
       const firma = canvasElement.toDataURL('image/png')
       // Pasar la URL de la foto como array de strings si existe
-      await updateAlbaranFirma(albaranId, { nombre, dni, firma, observaciones, fotos: fotoUrl ? [fotoUrl] : [] }, tokenFirma)
+      await updateAlbaranFirma(albaranId, { nombre, dni, firma, observaciones, fotos: fotoUrl ? [fotoUrl] : [], consentimiento }, tokenFirma)
       setFirmado(true)
       // Enviar email si se ha marcado la opción
       if (enviarEmail && emailsCliente.length > 0) {
@@ -910,7 +911,13 @@ export default function FirmarAlbaranPage() {
               maxWidth={2}
             />
           </div>
-          <Button onClick={handleSave} disabled={!nombre || !dni || isSaving || uploadingPhoto || (enviarEmail && emailsCliente.length === 0)} className="w-full">
+          <label className="flex items-start gap-2 rounded-lg border bg-muted/30 p-3 text-sm">
+            <Checkbox checked={consentimiento} onCheckedChange={(c) => setConsentimiento(c === true)} className="mt-0.5" />
+            <span>
+              Confirmo que los datos son correctos y acepto firmar este albarán electrónicamente. Se guardarán la fecha y hora, la dirección IP y el dispositivo como evidencia de la firma.
+            </span>
+          </label>
+          <Button onClick={handleSave} disabled={!nombre || !dni || !consentimiento || isSaving || uploadingPhoto || (enviarEmail && emailsCliente.length === 0)} className="w-full">
             <Check className="w-4 h-4 mr-2" /> {isSaving ? (enviarEmail ? "Firmando y enviando..." : "Guardando...") : uploadingPhoto ? "Subiendo foto..." : "Aceptar y firmar"}
           </Button>
         </CardContent>
