@@ -4,6 +4,7 @@ import { exigirModulo } from "@/lib/auth-helpers"
 import { createAdminClient } from "@/lib/supabase/server"
 import { generarJSON, iaConfigurada } from "@/lib/ai"
 import { cargarConfig, CONFIG_DEFECTO, evaluarFlota, direccionDeServicio } from "@/lib/gps/motor"
+import { tokenSeguimientoEnvio } from "@/lib/session"
 import { hoyMadrid, resumirRuta, type PuntoGps, type ParadaGps } from "@/lib/gps/geo"
 
 export interface Vehiculo {
@@ -330,4 +331,12 @@ export async function ejecutarSupervisorIA(): Promise<{ success: boolean; inform
   } catch {
     return { success: false, error: "El agente de IA no pudo responder ahora. Inténtalo de nuevo." }
   }
+}
+
+/** Genera el enlace público (24 h) para que el cliente siga su pedido. Devuelve la ruta relativa. */
+export async function crearEnlaceSeguimiento(albaranId: string): Promise<{ success: boolean; ruta?: string; error?: string }> {
+  await exigirModulo(MOD, "ver")
+  if (!/^[0-9a-f-]{36}$/i.test(albaranId)) return { success: false, error: "Albarán no válido" }
+  const t = await tokenSeguimientoEnvio(albaranId)
+  return { success: true, ruta: `/seguimiento-envio/${albaranId}?t=${encodeURIComponent(t)}` }
 }
