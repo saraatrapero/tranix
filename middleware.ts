@@ -134,6 +134,8 @@ export async function middleware(request: NextRequest) {
     // Rutas que se autentican por sí mismas (CRON_SECRET o sesión de admin)
     "/api/cron/",
     "/api/gps/ingest",
+    "/seguimiento-envio",
+    "/api/seguimiento-envio",
     "/api/backup",
     "/api/deuda",
     "/facturacion/albaran/firmar",

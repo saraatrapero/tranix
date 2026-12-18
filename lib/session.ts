@@ -81,3 +81,28 @@ export async function estadoTokenFirma(albaranId: string, token?: string | null,
 export async function verificarTokenFirma(albaranId: string, token?: string | null, graciaMs = 0): Promise<boolean> {
   return (await estadoTokenFirma(albaranId, token, graciaMs)) === "valido"
 }
+
+/** Duración del enlace de seguimiento para el cliente. */
+export const TTL_SEGUIMIENTO_MS = 24 * 60 * 60 * 1000
+
+/** Token del enlace público de seguimiento de un envío: `caducidad.firma` (HMAC independiente del de firma). */
+export async function tokenSeguimientoEnvio(albaranId: string, ttlMs: number = TTL_SEGUIMIENTO_MS): Promise<string> {
+  const exp = Date.now() + ttlMs
+  const sig = await crypto.subtle.sign("HMAC", await hmacKey("sign"), enc.encode(`seguimiento-envio:${albaranId}:${exp}`))
+  return `${exp.toString(36)}.${toB64Url(new Uint8Array(sig))}`
+}
+
+export async function estadoTokenSeguimiento(albaranId: string, token?: string | null): Promise<EstadoTokenFirma> {
+  if (!token) return "invalido"
+  const [e, s] = token.split(".")
+  if (!s) return "invalido"
+  const exp = parseInt(e, 36)
+  if (!Number.isFinite(exp)) return "invalido"
+  try {
+    const ok = await crypto.subtle.verify("HMAC", await hmacKey("verify"), fromB64Url(s), enc.encode(`seguimiento-envio:${albaranId}:${exp}`))
+    if (!ok) return "invalido"
+  } catch {
+    return "invalido"
+  }
+  return Date.now() <= exp ? "valido" : "caducado"
+}

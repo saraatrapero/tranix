@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Loader2, RefreshCw, Bell, Check, Sparkles, Plus, Pencil, Trash2, Copy } from "lucide-react"
 import {
   getFlotaEstado, getHistorial, getAlertas, marcarAlertas, listarVehiculos, guardarVehiculo, eliminarVehiculo, listarConductores,
-  getConfigFlota, guardarConfigFlota, evaluarAhora, ejecutarSupervisorIA, getResumenSemana,
+  crearEnlaceSeguimiento, getConfigFlota, guardarConfigFlota, evaluarAhora, ejecutarSupervisorIA, getResumenSemana,
   type VehiculoEnVivo, type Alerta, type Vehiculo, type Historial, type InformeIA,
 } from "@/app/actions/flota-actions"
 import type { Marcador } from "./mapa-leaflet"
@@ -148,7 +148,7 @@ function Pedidos({ flota }: { flota: VehiculoEnVivo[] }) {
     <div className="overflow-x-auto rounded-lg border">
       <table className="w-full text-sm">
         <thead className="bg-muted/50 text-left">
-          <tr>{["Albarán", "Cliente", "Dirección", "Horario", "Vehículo", "Estado", "Llegada prevista"].map((h) => <th key={h} className="p-2 font-medium">{h}</th>)}</tr>
+          <tr>{["Albarán", "Cliente", "Dirección", "Horario", "Vehículo", "Estado", "Llegada prevista", "Cliente"].map((h) => <th key={h} className="p-2 font-medium">{h}</th>)}</tr>
         </thead>
         <tbody>
           {filas.map(({ v, s }) => (
@@ -160,6 +160,7 @@ function Pedidos({ flota }: { flota: VehiculoEnVivo[] }) {
               <td className="p-2">{v.alias || v.matricula}</td>
               <td className="p-2">{estado(s)}</td>
               <td className="p-2">{s.estado_gps === "llegado" || s.estado_gps === "completado" ? (s.llegada_real ? `Llegó ${hhmm(s.llegada_real)}` : "—") : s.eta ? `${hhmm(s.eta)}${s.distancia_m != null ? ` · ${(s.distancia_m / 1000).toFixed(1)} km` : ""}` : "—"}</td>
+              <td className="p-2"><Button size="sm" variant="outline" onClick={async () => { const r = await crearEnlaceSeguimiento(s.albaran_id); if (r.success) { const u = window.location.origin + r.ruta; try { await navigator.clipboard.writeText(u) } catch {} window.prompt("Enlace de seguimiento para el cliente (válido 24 h, ya copiado):", u) } }}><Copy className="h-4 w-4 mr-1" /> Enlace</Button></td>
             </tr>
           ))}
         </tbody>
