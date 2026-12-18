@@ -1,6 +1,6 @@
 "use server"
 
-import { exigirModulo } from "@/lib/auth-helpers"
+import { getUsuarioActual } from "@/lib/auth-helpers"
 import { createAdminClient } from "@/lib/supabase/server"
 import { generarJSON, iaConfigurada } from "@/lib/ai"
 import { cargarConfig, CONFIG_DEFECTO, evaluarFlota, direccionDeServicio } from "@/lib/gps/motor"
@@ -57,13 +57,23 @@ export interface Alerta {
   atendida: boolean
 }
 
-const MOD = "pedidos"
+const MSG_ADMIN = "La flota GPS es solo para administradores."
+
+/** La flota GPS es exclusiva del administrador (ver y editar). Lanza error si no lo es. */
+async function exigirAdmin(): Promise<void> {
+  const u = await getUsuarioActual()
+  if (!u || !u.roles?.includes("admin")) throw new Error(MSG_ADMIN)
+}
+async function esAdmin(): Promise<boolean> {
+  const u = await getUsuarioActual()
+  return !!u && !!u.roles?.includes("admin")
+}
 const HECHOS = ["entregado", "facturado", "completado", "recogido", "cancelado", "anulado"]
 
 const nombreUsuario = (u: any) => (u ? `${u.nombre || ""} ${u.apellidos || ""}`.trim() || u.username || "" : "")
 
 export async function listarConductores(): Promise<{ id: string; nombre: string }[]> {
-  await exigirModulo(MOD, "ver")
+  await exigirAdmin()
   const sb = createAdminClient()
   if (!sb) return []
   const { data } = await sb
@@ -85,7 +95,7 @@ async function cargarVehiculos(sb: NonNullable<ReturnType<typeof createAdminClie
 }
 
 export async function listarVehiculos(): Promise<{ vehiculos: Vehiculo[]; error?: string }> {
-  await exigirModulo(MOD, "ver")
+  await exigirAdmin()
   const sb = createAdminClient()
   if (!sb) return { vehiculos: [], error: "Supabase no configurado" }
   const { data, error } = await sb.from("vehiculos").select("id").limit(1)
@@ -106,7 +116,7 @@ export async function guardarVehiculo(v: {
   activo?: boolean
   notas?: string
 }): Promise<{ success: boolean; error?: string }> {
-  await exigirModulo(MOD, "editar")
+  await exigirAdmin()
   const sb = createAdminClient()
   if (!sb) return { success: false, error: "Supabase no configurado" }
   const matricula = v.matricula.trim().toUpperCase().replace(/\s+/g, "")
@@ -131,7 +141,7 @@ export async function guardarVehiculo(v: {
 }
 
 export async function eliminarVehiculo(id: string): Promise<{ success: boolean; error?: string }> {
-  await exigirModulo(MOD, "editar")
+  await exigirAdmin()
   const sb = createAdminClient()
   if (!sb) return { success: false, error: "Supabase no configurado" }
   const { error } = await sb.from("vehiculos").delete().eq("id", id)
@@ -174,8 +184,8 @@ async function serviciosSeguimiento(sb: NonNullable<ReturnType<typeof createAdmi
 }
 
 export async function getFlotaEstado(): Promise<{ vehiculos: VehiculoEnVivo[]; pendientes: number; error?: string; ingestaConfigurada: boolean }> {
-  await exigirModulo(MOD, "ver")
   const ingestaConfigurada = !!process.env.GPS_INGEST_SECRET
+  if (!(await esAdmin())) return { vehiculos: [], pendientes: 0, error: MSG_ADMIN, ingestaConfigurada }
   const sb = createAdminClient()
   if (!sb) return { vehiculos: [], pendientes: 0, error: "Supabase no configurado", ingestaConfigurada }
   const { error: e0 } = await sb.from("vehiculos").select("id").limit(1)
@@ -219,7 +229,7 @@ export interface Historial {
 }
 
 export async function getHistorial(vehiculoId: string, dia: string): Promise<Historial & { error?: string }> {
-  await exigirModulo(MOD, "ver")
+  await exigirAdmin()
   const vacio = { puntos: [], resumen: { km: 0, minMovimiento: 0, minParado: 0, velMax: 0, paradas: [] }, total: 0 }
   const sb = createAdminClient()
   if (!sb || !/^\d{4}-\d{2}-\d{2}$/.test(dia)) return { ...vacio, error: "Datos no válidos" }
@@ -235,7 +245,7 @@ export async function getHistorial(vehiculoId: string, dia: string): Promise<His
 }
 
 export async function getResumenSemana(): Promise<{ dia: string; vehiculo: string; km: number; min_movimiento: number; min_parado: number; vel_max_kmh: number; paradas: number }[]> {
-  await exigirModulo(MOD, "ver")
+  await exigirAdmin()
   const sb = createAdminClient()
   if (!sb) return []
   const desde = new Date(Date.now() - 14 * 86400000).toISOString().slice(0, 10)
@@ -246,7 +256,7 @@ export async function getResumenSemana(): Promise<{ dia: string; vehiculo: strin
 }
 
 export async function getAlertas(soloPendientes = true): Promise<Alerta[]> {
-  await exigirModulo(MOD, "ver")
+  await exigirAdmin()
   const sb = createAdminClient()
   if (!sb) return []
   let q = sb.from("gps_alertas").select("*").order("creado_en", { ascending: false }).limit(200)
@@ -258,7 +268,7 @@ export async function getAlertas(soloPendientes = true): Promise<Alerta[]> {
 }
 
 export async function marcarAlertas(ids: string[] | "todas"): Promise<{ success: boolean }> {
-  await exigirModulo(MOD, "editar")
+  await exigirAdmin()
   const sb = createAdminClient()
   if (!sb) return { success: false }
   const upd = { atendida: true, atendida_en: new Date().toISOString() }
@@ -267,7 +277,7 @@ export async function marcarAlertas(ids: string[] | "todas"): Promise<{ success:
 }
 
 export async function getConfigFlota(): Promise<Record<string, string>> {
-  await exigirModulo(MOD, "ver")
+  await exigirAdmin()
   const sb = createAdminClient()
   if (!sb) return { ...CONFIG_DEFECTO }
   const c = await cargarConfig(sb)
@@ -276,7 +286,7 @@ export async function getConfigFlota(): Promise<Record<string, string>> {
 }
 
 export async function guardarConfigFlota(valores: Record<string, string>): Promise<{ success: boolean; error?: string }> {
-  await exigirModulo(MOD, "editar")
+  await exigirAdmin()
   const sb = createAdminClient()
   if (!sb) return { success: false, error: "Supabase no configurado" }
   const filas = Object.keys(CONFIG_DEFECTO).filter((k) => k in valores).map((k) => ({ clave: k, valor: String(valores[k] ?? "").trim() }))
@@ -285,7 +295,7 @@ export async function guardarConfigFlota(valores: Record<string, string>): Promi
 }
 
 export async function evaluarAhora(): Promise<{ success: boolean; mensaje: string }> {
-  await exigirModulo(MOD, "editar")
+  await exigirAdmin()
   const r = await evaluarFlota(true)
   if (!r) return { success: false, mensaje: "No se pudo evaluar la flota" }
   return { success: true, mensaje: `Evaluados ${r.vehiculos} vehículos · ${r.alertas} alertas nuevas · ${r.etas} ETA recalculadas · ${r.llegadas} llegadas` }
@@ -299,7 +309,7 @@ export interface InformeIA {
 
 /** Agente de IA "Supervisor de flota": analiza el estado actual y recomienda acciones. */
 export async function ejecutarSupervisorIA(): Promise<{ success: boolean; informe?: InformeIA; error?: string }> {
-  await exigirModulo(MOD, "ver")
+  await exigirAdmin()
   if (!iaConfigurada()) return { success: false, error: "Falta configurar GEMINI_API_KEY para usar el agente de IA." }
   const estado = await getFlotaEstado()
   if (estado.error) return { success: false, error: estado.error }
@@ -335,8 +345,23 @@ export async function ejecutarSupervisorIA(): Promise<{ success: boolean; inform
 
 /** Genera el enlace público (24 h) para que el cliente siga su pedido. Devuelve la ruta relativa. */
 export async function crearEnlaceSeguimiento(albaranId: string): Promise<{ success: boolean; ruta?: string; error?: string }> {
-  await exigirModulo(MOD, "ver")
+  await exigirAdmin()
   if (!/^[0-9a-f-]{36}$/i.test(albaranId)) return { success: false, error: "Albarán no válido" }
   const t = await tokenSeguimientoEnvio(albaranId)
   return { success: true, ruta: `/seguimiento-envio/${albaranId}?t=${encodeURIComponent(t)}` }
+}
+
+/** Posiciones ligeras para el mapa en tiempo real (se consulta cada pocos segundos). */
+export async function getPosicionesVivo(): Promise<{ pos: Record<string, { ts: string; lat: number; lng: number; velocidad_kmh: number | null; rumbo: number | null; encendido: boolean | null; bateria: number | null }>; sinSenalMin: number; pendientes: number }> {
+  await exigirAdmin()
+  const sb = createAdminClient()
+  if (!sb) return { pos: {}, sinSenalMin: 20, pendientes: 0 }
+  const [{ data }, cfg, { count }] = await Promise.all([
+    sb.from("gps_ultima").select("*"),
+    cargarConfig(sb),
+    sb.from("gps_alertas").select("id", { count: "exact", head: true }).eq("atendida", false),
+  ])
+  const pos: Record<string, any> = {}
+  for (const u of (data as any[]) || []) pos[u.vehiculo_id] = { ts: u.ts, lat: u.lat, lng: u.lng, velocidad_kmh: u.velocidad_kmh, rumbo: u.rumbo, encendido: u.encendido, bateria: u.bateria }
+  return { pos, sinSenalMin: Number(cfg.sin_senal_min) || 20, pendientes: count || 0 }
 }

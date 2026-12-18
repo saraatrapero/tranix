@@ -1,12 +1,12 @@
 "use client"
 
 import dynamic from "next/dynamic"
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Loader2, RefreshCw, Bell, Check, Sparkles, Plus, Pencil, Trash2, Copy } from "lucide-react"
 import {
-  getFlotaEstado, getHistorial, getAlertas, marcarAlertas, listarVehiculos, guardarVehiculo, eliminarVehiculo, listarConductores,
+  getPosicionesVivo, getFlotaEstado, getHistorial, getAlertas, marcarAlertas, listarVehiculos, guardarVehiculo, eliminarVehiculo, listarConductores,
   crearEnlaceSeguimiento, getConfigFlota, guardarConfigFlota, evaluarAhora, ejecutarSupervisorIA, getResumenSemana,
   type VehiculoEnVivo, type Alerta, type Vehiculo, type Historial, type InformeIA,
 } from "@/app/actions/flota-actions"
@@ -55,9 +55,37 @@ export function FlotaPanel() {
     cargar()
     const t = setInterval(() => {
       if (document.visibilityState === "visible") cargar()
-    }, 20000)
+    }, 30000)
     return () => clearInterval(t)
   }, [cargar])
+
+  // Tiempo real: posiciones cada 5 s (consulta ligera) + aviso del navegador ante alertas nuevas
+  const prevPend = useRef(0)
+  useEffect(() => {
+    if (typeof Notification !== "undefined" && Notification.permission === "default") Notification.requestPermission().catch(() => {})
+    const t = setInterval(async () => {
+      if (document.visibilityState !== "visible") return
+      try {
+        const r = await getPosicionesVivo()
+        setFlota((prev) =>
+          prev.map((v) => {
+            const p = r.pos[v.id]
+            if (!p) return v
+            const edad = (Date.now() - new Date(p.ts).getTime()) / 60000
+            const estado: VehiculoEnVivo["estado"] = edad > r.sinSenalMin ? "sin_senal" : (p.velocidad_kmh ?? 0) > 3 ? "moviendo" : "parado"
+            return { ...v, pos: p, estado, edad_min: Math.round(edad) }
+          }),
+        )
+        setActualizado(new Date())
+        if (r.pendientes > prevPend.current && prevPend.current >= 0 && typeof Notification !== "undefined" && Notification.permission === "granted") {
+          new Notification("Flota GPS", { body: `${r.pendientes} alerta(s) pendiente(s)` })
+        }
+        prevPend.current = r.pendientes
+        setPendientes(r.pendientes)
+      } catch {}
+    }, 5000)
+    return () => clearInterval(t)
+  }, [])
 
   return (
     <div className="space-y-4">
@@ -335,7 +363,7 @@ function Vehiculos({ onCambio }: { onCambio: () => void }) {
 /* ------------------------------ Agentes ------------------------------ */
 const LABEL: Record<string, string> = {
   velocidad_max_kmh: "Velocidad máxima (km/h)", parada_larga_min: "Parada larga (min)", sin_senal_min: "Sin señal tras (min)", radio_llegada_m: "Radio de llegada (m)",
-  hora_limite_entrega: "Hora límite de entrega (HH:MM)", base_lat: "Latitud de la base", base_lng: "Longitud de la base", base_radio_m: "Radio de la base (m)", retencion_dias: "Guardar histórico (días)",
+  hora_limite_entrega: "Hora límite de entrega (HH:MM)", avisos_email: "Avisos por email (1 = sí, 0 = no)", base_lat: "Latitud de la base", base_lng: "Longitud de la base", base_radio_m: "Radio de la base (m)", retencion_dias: "Guardar histórico (días)",
 }
 function Agentes({ onCambio }: { onCambio: () => void }) {
   const [cfg, setCfg] = useState<Record<string, string>>({})
@@ -354,7 +382,7 @@ function Agentes({ onCambio }: { onCambio: () => void }) {
           <li><b>Paradas largas</b> fuera de base y de destino · <b>Sin señal</b> · <b>Exceso de velocidad</b>.</li>
           <li><b>Resumen diario</b> de km, tiempos y paradas por vehículo, y borrado del histórico antiguo.</li>
         </ul>
-        <p className="text-xs text-muted-foreground">Se ejecutan con cada posición recibida y al abrir el mapa; además hay una pasada diaria programada.</p>
+        <p className="text-xs text-muted-foreground">Se ejecutan con cada posición recibida y al abrir el mapa. Para vigilancia 24 h aunque no llegue ninguna posición, programa en un servicio gratuito (p. ej. cron-job.org) una llamada cada 5 min a /api/cron/flota con la cabecera Authorization: Bearer TU_CRON_SECRET. Los avisos por email van a los administradores (necesita RESEND_API_KEY).</p>
         <Button size="sm" variant="outline" onClick={async () => { const r = await evaluarAhora(); setMsg(r.mensaje); onCambio() }}>Ejecutar ahora</Button>
         {msg && <p className="text-sm">{msg}</p>}
       </div>
