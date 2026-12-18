@@ -263,7 +263,7 @@ export function getCSPHeader(nonce?: string): string {
     `script-src 'self' 'unsafe-inline' 'unsafe-eval' https://vercel.live https://*.vercel.app${nonce ? ` 'nonce-${nonce}'` : ''}`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
-    "img-src 'self' data: blob: https://*.supabase.co https://via.placeholder.com",
+    "img-src 'self' data: blob: https://*.supabase.co https://via.placeholder.com https://*.tile.openstreetmap.org",
     "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://vercel.live",
     "frame-ancestors 'none'",
     "base-uri 'self'",
