@@ -24,6 +24,7 @@ import {
   AlertTriangle,
   Wrench,
   Route,
+  Navigation,
   PhoneCall,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -62,6 +63,7 @@ const navigation: NavItem[] = [
   { name: "Mantenimiento", href: "/mantenimiento", icon: Wrench, moduleName: "inventario" },
   { name: "Servicios", href: "/servicios", icon: Truck, moduleName: "facturacion" },
   { name: "Rutas", href: "/rutas", icon: Route, moduleName: "pedidos" },
+  { name: "Flota GPS", href: "/flota", icon: Navigation, moduleName: "pedidos" },
   { name: "Seguimiento", href: "/seguimiento", icon: PhoneCall, moduleName: "reservas" },
   { name: "Ventas/Baja", href: "/venta-articulos", icon: TrendingDown, moduleName: "articulos" },
   { name: "Contabilidad", href: "/contabilidad", icon: Calculator, moduleName: "contabilidad" },

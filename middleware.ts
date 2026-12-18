@@ -133,6 +133,7 @@ export async function middleware(request: NextRequest) {
     "/api/public-config",
     // Rutas que se autentican por sí mismas (CRON_SECRET o sesión de admin)
     "/api/cron/",
+    "/api/gps/ingest",
     "/api/backup",
     "/api/deuda",
     "/facturacion/albaran/firmar",
