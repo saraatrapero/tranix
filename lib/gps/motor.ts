@@ -17,6 +17,7 @@ export const CONFIG_DEFECTO: Record<string, string> = {
   base_lng: "",
   base_radio_m: "300",
   retencion_dias: "90",
+  avisos_email: "1",
 }
 
 type Sb = NonNullable<ReturnType<typeof createAdminClient>>
@@ -31,6 +32,36 @@ export async function cargarConfig(sb: Sb): Promise<Record<string, string>> {
 const num = (v: string | undefined, def: number) => {
   const n = Number(v)
   return Number.isFinite(n) && v !== "" ? n : def
+}
+
+const TIPOS_EMAIL = ["retraso", "parada_larga", "sin_senal", "exceso_velocidad"]
+
+/** Envía un aviso por email a los administradores (Resend). Nunca lanza error. */
+async function avisarPorEmail(sb: Sb, tipo: string, mensaje: string) {
+  try {
+    const key = process.env.RESEND_API_KEY
+    if (!key) return
+    const cfg = await cargarConfig(sb)
+    if (cfg.avisos_email === "0") return
+    let destinos = (process.env.GPS_ALERT_EMAIL || "").split(",").map((x) => x.trim()).filter(Boolean)
+    if (!destinos.length) {
+      const { data } = await sb.from("usuarios_sistema").select("email, activo, usuarios_sistema_roles!inner(roles!inner(nombre))").eq("usuarios_sistema_roles.roles.nombre", "admin")
+      destinos = ((data as any[]) || []).filter((u) => u.activo !== false && u.email).map((u) => u.email)
+    }
+    if (!destinos.length) return
+    const esc = (t: string) => t.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!)
+    await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: process.env.RESEND_FROM_EMAIL || "Tranix <onboarding@resend.dev>",
+        to: destinos,
+        subject: `Flota GPS: ${tipo.replace("_", " ")}`,
+        html: `<div style="font-family:sans-serif"><p>${esc(mensaje)}</p><p style="color:#666;font-size:12px">Aviso automático de Flota GPS.</p></div>`,
+      }),
+      signal: AbortSignal.timeout(8000),
+    })
+  } catch {}
 }
 
 /** Crea una alerta salvo que ya haya una igual (mismo vehículo/tipo/albarán) reciente. */
@@ -52,6 +83,7 @@ async function alertar(
     mensaje: a.mensaje,
     datos: a.datos || null,
   })
+  if (TIPOS_EMAIL.includes(a.tipo)) await avisarPorEmail(sb, a.tipo, a.mensaje)
   return true
 }
 
