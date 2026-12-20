@@ -345,7 +345,6 @@ function Vehiculos({ onCambio }: { onCambio: () => void }) {
       <div className="rounded-lg border p-4 text-sm space-y-2 bg-muted/30">
         <b>Cómo conectar las balizas</b>
         <ol className="list-decimal pl-5 space-y-1">
-          <li>En Vercel define la variable <code>GPS_INGEST_SECRET</code> (una clave larga y secreta) y redespliega.</li>
           <li>Configura cada baliza (o tu plataforma Traccar) para enviar a esta dirección, cambiando la clave por la tuya:
             <div className="mt-1 flex items-center gap-2"><code className="break-all bg-background rounded px-2 py-1 border">{url}</code>
               <Button size="sm" variant="ghost" onClick={() => navigator.clipboard.writeText(url)}><Copy className="h-4 w-4" /></Button></div>
