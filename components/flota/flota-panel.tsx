@@ -293,9 +293,8 @@ function Vehiculos({ onCambio }: { onCambio: () => void }) {
   const [cond, setCond] = useState<{ id: string; nombre: string }[]>([])
   const [form, setForm] = useState<(typeof VACIO & { id?: string }) | null>(null)
   const [msg, setMsg] = useState("")
-  const [origen, setOrigen] = useState("")
   const cargar = useCallback(async () => { const r = await listarVehiculos(); setLista(r.vehiculos); if (r.error) setMsg(r.error) }, [])
-  useEffect(() => { cargar(); listarConductores().then(setCond); setOrigen(window.location.origin) }, [cargar])
+  useEffect(() => { cargar(); listarConductores().then(setCond) }, [cargar])
 
   const guardar = async () => {
     if (!form) return
@@ -303,7 +302,6 @@ function Vehiculos({ onCambio }: { onCambio: () => void }) {
     if (!r.success) return setMsg(r.error || "Error")
     setForm(null); setMsg(""); await cargar(); onCambio()
   }
-  const url = `${origen}/api/gps/ingest?key=TU_GPS_INGEST_SECRET`
   const campo = (k: keyof typeof VACIO, label: string, ph = "") => (
     <div><label className="text-xs text-muted-foreground">{label}</label><Input value={(form as any)?.[k] ?? ""} placeholder={ph} onChange={(e) => setForm({ ...form!, [k]: e.target.value })} /></div>
   )
@@ -345,10 +343,6 @@ function Vehiculos({ onCambio }: { onCambio: () => void }) {
       <div className="rounded-lg border p-4 text-sm space-y-2 bg-muted/30">
         <b>Cómo conectar las balizas</b>
         <ol className="list-decimal pl-5 space-y-1">
-          <li>Configura cada baliza (o tu plataforma Traccar) para enviar a esta dirección, cambiando la clave por la tuya:
-            <div className="mt-1 flex items-center gap-2"><code className="break-all bg-background rounded px-2 py-1 border">{url}</code>
-              <Button size="sm" variant="ghost" onClick={() => navigator.clipboard.writeText(url)}><Copy className="h-4 w-4" /></Button></div>
-          </li>
           <li>Formatos admitidos: protocolo OsmAnd (GET con <code>id, lat, lon, timestamp, speed, bearing…</code>), reenvío JSON de Traccar o JSON genérico.</li>
           <li>El <b>ID de la baliza</b> (IMEI) debe coincidir con el campo de cada vehículo.</li>
           <li>Para enlazar pedidos: asigna el conductor al vehículo y el mismo conductor al albarán en Servicios.</li>
