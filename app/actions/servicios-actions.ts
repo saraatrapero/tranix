@@ -55,6 +55,8 @@ function direccionServicio(a: any, p: any): string {
 }
 
 const dia = (v: unknown) => (v ? String(v).slice(0, 10) : "")
+/** Suma días a una fecha AAAA-MM-DD. */
+const diaMas = (iso: string, n: number) => new Date(new Date(iso + "T12:00:00Z").getTime() + n * 86400000).toISOString().slice(0, 10)
 const hoyISO = () => new Date().toISOString().slice(0, 10)
 
 /** ¿Debe ver solo sus servicios? Conductores y usuarios con "solo asignados". */
@@ -77,7 +79,17 @@ async function cargarServicios(opts: { desde: string; hasta: string; conductorId
     .order("created_at", { ascending: false })
     .limit(3000)
   if (conductorId) q = q.eq("responsable_entrega", conductorId)
-  const { data, error } = await q
+  // Filtrar en la base de datos (antes se traían los 3000 últimos y se filtraba aquí: los más antiguos se perdían en silencio).
+  // (el rango se amplía ±1 día por si la columna lleva hora/zona horaria; el filtro exacto se aplica después)
+  // Entran: los de fecha dentro del rango, los "sin fecha" y los que no tienen fecha propia (la toman del pedido).
+  const orFecha = [`fecha_entrega.is.null`, `and(fecha_entrega.gte.${diaMas(opts.desde, -1)},fecha_entrega.lte.${diaMas(opts.hasta, 1)})`]
+  if (opts.incluirSinFecha) orFecha.push(`fecha_pendiente.eq.true`)
+  const qFiltrada = q.or(orFecha.join(","))
+  let { data, error } = await qFiltrada
+  if (error) {
+    // Si falta alguna columna (p. ej. script 64 sin ejecutar), se vuelve a la carga sin filtrar por fecha
+    ;({ data, error } = await q)
+  }
   if (error) return { error: "No se pudieron cargar los servicios", servicios: [] as Servicio[], restringido }
 
   const albs = (data || []).filter((a: any) => (!sinAsignar || !a.responsable_entrega) && !["cancelado", "anulado"].includes(String(a.estado || "").toLowerCase()))
