@@ -1,7 +1,9 @@
 "use server"
 
+import { asegurarModulo } from "@/lib/auth-helpers"
 import { createAdminClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
+import { ejecutarProcesoFacturasRecurrentes } from "@/lib/facturacion-recurrente-proceso"
 
 // ============================================
 // FACTURACIÓN RECURRENTE
@@ -40,6 +42,8 @@ export interface FacturaRecurrente {
  * Verificar si un pedido requiere facturación recurrente
  */
 export async function verificarRequiereFacturacionRecurrente(pedidoId: string) {
+  await asegurarModulo(["pedidos", "facturacion"], "ver")
+
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, requiere: false, error: "Supabase no configurado" }
@@ -64,6 +68,8 @@ export async function verificarRequiereFacturacionRecurrente(pedidoId: string) {
  * Obtener configuración de facturación recurrente de un pedido
  */
 export async function getFacturacionRecurrentePedido(pedidoId: string) {
+  await asegurarModulo(["pedidos", "facturacion"], "ver")
+
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, data: null, error: "Supabase no configurado" }
@@ -100,6 +106,8 @@ export async function activarFacturacionRecurrente(datos: {
   dia_facturacion?: number
   notas?: string
 }) {
+  await asegurarModulo(["pedidos", "facturacion"], "editar")
+
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
@@ -150,6 +158,8 @@ export async function activarFacturacionRecurrente(datos: {
  * Desactivar facturación recurrente
  */
 export async function desactivarFacturacionRecurrente(id: string) {
+  await asegurarModulo(["pedidos", "facturacion"], "editar")
+
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
@@ -178,6 +188,8 @@ export async function desactivarFacturacionRecurrente(id: string) {
  * Generar factura de un periodo específico
  */
 export async function generarFacturaPeriodo(facturacionRecurrenteId: string) {
+  await asegurarModulo(["pedidos", "facturacion"], "editar")
+
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
@@ -204,6 +216,8 @@ export async function generarFacturaPeriodo(facturacionRecurrenteId: string) {
  * Obtener facturas generadas de una configuración recurrente
  */
 export async function getFacturasRecurrentes(facturacionRecurrenteId: string) {
+  await asegurarModulo(["pedidos", "facturacion"], "ver")
+
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, data: [], error: "Supabase no configurado" }
@@ -226,38 +240,19 @@ export async function getFacturasRecurrentes(facturacionRecurrenteId: string) {
 }
 
 /**
- * Procesar todas las facturas recurrentes pendientes (ejecutar diariamente)
+ * Procesar todas las facturas recurrentes pendientes (solo usuarios con permiso; el cron usa la versión interna)
  */
 export async function procesarFacturasRecurrentesPendientes() {
-  const supabase = createAdminClient()
-  if (!supabase) {
-    return { success: false, error: "Supabase no configurado" }
-  }
-
-  try {
-    const { data, error } = await supabase.rpc('procesar_facturas_recurrentes_pendientes')
-
-    if (error) throw error
-
-    revalidatePath("/facturacion")
-    
-    return { 
-      success: true, 
-      data: {
-        procesadas: data?.[0]?.procesadas || 0,
-        errores: data?.[0]?.errores || 0
-      }
-    }
-  } catch (error: any) {
-    console.error("[procesarFacturasRecurrentesPendientes] Error:", error)
-    return { success: false, error: error.message }
-  }
+  await asegurarModulo(["pedidos", "facturacion"], "editar")
+  return ejecutarProcesoFacturasRecurrentes()
 }
 
 /**
  * Obtener todas las configuraciones de facturación recurrente activas
  */
 export async function getFacturacionesRecurrentesActivas() {
+  await asegurarModulo(["pedidos", "facturacion"], "ver")
+
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, data: [], error: "Supabase no configurado" }
@@ -297,6 +292,8 @@ export async function updateFacturacionRecurrente(
     notas?: string
   }
 ) {
+  await asegurarModulo(["pedidos", "facturacion"], "editar")
+
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }

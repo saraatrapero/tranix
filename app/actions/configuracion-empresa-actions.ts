@@ -1,5 +1,6 @@
 "use server"
 
+import { asegurarModulo } from "@/lib/auth-helpers"
 import { createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import { logger } from "@/lib/logger"
@@ -78,6 +79,8 @@ export async function getConfiguracionEmpresa() {
 }
 
 export async function updateConfiguracionEmpresa(config: Partial<ConfiguracionEmpresa>) {
+  await asegurarModulo("configuracion", "editar")
+
   if (!shouldUseSupabase()) {
     Object.assign(mockConfig, config)
     return { success: true, data: mockConfig }

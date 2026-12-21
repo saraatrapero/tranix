@@ -1,11 +1,14 @@
 "use server"
 
+import { asegurarAdmin, asegurarSesion } from "@/lib/auth-helpers"
 import { createAdminClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import bcrypt from "bcryptjs"
 import { logger } from "@/lib/logger"
 
 export async function getAdminUsuarios() {
+  await asegurarSesion()
+
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, data: [], error: "Supabase no configurado" }
@@ -44,6 +47,8 @@ export async function getAdminUsuarios() {
 }
 
 export async function updateUsuarioRole(userId: string, role: string) {
+  await asegurarAdmin()
+
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
@@ -69,6 +74,8 @@ export async function updateUsuarioRole(userId: string, role: string) {
 }
 
 export async function deleteAdminUsuario(userId: string) {
+  await asegurarAdmin()
+
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
@@ -102,6 +109,8 @@ export async function createAdminUsuario(formData: {
   departamento?: string
   modulos_permitidos: string[]
 }) {
+  await asegurarAdmin()
+
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
@@ -165,6 +174,8 @@ export async function createAdminUsuario(formData: {
 }
 
 export async function getUsuariosByPerfil(perfil: string) {
+  await asegurarSesion()
+
   const supabase = createAdminClient()
   if (!supabase) {
     // Fallback con datos mock para conductores
@@ -217,6 +228,8 @@ export async function getUsuariosByPerfil(perfil: string) {
  * Obtener un usuario por ID para edición
  */
 export async function getUsuarioById(userId: string) {
+  await asegurarSesion()
+
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, data: null, error: "Supabase no configurado" }
@@ -252,6 +265,8 @@ export async function updateUsuarioCompleto(userId: string, formData: {
   departamento?: string
   modulos_permitidos?: string[]
 }) {
+  await asegurarAdmin()
+
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
@@ -294,6 +309,8 @@ export async function updateUsuarioCompleto(userId: string, formData: {
  * Actualizar solo la contraseña de un usuario (admin)
  */
 export async function updateUsuarioPassword(userId: string, newPassword: string) {
+  await asegurarAdmin()
+
   const supabase = createAdminClient()
   if (!supabase) {
     return { success: false, error: "Supabase no configurado" }
@@ -323,6 +340,8 @@ export async function updateUsuarioPassword(userId: string, newPassword: string)
  * Útil para obtener conductores, empleados, etc.
  */
 export async function getUsuariosPorRol(nombreRol: string) {
+  await asegurarSesion()
+
   const supabase = createAdminClient()
   if (!supabase) {
     // Fallback con datos mock para conductores
