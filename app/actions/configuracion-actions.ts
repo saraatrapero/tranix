@@ -1,10 +1,13 @@
 "use server"
 
+import { asegurarSesion, asegurarModulo } from "@/lib/auth-helpers"
 import { createAdminClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 
 // ========== DEPARTAMENTOS ==========
 export async function getDepartamentos() {
+  await asegurarSesion()
+
   const supabase = createAdminClient()
   if (!supabase) return { success: false, error: "Supabase no configurado" }
   const { data, error } = await supabase.from("departamentos").select("*").order("nombre")
@@ -13,6 +16,8 @@ export async function getDepartamentos() {
 }
 
 export async function createDepartamento(nombre: string) {
+  await asegurarModulo("configuracion", "editar")
+
   const supabase = createAdminClient()
   if (!supabase) return { success: false, error: "Supabase no configurado" }
   const { data, error } = await supabase.from("departamentos").insert({ nombre }).select("*").single()
@@ -22,6 +27,8 @@ export async function createDepartamento(nombre: string) {
 }
 
 export async function updateDepartamento(id: string, nombre: string, activo: boolean) {
+  await asegurarModulo("configuracion", "editar")
+
   const supabase = createAdminClient()
   if (!supabase) return { success: false, error: "Supabase no configurado" }
   const { data, error } = await supabase.from("departamentos").update({ nombre, activo }).eq("id", id).select("*").single()
@@ -31,6 +38,8 @@ export async function updateDepartamento(id: string, nombre: string, activo: boo
 }
 
 export async function deleteDepartamento(id: string) {
+  await asegurarModulo("configuracion", "editar")
+
   const supabase = createAdminClient()
   if (!supabase) return { success: false, error: "Supabase no configurado" }
   const { error } = await supabase.from("departamentos").delete().eq("id", id)
@@ -41,6 +50,8 @@ export async function deleteDepartamento(id: string) {
 
 // ========== CATEGORÍAS ==========
 export async function getCategorias() {
+  await asegurarSesion()
+
   const supabase = createAdminClient()
   if (!supabase) return { success: false, error: "Supabase no configurado" }
   const { data, error } = await supabase.from("categorias_articulos").select("*").order("nombre")
@@ -49,6 +60,8 @@ export async function getCategorias() {
 }
 
 export async function createCategoria(nombre: string, valor: string) {
+  await asegurarModulo("configuracion", "editar")
+
   try {
     const supabase = createAdminClient()
     if (!supabase) return { success: false, error: "Supabase no configurado" }
@@ -75,6 +88,8 @@ export async function createCategoria(nombre: string, valor: string) {
 }
 
 export async function updateCategoria(id: string, nombre: string, valor: string, activo: boolean) {
+  await asegurarModulo("configuracion", "editar")
+
   const supabase = createAdminClient()
   if (!supabase) return { success: false, error: "Supabase no configurado" }
   const { data, error } = await supabase.from("categorias_articulos").update({ nombre, valor, activo }).eq("id", id).select("*").single()
@@ -84,6 +99,8 @@ export async function updateCategoria(id: string, nombre: string, valor: string,
 }
 
 export async function deleteCategoria(id: string) {
+  await asegurarModulo("configuracion", "editar")
+
   const supabase = createAdminClient()
   if (!supabase) return { success: false, error: "Supabase no configurado" }
   const { error } = await supabase.from("categorias_articulos").delete().eq("id", id)
@@ -94,6 +111,8 @@ export async function deleteCategoria(id: string) {
 
 // ========== TIPOS DE TRANSPORTE ==========
 export async function getTiposTransporte() {
+  await asegurarSesion()
+
   const supabase = createAdminClient()
   if (!supabase) return { success: false, error: "Supabase no configurado" }
   const { data, error } = await supabase.from("tipos_transporte").select("*").order("nombre")
@@ -102,6 +121,8 @@ export async function getTiposTransporte() {
 }
 
 export async function createTipoTransporte(nombre: string, valor: string) {
+  await asegurarModulo("configuracion", "editar")
+
   const supabase = createAdminClient()
   if (!supabase) return { success: false, error: "Supabase no configurado" }
   const { data, error } = await supabase.from("tipos_transporte").insert({ nombre, valor }).select("*").single()
@@ -111,6 +132,8 @@ export async function createTipoTransporte(nombre: string, valor: string) {
 }
 
 export async function updateTipoTransporte(id: string, nombre: string, valor: string, activo: boolean) {
+  await asegurarModulo("configuracion", "editar")
+
   const supabase = createAdminClient()
   if (!supabase) return { success: false, error: "Supabase no configurado" }
   const { data, error } = await supabase.from("tipos_transporte").update({ nombre, valor, activo }).eq("id", id).select("*").single()
@@ -120,6 +143,8 @@ export async function updateTipoTransporte(id: string, nombre: string, valor: st
 }
 
 export async function deleteTipoTransporte(id: string) {
+  await asegurarModulo("configuracion", "editar")
+
   const supabase = createAdminClient()
   if (!supabase) return { success: false, error: "Supabase no configurado" }
   const { error } = await supabase.from("tipos_transporte").delete().eq("id", id)
@@ -130,6 +155,8 @@ export async function deleteTipoTransporte(id: string) {
 
 // ========== ESTADOS DE PEDIDO ==========
 export async function getEstadosPedido() {
+  await asegurarSesion()
+
   const supabase = createAdminClient()
   if (!supabase) return { success: false, error: "Supabase no configurado" }
   const { data, error } = await supabase.from("estados_pedido").select("*").order("orden")
@@ -138,6 +165,8 @@ export async function getEstadosPedido() {
 }
 
 export async function createEstadoPedido(nombre: string, valor: string) {
+  await asegurarModulo("configuracion", "editar")
+
   const supabase = createAdminClient()
   if (!supabase) return { success: false, error: "Supabase no configurado" }
   const { data, error } = await supabase.from("estados_pedido").insert({ nombre, valor }).select("*").single()
@@ -147,6 +176,8 @@ export async function createEstadoPedido(nombre: string, valor: string) {
 }
 
 export async function updateEstadoPedido(id: string, nombre: string, valor: string, activo: boolean) {
+  await asegurarModulo("configuracion", "editar")
+
   const supabase = createAdminClient()
   if (!supabase) return { success: false, error: "Supabase no configurado" }
   const { data, error } = await supabase.from("estados_pedido").update({ nombre, valor, activo }).eq("id", id).select("*").single()
@@ -156,6 +187,8 @@ export async function updateEstadoPedido(id: string, nombre: string, valor: stri
 }
 
 export async function deleteEstadoPedido(id: string) {
+  await asegurarModulo("configuracion", "editar")
+
   const supabase = createAdminClient()
   if (!supabase) return { success: false, error: "Supabase no configurado" }
   const { error } = await supabase.from("estados_pedido").delete().eq("id", id)
@@ -166,6 +199,8 @@ export async function deleteEstadoPedido(id: string) {
 
 // ========== TIPOS DE ALBARÁN ==========
 export async function getTiposAlbaran() {
+  await asegurarSesion()
+
   const supabase = createAdminClient()
   if (!supabase) return { success: false, error: "Supabase no configurado" }
   const { data, error } = await supabase.from("tipos_albaran").select("*").order("nombre")
@@ -174,6 +209,8 @@ export async function getTiposAlbaran() {
 }
 
 export async function createTipoAlbaran(nombre: string, valor: string) {
+  await asegurarModulo("configuracion", "editar")
+
   const supabase = createAdminClient()
   if (!supabase) return { success: false, error: "Supabase no configurado" }
   const { data, error } = await supabase.from("tipos_albaran").insert({ nombre, valor }).select("*").single()
@@ -183,6 +220,8 @@ export async function createTipoAlbaran(nombre: string, valor: string) {
 }
 
 export async function updateTipoAlbaran(id: string, nombre: string, valor: string, activo: boolean) {
+  await asegurarModulo("configuracion", "editar")
+
   const supabase = createAdminClient()
   if (!supabase) return { success: false, error: "Supabase no configurado" }
   const { data, error } = await supabase.from("tipos_albaran").update({ nombre, valor, activo }).eq("id", id).select("*").single()
@@ -192,6 +231,8 @@ export async function updateTipoAlbaran(id: string, nombre: string, valor: strin
 }
 
 export async function deleteTipoAlbaran(id: string) {
+  await asegurarModulo("configuracion", "editar")
+
   const supabase = createAdminClient()
   if (!supabase) return { success: false, error: "Supabase no configurado" }
   const { error } = await supabase.from("tipos_albaran").delete().eq("id", id)

@@ -1,5 +1,6 @@
 "use server"
 
+import { asegurarAdmin } from "@/lib/auth-helpers"
 import { createAdminClient } from "@/lib/supabase/server"
 import { createBackup, getBackupsList, restoreBackup, cleanupOldBackups, exportBackupAsJSON } from "@/lib/backup"
 import { revalidatePath } from "next/cache"
@@ -41,6 +42,8 @@ export interface BackupConfig {
  * Obtener lista de todos los backups
  */
 export async function getBackups(): Promise<{ success: boolean; data: BackupInfo[]; error?: string }> {
+  await asegurarAdmin()
+
   try {
     const supabase = createAdminClient()
     
@@ -96,6 +99,8 @@ function estimateSize(totalRows: number): string {
  * Crear un backup manual
  */
 export async function createManualBackup(notes?: string): Promise<{ success: boolean; backupId?: string; error?: string }> {
+  await asegurarAdmin()
+
   try {
     console.log("[Backup] Creando backup manual...")
     
@@ -139,6 +144,8 @@ export async function createManualBackup(notes?: string): Promise<{ success: boo
  * Restaurar un backup específico
  */
 export async function restoreBackupAction(backupId: string): Promise<{ success: boolean; error?: string }> {
+  await asegurarAdmin()
+
   try {
     console.log("[Backup] Restaurando backup:", backupId)
     
@@ -178,6 +185,8 @@ export async function restoreBackupAction(backupId: string): Promise<{ success: 
  * Eliminar un backup específico
  */
 export async function deleteBackup(backupId: string): Promise<{ success: boolean; error?: string }> {
+  await asegurarAdmin()
+
   try {
     const supabase = createAdminClient()
     
@@ -212,6 +221,8 @@ export async function deleteBackup(backupId: string): Promise<{ success: boolean
  * Exportar backup como JSON para descarga
  */
 export async function exportBackup(backupId: string): Promise<{ success: boolean; data?: string; filename?: string; error?: string }> {
+  await asegurarAdmin()
+
   try {
     const json = await exportBackupAsJSON(backupId)
     
@@ -240,6 +251,8 @@ export async function exportBackup(backupId: string): Promise<{ success: boolean
  * Obtener configuración de backups automáticos
  */
 export async function getBackupConfig(): Promise<{ success: boolean; data?: BackupConfig; error?: string }> {
+  await asegurarAdmin()
+
   try {
     const supabase = createAdminClient()
     
@@ -280,6 +293,8 @@ export async function getBackupConfig(): Promise<{ success: boolean; data?: Back
  * Guardar configuración de backups automáticos
  */
 export async function saveBackupConfig(config: BackupConfig): Promise<{ success: boolean; error?: string }> {
+  await asegurarAdmin()
+
   try {
     const supabase = createAdminClient()
     
@@ -364,6 +379,8 @@ function calculateNextBackup(config: BackupConfig): string {
  * Limpiar backups antiguos manteniendo los últimos N
  */
 export async function cleanupBackups(keepCount?: number): Promise<{ success: boolean; deleted?: number; error?: string }> {
+  await asegurarAdmin()
+
   try {
     const supabase = createAdminClient()
     
@@ -425,6 +442,8 @@ export async function getBackupStats(): Promise<{
   }
   error?: string 
 }> {
+  await asegurarAdmin()
+
   try {
     const supabase = createAdminClient()
     
@@ -488,6 +507,8 @@ export async function restoreFromExternalFile(jsonContent: string, notes?: strin
   }
   error?: string 
 }> {
+  await asegurarAdmin()
+
   try {
     console.log("[Backup] Restaurando desde archivo externo...")
     
@@ -622,6 +643,8 @@ export async function validateExternalBackup(jsonContent: string): Promise<{
   }
   error?: string
 }> {
+  await asegurarAdmin()
+
   try {
     let backupData: any
     try {
@@ -674,6 +697,8 @@ export async function verifyBackupIntegrity(backupId: string): Promise<{
   }
   error?: string 
 }> {
+  await asegurarAdmin()
+
   try {
     const supabase = createAdminClient()
     

@@ -414,3 +414,31 @@ export async function soloVerAsignados(modulo: string): Promise<boolean> {
   const permisoModulo = usuario.permisos[modulo]
   return permisoModulo?.solo_asignados || false
 }
+
+
+/* ---- Guardas para server actions: lanzan error si no se cumple (los server actions son invocables desde fuera de la UI) ---- */
+
+/** Exige una sesión válida (cualquier rol). */
+export async function asegurarSesion(): Promise<UsuarioSistema> {
+  const u = await getUsuarioActual()
+  if (!u) throw new Error("No autenticado")
+  return u
+}
+
+/** Exige que el usuario sea administrador. */
+export async function asegurarAdmin(): Promise<UsuarioSistema> {
+  const u = await getUsuarioActual()
+  if (!u) throw new Error("No autenticado")
+  if (!u.roles?.includes("admin")) throw new Error("Solo administradores")
+  return u
+}
+
+/** Exige permiso sobre un módulo (el administrador siempre pasa). */
+export async function asegurarModulo(
+  modulo: string | string[],
+  tipo: "ver" | "crear" | "editar" | "eliminar" = "ver",
+): Promise<UsuarioSistema> {
+  const r = await exigirModulo(modulo, tipo)
+  if (!r.ok) throw new Error(r.error)
+  return r.usuario
+}

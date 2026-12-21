@@ -1,6 +1,6 @@
 import { isValidCronRequest } from "@/lib/cron-auth"
 import { NextResponse } from "next/server"
-import { procesarFacturasRecurrentesPendientes } from "@/app/actions/facturacion-recurrente-actions"
+import { ejecutarProcesoFacturasRecurrentes } from "@/lib/facturacion-recurrente-proceso"
 
 /**
  * Endpoint para procesar facturas recurrentes pendientes
@@ -24,7 +24,7 @@ export async function GET(request: Request) {
     console.log('[Cron] Iniciando procesamiento de facturas recurrentes...')
 
     // Procesar facturas pendientes
-    const resultado = await procesarFacturasRecurrentesPendientes()
+    const resultado = await ejecutarProcesoFacturasRecurrentes()
 
     if (resultado.success) {
       console.log('[Cron] Procesamiento completado:', resultado.data)
