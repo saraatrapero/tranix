@@ -215,6 +215,7 @@ export function AgenteRutasPanel() {
                     </div>
                     {p.esperaMin > 0 && <span className="text-xs bg-gray-100 text-gray-700 px-2 py-0.5 rounded">espera {p.esperaMin} min</span>}
                     {p.tardeMin > 0 && <span className="text-xs bg-red-100 text-red-800 px-2 py-0.5 rounded">{p.tardeMin} min tarde</span>}
+                    <a className="text-sm text-indigo-600 underline print:hidden" href={`https://waze.com/ul?ll=${p.lat},${p.lon}&navigate=yes`} target="_blank" rel="noreferrer">Waze</a>
                     {p.telefono && <a className="text-sm text-indigo-600 underline print:no-underline" href={`tel:${p.telefono}`}>{p.telefono}</a>}
                   </div>
                 ))}
