@@ -460,6 +460,9 @@ function AgenteRuta({ restringido, conductores, conductorSel, fechaInicial }: { 
                     <p className="font-medium">{p.cliente}</p>
                     <p className="text-gray-600">{p.direccion}</p>
                     <p className="text-xs text-gray-500">{p.tramoKm} km · {p.tramoMin} min de viaje</p>
+                    {p.direccion && (
+                      <a className="mt-1 inline-block text-xs font-medium text-blue-700 underline" href={`https://waze.com/ul?q=${encodeURIComponent(p.direccion)}&navigate=yes`} target="_blank" rel="noreferrer">Navegar con Waze</a>
+                    )}
                   </li>
                 ))}
               </ol>
