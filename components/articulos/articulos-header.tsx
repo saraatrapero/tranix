@@ -21,6 +21,7 @@ import { AgenteCatalogo } from "@/components/articulos/agente-catalogo"
 import { AgenteFotos } from "@/components/articulos/agente-fotos"
 import { importarArticulos, getArticulos } from "@/app/actions/articulos-actions"
 import { parseCSV } from "@/lib/csv"
+import { descargarXlsx, leerXlsx } from "@/lib/xlsx-cliente"
 import { TraduccionesArticulos } from "@/components/articulos/traducciones-articulos"
 
 interface ArticulosHeaderProps {
@@ -48,50 +49,30 @@ export function ArticulosHeader({ onSearchChange }: ArticulosHeaderProps) {
         alert(res?.success === false ? res.error || "No se pudieron cargar los artículos" : "No hay artículos para exportar")
         return
       }
-      const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`
       const headers = ["Nombre", "Categoría", "Cantidad", "Precio por Día", "Estado", "Descripción"]
-      const filas = articulos.map((a) =>
-        [
-          esc(a.nombre),
-          esc(a.categoria),
-          Number(a.stock_total ?? a.cantidad ?? 0),
-          Number(a.precio_dia ?? 0),
-          esc(a.estado || "activo"),
-          esc(a.descripcion),
-        ].join(","),
-      )
-      // BOM para que Excel respete los acentos
-      const csvContent = "\uFEFF" + [headers.join(","), ...filas].join("\r\n")
-      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" })
-      const link = document.createElement("a")
-      const url = URL.createObjectURL(blob)
-      link.setAttribute("href", url)
-      link.setAttribute("download", `articulos_${new Date().toISOString().split("T")[0]}.csv`)
-      link.style.visibility = "hidden"
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
-      URL.revokeObjectURL(url)
+      const filas = articulos.map((a) => [
+        String(a.nombre ?? ""),
+        String(a.categoria ?? ""),
+        Number(a.stock_total ?? a.cantidad ?? 0),
+        Number(a.precio_dia ?? 0),
+        String(a.estado || "activo"),
+        String(a.descripcion ?? ""),
+      ])
+      await descargarXlsx(`articulos_${new Date().toISOString().split("T")[0]}.xlsx`, headers, filas, [34, 20, 10, 14, 12, 60], "Artículos")
     } finally {
       setExportando(false)
     }
   }
 
-  const handleDescargarPlantilla = () => {
+  const handleDescargarPlantilla = async () => {
     const headers = ["Nombre", "Categoría", "Cantidad", "Precio por Día", "Estado", "Descripción"]
-    const ejemploFila = ["Mesa de Ejemplo", "Mobiliario", "5", "20.00", "activo", "Descripción del artículo"]
-
-    const csvContent = [headers.join(","), ejemploFila.map((campo) => `"${campo}"`).join(",")].join("\n")
-
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" })
-    const link = document.createElement("a")
-    const url = URL.createObjectURL(blob)
-    link.setAttribute("href", url)
-    link.setAttribute("download", "plantilla_articulos.csv")
-    link.style.visibility = "hidden"
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
+    await descargarXlsx(
+      "plantilla_articulos.xlsx",
+      headers,
+      [["Mesa de Ejemplo", "Mobiliario", 5, 20, "activo", "Descripción del artículo"]],
+      [34, 20, 10, 14, 12, 60],
+      "Artículos",
+    )
   }
 
   const handleImportar = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -99,16 +80,18 @@ export function ArticulosHeader({ onSearchChange }: ArticulosHeaderProps) {
     const file = input.files?.[0]
     if (!file) return
 
-    if (!file.name.toLowerCase().endsWith(".csv")) {
-      alert("Por ahora solo se admite CSV. En Excel: Archivo → Guardar como → CSV (delimitado por comas o punto y coma).")
+    const nombreArch = file.name.toLowerCase()
+    if (!nombreArch.endsWith(".xlsx") && !nombreArch.endsWith(".csv")) {
+      alert("Sube un archivo Excel (.xlsx). Puedes descargar la plantilla desde el botón «Plantilla Excel».")
       input.value = ""
       return
     }
 
     setImportando(true)
     try {
-      const texto = (await file.text()).replace(/^\uFEFF/, "")
-      const filas = parseCSV(texto)
+      const filas: string[][] = nombreArch.endsWith(".xlsx")
+        ? (await leerXlsx(file)).map((f) => f.map((c) => (c === null || c === undefined ? "" : String(c))))
+        : parseCSV((await file.text()).replace(/^\uFEFF/, ""))
       if (filas.length < 2) {
         alert("El archivo no tiene datos. Descarga la plantilla y rellénala.")
         return
@@ -175,7 +158,11 @@ export function ArticulosHeader({ onSearchChange }: ArticulosHeaderProps) {
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="outline" size="sm" onClick={handleExportar} disabled={exportando}>
             <Download className="w-4 h-4 mr-2" />
-            Exportar CSV
+            Exportar Excel
+          </Button>
+          <Button variant="outline" size="sm" onClick={handleDescargarPlantilla}>
+            <FileSpreadsheet className="w-4 h-4 mr-2" />
+            Plantilla Excel
           </Button>
 
           <AgenteCatalogo />
@@ -192,7 +179,7 @@ export function ArticulosHeader({ onSearchChange }: ArticulosHeaderProps) {
             <DialogContent className="sm:max-w-md">
               <DialogHeader>
                 <DialogTitle>Importar Artículos</DialogTitle>
-                <DialogDescription>Sube un archivo CSV con los datos de tus artículos (en Excel: Guardar como CSV)</DialogDescription>
+                <DialogDescription>Sube un archivo Excel (.xlsx) con los datos de tus artículos</DialogDescription>
               </DialogHeader>
               <div className="space-y-4">
                 <Alert>
@@ -202,12 +189,12 @@ export function ArticulosHeader({ onSearchChange }: ArticulosHeaderProps) {
 
                 <Button variant="outline" onClick={handleDescargarPlantilla} className="w-full bg-transparent">
                   <FileSpreadsheet className="w-4 h-4 mr-2" />
-                  Descargar plantilla CSV
+                  Descargar plantilla Excel
                 </Button>
 
                 <div className="space-y-2">
                   <Label htmlFor="archivo">Seleccionar Archivo</Label>
-                  <Input id="archivo" type="file" accept=".csv" onChange={handleImportar} disabled={importando} />
+                  <Input id="archivo" type="file" accept=".xlsx,.csv" onChange={handleImportar} disabled={importando} />
                 </div>
               </div>
             </DialogContent>

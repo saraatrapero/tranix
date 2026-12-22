@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Languages, Download, Upload, Sparkles, Loader2 } from "lucide-react"
 import { IDIOMAS_ARTICULOS } from "@/lib/idiomas-articulos"
 import { parseCSV } from "@/lib/csv"
+import { descargarXlsx, leerXlsx } from "@/lib/xlsx-cliente"
 import { listarParaTraducir, importarTraducciones, traducirLote, type FilaTraduccion } from "@/app/actions/traducciones-articulos-actions"
 
 const norm = (t: unknown) =>
@@ -37,21 +38,13 @@ export function TraduccionesArticulos() {
         for (const l of langs) f.push(a.traducciones[l.codigo]?.nombre || "", a.traducciones[l.codigo]?.descripcion || "")
         return f
       })
-      const datos = [cab.map((v) => ({ value: v, fontWeight: "bold" })), ...filas.map((f) => f.map((v) => ({ value: String(v ?? ""), type: String }))) ]
-      const { default: writeXlsxFile } = await import("write-excel-file/universal")
-      const blob = await (writeXlsxFile as any)(datos, {
-        sheet: "Traducciones",
-        columns: cab.map((_, i) => ({ width: i === 0 ? 16 : i % 2 === 1 ? 32 : 50 })),
-        stickyRowsCount: 1,
-      }).toBlob()
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement("a")
-      a.href = url
-      a.download = `traducciones_articulos_${new Date().toISOString().split("T")[0]}.xlsx`
-      document.body.appendChild(a)
-      a.click()
-      document.body.removeChild(a)
-      URL.revokeObjectURL(url)
+      await descargarXlsx(
+        `traducciones_articulos_${new Date().toISOString().split("T")[0]}.xlsx`,
+        cab,
+        filas,
+        cab.map((_, i) => (i === 0 ? 16 : i % 2 === 1 ? 32 : 50)),
+        "Traducciones",
+      )
       setMensaje("Excel descargado. No cambies la columna «Código»: es la que enlaza cada fila con su artículo.")
     } catch (e: any) {
       setMensaje("Error al crear el Excel: " + (e?.message || "desconocido"))
@@ -71,8 +64,7 @@ export function TraduccionesArticulos() {
       if (file.name.toLowerCase().endsWith(".csv")) {
         filas = parseCSV((await file.text()).replace(/^\uFEFF/, ""))
       } else {
-        const { readSheet } = await import("read-excel-file/universal-single-thread")
-        filas = (await readSheet(await file.arrayBuffer())) as unknown[][]
+        filas = await leerXlsx(file)
       }
       if (filas.length < 2) return setMensaje("El archivo no tiene datos.")
       const cab = filas[0].map(norm)
