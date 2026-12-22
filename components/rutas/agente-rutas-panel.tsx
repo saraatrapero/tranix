@@ -281,23 +281,31 @@ export function AgenteRutasPanel() {
       <details className="rounded-lg border bg-white p-3 print:hidden">
         <summary className="cursor-pointer text-sm font-medium flex items-center gap-2"><Palmtree className="w-4 h-4" />Vacaciones y ausencias de conductores ({ausencias.length})</summary>
         <div className="mt-3 space-y-3">
-          <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
-            <div className="flex w-44 flex-col">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5 lg:items-end">
+            <div className="min-w-0">
               <label className="mb-1 block text-xs text-gray-500">Conductor</label>
-              <select className="h-9 w-full rounded-md border bg-white px-2 text-sm" value={formAus.conductorId} onChange={(e) => setFormAus({ ...formAus, conductorId: e.target.value })}>
+              <select className="block h-9 w-full min-w-0 max-w-full rounded-md border bg-white px-2 text-sm" value={formAus.conductorId} onChange={(e) => setFormAus({ ...formAus, conductorId: e.target.value })}>
                 <option value="">Elegir</option>
                 {conductores.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
               </select>
             </div>
-            <div className="flex w-44 flex-col"><label className="mb-1 block text-xs text-gray-500">Desde</label><Input className="h-9 w-full min-w-0" type="date" value={formAus.desde} onChange={(e) => setFormAus({ ...formAus, desde: e.target.value, hasta: formAus.hasta < e.target.value ? e.target.value : formAus.hasta })} /></div>
-            <div className="flex w-44 flex-col"><label className="mb-1 block text-xs text-gray-500">Hasta</label><Input className="h-9 w-full min-w-0" type="date" value={formAus.hasta} min={formAus.desde} onChange={(e) => setFormAus({ ...formAus, hasta: e.target.value })} /></div>
-            <div className="flex w-44 flex-col">
+            <div className="min-w-0">
+              <label className="mb-1 block text-xs text-gray-500">Desde</label>
+              <input type="date" style={{ WebkitAppearance: "none", appearance: "none", height: 36, minHeight: 36, width: "100%", maxWidth: "100%", minWidth: 0, boxSizing: "border-box" }} className="block rounded-md border bg-white px-2 text-sm" value={formAus.desde} onChange={(e) => setFormAus({ ...formAus, desde: e.target.value, hasta: formAus.hasta < e.target.value ? e.target.value : formAus.hasta })} />
+            </div>
+            <div className="min-w-0">
+              <label className="mb-1 block text-xs text-gray-500">Hasta</label>
+              <input type="date" style={{ WebkitAppearance: "none", appearance: "none", height: 36, minHeight: 36, width: "100%", maxWidth: "100%", minWidth: 0, boxSizing: "border-box" }} className="block rounded-md border bg-white px-2 text-sm" value={formAus.hasta} min={formAus.desde} onChange={(e) => setFormAus({ ...formAus, hasta: e.target.value })} />
+            </div>
+            <div className="min-w-0">
               <label className="mb-1 block text-xs text-gray-500">Motivo</label>
-              <select className="h-9 w-full rounded-md border bg-white px-2 text-sm" value={formAus.motivo} onChange={(e) => setFormAus({ ...formAus, motivo: e.target.value })}>
+              <select className="block h-9 w-full min-w-0 max-w-full rounded-md border bg-white px-2 text-sm" value={formAus.motivo} onChange={(e) => setFormAus({ ...formAus, motivo: e.target.value })}>
                 <option>Vacaciones</option><option>Baja</option><option>Permiso</option><option>Otro</option>
               </select>
             </div>
-            <Button size="sm" className="h-9" onClick={anadirAusencia} disabled={!formAus.conductorId}>Añadir</Button>
+            <div className="min-w-0">
+              <Button size="sm" className="h-9 w-full" onClick={anadirAusencia} disabled={!formAus.conductorId}>Añadir</Button>
+            </div>
           </div>
           {errorAusencias && <p className="text-sm text-red-600">{errorAusencias}</p>}
           {ausencias.length === 0 && !errorAusencias && <p className="text-sm text-gray-500">No hay ausencias próximas.</p>}
