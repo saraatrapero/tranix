@@ -189,7 +189,7 @@ export function AgenteRutasPanel() {
       </div>
 
       {/* Controles */}
-      <div className="flex flex-wrap items-end gap-3 print:hidden">
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-3 print:hidden">
         <div><label className="mb-1 block text-xs text-gray-500">Día</label><Input className="h-9 w-40" type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} /></div>
         <div>
           <label className="mb-1 block text-xs text-gray-500">Conductor</label>
@@ -281,19 +281,19 @@ export function AgenteRutasPanel() {
       <details className="rounded-lg border bg-white p-3 print:hidden">
         <summary className="cursor-pointer text-sm font-medium flex items-center gap-2"><Palmtree className="w-4 h-4" />Vacaciones y ausencias de conductores ({ausencias.length})</summary>
         <div className="mt-3 space-y-3">
-          <div className="flex flex-wrap items-end gap-3">
-            <div>
+          <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+            <div className="flex w-44 flex-col">
               <label className="mb-1 block text-xs text-gray-500">Conductor</label>
-              <select className="h-9 rounded-md border bg-white px-2 text-sm" value={formAus.conductorId} onChange={(e) => setFormAus({ ...formAus, conductorId: e.target.value })}>
+              <select className="h-9 w-full rounded-md border bg-white px-2 text-sm" value={formAus.conductorId} onChange={(e) => setFormAus({ ...formAus, conductorId: e.target.value })}>
                 <option value="">Elegir</option>
                 {conductores.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
               </select>
             </div>
-            <div><label className="mb-1 block text-xs text-gray-500">Desde</label><Input className="h-9" type="date" value={formAus.desde} onChange={(e) => setFormAus({ ...formAus, desde: e.target.value, hasta: formAus.hasta < e.target.value ? e.target.value : formAus.hasta })} /></div>
-            <div><label className="mb-1 block text-xs text-gray-500">Hasta</label><Input className="h-9" type="date" value={formAus.hasta} min={formAus.desde} onChange={(e) => setFormAus({ ...formAus, hasta: e.target.value })} /></div>
-            <div>
+            <div className="flex w-44 flex-col"><label className="mb-1 block text-xs text-gray-500">Desde</label><Input className="h-9 w-full min-w-0" type="date" value={formAus.desde} onChange={(e) => setFormAus({ ...formAus, desde: e.target.value, hasta: formAus.hasta < e.target.value ? e.target.value : formAus.hasta })} /></div>
+            <div className="flex w-44 flex-col"><label className="mb-1 block text-xs text-gray-500">Hasta</label><Input className="h-9 w-full min-w-0" type="date" value={formAus.hasta} min={formAus.desde} onChange={(e) => setFormAus({ ...formAus, hasta: e.target.value })} /></div>
+            <div className="flex w-44 flex-col">
               <label className="mb-1 block text-xs text-gray-500">Motivo</label>
-              <select className="h-9 rounded-md border bg-white px-2 text-sm" value={formAus.motivo} onChange={(e) => setFormAus({ ...formAus, motivo: e.target.value })}>
+              <select className="h-9 w-full rounded-md border bg-white px-2 text-sm" value={formAus.motivo} onChange={(e) => setFormAus({ ...formAus, motivo: e.target.value })}>
                 <option>Vacaciones</option><option>Baja</option><option>Permiso</option><option>Otro</option>
               </select>
             </div>
