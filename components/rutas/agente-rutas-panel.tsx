@@ -242,7 +242,7 @@ export function AgenteRutasPanel() {
                 <li key={x.id} className="py-1.5 flex items-start gap-2">
                   <input type="checkbox" className="mt-1" checked={elegidos.has(x.id)} onChange={() => alternar(x.id, elegidos, setElegidos)} aria-label="Seleccionar servicio" />
                   <span className={`text-xs px-2 py-0.5 rounded shrink-0 ${x.tipo === "entrega" ? "bg-blue-100 text-blue-900" : "bg-purple-100 text-purple-900"}`}>{x.tipo === "entrega" ? "Entrega" : "Recogida"}</span>
-                  <span className="flex-1"><b>{x.cliente}</b> · {x.direccion || "sin dirección"}{x.horario ? ` · ${x.horario}` : ""}{x.sinDireccion && <span className="text-red-600"> (sin dirección: edita el albarán)</span>}</span>
+                  <span className="flex-1"><b>{x.cliente}</b> · {x.direccion || "sin dirección"}{x.horario ? ` · ${x.horario}` : ""}{x.sinDireccion && <a className="ml-1 text-red-600 underline" href={`/facturacion/albaran/editar/${x.id}`}>(sin dirección: pulsa para editar el albarán)</a>}</span>
                 </li>
               ))}
             </ul>
@@ -348,7 +348,7 @@ export function AgenteRutasPanel() {
           {(plan.sinConductor?.length || 0) > 0 && (
             <div className="rounded-lg border p-3 bg-white text-sm print:hidden">
               <p className="font-medium mb-1">Sin conductor ({plan.sinConductor!.length})</p>
-              <ul className="text-gray-700 space-y-0.5">{plan.sinConductor!.map((s) => <li key={s.servicioId}>{s.tipo === "entrega" ? "Entrega" : "Recogida"} · {s.cliente} · {s.direccion}{s.ventana ? ` · ${s.ventana}` : ""}</li>)}</ul>
+              <ul className="text-gray-700 space-y-0.5">{plan.sinConductor!.map((s) => <li key={s.servicioId}>{s.tipo === "entrega" ? "Entrega" : "Recogida"} · {s.cliente} · {s.direccion || "sin dirección"}{s.ventana ? ` · ${s.ventana}` : ""} <a className="ml-1 text-indigo-600 underline" href={`/facturacion/albaran/editar/${s.servicioId}`}>Editar</a></li>)}</ul>
               {conductores.length > 0 && <p className="text-xs text-gray-500 mt-1">Cambia «Qué hace el agente» a «Repartir entre conductores» para asignarlos.</p>}
             </div>
           )}
@@ -399,7 +399,7 @@ export function AgenteRutasPanel() {
           {(plan.sinLocalizar?.length || 0) > 0 && (
             <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm">
               <p className="font-medium">No se pudieron localizar ({plan.sinLocalizar!.length})</p>
-              <ul className="space-y-0.5">{plan.sinLocalizar!.map((s) => <li key={s.servicioId}>{s.cliente}: {s.direccion || "sin dirección"} ({s.motivo})</li>)}</ul>
+              <ul className="space-y-0.5">{plan.sinLocalizar!.map((s) => <li key={s.servicioId}>{s.cliente}: {s.direccion || "sin dirección"} ({s.motivo}) <a className="ml-1 text-red-700 underline" href={`/facturacion/albaran/editar/${s.servicioId}`}>Editar albarán</a></li>)}</ul>
             </div>
           )}
           {plan.rutas?.length === 0 && !(plan.sinLocalizar?.length) && <p className="text-sm text-gray-500">{plan.consejos?.[0] || "No hay servicios ese día."}</p>}
