@@ -300,7 +300,7 @@ export function ServiciosPanel() {
                 {conductor !== "sin" && <Button size="sm" variant="outline" onClick={() => setConductor("sin")}>Ver solo sin asignar</Button>}
               </span>
             )}
-            {cuentas.sinDireccion > 0 && <span><b>{cuentas.sinDireccion}</b> sin dirección de entrega (edita el albarán)</span>}
+            {cuentas.sinDireccion > 0 && <span><b>{cuentas.sinDireccion}</b> sin dirección de entrega (usa «Añadir» en cada servicio para editar el albarán)</span>}
           </CardContent>
         </Card>
       )}
