@@ -155,6 +155,109 @@ export async function listarConductoresAgente(): Promise<{ id: string; nombre: s
   return conductoresActivos()
 }
 
+/* ---------------- Vacaciones y ausencias ---------------- */
+const MSG_TABLA_AUSENCIAS = "Falta crear la tabla de vacaciones: ejecuta scripts/70-ausencias-conductores.sql en Supabase."
+const esFecha = (f: unknown) => typeof f === "string" && /^\d{4}-\d{2}-\d{2}$/.test(f)
+
+export interface Ausencia {
+  id: string
+  conductorId: string
+  conductor: string
+  desde: string
+  hasta: string
+  motivo: string
+}
+
+/** Conductores ausentes ese día (id → motivo). Si la tabla aún no existe, nadie está ausente. */
+async function ausentesEn(fecha: string): Promise<Map<string, string>> {
+  const m = new Map<string, string>()
+  const sb = createAdminClient()
+  if (!sb) return m
+  const { data, error } = await sb.from("conductores_ausencias").select("conductor_id, motivo").lte("desde", fecha).gte("hasta", fecha)
+  if (error) return m
+  for (const a of (data as any[]) || []) m.set(String(a.conductor_id), String(a.motivo || "Ausente"))
+  return m
+}
+
+/** Ausencias que terminan hoy o más adelante, para gestionarlas en pantalla. */
+export async function listarAusenciasAgente(): Promise<{ success: boolean; error?: string; ausencias?: Ausencia[] }> {
+  const a = await exigirModulo(["facturacion", "pedidos"], "editar")
+  if (!a.ok) return { success: false, error: a.error }
+  const sb = createAdminClient()
+  if (!sb) return { success: false, error: "Supabase no configurado" }
+  const hoy = new Date().toISOString().slice(0, 10)
+  const { data, error } = await sb.from("conductores_ausencias").select("id, conductor_id, desde, hasta, motivo").gte("hasta", hoy).order("desde", { ascending: true }).limit(200)
+  if (error) return { success: false, error: MSG_TABLA_AUSENCIAS }
+  const todos = await conductoresActivos()
+  return {
+    success: true,
+    ausencias: ((data as any[]) || []).map((x) => ({
+      id: String(x.id), conductorId: String(x.conductor_id), conductor: todos.find((c) => c.id === String(x.conductor_id))?.nombre || "Conductor",
+      desde: String(x.desde), hasta: String(x.hasta), motivo: String(x.motivo || "Vacaciones"),
+    })),
+  }
+}
+
+export async function guardarAusenciaAgente(d: { conductorId: string; desde: string; hasta: string; motivo?: string }): Promise<{ success: boolean; error?: string }> {
+  const a = await exigirModulo(["facturacion", "pedidos"], "editar")
+  if (!a.ok) return { success: false, error: a.error }
+  if (!/^[0-9a-fA-F-]{36}$/.test(String(d?.conductorId || ""))) return { success: false, error: "Elige un conductor" }
+  if (!esFecha(d.desde) || !esFecha(d.hasta)) return { success: false, error: "Indica las fechas" }
+  if (d.hasta < d.desde) return { success: false, error: "La fecha final no puede ser anterior a la inicial" }
+  const sb = createAdminClient()
+  if (!sb) return { success: false, error: "Supabase no configurado" }
+  const motivo = String(d.motivo || "Vacaciones").trim().slice(0, 80) || "Vacaciones"
+  const { error } = await sb.from("conductores_ausencias").insert([{ conductor_id: d.conductorId, desde: d.desde, hasta: d.hasta, motivo }])
+  if (error) return { success: false, error: MSG_TABLA_AUSENCIAS }
+  return { success: true }
+}
+
+export async function eliminarAusenciaAgente(id: string): Promise<{ success: boolean; error?: string }> {
+  const a = await exigirModulo(["facturacion", "pedidos"], "editar")
+  if (!a.ok) return { success: false, error: a.error }
+  if (!/^[0-9a-fA-F-]{36}$/.test(String(id || ""))) return { success: false, error: "Ausencia no válida" }
+  const sb = createAdminClient()
+  if (!sb) return { success: false, error: "Supabase no configurado" }
+  const { error } = await sb.from("conductores_ausencias").delete().eq("id", id)
+  if (error) return { success: false, error: "No se pudo eliminar" }
+  return { success: true }
+}
+
+export interface ServicioDia {
+  id: string
+  tipo: string
+  cliente: string
+  direccion: string
+  horario: string
+  conductorId: string
+  conductor: string
+  sinDireccion: boolean
+}
+
+export interface ConductorDia {
+  id: string
+  nombre: string
+  ausente: boolean
+  motivo: string
+  servicios: number
+}
+
+/** Servicios pendientes del día y estado de cada conductor (disponible o ausente) para elegir y repartir. */
+export async function cargarDiaAgente(fecha: string): Promise<{ success: boolean; error?: string; servicios?: ServicioDia[]; conductores?: ConductorDia[] }> {
+  const a = await exigirModulo(["facturacion", "pedidos"], "editar")
+  if (!a.ok) return { success: false, error: a.error }
+  if (!esFecha(fecha)) return { success: false, error: "Fecha no válida" }
+  const sv = await getServicios(fecha, fecha)
+  if (!sv.success) return { success: false, error: sv.error || "No se pudieron cargar los servicios" }
+  const lista = sv.servicios.filter((s) => s.fecha === fecha && !s.sinFecha && s.categoria !== "realizado")
+  const [todos, ausentes] = await Promise.all([conductoresActivos(), ausentesEn(fecha)])
+  return {
+    success: true,
+    servicios: lista.map((s) => ({ id: s.id, tipo: s.tipo, cliente: s.cliente, direccion: s.direccion, horario: s.horario, conductorId: s.conductorId, conductor: s.conductor, sinDireccion: s.sinDireccion })),
+    conductores: todos.map((c) => ({ id: c.id, nombre: c.nombre, ausente: ausentes.has(c.id), motivo: ausentes.get(c.id) || "", servicios: lista.filter((s) => s.conductorId === c.id).length })),
+  }
+}
+
 /* ---------------- Plan del día ---------------- */
 export async function planificarDiaAgente(opts: {
   fecha: string
@@ -162,6 +265,8 @@ export async function planificarDiaAgente(opts: {
   salida?: string // "auto" o HH:MM
   modo?: "optimizar" | "repartir"
   conductoresReparto?: string[]
+  /** Solo en modo repartir: servicios sin conductor que se reparten (el resto de sin asignar no se toca) */
+  soloServicios?: string[]
   respetarAsignados?: boolean
   descargaMin?: number // tiempo de descarga/carga por parada (por defecto 60)
   margenMin?: number // tolerancia sobre la hora de entrega (por defecto ±20)
@@ -183,7 +288,12 @@ export async function planificarDiaAgente(opts: {
 
   const sv = await getServicios(fecha, fecha, restringido ? String(u.id) : opts.conductorId || undefined)
   if (!sv.success) return { success: false, error: sv.error || "No se pudieron cargar los servicios" }
-  const servicios = sv.servicios.filter((s) => s.fecha === fecha && !s.sinFecha && s.categoria !== "realizado").slice(0, MAX_PARADAS_TOTAL)
+  const elegidos = modo === "repartir" && opts.soloServicios?.length ? new Set(opts.soloServicios.map(String)) : null
+  const servicios = sv.servicios
+    .filter((s) => s.fecha === fecha && !s.sinFecha && s.categoria !== "realizado")
+    // Con selección: solo los elegidos sin conductor; los ya asignados cuentan como carga fija del conductor
+    .filter((s) => !elegidos || s.conductorId || elegidos.has(s.id))
+    .slice(0, MAX_PARADAS_TOTAL)
   if (servicios.length === 0) return { success: true, fecha, rutas: [], sinConductor: [], sinLocalizar: [], avisos: [], consejos: ["No hay servicios pendientes ese día."], descargaMin: descarga, margenMin: margen, totales: { servicios: 0, km: 0, minutos: 0 } }
 
   // Localizar sede y direcciones
@@ -222,7 +332,8 @@ export async function planificarDiaAgente(opts: {
   const env: Entorno = { paradas, dur, dow, factor: construirFactor(aprendido.tabla, dow, ancla) }
 
   // Reparto de servicios a conductores
-  const todos = await conductoresActivos()
+  const [todos, ausentes] = await Promise.all([conductoresActivos(), ausentesEn(fecha)])
+  const disponibles = todos.filter((c) => !ausentes.has(c.id))
   const nombre = (id: string) => todos.find((c) => c.id === id)?.nombre || loc.find((x) => x.s.conductorId === id)?.s.conductor || "Conductor"
   const asignados = new Map<string, number[]>()
   const libres: number[] = []
@@ -236,8 +347,8 @@ export async function planificarDiaAgente(opts: {
   let sinConductor: NonNullable<PlanAgente["sinConductor"]> = []
 
   if (modo === "repartir") {
-    const sel = (opts.conductoresReparto?.length ? opts.conductoresReparto : todos.map((c) => c.id)).filter((id) => todos.some((c) => c.id === id))
-    if (sel.length === 0) return { success: false, error: "No hay conductores activos para repartir" }
+    const sel = (opts.conductoresReparto?.length ? opts.conductoresReparto : disponibles.map((c) => c.id)).filter((id) => disponibles.some((c) => c.id === id))
+    if (sel.length === 0) return { success: false, error: todos.length > 0 ? "Todos los conductores están de vacaciones o ausentes ese día" : "No hay conductores activos para repartir" }
     const fijas = new Map<string, number[]>()
     const aRepartir = [...libres]
     for (const [cid, lista] of asignados) {
@@ -246,6 +357,9 @@ export async function planificarDiaAgente(opts: {
     }
     const r = repartir(aRepartir, fijas, sel, env, salidaRef)
     for (const [cid, o] of r.rutas) if (o.length) rutasIdx.set(cid, o)
+    // Servicios que no caben en ninguna ruta (límite por conductor): se avisa en lugar de perderlos
+    const colocados = new Set([...r.rutas.values()].flat())
+    sinConductor = aRepartir.filter((g) => !colocados.has(g)).map((g) => ({ servicioId: loc[g].s.id, cliente: loc[g].s.cliente, direccion: loc[g].s.direccion, ventana: loc[g].s.horario, tipo: loc[g].s.tipo }))
     for (const [cid, o] of rutasIdx) for (const g of o) {
       const s = loc[g].s
       if (s.conductorId !== cid) cambios.push({ servicioId: s.id, cliente: s.cliente, de: s.conductorId ? s.conductor : "Sin asignar", a: nombre(cid), aId: cid })
@@ -313,7 +427,12 @@ export async function planificarDiaAgente(opts: {
     if (t.length) avisos.push(`${r.conductor}: ${t.length} parada(s) llegarían tarde (${t.map((p) => p.cliente).join(", ")}).`)
     if (r.minutosTotal > 600) avisos.push(`${r.conductor}: jornada de ${Math.floor(r.minutosTotal / 60)} h ${r.minutosTotal % 60} min; conviene repartir.`)
   }
-  if (sinConductor.length) avisos.push(`${sinConductor.length} servicio(s) sin conductor: usa «Repartir entre conductores».`)
+  const ausentesHoy = todos.filter((c) => ausentes.has(c.id))
+  if (ausentesHoy.length) {
+    const deAusentes = loc.filter(({ s }) => s.conductorId && ausentes.has(s.conductorId)).length
+    avisos.push(`De vacaciones o ausentes ese día: ${ausentesHoy.map((c) => `${c.nombre} (${ausentes.get(c.id)})`).join(", ")}. No se les asigna trabajo${deAusentes ? `; ${deAusentes} servicio(s) que tenían asignados ${modo === "repartir" ? "se reparten entre el resto" : "necesitan nuevo conductor"}` : ""}.`)
+  }
+  if (sinConductor.length) avisos.push(modo === "repartir" ? `${sinConductor.length} servicio(s) no caben en las rutas (máximo ${12} paradas por conductor): asígnalos a mano o añade conductores.` : `${sinConductor.length} servicio(s) sin conductor: usa «Repartir entre conductores».`)
   if (sinLocalizar.length) avisos.push(`${sinLocalizar.length} servicio(s) con dirección no localizada: no están en ninguna ruta.`)
   let consejos: string[] = []
   const usaIA = iaConfigurada() && rutas.length > 0
