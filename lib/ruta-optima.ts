@@ -45,12 +45,16 @@ export function factorTrafico(minuto: number, dow: number): number {
   return f
 }
 
+/** Multiplicador del tiempo de viaje según el minuto del día (por defecto, la estimación de hora punta). */
+export type FactorFn = (minuto: number) => number
+
 export function simular(
   orden: number[],
   paradas: ParadaRuta[],
   dur: number[][], // dur[0] = sede; dur[i+1] = parada i (minutos sin tráfico)
   salida: number,
   dow: number,
+  factor: FactorFn = (m) => factorTrafico(m, dow),
 ) {
   let t = salida
   let pos = 0
@@ -58,7 +62,7 @@ export function simular(
   const detalle: DetalleParada[] = []
   for (const i of orden) {
     const p = paradas[i]
-    const viaje = dur[pos][i + 1] * factorTrafico(t, dow)
+    const viaje = dur[pos][i + 1] * factor(t)
     t += viaje
     const llegada = t
     let espera = 0
@@ -72,7 +76,7 @@ export function simular(
     t += p.servicioMin
     pos = i + 1
   }
-  const vuelta = dur[pos][0] * factorTrafico(t, dow)
+  const vuelta = dur[pos][0] * factor(t)
   const fin = t + vuelta
   return { detalle, fin, tarde, vuelta, coste: fin - salida + 8 * tarde }
 }
@@ -91,10 +95,10 @@ function permutaciones(n: number, cb: (o: number[]) => void) {
 }
 
 /** Mejor orden: exacto hasta 8 paradas; con más, heurística (inicio por ventana + búsqueda local). */
-export function optimizar(paradas: ParadaRuta[], dur: number[][], salida: number, dow: number): number[] {
+export function optimizar(paradas: ParadaRuta[], dur: number[][], salida: number, dow: number, factor?: FactorFn): number[] {
   const n = paradas.length
   if (n <= 1) return paradas.map((_, i) => i)
-  const coste = (o: number[]) => simular(o, paradas, dur, salida, dow).coste
+  const coste = (o: number[]) => simular(o, paradas, dur, salida, dow, factor).coste
   if (n <= 8) {
     let mejor: number[] = []
     let c = Infinity
