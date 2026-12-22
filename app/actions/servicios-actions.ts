@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache"
 import { createAdminClient } from "@/lib/supabase/server"
 import { generarJSON, iaConfigurada } from "@/lib/ai"
 import { parseVentana, optimizar, simular, hhmm, type ParadaRuta } from "@/lib/ruta-optima"
+import { construirFactor } from "@/lib/rutas-agente"
+import { traficoAprendido } from "@/lib/trafico-flota"
 import { geocodificar } from "@/lib/geocoding-server"
 import { infoServicio } from "@/lib/servicio-albaran"
 
@@ -265,12 +267,14 @@ export async function planificarRuta(fecha: string, conductorId?: string, salida
 
   const paradasR: ParadaRuta[] = loc.map(({ s }) => {
     const v = parseVentana(s.horario)
-    return { id: s.id, ventanaIni: v.ini, ventanaFin: v.fin, servicioMin: 15 }
+    return { id: s.id, ventanaIni: v.ini, ventanaFin: v.fin, servicioMin: 60 }
   })
 
-  const ordenBase = optimizar(paradasR, dur, salida, dow)
+  // Tráfico: estimación por franja ajustada con lo aprendido de los camiones (GPS)
+  const factor = construirFactor((await traficoAprendido()).tabla, dow)
+  const ordenBase = optimizar(paradasR, dur, salida, dow, factor)
   let orden = ordenBase
-  let simBase = simular(ordenBase, paradasR, dur, salida, dow)
+  let simBase = simular(ordenBase, paradasR, dur, salida, dow, factor)
   let ajustadoPorIA = false
   let consejos: string[] = []
   let avisos: string[] = []
@@ -305,7 +309,7 @@ export async function planificarRuta(fecha: string, conductorId?: string, salida
       const valido = propuesta.length === loc.length && propuesta.every((x) => x !== undefined) && new Set(propuesta).size === loc.length
       if (valido) {
         const o = propuesta as number[]
-        const s2 = simular(o, paradasR, dur, salida, dow)
+        const s2 = simular(o, paradasR, dur, salida, dow, factor)
         // Solo se acepta si mejora de verdad el cálculo (menos retraso o menos tiempo total)
         if (s2.coste < simBase.coste - 1) {
           orden = o
