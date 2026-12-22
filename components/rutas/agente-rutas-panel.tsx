@@ -190,35 +190,35 @@ export function AgenteRutasPanel() {
 
       {/* Controles */}
       <div className="flex flex-wrap items-end gap-3 print:hidden">
-        <div><label className="text-xs text-gray-500">Día</label><Input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} /></div>
+        <div><label className="mb-1 block text-xs text-gray-500">Día</label><Input className="h-9 w-40" type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} /></div>
         <div>
-          <label className="text-xs text-gray-500">Conductor</label>
+          <label className="mb-1 block text-xs text-gray-500">Conductor</label>
           <select className="h-9 rounded-md border bg-white px-2 text-sm" value={conductor} onChange={(e) => setConductor(e.target.value)}>
             <option value="todos">Todos</option>
             {conductores.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
           </select>
         </div>
         <div>
-          <label className="text-xs text-gray-500">Salida</label>
+          <label className="mb-1 block text-xs text-gray-500">Salida</label>
           <select className="h-9 rounded-md border bg-white px-2 text-sm" value={salida === "auto" ? "auto" : "fija"} onChange={(e) => setSalida(e.target.value === "auto" ? "auto" : "08:00")}>
             <option value="auto">Automática (la mejor)</option>
             <option value="fija">Hora fija</option>
           </select>
         </div>
-        {salida !== "auto" && <div><label className="text-xs text-gray-500">Hora</label><Input type="time" value={salida} onChange={(e) => setSalida(e.target.value)} /></div>}
-        <div><label className="text-xs text-gray-500">Descarga por parada (min)</label><Input className="w-28" type="number" min={5} max={240} step={5} value={descarga} onChange={(e) => setDescarga(Number(e.target.value))} /></div>
-        <div><label className="text-xs text-gray-500">Margen hora entrega (± min)</label><Input className="w-28" type="number" min={0} max={120} step={5} value={margen} onChange={(e) => setMargen(Number(e.target.value))} /></div>
+        {salida !== "auto" && <div><label className="mb-1 block text-xs text-gray-500">Hora</label><Input className="h-9 w-28" type="time" value={salida} onChange={(e) => setSalida(e.target.value)} /></div>}
+        <div><label className="mb-1 block text-xs text-gray-500">Descarga por parada (min)</label><Input className="h-9 w-28" type="number" min={5} max={240} step={5} value={descarga} onChange={(e) => setDescarga(Number(e.target.value))} /></div>
+        <div><label className="mb-1 block text-xs text-gray-500">Margen hora entrega (± min)</label><Input className="h-9 w-28" type="number" min={0} max={120} step={5} value={margen} onChange={(e) => setMargen(Number(e.target.value))} /></div>
         {conductores.length > 0 && (
           <div>
-            <label className="text-xs text-gray-500">Qué hace el agente</label>
+            <label className="mb-1 block text-xs text-gray-500">Qué hace el agente</label>
             <select className="h-9 rounded-md border bg-white px-2 text-sm" value={modo} onChange={(e) => setModo(e.target.value as "optimizar" | "repartir")}>
               <option value="optimizar">Optimizar las rutas actuales</option>
               <option value="repartir">Repartir entre conductores</option>
             </select>
           </div>
         )}
-        <Button onClick={planificar} disabled={cargando}>{cargando ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <Sparkles className="w-4 h-4 mr-1" />}Planificar con el agente</Button>
-        {rutaSel && <Button variant="outline" onClick={() => window.print()}><Printer className="w-4 h-4 mr-1" />Imprimir hoja de ruta</Button>}
+        <Button className="h-9" onClick={planificar} disabled={cargando}>{cargando ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <Sparkles className="w-4 h-4 mr-1" />}Planificar con el agente</Button>
+        {rutaSel && <Button className="h-9" variant="outline" onClick={() => window.print()}><Printer className="w-4 h-4 mr-1" />Imprimir hoja de ruta</Button>}
       </div>
 
       {/* Servicios del día sin conductor: se marcan y se reparten o se asignan */}
@@ -283,21 +283,21 @@ export function AgenteRutasPanel() {
         <div className="mt-3 space-y-3">
           <div className="flex flex-wrap items-end gap-3">
             <div>
-              <label className="text-xs text-gray-500">Conductor</label>
+              <label className="mb-1 block text-xs text-gray-500">Conductor</label>
               <select className="h-9 rounded-md border bg-white px-2 text-sm" value={formAus.conductorId} onChange={(e) => setFormAus({ ...formAus, conductorId: e.target.value })}>
                 <option value="">Elegir</option>
                 {conductores.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
               </select>
             </div>
-            <div><label className="text-xs text-gray-500">Desde</label><Input type="date" value={formAus.desde} onChange={(e) => setFormAus({ ...formAus, desde: e.target.value, hasta: formAus.hasta < e.target.value ? e.target.value : formAus.hasta })} /></div>
-            <div><label className="text-xs text-gray-500">Hasta</label><Input type="date" value={formAus.hasta} min={formAus.desde} onChange={(e) => setFormAus({ ...formAus, hasta: e.target.value })} /></div>
+            <div><label className="mb-1 block text-xs text-gray-500">Desde</label><Input className="h-9" type="date" value={formAus.desde} onChange={(e) => setFormAus({ ...formAus, desde: e.target.value, hasta: formAus.hasta < e.target.value ? e.target.value : formAus.hasta })} /></div>
+            <div><label className="mb-1 block text-xs text-gray-500">Hasta</label><Input className="h-9" type="date" value={formAus.hasta} min={formAus.desde} onChange={(e) => setFormAus({ ...formAus, hasta: e.target.value })} /></div>
             <div>
-              <label className="text-xs text-gray-500">Motivo</label>
+              <label className="mb-1 block text-xs text-gray-500">Motivo</label>
               <select className="h-9 rounded-md border bg-white px-2 text-sm" value={formAus.motivo} onChange={(e) => setFormAus({ ...formAus, motivo: e.target.value })}>
                 <option>Vacaciones</option><option>Baja</option><option>Permiso</option><option>Otro</option>
               </select>
             </div>
-            <Button size="sm" onClick={anadirAusencia} disabled={!formAus.conductorId}>Añadir</Button>
+            <Button size="sm" className="h-9" onClick={anadirAusencia} disabled={!formAus.conductorId}>Añadir</Button>
           </div>
           {errorAusencias && <p className="text-sm text-red-600">{errorAusencias}</p>}
           {ausencias.length === 0 && !errorAusencias && <p className="text-sm text-gray-500">No hay ausencias próximas.</p>}
