@@ -4,11 +4,13 @@ import dynamic from "next/dynamic"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { AlertTriangle, ChevronLeft, ChevronRight, Loader2, Sparkles, Printer, Navigation, Check } from "lucide-react"
+import { AlertTriangle, ChevronLeft, ChevronRight, Loader2, Sparkles, Printer, Navigation, Check, Palmtree, Trash2 } from "lucide-react"
 import {
   planificarDiaAgente, resumenSemanaAgente, listarConductoresAgente, aplicarRepartoAgente,
-  type PlanAgente, type RutaAgente, type DiaSemana,
+  cargarDiaAgente, listarAusenciasAgente, guardarAusenciaAgente, eliminarAusenciaAgente,
+  type PlanAgente, type RutaAgente, type DiaSemana, type ServicioDia, type ConductorDia, type Ausencia,
 } from "@/app/actions/agente-rutas-actions"
+import { asignarConductor } from "@/app/actions/servicios-actions"
 import type { Marcador } from "@/components/flota/mapa-leaflet"
 
 const Mapa = dynamic(() => import("@/components/flota/mapa-leaflet").then((m) => m.MapaLeaflet), { ssr: false, loading: () => <div className="h-[380px] rounded-lg border grid place-items-center text-sm text-gray-500">Cargando mapa…</div> })
@@ -49,8 +51,32 @@ export function AgenteRutasPanel() {
   const [aplicado, setAplicado] = useState("")
   const [descarga, setDescarga] = useState(60)
   const [margen, setMargen] = useState(20)
+  const [dia, setDia] = useState<{ servicios: ServicioDia[]; conductores: ConductorDia[] } | null>(null)
+  const [elegidos, setElegidos] = useState<Set<string>>(new Set())
+  const [conductoresOk, setConductoresOk] = useState<Set<string>>(new Set())
+  const [asignarA, setAsignarA] = useState("")
+  const [mensajeDia, setMensajeDia] = useState("")
+  const [ausencias, setAusencias] = useState<Ausencia[]>([])
+  const [errorAusencias, setErrorAusencias] = useState("")
+  const [formAus, setFormAus] = useState({ conductorId: "", desde: iso(new Date()), hasta: iso(new Date()), motivo: "Vacaciones" })
 
   useEffect(() => { listarConductoresAgente().then(setConductores) }, [])
+
+  const recargarDia = useCallback(async () => {
+    const r = await cargarDiaAgente(fecha)
+    if (r.success && r.servicios && r.conductores) {
+      setDia({ servicios: r.servicios, conductores: r.conductores })
+      setElegidos(new Set(r.servicios.filter((x) => !x.conductorId && !x.sinDireccion).map((x) => x.id)))
+      setConductoresOk(new Set(r.conductores.filter((c) => !c.ausente).map((c) => c.id)))
+    } else setDia(null)
+  }, [fecha])
+  useEffect(() => { recargarDia() }, [recargarDia])
+
+  const recargarAusencias = useCallback(async () => {
+    const r = await listarAusenciasAgente()
+    if (r.success) { setAusencias(r.ausencias || []); setErrorAusencias("") } else setErrorAusencias(r.error || "")
+  }, [])
+  useEffect(() => { recargarAusencias() }, [recargarAusencias])
   useEffect(() => { resumenSemanaAgente(lunes).then((r) => r.success && setSemana(r.dias || [])) }, [lunes])
 
   const planificar = useCallback(async () => {
@@ -69,7 +95,62 @@ export function AgenteRutasPanel() {
     const r = await aplicarRepartoAgente(plan.cambios.map((c) => ({ servicioId: c.servicioId, aId: c.aId })))
     setCargando(false)
     setAplicado(r.success ? `Reparto aplicado: ${r.actualizados ?? 0} servicios asignados.` : r.error || "No se pudo aplicar")
-    if (r.success) resumenSemanaAgente(lunes).then((x) => x.success && setSemana(x.dias || []))
+    if (r.success) {
+      resumenSemanaAgente(lunes).then((x) => x.success && setSemana(x.dias || []))
+      recargarDia()
+    }
+  }
+
+  const sinConductorDia = useMemo(() => (dia?.servicios || []).filter((x) => !x.conductorId), [dia])
+  const alternar = (id: string, set: Set<string>, fn: (s: Set<string>) => void) => {
+    const n = new Set(set)
+    if (n.has(id)) n.delete(id)
+    else n.add(id)
+    fn(n)
+  }
+
+  /** El agente reparte solo los servicios marcados entre los conductores disponibles marcados */
+  const repartirSeleccionados = async () => {
+    setCargando(true)
+    setAplicado("")
+    setMensajeDia("")
+    setPlan(null)
+    setModo("repartir")
+    const r = await planificarDiaAgente({
+      fecha, salida, modo: "repartir", descargaMin: descarga, margenMin: margen,
+      soloServicios: [...elegidos], conductoresReparto: [...conductoresOk],
+    })
+    setPlan(r)
+    setSel(r.rutas?.[0]?.conductorId ?? null)
+    setCargando(false)
+  }
+
+  /** Asignación directa de los servicios marcados a un conductor concreto */
+  const asignarSeleccionados = async () => {
+    if (!asignarA || elegidos.size === 0) return
+    setCargando(true)
+    setMensajeDia("")
+    const r = await asignarConductor([...elegidos], asignarA)
+    setCargando(false)
+    setMensajeDia(r.success ? `${r.actualizados ?? elegidos.size} servicios asignados a ${r.conductor || "el conductor"}.` : r.error || "No se pudo asignar")
+    if (r.success) {
+      setPlan(null)
+      resumenSemanaAgente(lunes).then((x) => x.success && setSemana(x.dias || []))
+      recargarDia()
+    }
+  }
+
+  const anadirAusencia = async () => {
+    const r = await guardarAusenciaAgente(formAus)
+    if (!r.success) { setErrorAusencias(r.error || "No se pudo guardar"); return }
+    setErrorAusencias("")
+    recargarAusencias()
+    recargarDia()
+  }
+  const quitarAusencia = async (id: string) => {
+    await eliminarAusenciaAgente(id)
+    recargarAusencias()
+    recargarDia()
   }
 
   const rutaSel: RutaAgente | undefined = plan?.rutas?.find((r) => r.conductorId === sel) || plan?.rutas?.[0]
@@ -139,6 +220,97 @@ export function AgenteRutasPanel() {
         <Button onClick={planificar} disabled={cargando}>{cargando ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <Sparkles className="w-4 h-4 mr-1" />}Planificar con el agente</Button>
         {rutaSel && <Button variant="outline" onClick={() => window.print()}><Printer className="w-4 h-4 mr-1" />Imprimir hoja de ruta</Button>}
       </div>
+
+      {/* Servicios del día sin conductor: se marcan y se reparten o se asignan */}
+      {dia && (
+        <div className="rounded-lg border bg-white p-3 space-y-3 print:hidden">
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="font-semibold text-sm">Servicios sin conductor ({sinConductorDia.length})</h2>
+            {sinConductorDia.length > 0 && (
+              <>
+                <Button size="sm" variant="outline" onClick={() => setElegidos(new Set(sinConductorDia.filter((x) => !x.sinDireccion).map((x) => x.id)))}>Marcar todos</Button>
+                <Button size="sm" variant="outline" onClick={() => setElegidos(new Set())}>Quitar marcas</Button>
+                <span className="text-xs text-gray-500">{elegidos.size} marcados</span>
+              </>
+            )}
+          </div>
+          {sinConductorDia.length === 0 ? (
+            <p className="text-sm text-gray-500">Todos los servicios de este día ya tienen conductor.</p>
+          ) : (
+            <ul className="max-h-56 overflow-y-auto divide-y text-sm">
+              {sinConductorDia.map((x) => (
+                <li key={x.id} className="py-1.5 flex items-start gap-2">
+                  <input type="checkbox" className="mt-1" checked={elegidos.has(x.id)} onChange={() => alternar(x.id, elegidos, setElegidos)} aria-label="Seleccionar servicio" />
+                  <span className={`text-xs px-2 py-0.5 rounded shrink-0 ${x.tipo === "entrega" ? "bg-blue-100 text-blue-900" : "bg-purple-100 text-purple-900"}`}>{x.tipo === "entrega" ? "Entrega" : "Recogida"}</span>
+                  <span className="flex-1"><b>{x.cliente}</b> · {x.direccion || "sin dirección"}{x.horario ? ` · ${x.horario}` : ""}{x.sinDireccion && <span className="text-red-600"> (sin dirección: edita el albarán)</span>}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div>
+            <p className="text-xs text-gray-500 mb-1">Conductores que trabajan ese día (los de vacaciones no se pueden elegir)</p>
+            <div className="flex flex-wrap gap-2">
+              {dia.conductores.map((c) => (
+                <label key={c.id} className={`flex items-center gap-2 rounded-full border px-3 py-1 text-xs ${c.ausente ? "bg-gray-100 text-gray-400" : "bg-white"}`}>
+                  <input type="checkbox" disabled={c.ausente} checked={!c.ausente && conductoresOk.has(c.id)} onChange={() => alternar(c.id, conductoresOk, setConductoresOk)} />
+                  {c.nombre}
+                  {c.ausente ? <span className="flex items-center gap-1 text-amber-700"><Palmtree className="w-3 h-3" />{c.motivo}</span> : <span className="text-gray-500">· {c.servicios} ya asignados</span>}
+                </label>
+              ))}
+              {dia.conductores.length === 0 && <span className="text-xs text-gray-500">No hay conductores activos.</span>}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <Button onClick={repartirSeleccionados} disabled={cargando || elegidos.size === 0 || conductoresOk.size === 0}>
+              <Sparkles className="w-4 h-4 mr-1" />Repartir los marcados con el agente
+            </Button>
+            <span className="text-xs text-gray-500">o asignar los marcados a</span>
+            <select className="h-9 rounded-md border bg-white px-2 text-sm" value={asignarA} onChange={(e) => setAsignarA(e.target.value)}>
+              <option value="">Elegir conductor</option>
+              {dia.conductores.filter((c) => !c.ausente).map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+            </select>
+            <Button variant="outline" onClick={asignarSeleccionados} disabled={cargando || !asignarA || elegidos.size === 0}>Asignar</Button>
+          </div>
+          {mensajeDia && <p className="text-sm text-green-700">{mensajeDia}</p>}
+        </div>
+      )}
+
+      {/* Vacaciones y ausencias */}
+      <details className="rounded-lg border bg-white p-3 print:hidden">
+        <summary className="cursor-pointer text-sm font-medium flex items-center gap-2"><Palmtree className="w-4 h-4" />Vacaciones y ausencias de conductores ({ausencias.length})</summary>
+        <div className="mt-3 space-y-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <div>
+              <label className="text-xs text-gray-500">Conductor</label>
+              <select className="h-9 rounded-md border bg-white px-2 text-sm" value={formAus.conductorId} onChange={(e) => setFormAus({ ...formAus, conductorId: e.target.value })}>
+                <option value="">Elegir</option>
+                {conductores.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+              </select>
+            </div>
+            <div><label className="text-xs text-gray-500">Desde</label><Input type="date" value={formAus.desde} onChange={(e) => setFormAus({ ...formAus, desde: e.target.value, hasta: formAus.hasta < e.target.value ? e.target.value : formAus.hasta })} /></div>
+            <div><label className="text-xs text-gray-500">Hasta</label><Input type="date" value={formAus.hasta} min={formAus.desde} onChange={(e) => setFormAus({ ...formAus, hasta: e.target.value })} /></div>
+            <div>
+              <label className="text-xs text-gray-500">Motivo</label>
+              <select className="h-9 rounded-md border bg-white px-2 text-sm" value={formAus.motivo} onChange={(e) => setFormAus({ ...formAus, motivo: e.target.value })}>
+                <option>Vacaciones</option><option>Baja</option><option>Permiso</option><option>Otro</option>
+              </select>
+            </div>
+            <Button size="sm" onClick={anadirAusencia} disabled={!formAus.conductorId}>Añadir</Button>
+          </div>
+          {errorAusencias && <p className="text-sm text-red-600">{errorAusencias}</p>}
+          {ausencias.length === 0 && !errorAusencias && <p className="text-sm text-gray-500">No hay ausencias próximas.</p>}
+          <ul className="text-sm divide-y">
+            {ausencias.map((a) => (
+              <li key={a.id} className="py-1.5 flex items-center gap-3">
+                <span className="flex-1"><b>{a.conductor}</b> · {a.motivo} · {new Date(`${a.desde}T12:00:00`).toLocaleDateString("es-ES")} al {new Date(`${a.hasta}T12:00:00`).toLocaleDateString("es-ES")}</span>
+                <Button size="sm" variant="ghost" onClick={() => quitarAusencia(a.id)} aria-label="Eliminar ausencia"><Trash2 className="w-4 h-4" /></Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </details>
 
       {cargando && <p className="flex items-center gap-2 text-sm text-gray-500"><Loader2 className="w-4 h-4 animate-spin" /> Localizando direcciones y calculando la mejor ruta…</p>}
       {plan && !plan.success && <p className="text-sm text-red-600">{plan.error}</p>}
