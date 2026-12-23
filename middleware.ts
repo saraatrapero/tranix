@@ -67,6 +67,7 @@ const rutaAModulo: Record<string, string> = {
   "/reservas": "reservas",
   "/pedidos": "pedidos",
   "/clientes": "clientes",
+  "/prospeccion": "clientes",
   "/proveedores": "proveedores",
   "/disponibilidad": "inventario",
   "/facturacion": "facturacion",
