@@ -151,7 +151,7 @@ export async function middleware(request: NextRequest) {
     request.method === "GET" &&
     !!tokenInterno &&
     request.headers.get("x-internal-token") === tokenInterno &&
-    /^\/api\/(albaranes|facturas)\/[^/]+\/pdf$/.test(pathname)
+    (/^\/api\/(albaranes|facturas)\/[^/]+\/pdf$/.test(pathname) || /^\/api\/reservas\/[^/]+\/presupuesto$/.test(pathname))
   const isPublicPath = isAlbaranFirmaApi || isPdfInterno || publicPaths.some((path) => pathname.startsWith(path))
 
   // Si es ruta pública, permitir acceso con headers de seguridad

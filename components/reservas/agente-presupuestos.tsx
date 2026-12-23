@@ -12,6 +12,7 @@ import { Sparkles, Loader2, Trash2, Plus } from "lucide-react"
 import { toast } from "sonner"
 import { proponerPresupuesto, type PropuestaPresupuesto } from "@/app/actions/agente-presupuestos-actions"
 import { createReserva } from "@/app/actions/reservas-actions"
+import { enviarPresupuestoReserva } from "@/app/actions/presupuesto-email-actions"
 import { getArticulos } from "@/app/actions/articulos-actions"
 
 export function AgentePresupuestos() {
@@ -26,6 +27,7 @@ export function AgentePresupuestos() {
   const [nombre, setNombre] = useState("")
   const [email, setEmail] = useState("")
   const [telefono, setTelefono] = useState("")
+  const [enviarEmail, setEnviarEmail] = useState(false)
   const [catalogo, setCatalogo] = useState<any[] | null>(null)
   const [busqueda, setBusqueda] = useState("")
   const [extras, setExtras] = useState<Array<{ nombre: string; precio: number; cantidad: number; tipo: "fijo" | "por_dia" }>>([])
@@ -88,6 +90,8 @@ export function AgentePresupuestos() {
       setP(r.data)
       setNombre(r.data.cliente_nombre || "")
       setEmail(r.data.cliente_email || "")
+      if (r.data.cliente_telefono) setTelefono(r.data.cliente_telefono)
+      setEnviarEmail(!!r.data.enviar_por_email)
       if (r.data.fecha_inicio) setFechaInicio(r.data.fecha_inicio)
       if (r.data.fecha_fin) setFechaFin(r.data.fecha_fin)
     } catch {
@@ -140,6 +144,11 @@ export function AgentePresupuestos() {
       })
       if (r?.success) {
         toast.success("Reserva creada")
+        if (enviarEmail && r.data?.id) {
+          const e = await enviarPresupuestoReserva(r.data.id, email.trim())
+          if (e.success) toast.success(`Presupuesto enviado a ${e.email}`)
+          else toast.error(e.error || "No se pudo enviar el presupuesto")
+        }
         router.push(r.data?.id ? `/reservas/${r.data.id}` : "/reservas")
       } else {
         toast.error(r?.error || "No se pudo crear la reserva")
@@ -310,6 +319,10 @@ export function AgentePresupuestos() {
                 <Input value={telefono} onChange={(e) => setTelefono(e.target.value)} />
               </div>
             </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={enviarEmail} onChange={(e) => setEnviarEmail(e.target.checked)} className="h-4 w-4" />
+              Enviar el presupuesto por correo al cliente al crear la reserva
+            </label>
             <Button onClick={crear} disabled={creando}>
               {creando && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
               Crear reserva con esta propuesta
