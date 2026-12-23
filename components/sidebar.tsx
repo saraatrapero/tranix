@@ -26,6 +26,7 @@ import {
   Route,
   Navigation,
   PhoneCall,
+  Megaphone,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useState, useEffect } from "react"
@@ -55,6 +56,7 @@ const navigation: NavItem[] = [
   { name: "Reservas", href: "/reservas", icon: Calendar, moduleName: "reservas" },
   { name: "Pedidos", href: "/pedidos", icon: ShoppingCart, moduleName: "pedidos" },
   { name: "Clientes", href: "/clientes", icon: Users, moduleName: "clientes" },
+  { name: "Prospección", href: "/prospeccion", icon: Megaphone, moduleName: "clientes" },
   { name: "Proveedores", href: "/proveedores", icon: Truck, moduleName: "proveedores" },
   { name: "Disponibilidad", href: "/disponibilidad", icon: Calendar, moduleName: "inventario" },
   { name: "Facturación", href: "/facturacion", icon: FileText, moduleName: "facturacion" },
