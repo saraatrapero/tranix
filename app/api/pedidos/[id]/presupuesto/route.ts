@@ -114,7 +114,7 @@ async function generarPDFPresupuesto(data: {
   const { pedido, cliente, items, extras, config } = data
 
   const pdfDoc = await PDFDocument.create()
-  const page = pdfDoc.addPage([595, 842]) // A4
+  let page = pdfDoc.addPage([595, 842]) // A4
   const { width, height } = page.getSize()
   
   const font = await pdfDoc.embedFont(StandardFonts.Helvetica)
@@ -394,9 +394,9 @@ async function generarPDFPresupuesto(data: {
   const tableTop = yPos
   const colCodigo = 50
   const colDescripcion = 120
-  const colCantidad = 360
-  const colPrecio = 420
-  const colDias = 480
+  const colCantidad = 340
+  const colPrecio = 390
+  const colDias = 460
   const colTotal = 500
 
   page.drawRectangle({
@@ -430,7 +430,7 @@ async function generarPDFPresupuesto(data: {
   )
   for (const grupo of gruposItems) {
     if (yPos < 110) {
-      pdfDoc.addPage([595, 842])
+      page = pdfDoc.addPage([595, 842])
       yPos = height - 50
     }
     page.drawRectangle({ x: 45, y: yPos - 4, width: width - 90, height: 14, color: rgb(0.88, 0.92, 0.98) })
@@ -439,7 +439,7 @@ async function generarPDFPresupuesto(data: {
     for (const item of grupo.articulos as any[]) {
       if (yPos < 100) {
         // Nueva página si no hay espacio
-        const newPage = pdfDoc.addPage([595, 842])
+        page = pdfDoc.addPage([595, 842])
         yPos = height - 50
       }
 
@@ -487,7 +487,7 @@ async function generarPDFPresupuesto(data: {
 
     for (const extra of extras) {
       if (yPos < 100) {
-        const newPage = pdfDoc.addPage([595, 842])
+        page = pdfDoc.addPage([595, 842])
         yPos = height - 50
       }
 
@@ -507,14 +507,14 @@ async function generarPDFPresupuesto(data: {
         nombreExtra = 'Personal adicional'
       } else if (extra.tipo_extra === 'seguro') {
         nombreExtra = 'Seguro'
-      } else if (extra.descripcion) {
-        nombreExtra = extra.descripcion
+      } else if (extra.nombre || extra.descripcion) {
+        nombreExtra = extra.nombre || extra.descripcion
       } else {
         nombreExtra = extra.tipo_extra || 'Extra'
       }
 
       const cantidad = extra.cantidad || 1
-      const precio_unitario = extra.precio_base || 0
+      const precio_unitario = extra.precio_unitario || extra.precio_base || 0
       const subtotal = extra.subtotal || (cantidad * precio_unitario)
 
       subtotalExtras += subtotal
@@ -538,6 +538,11 @@ async function generarPDFPresupuesto(data: {
   }
 
   // ============ TOTALES ============
+  // Totales (≈50 pt), observaciones y recuadro de firma (hasta y=165) deben caber en esta página
+  if (yPos < 225) {
+    page = pdfDoc.addPage([595, 842])
+    yPos = height - 60
+  }
   
   const totalBase = subtotalArticulos + subtotalExtras
   const iva = totalBase * 0.21
@@ -567,7 +572,8 @@ async function generarPDFPresupuesto(data: {
 
   // ============ PIE DE PÁGINA ============
   
-  yPos = 120
+  // Observaciones encima del recuadro de firma (que ocupa de y=50 a y=120)
+  yPos = 155
 
   if (pedido.notas) {
     page.drawText("Observaciones:", { x: 50, y: yPos, size: 9, font: fontBold })
