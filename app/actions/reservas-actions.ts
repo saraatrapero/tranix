@@ -1,5 +1,7 @@
 "use server"
 
+import { ivaDeCliente } from "@/lib/iva-server"
+
 import { createServerClient, createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
 import { exigirModulo } from "@/lib/auth-helpers"
 import { revalidatePath } from "next/cache"
@@ -655,8 +657,9 @@ async function convertirReservaAPedidoInterno(reservaId: string) {
       return sum + (item.cantidad * item.precio_unitario * multiplicador)
     }, 0)
 
-    // Calcular IVA (21%)
-    const subtotal = totalConDias / 1.21
+    // IVA según el cliente (el total de la reserva lo incluye)
+    const { tipo: tipoIva } = await ivaDeCliente(reserva.cliente_id)
+    const subtotal = totalConDias / (1 + tipoIva / 100)
     const iva = totalConDias - subtotal
 
     console.log('[Reservas] Convirtiendo reserva a pedido:', {

@@ -1,5 +1,8 @@
 "use server"
 
+import { ivaDeCliente } from "@/lib/iva-server"
+import { cuotaIva } from "@/lib/iva"
+
 import { createServerClient, createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
 import { exigirModulo } from "@/lib/auth-helpers"
 import { mockStore } from "@/lib/mock-data-store"
@@ -336,7 +339,8 @@ export async function createPedido(formData: {
       const multiplicador = getMultiplicadorDias(art.tipo_facturacion || 'dia', dias, fechaInicioDate, fechaFinDate)
       return sum + art.cantidad * art.precio_unitario * multiplicador
     }, 0)
-    const iva = subtotal * 0.21
+    const { tipo: tipoIva } = await ivaDeCliente(formData.cliente_id && formData.cliente_id.trim() !== "" ? formData.cliente_id : null)
+    const iva = cuotaIva(subtotal, tipoIva)
     const totalCalculado = subtotal + iva
     
     console.log("[Pedidos] Totales:", { subtotal, iva, total: totalCalculado })
