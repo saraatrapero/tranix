@@ -206,6 +206,10 @@ export async function getPedidos(filters?: {
     }))
 
     console.log("[Pedidos] Devolviendo", pedidosConArticulos.length, "pedidos con artículos")
+    // La firma del presupuesto (imagen, nombre, DNI) solo la ven los administradores
+    if (!__auth.usuario.roles?.includes("admin")) {
+      for (const p of pedidosConArticulos as any[]) delete p.firma_cliente
+    }
     return { success: true, data: pedidosConArticulos }
   } catch (error) {
     console.error("[v0] Error obteniendo pedidos, usando mock:", error)
@@ -959,6 +963,36 @@ export async function agregarItemPedido(pedidoId: string, item: {
 /**
  * Firmar presupuesto de pedido
  */
+const UUID_FIRMA = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** Página pública de firma: solo dice si el presupuesto ya está firmado (sin ningún otro dato). */
+export async function estadoFirmaPresupuestoPedido(pedidoId: string): Promise<{ firmado: boolean; existe: boolean }> {
+  if (!UUID_FIRMA.test(String(pedidoId))) return { firmado: false, existe: false }
+  const adminClient = createAdminClient()
+  if (!adminClient) return { firmado: false, existe: false }
+  const { data } = await adminClient.from("pedidos").select("id, fecha_firma, firma_cliente").eq("id", pedidoId).maybeSingle()
+  if (!data) return { firmado: false, existe: false }
+  return { firmado: Boolean((data as any).firma_cliente || (data as any).fecha_firma), existe: true }
+}
+
+/** Firma del presupuesto de un pedido: solo administradores (para ver, no se puede editar). */
+export async function getFirmaPresupuestoPedido(pedidoId: string) {
+  const __auth = await exigirModulo("pedidos", "ver")
+  if (!__auth.ok) return { success: false, esAdmin: false, error: __auth.error }
+  const esAdmin = Boolean(__auth.usuario.roles?.includes("admin"))
+  const adminClient = createAdminClient()
+  if (!adminClient) return { success: false, esAdmin, error: "Supabase no configurado" }
+  const { data } = await adminClient.from("pedidos").select("firma_cliente, fecha_firma").eq("id", pedidoId).maybeSingle()
+  const firmado = Boolean((data as any)?.firma_cliente || (data as any)?.fecha_firma)
+  return {
+    success: true,
+    esAdmin,
+    firmado,
+    fecha_firma: (data as any)?.fecha_firma || null,
+    firma_cliente: esAdmin ? (data as any)?.firma_cliente || null : null,
+  }
+}
+
 export async function firmarPresupuestoPedido(pedidoId: string, firmaJSON: string) {
   if (!shouldUseSupabase()) {
     return { success: false, error: "Supabase no configurado" }
@@ -970,16 +1004,22 @@ export async function firmarPresupuestoPedido(pedidoId: string, firmaJSON: strin
   }
 
   try {
-    // Actualizar el pedido con la firma
-    const { error: updateError } = await adminClient
+    if (!UUID_FIRMA.test(String(pedidoId))) return { success: false, error: "Enlace no válido" }
+    // Un presupuesto solo se puede firmar una vez: si ya tiene firma, no se sustituye
+    const { data: firmados, error: updateError } = await adminClient
       .from("pedidos")
       .update({
         firma_cliente: firmaJSON,
         fecha_firma: new Date().toISOString(),
       })
       .eq("id", pedidoId)
+      .is("firma_cliente", null)
+      .select("id")
 
     if (updateError) throw updateError
+    if (!firmados || firmados.length === 0) {
+      return { success: false, yaFirmado: true, error: "Este presupuesto ya está firmado y el enlace ya no está disponible." }
+    }
 
     console.log("[Pedidos] Presupuesto firmado:", pedidoId)
     revalidatePath("/pedidos")

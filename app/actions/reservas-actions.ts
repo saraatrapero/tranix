@@ -123,6 +123,9 @@ export async function getReservas(filters?: {
 
     if (error) throw error
 
+    // La firma del presupuesto (imagen, nombre, DNI) solo la ven los administradores
+    if (!__auth.usuario.roles?.includes("admin")) for (const r of (data as any[]) || []) delete r.firma_cliente
+
     return { success: true, data: data || [] }
   } catch (error: any) {
     console.error("[Reservas] Error obteniendo reservas:", error)
@@ -177,6 +180,8 @@ export async function getReservaById(id: string) {
       success: true, 
       data: {
         ...data,
+        // La firma del presupuesto solo la ven los administradores
+        firma_cliente: __auth.usuario.roles?.includes("admin") ? (data as any)?.firma_cliente : undefined,
         extras: extras || []
       }
     }
@@ -823,6 +828,18 @@ export async function cancelarReserva(reservaId: string, motivo?: string) {
 /**
  * Firmar presupuesto de reserva y convertirla en pedido
  */
+const UUID_FIRMA_RESERVA = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** Página pública de firma: solo dice si el presupuesto ya está firmado (sin ningún otro dato). */
+export async function estadoFirmaPresupuestoReserva(reservaId: string): Promise<{ firmado: boolean; existe: boolean }> {
+  if (!UUID_FIRMA_RESERVA.test(String(reservaId))) return { firmado: false, existe: false }
+  const adminClient = createAdminClient()
+  if (!adminClient) return { firmado: false, existe: false }
+  const { data } = await adminClient.from("reservas").select("id, fecha_firma, firma_cliente").eq("id", reservaId).maybeSingle()
+  if (!data) return { firmado: false, existe: false }
+  return { firmado: Boolean((data as any).firma_cliente || (data as any).fecha_firma), existe: true }
+}
+
 export async function firmarPresupuestoReserva(reservaId: string, firmaJSON: string) {
   if (!shouldUseSupabase()) {
     return { success: false, error: "Supabase no configurado" }
@@ -834,16 +851,22 @@ export async function firmarPresupuestoReserva(reservaId: string, firmaJSON: str
   }
 
   try {
-    // Actualizar la reserva con la firma
-    const { error: updateError } = await adminClient
+    if (!UUID_FIRMA_RESERVA.test(String(reservaId))) return { success: false, error: "Enlace no válido" }
+    // Un presupuesto solo se puede firmar una vez: si ya tiene firma, no se sustituye
+    const { data: firmadas, error: updateError } = await adminClient
       .from("reservas")
       .update({
         firma_cliente: firmaJSON,
         fecha_firma: new Date().toISOString(),
       })
       .eq("id", reservaId)
+      .is("firma_cliente", null)
+      .select("id")
 
     if (updateError) throw updateError
+    if (!firmadas || firmadas.length === 0) {
+      return { success: false, yaFirmado: true, error: "Este presupuesto ya está firmado y el enlace ya no está disponible." }
+    }
 
     // Convertir la reserva en pedido
     const resultado = await convertirReservaAPedidoInterno(reservaId)

@@ -1,14 +1,14 @@
 "use client"
 
 import { useParams, useRouter } from "next/navigation"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import SignatureCanvas from "react-signature-canvas"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Check, Eraser } from "lucide-react"
-import { firmarPresupuestoPedido } from "@/app/actions/pedidos-actions"
+import { firmarPresupuestoPedido, estadoFirmaPresupuestoPedido } from "@/app/actions/pedidos-actions"
 
 export default function FirmarPresupuestoPedidoPage() {
   const params = useParams<{ id: string }>()
@@ -20,6 +20,14 @@ export default function FirmarPresupuestoPedidoPage() {
   const [observaciones, setObservaciones] = useState("")
   const [isSaving, setIsSaving] = useState(false)
   const [firmado, setFirmado] = useState(false)
+  // Estado del enlace: un presupuesto ya firmado no se puede volver a abrir
+  const [estadoEnlace, setEstadoEnlace] = useState<"cargando" | "disponible" | "firmado" | "no_existe">("cargando")
+
+  useEffect(() => {
+    estadoFirmaPresupuestoPedido(params.id)
+      .then((r) => setEstadoEnlace(!r.existe ? "no_existe" : r.firmado ? "firmado" : "disponible"))
+      .catch(() => setEstadoEnlace("disponible"))
+  }, [params.id])
 
   const clearSignature = () => sigCanvas.current?.clear()
 
@@ -77,6 +85,8 @@ export default function FirmarPresupuestoPedidoPage() {
         setTimeout(() => {
           window.close()
         }, 2000)
+      } else if ((resultado as any).yaFirmado) {
+        setEstadoEnlace("firmado")
       } else {
         alert("❌ Error al firmar: " + resultado.error)
       }
@@ -86,6 +96,29 @@ export default function FirmarPresupuestoPedidoPage() {
     } finally {
       setIsSaving(false)
     }
+  }
+
+  if (estadoEnlace === "cargando") {
+    return <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4 text-gray-500">Cargando…</div>
+  }
+
+  if (!firmado && (estadoEnlace === "firmado" || estadoEnlace === "no_existe")) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
+        <Card className="max-w-md w-full">
+          <CardHeader className="text-center">
+            <CardTitle className="text-2xl">
+              {estadoEnlace === "firmado" ? "Presupuesto ya firmado" : "Enlace no válido"}
+            </CardTitle>
+            <CardDescription>
+              {estadoEnlace === "firmado"
+                ? "Este presupuesto ya se firmó y el enlace ya no está disponible. Si necesitas una copia, pídela a Tranix."
+                : "Este enlace de firma no existe o ya no está disponible."}
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      </div>
+    )
   }
 
   if (firmado) {

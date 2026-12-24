@@ -353,7 +353,7 @@ export function PedidoDetalles({ pedidoId }: PedidoDetallesProps) {
       />
 
       {/* Presupuesto firmado por el cliente (desde el QR o el enlace) */}
-      <PresupuestoFirmado firmaCliente={pedido.firma_cliente} fechaFirma={pedido.fecha_firma} />
+      <PresupuestoFirmado pedidoId={pedido.id} />
 
       {/* Notas */}
       {pedido.notas && (
