@@ -1,11 +1,12 @@
 import { NextRequest } from "next/server"
+import { urlPublica } from "@/lib/url-publica"
 import { createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib"
 import { getConfiguracionEmpresa } from "@/app/actions/configuracion-empresa-actions"
 import QRCode from "qrcode"
 import { agruparPorFamilia } from "@/lib/familias"
 
-export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   console.log("[PDF Presupuesto] ===== INICIO: Generando presupuesto =====")
   
   const { id: pedidoId } = await params
@@ -49,6 +50,18 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     cliente = c
   }
 
+  // Pedidos sin ficha de cliente: usar los datos de cliente guardados en el propio pedido
+  if (!cliente && (pedido.cliente_nombre || pedido.cliente_empresa || pedido.cliente_email)) {
+    cliente = {
+      nombre: pedido.cliente_nombre || "",
+      apellidos: "",
+      empresa: pedido.cliente_empresa || "",
+      nif: pedido.cliente_nif || "",
+      email: pedido.cliente_email || "",
+      telefono: pedido.cliente_telefono || "",
+    }
+  }
+
   // Obtener items del pedido
   const { data: items } = await supabase
     .from("items_pedido")
@@ -75,6 +88,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   // Generar PDF
   const pdfBytes = await generarPDFPresupuesto({
     pedido,
+    baseUrl: urlPublica(req),
     cliente,
     items: items || [],
     extras: extras || [],
@@ -91,6 +105,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
 async function generarPDFPresupuesto(data: {
   pedido: any
+  baseUrl: string
   cliente: any
   items: any[]
   extras: any[]
@@ -568,7 +583,7 @@ async function generarPDFPresupuesto(data: {
   yPos = 90
   
   // Generar código QR
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'
+  const baseUrl = data.baseUrl
   const firmaUrl = `${baseUrl}/pedidos/presupuesto/firmar/${pedido.id}`
   
   const qrSize = 70

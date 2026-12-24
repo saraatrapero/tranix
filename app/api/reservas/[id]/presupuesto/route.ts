@@ -1,11 +1,12 @@
 import { NextRequest } from "next/server"
+import { urlPublica } from "@/lib/url-publica"
 import { createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib"
 import { getConfiguracionEmpresa } from "@/app/actions/configuracion-empresa-actions"
 import QRCode from "qrcode"
 import { agruparPorFamilia } from "@/lib/familias"
 
-export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   console.log("[PDF Presupuesto Reserva] ===== INICIO: Generando presupuesto =====")
   
   const { id: reservaId } = await params
@@ -75,6 +76,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   // Generar PDF
   const pdfBytes = await generarPDFPresupuestoReserva({
     reserva,
+    baseUrl: urlPublica(req),
     cliente,
     items: items || [],
     extras: extras || [],
@@ -91,6 +93,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
 async function generarPDFPresupuestoReserva(data: {
   reserva: any
+  baseUrl: string
   cliente: any
   items: any[]
   extras: any[]
@@ -565,7 +568,7 @@ async function generarPDFPresupuestoReserva(data: {
   yPos = 90
   
   // Generar código QR
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'
+  const baseUrl = data.baseUrl
   const qrSize = 70
   const firmaUrl = `${baseUrl}/reservas/presupuesto/firmar/${reserva.id}`
   
