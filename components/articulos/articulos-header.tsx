@@ -164,6 +164,9 @@ export function ArticulosHeader({ onSearchChange }: ArticulosHeaderProps) {
             <FileSpreadsheet className="w-4 h-4 mr-2" />
             Plantilla Excel
           </Button>
+          <Button asChild variant="outline" size="sm">
+            <a href="/articulos/etiquetas">Etiquetas QR</a>
+          </Button>
 
           <AgenteCatalogo />
           <TraduccionesArticulos />
