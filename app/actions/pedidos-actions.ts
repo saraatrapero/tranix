@@ -2,6 +2,9 @@
 
 import { ivaDeCliente } from "@/lib/iva-server"
 import { cuotaIva } from "@/lib/iva"
+import { tieneAccesoCodigo } from "@/lib/firma-codigo"
+import { registrarEventoFirma } from "@/lib/firma-evidencias"
+import { huellaContenidoPresupuesto, registrarFirmaPresupuesto, validarFirmaPresupuesto } from "@/lib/firma-presupuesto"
 
 import { createServerClient, createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
 import { exigirModulo } from "@/lib/auth-helpers"
@@ -209,6 +212,10 @@ export async function getPedidos(filters?: {
     }))
 
     console.log("[Pedidos] Devolviendo", pedidosConArticulos.length, "pedidos con artículos")
+    // La firma del presupuesto (imagen, nombre, DNI) solo la ven los administradores
+    if (!__auth.usuario.roles?.includes("admin")) {
+      for (const p of pedidosConArticulos as any[]) delete p.firma_cliente
+    }
     return { success: true, data: pedidosConArticulos }
   } catch (error) {
     console.error("[v0] Error obteniendo pedidos, usando mock:", error)
@@ -963,6 +970,39 @@ export async function agregarItemPedido(pedidoId: string, item: {
 /**
  * Firmar presupuesto de pedido
  */
+const UUID_FIRMA = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** Página pública de firma: solo dice si el presupuesto ya está firmado (sin ningún otro dato). */
+export async function estadoFirmaPresupuestoPedido(pedidoId: string): Promise<{ firmado: boolean; existe: boolean; necesitaCodigo: boolean }> {
+  if (!UUID_FIRMA.test(String(pedidoId))) return { firmado: false, existe: false, necesitaCodigo: false }
+  const adminClient = createAdminClient()
+  if (!adminClient) return { firmado: false, existe: false, necesitaCodigo: false }
+  const { data } = await adminClient.from("pedidos").select("id, fecha_firma, firma_cliente").eq("id", pedidoId).maybeSingle()
+  if (!data) return { firmado: false, existe: false, necesitaCodigo: false }
+  const firmado = Boolean((data as any).firma_cliente || (data as any).fecha_firma)
+  if (!firmado) await registrarEventoFirma(pedidoId, "enlace_abierto", "cliente (enlace/QR)", null, "presupuesto_pedido")
+  // Para ver y firmar hace falta el código enviado al móvil del cliente
+  return { firmado, existe: true, necesitaCodigo: !firmado && !(await tieneAccesoCodigo("presupuesto_pedido", pedidoId)) }
+}
+
+/** Firma del presupuesto de un pedido: solo administradores (para ver, no se puede editar). */
+export async function getFirmaPresupuestoPedido(pedidoId: string) {
+  const __auth = await exigirModulo("pedidos", "ver")
+  if (!__auth.ok) return { success: false, esAdmin: false, error: __auth.error }
+  const esAdmin = Boolean(__auth.usuario.roles?.includes("admin"))
+  const adminClient = createAdminClient()
+  if (!adminClient) return { success: false, esAdmin, error: "Supabase no configurado" }
+  const { data } = await adminClient.from("pedidos").select("firma_cliente, fecha_firma").eq("id", pedidoId).maybeSingle()
+  const firmado = Boolean((data as any)?.firma_cliente || (data as any)?.fecha_firma)
+  return {
+    success: true,
+    esAdmin,
+    firmado,
+    fecha_firma: (data as any)?.fecha_firma || null,
+    firma_cliente: esAdmin ? (data as any)?.firma_cliente || null : null,
+  }
+}
+
 export async function firmarPresupuestoPedido(pedidoId: string, firmaJSON: string) {
   if (!shouldUseSupabase()) {
     return { success: false, error: "Supabase no configurado" }
@@ -974,16 +1014,27 @@ export async function firmarPresupuestoPedido(pedidoId: string, firmaJSON: strin
   }
 
   try {
-    // Actualizar el pedido con la firma
-    const { error: updateError } = await adminClient
+    if (!UUID_FIRMA.test(String(pedidoId))) return { success: false, error: "Enlace no válido" }
+    // Código del móvil verificado, consentimiento y datos completos
+    const valida = await validarFirmaPresupuesto("presupuesto_pedido", pedidoId, firmaJSON)
+    if (!valida.ok) return { success: false, error: valida.error, necesitaCodigo: valida.necesitaCodigo }
+    const contenidoSha256 = await huellaContenidoPresupuesto("presupuesto_pedido", pedidoId)
+    // Un presupuesto solo se puede firmar una vez: si ya tiene firma, no se sustituye
+    const { data: firmados, error: updateError } = await adminClient
       .from("pedidos")
       .update({
         firma_cliente: firmaJSON,
         fecha_firma: new Date().toISOString(),
       })
       .eq("id", pedidoId)
+      .is("firma_cliente", null)
+      .select("id")
 
     if (updateError) throw updateError
+    if (!firmados || firmados.length === 0) {
+      return { success: false, yaFirmado: true, error: "Este presupuesto ya está firmado y el enlace ya no está disponible." }
+    }
+    await registrarFirmaPresupuesto("presupuesto_pedido", pedidoId, valida.datos, contenidoSha256)
 
     console.log("[Pedidos] Presupuesto firmado:", pedidoId)
     revalidatePath("/pedidos")
