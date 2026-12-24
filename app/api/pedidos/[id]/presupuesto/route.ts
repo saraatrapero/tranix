@@ -694,7 +694,7 @@ async function generarPDFPresupuesto(data: {
       color: rgb(0, 0, 0.8)
     })
   
-    page.drawText("2. Complete sus datos y firme digitalmente", {
+    page.drawText("2. Escriba el código que recibirá por WhatsApp y firme", {
       x: 60,
       y: 67,
       size: 8,

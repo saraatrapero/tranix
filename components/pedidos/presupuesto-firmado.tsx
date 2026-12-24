@@ -4,7 +4,8 @@ import { useEffect, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { FileSignature, FileDown, Lock } from "lucide-react"
+import { FileSignature, FileDown, Lock, ShieldCheck } from "lucide-react"
+import { EnviarCodigoFirma } from "@/components/firma/enviar-codigo-firma"
 import { getFirmaPresupuestoPedido } from "@/app/actions/pedidos-actions"
 
 interface DatosFirma {
@@ -43,7 +44,26 @@ export function PresupuestoFirmado({ pedidoId }: { pedidoId: string }) {
     })
   }, [pedidoId])
 
-  if (!estado?.firmado) return null
+  if (!estado) return null
+  if (!estado.firmado) {
+    // Sin firmar: enviar al cliente el enlace con el código de un solo uso para leerlo y firmarlo
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <FileSignature className="h-5 w-5" />
+            Firma del presupuesto
+          </CardTitle>
+          <CardDescription>
+            El cliente recibe por WhatsApp el enlace y un código de 6 cifras. Sin el código nadie puede ver ni firmar el presupuesto.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <EnviarCodigoFirma documento="presupuesto_pedido" refId={pedidoId} />
+        </CardContent>
+      </Card>
+    )
+  }
   const fechaFirma = estado.fecha_firma
 
   if (!estado.esAdmin) {
@@ -79,11 +99,18 @@ export function PresupuestoFirmado({ pedidoId }: { pedidoId: string }) {
           <span className="flex items-center gap-1">
             <Lock className="h-3 w-3" /> Firmado por el cliente desde el enlace o el QR. Solo lectura: la firma no se puede modificar.
           </span>
-          <Button asChild size="sm" variant="outline">
-            <a href={`/api/pedidos/${pedidoId}/presupuesto`} target="_blank" rel="noopener noreferrer">
-              <FileDown className="mr-2 h-4 w-4" /> PDF firmado
-            </a>
-          </Button>
+          <span className="flex flex-wrap gap-2">
+            <Button asChild size="sm" variant="outline">
+              <a href={`/api/pedidos/${pedidoId}/presupuesto`} target="_blank" rel="noopener noreferrer">
+                <FileDown className="mr-2 h-4 w-4" /> PDF firmado
+              </a>
+            </Button>
+            <Button asChild size="sm" variant="outline">
+              <a href={`/api/pedidos/${pedidoId}/informe-firma-presupuesto`} target="_blank" rel="noopener noreferrer">
+                <ShieldCheck className="mr-2 h-4 w-4" /> Informe de firma
+              </a>
+            </Button>
+          </span>
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4 md:grid-cols-[1fr_auto]">

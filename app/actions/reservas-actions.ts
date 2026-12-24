@@ -1,5 +1,9 @@
 "use server"
 
+import { tieneAccesoCodigo } from "@/lib/firma-codigo"
+import { registrarEventoFirma } from "@/lib/firma-evidencias"
+import { huellaContenidoPresupuesto, registrarFirmaPresupuesto, validarFirmaPresupuesto } from "@/lib/firma-presupuesto"
+
 import { createServerClient, createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
 import { exigirModulo } from "@/lib/auth-helpers"
 import { revalidatePath } from "next/cache"
@@ -831,13 +835,16 @@ export async function cancelarReserva(reservaId: string, motivo?: string) {
 const UUID_FIRMA_RESERVA = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** Página pública de firma: solo dice si el presupuesto ya está firmado (sin ningún otro dato). */
-export async function estadoFirmaPresupuestoReserva(reservaId: string): Promise<{ firmado: boolean; existe: boolean }> {
-  if (!UUID_FIRMA_RESERVA.test(String(reservaId))) return { firmado: false, existe: false }
+export async function estadoFirmaPresupuestoReserva(reservaId: string): Promise<{ firmado: boolean; existe: boolean; necesitaCodigo: boolean }> {
+  if (!UUID_FIRMA_RESERVA.test(String(reservaId))) return { firmado: false, existe: false, necesitaCodigo: false }
   const adminClient = createAdminClient()
-  if (!adminClient) return { firmado: false, existe: false }
+  if (!adminClient) return { firmado: false, existe: false, necesitaCodigo: false }
   const { data } = await adminClient.from("reservas").select("id, fecha_firma, firma_cliente").eq("id", reservaId).maybeSingle()
-  if (!data) return { firmado: false, existe: false }
-  return { firmado: Boolean((data as any).firma_cliente || (data as any).fecha_firma), existe: true }
+  if (!data) return { firmado: false, existe: false, necesitaCodigo: false }
+  const firmado = Boolean((data as any).firma_cliente || (data as any).fecha_firma)
+  if (!firmado) await registrarEventoFirma(reservaId, "enlace_abierto", "cliente (enlace/QR)", null, "presupuesto_reserva")
+  // Para ver y firmar hace falta el código enviado al móvil del cliente
+  return { firmado, existe: true, necesitaCodigo: !firmado && !(await tieneAccesoCodigo("presupuesto_reserva", reservaId)) }
 }
 
 export async function firmarPresupuestoReserva(reservaId: string, firmaJSON: string) {
@@ -852,6 +859,10 @@ export async function firmarPresupuestoReserva(reservaId: string, firmaJSON: str
 
   try {
     if (!UUID_FIRMA_RESERVA.test(String(reservaId))) return { success: false, error: "Enlace no válido" }
+    // Código del móvil verificado, consentimiento y datos completos
+    const valida = await validarFirmaPresupuesto("presupuesto_reserva", reservaId, firmaJSON)
+    if (!valida.ok) return { success: false, error: valida.error, necesitaCodigo: valida.necesitaCodigo }
+    const contenidoSha256 = await huellaContenidoPresupuesto("presupuesto_reserva", reservaId)
     // Un presupuesto solo se puede firmar una vez: si ya tiene firma, no se sustituye
     const { data: firmadas, error: updateError } = await adminClient
       .from("reservas")
@@ -867,6 +878,7 @@ export async function firmarPresupuestoReserva(reservaId: string, firmaJSON: str
     if (!firmadas || firmadas.length === 0) {
       return { success: false, yaFirmado: true, error: "Este presupuesto ya está firmado y el enlace ya no está disponible." }
     }
+    await registrarFirmaPresupuesto("presupuesto_reserva", reservaId, valida.datos, contenidoSha256)
 
     // Convertir la reserva en pedido
     const resultado = await convertirReservaAPedidoInterno(reservaId)
