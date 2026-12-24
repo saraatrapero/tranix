@@ -21,6 +21,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { ExtrasPedidoManager } from "@/components/pedidos/extras-pedido-manager"
 import { FacturacionRecurrenteManager } from "@/components/pedidos/facturacion-recurrente-manager"
 import { formatCurrency } from "@/lib/utils"
+import { PresupuestoFirmado } from "@/components/pedidos/presupuesto-firmado"
 
 const estadoColors = {
   pendiente: "bg-yellow-500",
@@ -350,6 +351,9 @@ export function PedidoDetalles({ pedidoId }: PedidoDetallesProps) {
         fechaFin={pedido.fecha_fin}
         total={totalConDias}
       />
+
+      {/* Presupuesto firmado por el cliente (desde el QR o el enlace) */}
+      <PresupuestoFirmado firmaCliente={pedido.firma_cliente} fechaFirma={pedido.fecha_firma} />
 
       {/* Notas */}
       {pedido.notas && (

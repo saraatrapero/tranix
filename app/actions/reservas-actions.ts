@@ -692,6 +692,8 @@ async function convertirReservaAPedidoInterno(reservaId: string) {
         notas: reserva.notas,
         reserva_origen_id: reserva.id,
         tipo_origen: 'desde_reserva',
+        // Si la reserva se convirtió al firmar su presupuesto, el pedido conserva la firma
+        ...(reserva.firma_cliente ? { firma_cliente: reserva.firma_cliente, fecha_firma: reserva.fecha_firma } : {}),
       })
       .select()
       .single()
