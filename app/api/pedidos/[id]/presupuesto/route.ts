@@ -587,6 +587,9 @@ async function generarPDFPresupuesto(data: {
   const firmaUrl = `${baseUrl}/pedidos/presupuesto/firmar/${pedido.id}`
   
   const qrSize = 70
+  // Recuadro de instrucciones a la izquierda; el texto «Escanea para…» va entre el recuadro y el QR, sin solaparse
+  const anchoRecuadro = width - qrSize - 230
+  const xTextoQR = 50 + anchoRecuadro + 12
   
   try {
     // Generar QR como PNG
@@ -614,7 +617,7 @@ async function generarPDFPresupuesto(data: {
     
     // Texto al lado del QR
     page.drawText("Escanea para", {
-      x: width - qrSize - 150,
+      x: xTextoQR,
       y: 95,
       size: 9,
       font: fontBold,
@@ -622,7 +625,7 @@ async function generarPDFPresupuesto(data: {
     })
     
     page.drawText("firmar presupuesto", {
-      x: width - qrSize - 150,
+      x: xTextoQR,
       y: 83,
       size: 8,
       font,
@@ -636,7 +639,7 @@ async function generarPDFPresupuesto(data: {
   page.drawRectangle({
     x: 50,
     y: 50,
-    width: width - qrSize - 180,
+    width: anchoRecuadro,
     height: 70,
     borderColor: rgb(0.1, 0.3, 0.6),
     borderWidth: 1,
@@ -658,11 +661,15 @@ async function generarPDFPresupuesto(data: {
   })
 
   // URL acortada si es muy larga
-  const urlCorta = firmaUrl.length > 55 ? firmaUrl.substring(0, 52) + '...' : firmaUrl
+  // El enlace completo, con la letra más pequeña si hace falta para que quepa en el recuadro
+  let tamUrl = 7
+  while (tamUrl > 5 && font.widthOfTextAtSize(firmaUrl, tamUrl) > anchoRecuadro - 20) tamUrl -= 0.5
+  let urlCorta = firmaUrl
+  while (urlCorta.length > 10 && font.widthOfTextAtSize(urlCorta, tamUrl) > anchoRecuadro - 20) urlCorta = urlCorta.slice(0, -4) + '...'
   page.drawText(urlCorta, {
     x: 60,
     y: 79,
-    size: 7,
+    size: tamUrl,
     font,
     color: rgb(0, 0, 0.8)
   })
