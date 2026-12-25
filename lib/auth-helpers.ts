@@ -79,7 +79,7 @@ export async function getUsuarioActual(): Promise<UsuarioSistema | null> {
           apellidos: sessionData.apellidos || 'Sistema',
           telefono: sessionData.telefono || '',
           activo: true,
-          roles: sessionData.roles || ['admin'],
+          roles: (sessionData.roles || []).filter((r: string) => r !== 'admin'), // ante un error de BD, nunca admin
           permisos: {}
         }
       }
