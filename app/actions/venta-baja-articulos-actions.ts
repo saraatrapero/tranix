@@ -1,4 +1,6 @@
 "use server"
+import { logger } from "@/lib/logger"
+import { registrarErrorServidor } from "@/lib/errores-servidor"
 
 import { exigirModulo } from "@/lib/auth-helpers"
 
@@ -123,7 +125,7 @@ export async function getArticulosParaVentaBaja(params?: {
 
     return { success: true, data: resultado }
   } catch (error: any) {
-    console.error("[getArticulosParaVentaBaja] Error:", error)
+    registrarErrorServidor("[getArticulosParaVentaBaja] Error:", error)
     return { success: false, error: error.message }
   }
 }
@@ -196,7 +198,7 @@ export async function registrarVentaArticulo(params: {
       .single()
 
     if (movError) {
-      console.error("[registrarVentaArticulo] Error insertando movimiento:", movError)
+      registrarErrorServidor("[registrarVentaArticulo] Error insertando movimiento:", movError)
       // Si la tabla no existe, continuamos sin error
       if (movError.code !== '42P01') {
         throw movError
@@ -255,7 +257,7 @@ export async function registrarVentaArticulo(params: {
       }
     }
   } catch (error: any) {
-    console.error("[registrarVentaArticulo] Error:", error)
+    registrarErrorServidor("[registrarVentaArticulo] Error:", error)
     return { success: false, error: error.message }
   }
 }
@@ -325,7 +327,7 @@ export async function registrarBajaArticulo(params: {
       .single()
 
     if (movError && movError.code !== '42P01') {
-      console.error("[registrarBajaArticulo] Error insertando movimiento:", movError)
+      registrarErrorServidor("[registrarBajaArticulo] Error insertando movimiento:", movError)
     }
 
     // 4. Actualizar stock del artículo
@@ -382,7 +384,7 @@ export async function registrarBajaArticulo(params: {
       }
     }
   } catch (error: any) {
-    console.error("[registrarBajaArticulo] Error:", error)
+    registrarErrorServidor("[registrarBajaArticulo] Error:", error)
     return { success: false, error: error.message }
   }
 }
@@ -453,7 +455,7 @@ export async function getHistorialMovimientos(params?: {
 
     return { success: true, data: data || [] }
   } catch (error: any) {
-    console.error("[getHistorialMovimientos] Error:", error)
+    registrarErrorServidor("[getHistorialMovimientos] Error:", error)
     return { success: false, error: error.message, data: [] }
   }
 }
@@ -523,7 +525,7 @@ export async function getResumenVentasBajas(params?: {
 
     return { success: true, data: resumen }
   } catch (error: any) {
-    console.error("[getResumenVentasBajas] Error:", error)
+    registrarErrorServidor("[getResumenVentasBajas] Error:", error)
     return { success: false, error: error.message }
   }
 }
@@ -558,7 +560,7 @@ async function registrarMovimientoContable(params: {
       }])
   } catch (error) {
     // Silenciar error si la tabla no existe
-    console.log("[registrarMovimientoContable] Tabla puede no existir:", error)
+    logger.log("[registrarMovimientoContable] Tabla puede no existir:", error)
   }
 }
 
@@ -587,7 +589,7 @@ export async function getCategoriasArticulos() {
 
     return { success: true, data: categorias }
   } catch (error: any) {
-    console.error("[getCategoriasArticulos] Error:", error)
+    registrarErrorServidor("[getCategoriasArticulos] Error:", error)
     return { success: false, error: error.message, data: [] }
   }
 }

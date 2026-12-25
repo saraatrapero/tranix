@@ -1,4 +1,5 @@
 "use client"
+import { logger } from "@/lib/logger"
 
 import type React from "react"
 
@@ -43,12 +44,12 @@ export default function EditarProveedorPage({ params }: { params: Promise<{ id: 
   useEffect(() => {
     const cargarProveedor = async () => {
       setLoadingData(true)
-      console.log("[ProveedorEditar] Cargando proveedor:", id)
+      logger.log("[ProveedorEditar] Cargando proveedor:", id)
       const result = await getProveedorById(id)
-      console.log("[ProveedorEditar] Resultado:", result)
+      logger.log("[ProveedorEditar] Resultado:", result)
       if (result.success && result.data) {
         const proveedor = result.data
-        console.log("[ProveedorEditar] Proveedor cargado:", proveedor)
+        logger.log("[ProveedorEditar] Proveedor cargado:", proveedor)
         setFormData({
           nombre: proveedor.nombre || "",
           contacto: proveedor.contacto || "",
@@ -68,7 +69,7 @@ export default function EditarProveedorPage({ params }: { params: Promise<{ id: 
             ciudad: proveedor.ciudad || "",
             provincia: proveedor.provincia || "",
           })
-          console.log("[ProveedorEditar] Dirección cargada (campos individuales):", {
+          logger.log("[ProveedorEditar] Dirección cargada (campos individuales):", {
             calle: proveedor.calle,
             numero: proveedor.numero,
             codigo_postal: proveedor.codigo_postal,
@@ -77,7 +78,7 @@ export default function EditarProveedorPage({ params }: { params: Promise<{ id: 
           })
         } else if (proveedor.direccion) {
           // Solo tiene direccion concatenada (formato antiguo) - parsear
-          console.log("[ProveedorEditar] Parseando direccion concatenada:", proveedor.direccion)
+          logger.log("[ProveedorEditar] Parseando direccion concatenada:", proveedor.direccion)
           const parts = proveedor.direccion.split(",").map((p: string) => p.trim())
           
           // Intentar extraer componentes del formato: "Calle Nombre 123, 28080 Madrid, Comunidad"
@@ -102,7 +103,7 @@ export default function EditarProveedorPage({ params }: { params: Promise<{ id: 
             ciudad,
             provincia,
           })
-          console.log("[ProveedorEditar] Dirección parseada:", { calle, numero, codigoPostal, ciudad, provincia })
+          logger.log("[ProveedorEditar] Dirección parseada:", { calle, numero, codigoPostal, ciudad, provincia })
         } else {
           // Sin dirección
           setDireccionData({

@@ -1,4 +1,5 @@
 "use server"
+import { registrarErrorServidor } from "@/lib/errores-servidor"
 
 import { asegurarModulo } from "@/lib/auth-helpers"
 import { createAdminClient } from "@/lib/supabase/server"
@@ -59,7 +60,7 @@ export async function verificarRequiereFacturacionRecurrente(pedidoId: string) {
 
     return { success: true, requiere: data === true }
   } catch (error: any) {
-    console.error("[verificarRequiereFacturacionRecurrente] Error:", error)
+    registrarErrorServidor("[verificarRequiereFacturacionRecurrente] Error:", error)
     return { success: false, requiere: false, error: error.message }
   }
 }
@@ -92,7 +93,7 @@ export async function getFacturacionRecurrentePedido(pedidoId: string) {
 
     return { success: true, data }
   } catch (error: any) {
-    console.error("[getFacturacionRecurrentePedido] Error:", error)
+    registrarErrorServidor("[getFacturacionRecurrentePedido] Error:", error)
     return { success: false, data: null, error: error.message }
   }
 }
@@ -149,7 +150,7 @@ export async function activarFacturacionRecurrente(datos: {
     
     return { success: true, data: { id: data } }
   } catch (error: any) {
-    console.error("[activarFacturacionRecurrente] Error:", error)
+    registrarErrorServidor("[activarFacturacionRecurrente] Error:", error)
     return { success: false, error: error.message }
   }
 }
@@ -179,7 +180,7 @@ export async function desactivarFacturacionRecurrente(id: string) {
     revalidatePath("/facturacion")
     return { success: true, data }
   } catch (error: any) {
-    console.error("[desactivarFacturacionRecurrente] Error:", error)
+    registrarErrorServidor("[desactivarFacturacionRecurrente] Error:", error)
     return { success: false, error: error.message }
   }
 }
@@ -207,7 +208,7 @@ export async function generarFacturaPeriodo(facturacionRecurrenteId: string) {
     revalidatePath("/facturacion")
     return { success: true, data: { factura_recurrente_id: data } }
   } catch (error: any) {
-    console.error("[generarFacturaPeriodo] Error:", error)
+    registrarErrorServidor("[generarFacturaPeriodo] Error:", error)
     return { success: false, error: error.message }
   }
 }
@@ -234,7 +235,7 @@ export async function getFacturasRecurrentes(facturacionRecurrenteId: string) {
 
     return { success: true, data: data || [] }
   } catch (error: any) {
-    console.error("[getFacturasRecurrentes] Error:", error)
+    registrarErrorServidor("[getFacturasRecurrentes] Error:", error)
     return { success: false, data: [], error: error.message }
   }
 }
@@ -276,7 +277,7 @@ export async function getFacturacionesRecurrentesActivas() {
 
     return { success: true, data: data || [] }
   } catch (error: any) {
-    console.error("[getFacturacionesRecurrentesActivas] Error:", error)
+    registrarErrorServidor("[getFacturacionesRecurrentesActivas] Error:", error)
     return { success: false, data: [], error: error.message }
   }
 }
@@ -316,7 +317,7 @@ export async function updateFacturacionRecurrente(
     revalidatePath("/facturacion")
     return { success: true, data }
   } catch (error: any) {
-    console.error("[updateFacturacionRecurrente] Error:", error)
+    registrarErrorServidor("[updateFacturacionRecurrente] Error:", error)
     return { success: false, error: error.message }
   }
 }

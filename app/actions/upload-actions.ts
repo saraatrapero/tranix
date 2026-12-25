@@ -1,4 +1,6 @@
 "use server"
+import { logger } from "@/lib/logger"
+import { registrarErrorServidor } from "@/lib/errores-servidor"
 
 import { createAdminClient } from "@/lib/supabase/server"
 import { exigirModulo } from "@/lib/auth-helpers"
@@ -18,7 +20,7 @@ export async function uploadImage(formData: FormData) {
     if (!file.type?.startsWith("image/")) return { success: false, error: "Solo se admiten imágenes" }
     if (file.size > 10 * 1024 * 1024) return { success: false, error: "La imagen supera 10 MB" }
 
-    console.log("[v0] Subiendo imagen:", file.name, "Tamaño:", file.size)
+    logger.log("[v0] Subiendo imagen:", file.name, "Tamaño:", file.size)
 
     // Generar nombre único para el archivo
     const fileExt = file.name.split(".").pop()
@@ -32,22 +34,22 @@ export async function uploadImage(formData: FormData) {
     })
 
     if (error) {
-      console.error("[v0] Error subiendo imagen a Supabase Storage:", error)
+      registrarErrorServidor("[v0] Error subiendo imagen a Supabase Storage:", error)
       return { success: false, error: error.message }
     }
 
-    console.log("[v0] Imagen subida exitosamente:", data)
+    logger.log("[v0] Imagen subida exitosamente:", data)
 
     // Obtener URL pública
     const {
       data: { publicUrl },
     } = supabase.storage.from("imagenes").getPublicUrl(filePath)
 
-    console.log("[v0] URL pública generada:", publicUrl)
+    logger.log("[v0] URL pública generada:", publicUrl)
 
     return { success: true, url: publicUrl, path: filePath }
   } catch (error: any) {
-    console.error("[v0] Error en uploadImage:", error)
+    registrarErrorServidor("[v0] Error en uploadImage:", error)
     return { success: false, error: error.message || "Error al subir imagen" }
   }
 }
@@ -62,13 +64,13 @@ export async function deleteImage(path: string) {
     const { error } = await supabase.storage.from("imagenes").remove([path])
 
     if (error) {
-      console.error("[v0] Error eliminando imagen:", error)
+      registrarErrorServidor("[v0] Error eliminando imagen:", error)
       return { success: false, error: error.message }
     }
 
     return { success: true }
   } catch (error: any) {
-    console.error("[v0] Error en deleteImage:", error)
+    registrarErrorServidor("[v0] Error en deleteImage:", error)
     return { success: false, error: error.message || "Error al eliminar imagen" }
   }
 }

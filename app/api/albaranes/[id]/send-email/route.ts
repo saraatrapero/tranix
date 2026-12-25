@@ -1,3 +1,5 @@
+import { logger } from "@/lib/logger"
+import { registrarErrorServidor } from "@/lib/errores-servidor"
 import { accesoFirma, msgAcceso } from "@/lib/firma-acceso"
 import { registrarEventoFirma } from "@/lib/firma-evidencias"
 import { NextRequest, NextResponse } from "next/server"
@@ -40,7 +42,7 @@ export async function POST(
     // Verificar que tenemos la API key de Resend
     const resendApiKey = process.env.RESEND_API_KEY
     if (!resendApiKey) {
-      console.error("[SendEmail] RESEND_API_KEY no configurada")
+      registrarErrorServidor("[SendEmail] RESEND_API_KEY no configurada")
       return NextResponse.json(
         { error: "Servicio de email no configurado. Contacte al administrador." },
         { status: 500 }
@@ -80,7 +82,7 @@ export async function POST(
     })
     
     if (!pdfResponse.ok || !(pdfResponse.headers.get("content-type") || "").includes("pdf")) {
-      console.error("[SendEmail] Error generando PDF:", pdfResponse.status)
+      registrarErrorServidor("[SendEmail] Error generando PDF:", pdfResponse.status)
       return NextResponse.json(
         { error: "Error al generar el PDF del albarán" },
         { status: 500 }
@@ -129,7 +131,7 @@ export async function POST(
 
     if (!resendResponse.ok) {
       const errorData = await resendResponse.json()
-      console.error("[SendEmail] Error de Resend:", errorData)
+      registrarErrorServidor("[SendEmail] Error de Resend:", errorData)
       return NextResponse.json(
         { error: `Error al enviar email: ${errorData.message || 'Error desconocido'}` },
         { status: 500 }
@@ -137,7 +139,7 @@ export async function POST(
     }
 
     const resendData = await resendResponse.json()
-    console.log("[SendEmail] Email enviado correctamente:", resendData.id)
+    logger.log("[SendEmail] Email enviado correctamente:", resendData.id)
     await registrarEventoFirma(albaranId, "email_enviado", "sistema", { destinatario: email, proveedor: "Resend", id_proveedor: resendData.id, estado: "enviado" })
 
     return NextResponse.json({
@@ -147,7 +149,7 @@ export async function POST(
     })
 
   } catch (error: any) {
-    console.error("[SendEmail] Error:", error)
+    registrarErrorServidor("[SendEmail] Error:", error)
     return NextResponse.json(
       { error: error.message || "Error al enviar el email" },
       { status: 500 }

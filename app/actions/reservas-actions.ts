@@ -1,4 +1,6 @@
 "use server"
+import { logger } from "@/lib/logger"
+import { registrarErrorServidor } from "@/lib/errores-servidor"
 
 import { createServerClient, createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
 import { exigirModulo } from "@/lib/auth-helpers"
@@ -125,7 +127,7 @@ export async function getReservas(filters?: {
 
     return { success: true, data: data || [] }
   } catch (error: any) {
-    console.error("[Reservas] Error obteniendo reservas:", error)
+    registrarErrorServidor("[Reservas] Error obteniendo reservas:", error)
     return { success: false, data: [], error: error.message }
   }
 }
@@ -159,7 +161,7 @@ export async function getReservaById(id: string) {
       .single()
 
     if (error) {
-      console.error("[Reservas] Error obteniendo reserva:", error)
+      registrarErrorServidor("[Reservas] Error obteniendo reserva:", error)
       throw error
     }
 
@@ -170,7 +172,7 @@ export async function getReservaById(id: string) {
       .eq("reserva_id", id)
 
     if (extrasError) {
-      console.error("[Reservas] Error obteniendo extras:", extrasError)
+      registrarErrorServidor("[Reservas] Error obteniendo extras:", extrasError)
     }
 
     return { 
@@ -181,7 +183,7 @@ export async function getReservaById(id: string) {
       }
     }
   } catch (error: any) {
-    console.error("[Reservas] Error obteniendo reserva por ID:", error)
+    registrarErrorServidor("[Reservas] Error obteniendo reserva por ID:", error)
     return { success: false, error: error.message || "Error al obtener reserva" }
   }
 }
@@ -232,7 +234,7 @@ export async function updateReserva(id: string, datos: {
       .single()
 
     if (error) {
-      console.error("[Reservas] Error actualizando reserva:", error)
+      registrarErrorServidor("[Reservas] Error actualizando reserva:", error)
       throw error
     }
 
@@ -248,19 +250,19 @@ export async function updateReserva(id: string, datos: {
           .eq("id", item.id)
 
         if (itemError) {
-          console.error("[Reservas] Error actualizando item:", itemError)
+          registrarErrorServidor("[Reservas] Error actualizando item:", itemError)
           throw itemError
         }
       }
     }
 
-    console.log("[Reservas] Reserva actualizada exitosamente:", id)
+    logger.log("[Reservas] Reserva actualizada exitosamente:", id)
     revalidatePath("/reservas")
     revalidatePath(`/reservas/${id}`)
     
     return { success: true, data }
   } catch (error: any) {
-    console.error("[Reservas] Error actualizando reserva:", error)
+    registrarErrorServidor("[Reservas] Error actualizando reserva:", error)
     return { success: false, error: error.message || "Error al actualizar reserva" }
   }
 }
@@ -322,7 +324,7 @@ export async function eliminarItemReserva(itemId: string, reservaId: string) {
     
     return { success: true }
   } catch (error: any) {
-    console.error("[Reservas] Error eliminando item:", error)
+    registrarErrorServidor("[Reservas] Error eliminando item:", error)
     return { success: false, error: error.message }
   }
 }
@@ -373,7 +375,7 @@ export async function agregarItemReserva(reservaId: string, item: {
     
     return { success: true, data }
   } catch (error: any) {
-    console.error("[Reservas] Error agregando item:", error)
+    registrarErrorServidor("[Reservas] Error agregando item:", error)
     return { success: false, error: error.message }
   }
 }
@@ -419,33 +421,33 @@ export async function createReserva(formData: {
   const __auth = await exigirModulo("reservas", "crear")
   if (!__auth.ok) return { success: false, error: __auth.error }
   if (!shouldUseSupabase()) {
-    console.error("[Reservas] Supabase no está habilitado. NEXT_PUBLIC_USE_SUPABASE_TABLES =", process.env.NEXT_PUBLIC_USE_SUPABASE_TABLES)
+    registrarErrorServidor("[Reservas] Supabase no está habilitado. NEXT_PUBLIC_USE_SUPABASE_TABLES =", process.env.NEXT_PUBLIC_USE_SUPABASE_TABLES)
     return { success: false, error: "Supabase no configurado" }
   }
 
   const adminClient = createAdminClient()
   if (!adminClient) {
-    console.error("[Reservas] No se pudo crear adminClient")
+    registrarErrorServidor("[Reservas] No se pudo crear adminClient")
     return { success: false, error: "No se pudo crear cliente admin" }
   }
 
   try {
-    console.log("[Reservas] Iniciando creación de reserva...")
+    logger.log("[Reservas] Iniciando creación de reserva...")
     
     // Generar número de reserva
     const { data: numeroData, error: numeroError } = await adminClient
       .rpc('generar_numero_reserva')
 
     if (numeroError) {
-      console.error("[Reservas] Error generando número:", numeroError)
+      registrarErrorServidor("[Reservas] Error generando número:", numeroError)
       // Fallback: generar manualmente
       const timestamp = Date.now()
       const random = Math.floor(Math.random() * 10000).toString().padStart(4, '0')
       var numero_reserva = `RES-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${random}`
-      console.log("[Reservas] Número generado manualmente:", numero_reserva)
+      logger.log("[Reservas] Número generado manualmente:", numero_reserva)
     } else {
       numero_reserva = numeroData
-      console.log("[Reservas] Número generado por función:", numero_reserva)
+      logger.log("[Reservas] Número generado por función:", numero_reserva)
     }
 
     // Calcular días de alquiler para el cálculo de precios
@@ -453,7 +455,7 @@ export async function createReserva(formData: {
       (new Date(formData.fecha_fin).getTime() - new Date(formData.fecha_inicio).getTime()) /
         (1000 * 60 * 60 * 24)
     )
-    console.log("[Reservas] Días calculados:", dias)
+    logger.log("[Reservas] Días calculados:", dias)
 
     // Convertir fechas para cálculos de fines de semana
     const fechaInicioDate = new Date(formData.fecha_inicio)
@@ -476,7 +478,7 @@ export async function createReserva(formData: {
     fechaExpiracion.setDate(fechaExpiracion.getDate() + diasExpiracion)
 
     // Crear reserva
-    console.log("[Reservas] Insertando reserva en BD...", {
+    logger.log("[Reservas] Insertando reserva en BD...", {
       numero_reserva,
       cliente_nombre: formData.cliente_nombre,
       fecha_inicio: formData.fecha_inicio,
@@ -511,11 +513,11 @@ export async function createReserva(formData: {
       .single()
 
     if (reservaError) {
-      console.error("[Reservas] Error insertando reserva:", reservaError)
+      registrarErrorServidor("[Reservas] Error insertando reserva:", reservaError)
       throw reservaError
     }
 
-    console.log("[Reservas] Reserva insertada con ID:", reserva.id)
+    logger.log("[Reservas] Reserva insertada con ID:", reserva.id)
 
     // Crear items de la reserva
     const itemsData = formData.items.map(item => {
@@ -533,22 +535,22 @@ export async function createReserva(formData: {
       }
     })
 
-    console.log("[Reservas] Insertando", itemsData.length, "items...")
+    logger.log("[Reservas] Insertando", itemsData.length, "items...")
 
     const { error: itemsError } = await adminClient
       .from("items_reserva")
       .insert(itemsData)
 
     if (itemsError) {
-      console.error("[Reservas] Error insertando items:", itemsError)
+      registrarErrorServidor("[Reservas] Error insertando items:", itemsError)
       throw itemsError
     }
 
-    console.log("[Reservas] Reserva creada exitosamente:", numero_reserva)
+    logger.log("[Reservas] Reserva creada exitosamente:", numero_reserva)
     
     // Procesar extras si existen
     if (formData.extras && formData.extras.length > 0) {
-      console.log("[Reservas] Procesando", formData.extras.length, "extras...")
+      logger.log("[Reservas] Procesando", formData.extras.length, "extras...")
       
       for (const extra of formData.extras) {
         // Calcular subtotal según tipo de cálculo
@@ -574,29 +576,29 @@ export async function createReserva(formData: {
         let { data: extraInsertado, error: extraError } = await adminClient.from("extras_reserva").insert({ ...filaExtra, ...plan }).select().single()
         if (extraError && Object.keys(plan).length > 0 && /limpieza_/i.test(extraError.message || "")) {
           // Falta ejecutar scripts/65-limpieza-plan.sql: se guarda el extra sin el plan para no bloquear
-          console.warn("[Extras] Sin columnas de plan de limpieza; ejecutar scripts/65-limpieza-plan.sql")
+          logger.warn("[Extras] Sin columnas de plan de limpieza; ejecutar scripts/65-limpieza-plan.sql")
           ;({ data: extraInsertado, error: extraError } = await adminClient.from("extras_reserva").insert(filaExtra).select().single())
         }
 
         if (extraError) {
-          console.error("[Reservas] Error insertando extra:", extraError)
+          registrarErrorServidor("[Reservas] Error insertando extra:", extraError)
           throw extraError
         }
 
-        console.log("[Reservas] Extra insertado:", extraInsertado?.nombre)
+        logger.log("[Reservas] Extra insertado:", extraInsertado?.nombre)
       }
 
       // Recalcular totales incluyendo extras
       await recalcularTotalesReservaPublic(reserva.id)
       
-      console.log("[Reservas] Totales recalculados con extras")
+      logger.log("[Reservas] Totales recalculados con extras")
     }
     
     revalidatePath("/reservas")
     
     return { success: true, data: reserva }
   } catch (error: any) {
-    console.error("[Reservas] Error creando reserva:", error)
+    registrarErrorServidor("[Reservas] Error creando reserva:", error)
     return { success: false, error: error.message }
   }
 }
@@ -659,7 +661,7 @@ async function convertirReservaAPedidoInterno(reservaId: string) {
     const subtotal = totalConDias / 1.21
     const iva = totalConDias - subtotal
 
-    console.log('[Reservas] Convirtiendo reserva a pedido:', {
+    logger.log('[Reservas] Convirtiendo reserva a pedido:', {
       reserva_id: reservaId,
       fecha_inicio: reserva.fecha_inicio,
       fecha_fin: reserva.fecha_fin,
@@ -698,7 +700,7 @@ async function convertirReservaAPedidoInterno(reservaId: string) {
 
     if (pedidoError) throw pedidoError
 
-    console.log('[Reservas] Pedido creado exitosamente:', {
+    logger.log('[Reservas] Pedido creado exitosamente:', {
       pedido_id: pedido.id,
       numero_pedido: pedido.numero_pedido,
       fecha_inicio: pedido.fecha_inicio,
@@ -754,7 +756,7 @@ async function convertirReservaAPedidoInterno(reservaId: string) {
 
       if (extrasError) throw extrasError
 
-      console.log("[Reservas] Copiados", extrasPedido.length, "extras de reserva a pedido")
+      logger.log("[Reservas] Copiados", extrasPedido.length, "extras de reserva a pedido")
     }
 
     // Recalcular totales incluyendo extras
@@ -771,13 +773,13 @@ async function convertirReservaAPedidoInterno(reservaId: string) {
 
     if (updateError) throw updateError
 
-    console.log("[Reservas] Reserva convertida a pedido:", numero_pedido)
+    logger.log("[Reservas] Reserva convertida a pedido:", numero_pedido)
     revalidatePath("/reservas")
     revalidatePath("/pedidos")
     
     return { success: true, data: pedido }
   } catch (error: any) {
-    console.error("[Reservas] Error convirtiendo reserva:", error)
+    registrarErrorServidor("[Reservas] Error convirtiendo reserva:", error)
     return { success: false, error: error.message }
   }
 }
@@ -808,12 +810,12 @@ export async function cancelarReserva(reservaId: string, motivo?: string) {
 
     if (error) throw error
 
-    console.log("[Reservas] Reserva cancelada:", reservaId)
+    logger.log("[Reservas] Reserva cancelada:", reservaId)
     revalidatePath("/reservas")
     
     return { success: true }
   } catch (error: any) {
-    console.error("[Reservas] Error cancelando reserva:", error)
+    registrarErrorServidor("[Reservas] Error cancelando reserva:", error)
     return { success: false, error: error.message }
   }
 }
@@ -850,13 +852,13 @@ export async function firmarPresupuestoReserva(reservaId: string, firmaJSON: str
       throw new Error(resultado.error || "Error al convertir reserva en pedido")
     }
 
-    console.log("[Reservas] Presupuesto firmado y convertido a pedido:", reservaId)
+    logger.log("[Reservas] Presupuesto firmado y convertido a pedido:", reservaId)
     revalidatePath("/reservas")
     revalidatePath("/pedidos")
     
     return { success: true, data: resultado.data }
   } catch (error: any) {
-    console.error("[Reservas] Error firmando presupuesto:", error)
+    registrarErrorServidor("[Reservas] Error firmando presupuesto:", error)
     return { success: false, error: error.message }
   }
 }

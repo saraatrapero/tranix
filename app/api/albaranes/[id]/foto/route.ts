@@ -1,3 +1,4 @@
+import { registrarErrorServidor } from "@/lib/errores-servidor"
 import { accesoFirma, msgAcceso } from "@/lib/firma-acceso"
 import { NextRequest, NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
@@ -56,7 +57,7 @@ export async function POST(
       })
 
     if (uploadError) {
-      console.error("[Upload Foto] Error subiendo archivo:", uploadError)
+      registrarErrorServidor("[Upload Foto] Error subiendo archivo:", uploadError)
       return NextResponse.json({ error: "Error al subir la imagen" }, { status: 500 })
     }
 
@@ -77,7 +78,7 @@ export async function POST(
       .eq("id", albaranId)
 
     if (updateError) {
-      console.error("[Upload Foto] Error actualizando albarán:", updateError)
+      registrarErrorServidor("[Upload Foto] Error actualizando albarán:", updateError)
       
       // Intentar eliminar la foto subida si falla la actualización
       await supabase.storage.from("imagenes").remove([fileName])
@@ -91,7 +92,7 @@ export async function POST(
       message: "Foto subida correctamente",
     })
   } catch (error: any) {
-    console.error("[Upload Foto] Error:", error)
+    registrarErrorServidor("[Upload Foto] Error:", error)
     return NextResponse.json(
       { error: error.message || "Error al procesar la foto" },
       { status: 500 }
@@ -134,7 +135,7 @@ export async function DELETE(
         .remove([fotoPath])
 
       if (deleteError) {
-        console.error("[Delete Foto] Error eliminando del storage:", deleteError)
+        registrarErrorServidor("[Delete Foto] Error eliminando del storage:", deleteError)
       }
     }
 
@@ -156,7 +157,7 @@ export async function DELETE(
       message: "Foto eliminada correctamente",
     })
   } catch (error: any) {
-    console.error("[Delete Foto] Error:", error)
+    registrarErrorServidor("[Delete Foto] Error:", error)
     return NextResponse.json(
       { error: error.message || "Error al eliminar la foto" },
       { status: 500 }

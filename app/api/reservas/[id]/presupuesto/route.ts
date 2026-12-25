@@ -1,3 +1,5 @@
+import { logger } from "@/lib/logger"
+import { registrarErrorServidor } from "@/lib/errores-servidor"
 import { NextRequest } from "next/server"
 import { createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib"
@@ -6,10 +8,10 @@ import QRCode from "qrcode"
 import { agruparPorFamilia } from "@/lib/familias"
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  console.log("[PDF Presupuesto Reserva] ===== INICIO: Generando presupuesto =====")
+  logger.log("[PDF Presupuesto Reserva] ===== INICIO: Generando presupuesto =====")
   
   const { id: reservaId } = await params
-  console.log("[PDF Presupuesto Reserva] Reserva ID:", reservaId)
+  logger.log("[PDF Presupuesto Reserva] Reserva ID:", reservaId)
 
   if (!shouldUseSupabase()) {
     return new Response("Modo demo no disponible para presupuestos", { status: 503 })
@@ -19,7 +21,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   try {
     supabase = createAdminClient()
   } catch (error) {
-    console.error("[PDF Presupuesto Reserva] Error al crear cliente Supabase:", error)
+    registrarErrorServidor("[PDF Presupuesto Reserva] Error al crear cliente Supabase:", error)
     return new Response("Error de configuración", { status: 500 })
   }
   if (!supabase) {
@@ -34,7 +36,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     .single()
 
   if (reservaError || !reserva) {
-    console.error("[PDF Presupuesto Reserva] Error al obtener reserva:", reservaError)
+    registrarErrorServidor("[PDF Presupuesto Reserva] Error al obtener reserva:", reservaError)
     return new Response("Reserva no encontrada", { status: 404 })
   }
 
@@ -123,7 +125,7 @@ async function generarPDFPresupuestoReserva(data: {
         height: logoDims.height,
       })
     } catch (error) {
-      console.error("[PDF] Error cargando logo:", error)
+      registrarErrorServidor("[PDF] Error cargando logo:", error)
     }
   }
 
@@ -610,7 +612,7 @@ async function generarPDFPresupuestoReserva(data: {
       color: rgb(0.3, 0.3, 0.3)
     })
   } catch (error) {
-    console.error("[PDF] Error generando QR:", error)
+    registrarErrorServidor("[PDF] Error generando QR:", error)
   }
   
   // Recuadro para firma (lado izquierdo)

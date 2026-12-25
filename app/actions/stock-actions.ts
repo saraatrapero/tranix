@@ -1,4 +1,5 @@
 "use server"
+import { registrarErrorServidor } from "@/lib/errores-servidor"
 
 import { exigirModulo } from "@/lib/auth-helpers"
 
@@ -84,7 +85,7 @@ export async function verificarDisponibilidad(params: {
     const { data: reservasData, error: reservasError } = await queryReservas
 
     if (reservasError) {
-      console.error("[verificarDisponibilidad] Error obteniendo reservas:", reservasError)
+      registrarErrorServidor("[verificarDisponibilidad] Error obteniendo reservas:", reservasError)
     }
 
     // 3. Buscar pedidos que se solapen
@@ -113,7 +114,7 @@ export async function verificarDisponibilidad(params: {
     const { data: pedidosData, error: pedidosError } = await queryPedidos
 
     if (pedidosError) {
-      console.error("[verificarDisponibilidad] Error obteniendo pedidos:", pedidosError)
+      registrarErrorServidor("[verificarDisponibilidad] Error obteniendo pedidos:", pedidosError)
     }
 
     // 4. Calcular cantidad ocupada
@@ -161,7 +162,7 @@ export async function verificarDisponibilidad(params: {
         : `Solo hay ${disponible} unidades disponibles, pero se solicitaron ${cantidad_solicitada}`,
     }
   } catch (error) {
-    console.error("[verificarDisponibilidad] Error:", error)
+    registrarErrorServidor("[verificarDisponibilidad] Error:", error)
     return {
       success: false,
       error: error instanceof Error ? error.message : "Error desconocido",
@@ -339,7 +340,7 @@ export async function obtenerCalendarioOcupacion(params: {
       ocupacionPorDia,
     }
   } catch (error) {
-    console.error("[obtenerCalendarioOcupacion] Error:", error)
+    registrarErrorServidor("[obtenerCalendarioOcupacion] Error:", error)
     return {
       success: false,
       error: error instanceof Error ? error.message : "Error desconocido",

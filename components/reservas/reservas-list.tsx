@@ -1,4 +1,5 @@
 "use client"
+import { logger } from "@/lib/logger"
 
 import { useState, useEffect } from "react"
 import { Card, CardContent } from "@/components/ui/card"
@@ -51,7 +52,7 @@ export function ReservasList() {
     setCargando(true)
     const resultado = await getReservas()
     if (resultado.success) {
-      console.log("[Reservas] Reservas cargadas:", resultado.data)
+      logger.log("[Reservas] Reservas cargadas:", resultado.data)
       setReservas(resultado.data)
     } else {
       console.error("[Reservas] Error cargando reservas:", resultado.error)

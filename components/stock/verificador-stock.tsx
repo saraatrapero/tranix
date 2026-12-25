@@ -1,4 +1,5 @@
 "use client"
+import { logger } from "@/lib/logger"
 
 import { useState, useEffect } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -35,7 +36,7 @@ export function VerificadorStock({
 
   const verificarStock = async () => {
     setVerificando(true)
-    console.log("[VerificadorStock] Verificando:", {
+    logger.log("[VerificadorStock] Verificando:", {
       articuloId,
       articuloNombre,
       cantidadSolicitada,
@@ -50,12 +51,12 @@ export function VerificadorStock({
       fecha_fin: fechaFin,
     })
     
-    console.log("[VerificadorStock] Resultado:", res)
+    logger.log("[VerificadorStock] Resultado:", res)
     setResultado(res)
     setVerificando(false)
 
     if (onDisponibilidadChange) {
-      console.log("[VerificadorStock] Notificando disponibilidad:", res.hayDisponibilidad)
+      logger.log("[VerificadorStock] Notificando disponibilidad:", res.hayDisponibilidad)
       onDisponibilidadChange(res.hayDisponibilidad || false)
     }
   }
@@ -135,7 +136,7 @@ export function VerificadorStockMultiple({
     // Verificar si todos los artículos están disponibles
     // Solo considera disponible si TODOS tienen disponibilidad === true
     const todosDisponibles = items.length > 0 && items.every(item => disponibilidades[item.articulo_id] === true)
-    console.log("[VerificadorStockMultiple] Disponibilidades:", disponibilidades, "Todos disponibles:", todosDisponibles)
+    logger.log("[VerificadorStockMultiple] Disponibilidades:", disponibilidades, "Todos disponibles:", todosDisponibles)
     
     if (onDisponibilidadChange) {
       onDisponibilidadChange(todosDisponibles)
@@ -143,7 +144,7 @@ export function VerificadorStockMultiple({
   }, [disponibilidades, items, onDisponibilidadChange])
 
   const handleDisponibilidadChange = (articuloId: string, disponible: boolean) => {
-    console.log("[VerificadorStockMultiple] Artículo", articuloId, "disponible:", disponible)
+    logger.log("[VerificadorStockMultiple] Artículo", articuloId, "disponible:", disponible)
     setDisponibilidades(prev => ({
       ...prev,
       [articuloId]: disponible

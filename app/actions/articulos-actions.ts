@@ -1,4 +1,6 @@
 "use server"
+import { logger } from "@/lib/logger"
+import { registrarErrorServidor } from "@/lib/errores-servidor"
 
 import { createServerClient, createAdminClient, shouldUseSupabase, isTableNotFoundError } from "@/lib/supabase/server"
 import { exigirModulo } from "@/lib/auth-helpers"
@@ -9,11 +11,11 @@ import { revalidatePath } from "next/cache"
 export async function getArticulos(filters?: { categoria?: string; estado?: string; search?: string }) {
   const __auth = await exigirModulo(["articulos", "reservas", "pedidos"], "ver")
   if (!__auth.ok) return { success: false, error: __auth.error, data: [] }
-  console.log("[getArticulos] Iniciando - shouldUseSupabase:", shouldUseSupabase())
+  logger.log("[getArticulos] Iniciando - shouldUseSupabase:", shouldUseSupabase())
   
   if (!shouldUseSupabase()) {
     let articulos = mockStore.getArticulos()
-    console.log("[getArticulos] Usando mock store, artículos:", articulos.length)
+    logger.log("[getArticulos] Usando mock store, artículos:", articulos.length)
 
     if (filters?.search) {
       const searchLower = filters.search.toLowerCase()
@@ -54,7 +56,7 @@ export async function getArticulos(filters?: { categoria?: string; estado?: stri
       if (isTableNotFoundError(error)) {
         return { success: true, data: mockStore.getArticulos() }
       }
-      console.error("[v0] Error obteniendo artículos:", error)
+      registrarErrorServidor("[v0] Error obteniendo artículos:", error)
       return { success: true, data: mockStore.getArticulos() }
     }
 
@@ -141,7 +143,7 @@ export async function createArticulo(formData: {
       articuloData.imagenes = [formData.imagen_url] // Convertir a array
     }
 
-    console.log("[v0] Creando artículo con datos:", articuloData)
+    logger.log("[v0] Creando artículo con datos:", articuloData)
 
     const { data: articulo, error: articuloError } = await adminClient
       .from("articulos")
@@ -150,11 +152,11 @@ export async function createArticulo(formData: {
       .single()
 
     if (articuloError) {
-      console.error("[v0] Error detallado al crear artículo:", articuloError)
+      registrarErrorServidor("[v0] Error detallado al crear artículo:", articuloError)
       throw articuloError
     }
 
-    console.log("[v0] Artículo creado exitosamente:", articulo)
+    logger.log("[v0] Artículo creado exitosamente:", articulo)
 
     if (formData.entidades && formData.entidades.length > 0) {
       const entidadesData = formData.entidades.map((codigo) => ({
@@ -168,18 +170,18 @@ export async function createArticulo(formData: {
       const { error: entidadesError } = await adminClient.from("entidades_articulos").insert(entidadesData)
 
       if (entidadesError) {
-        console.error("[v0] Error creando entidades:", entidadesError)
+        registrarErrorServidor("[v0] Error creando entidades:", entidadesError)
         throw entidadesError
       }
-      console.log("[v0] Entidades creadas exitosamente")
+      logger.log("[v0] Entidades creadas exitosamente")
     }
 
-    console.log("[v0] Revalidando path /articulos")
+    logger.log("[v0] Revalidando path /articulos")
     revalidatePath("/articulos")
-    console.log("[v0] Retornando resultado exitoso")
+    logger.log("[v0] Retornando resultado exitoso")
     return { success: true, data: articulo }
   } catch (error: any) {
-    console.error("[v0] Error creando artículo:", error)
+    registrarErrorServidor("[v0] Error creando artículo:", error)
     return { success: false, error: error.message || "Error al crear artículo" }
   }
 }
@@ -307,7 +309,7 @@ export async function updateArticulo(
       .single()
 
     if (fetchError) {
-      console.error("[v0] Error obteniendo artículo:", fetchError)
+      registrarErrorServidor("[v0] Error obteniendo artículo:", fetchError)
       throw fetchError
     }
 
@@ -331,16 +333,16 @@ export async function updateArticulo(
     // Imágenes: actualizar el array 'imagenes' si se proporcionan nuevas
     if (formData.imagenes !== undefined && formData.imagenes.length > 0) {
       updateData.imagenes = formData.imagenes
-      console.log("[updateArticulo] Actualizando imágenes:", formData.imagenes)
+      logger.log("[updateArticulo] Actualizando imágenes:", formData.imagenes)
     } else if (formData.imagen_url !== undefined && formData.imagen_url !== null && formData.imagen_url !== '') {
       // Si solo hay imagen_url, convertir a array
       updateData.imagenes = [formData.imagen_url]
-      console.log("[updateArticulo] Convirtiendo imagen_url a array:", [formData.imagen_url])
+      logger.log("[updateArticulo] Convirtiendo imagen_url a array:", [formData.imagen_url])
     }
     // Si no se proporciona ninguna, NO incluir imagenes en updateData (se preservan las existentes)
 
-    console.log("[v0] Actualizando artículo con datos:", updateData)
-    console.log("[v0] Artículo actual:", articuloActual)
+    logger.log("[v0] Actualizando artículo con datos:", updateData)
+    logger.log("[v0] Artículo actual:", articuloActual)
 
     const { data, error } = await adminClient
       .from("articulos")
@@ -350,7 +352,7 @@ export async function updateArticulo(
       .single()
 
     if (error) {
-      console.error("[v0] Error en update:", error)
+      registrarErrorServidor("[v0] Error en update:", error)
       throw error
     }
 
@@ -358,7 +360,7 @@ export async function updateArticulo(
     revalidatePath(`/articulos/${id}`)
     return { success: true, data }
   } catch (error: any) {
-    console.error("[v0] Error actualizando artículo:", error)
+    registrarErrorServidor("[v0] Error actualizando artículo:", error)
     return { success: false, error: error.message || "Error al actualizar artículo" }
   }
 }
@@ -378,21 +380,21 @@ export async function deleteArticulo(id: string) {
   }
 
   try {
-    console.log("[deleteArticulo] Intentando eliminar artículo:", id)
+    logger.log("[deleteArticulo] Intentando eliminar artículo:", id)
     
     const { error } = await adminClient.from("articulos").delete().eq("id", id)
 
     if (error) {
-      console.error("[deleteArticulo] Error de Supabase:", error)
+      registrarErrorServidor("[deleteArticulo] Error de Supabase:", error)
       throw error
     }
 
-    console.log("[deleteArticulo] Artículo eliminado exitosamente:", id)
+    logger.log("[deleteArticulo] Artículo eliminado exitosamente:", id)
     revalidatePath("/articulos")
     revalidatePath(`/articulos/${id}`)
     return { success: true }
   } catch (error: any) {
-    console.error("[deleteArticulo] Error eliminando artículo:", error)
+    registrarErrorServidor("[deleteArticulo] Error eliminando artículo:", error)
     return { success: false, error: error.message || "Error al eliminar artículo" }
   }
 }
@@ -417,7 +419,7 @@ export async function getArticuloById(id: string) {
 
     return { success: true, data }
   } catch (error) {
-    console.error("[v0] Error obteniendo artículo:", error)
+    registrarErrorServidor("[v0] Error obteniendo artículo:", error)
     return { success: false, error: "Error al obtener artículo" }
   }
 }
@@ -474,7 +476,7 @@ export async function getHistorialArticulo(articuloId: string) {
 
     return { success: true, data: data || [] }
   } catch (error) {
-    console.error("[v0] Error obteniendo historial:", error)
+    registrarErrorServidor("[v0] Error obteniendo historial:", error)
     return { success: false, data: [], error: "Error al obtener historial" }
   }
 }
