@@ -1,4 +1,5 @@
 "use client"
+import { avisar } from "@/lib/avisos"
 
 import { useEffect, useState } from "react"
 import { useRouter, useParams } from "next/navigation"
@@ -93,11 +94,11 @@ export default function EditarPedidoPage() {
         })
       } else {
         console.error('Error al cargar pedido:', (resultado as any).error)
-        alert(`❌ Error al cargar el pedido: ${(resultado as any).error || 'Error desconocido'}`)
+        avisar(`❌ Error al cargar el pedido: ${(resultado as any).error || 'Error desconocido'}`)
       }
     } catch (error) {
       console.error('Error inesperado al cargar pedido:', error)
-      alert('❌ Error inesperado al cargar el pedido')
+      avisar('❌ Error inesperado al cargar el pedido')
     } finally {
       setLoading(false)
     }
@@ -118,7 +119,7 @@ export default function EditarPedidoPage() {
   const agregarArticuloAPedido = async (articulo: any, cantidad: number) => {
     try {
       if (!formData.fecha_inicio || !formData.fecha_fin) {
-        alert('⚠️ Debes tener fechas de inicio y fin para agregar artículos')
+        avisar('⚠️ Debes tener fechas de inicio y fin para agregar artículos')
         return
       }
 
@@ -131,7 +132,7 @@ export default function EditarPedidoPage() {
       })
 
       if (!verificacion.hayDisponibilidad) {
-        alert(`❌ ${verificacion.mensaje}`)
+        avisar(`❌ ${verificacion.mensaje}`)
         return
       }
 
@@ -146,13 +147,13 @@ export default function EditarPedidoPage() {
       if (resultado.success) {
         setMostrarSelectorArticulos(false)
         await cargarPedido()
-        alert("✅ Artículo agregado correctamente")
+        avisar("✅ Artículo agregado correctamente")
       } else {
-        alert(`❌ Error al agregar: ${resultado.error || 'Error desconocido'}`)
+        avisar(`❌ Error al agregar: ${resultado.error || 'Error desconocido'}`)
       }
     } catch (error) {
       console.error('Error al agregar artículo:', error)
-      alert(`❌ Error inesperado al agregar artículo`)
+      avisar(`❌ Error inesperado al agregar artículo`)
     }
   }
 
@@ -165,7 +166,7 @@ export default function EditarPedidoPage() {
 
   const eliminarArticulo = (itemId: string) => {
     if (articulosPedido.length === 1) {
-      alert("⚠️ No puedes eliminar el último artículo. El pedido debe tener al menos un artículo.")
+      avisar("⚠️ No puedes eliminar el último artículo. El pedido debe tener al menos un artículo.")
       return
     }
     if (confirm("¿Estás seguro de eliminar este artículo?")) {
@@ -173,7 +174,7 @@ export default function EditarPedidoPage() {
         if (resultado.success) {
           setArticulosPedido(articulosPedido.filter(item => item.id !== itemId))
         } else {
-          alert(`❌ Error al eliminar: ${resultado.error}`)
+          avisar(`❌ Error al eliminar: ${resultado.error}`)
         }
       })
     }
@@ -195,7 +196,7 @@ export default function EditarPedidoPage() {
         })
 
         if (!verificacion.hayDisponibilidad) {
-          alert(`❌ ${verificacion.mensaje}\n\nArtículo: ${item.articulo_nombre || item.nombre}`)
+          avisar(`❌ ${verificacion.mensaje}\n\nArtículo: ${item.articulo_nombre || item.nombre}`)
           setSaving(false)
           return
         }
@@ -214,10 +215,10 @@ export default function EditarPedidoPage() {
     })
 
     if (resultado.success) {
-      alert("✅ Pedido actualizado correctamente")
+      avisar("✅ Pedido actualizado correctamente")
       volver()
     } else {
-      alert(`❌ Error al actualizar: ${resultado.error}`)
+      avisar(`❌ Error al actualizar: ${resultado.error}`)
     }
 
     setSaving(false)

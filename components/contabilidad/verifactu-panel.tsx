@@ -1,4 +1,5 @@
 "use client"
+import { avisar } from "@/lib/avisos"
 
 import { useState, useEffect } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -103,10 +104,10 @@ export function VerifactuPanel({ ejercicio }: VerifactuPanelProps) {
     setEnviando(registroId)
     const result = await enviarFacturaAEAT(registroId)
     if (result.success) {
-      alert(result.message || "Factura enviada correctamente")
+      avisar(result.message || "Factura enviada correctamente")
       cargarDatos()
     } else {
-      alert("Error: " + result.error)
+      avisar("Error: " + result.error)
     }
     setEnviando(null)
   }
@@ -115,10 +116,10 @@ export function VerifactuPanel({ ejercicio }: VerifactuPanelProps) {
     setRegistrando(facturaId)
     const result = await registrarFacturaVerifactu(facturaId)
     if (result.success) {
-      alert(result.message || "Factura registrada en Verifactu")
+      avisar(result.message || "Factura registrada en Verifactu")
       cargarDatos()
     } else {
-      alert("Error: " + result.error)
+      avisar("Error: " + result.error)
     }
     setRegistrando(null)
   }
@@ -507,7 +508,7 @@ export function VerifactuPanel({ ejercicio }: VerifactuPanelProps) {
                         variant="outline"
                         onClick={() => {
                           navigator.clipboard.writeText(registroSeleccionado.hash_factura)
-                          alert("Hash copiado al portapapeles")
+                          avisar("Hash copiado al portapapeles")
                         }}
                       >
                         <Copy className="w-4 h-4" />
@@ -535,7 +536,7 @@ export function VerifactuPanel({ ejercicio }: VerifactuPanelProps) {
                         variant="outline"
                         onClick={() => {
                           // Nota: Esta URL es de prueba - en producción apunta a la AEAT real
-                          alert("Nota: El sistema Verifactu de la AEAT estará operativo en 2026.\n\nLa URL generada sigue el formato oficial pero el endpoint de verificación aún no está activo.")
+                          avisar("Nota: El sistema Verifactu de la AEAT estará operativo en 2026.\n\nLa URL generada sigue el formato oficial pero el endpoint de verificación aún no está activo.")
                         }}
                         title="Ver información sobre la URL"
                       >

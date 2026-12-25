@@ -1,4 +1,5 @@
 "use client"
+import { avisar } from "@/lib/avisos"
 
 import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
@@ -144,7 +145,7 @@ export function ExtrasReservaManager({
 
   const handleGuardar = async () => {
     if (!nombre || !precioUnitario || !cantidad) {
-      alert("⚠️ Por favor completa todos los campos requeridos")
+      avisar("⚠️ Por favor completa todos los campos requeridos")
       return
     }
 
@@ -152,7 +153,7 @@ export function ExtrasReservaManager({
     const cant = parseInt(cantidad)
 
     if (isNaN(precio) || isNaN(cant) || precio < 0 || cant < 1) {
-      alert("⚠️ Precio y cantidad deben ser valores válidos")
+      avisar("⚠️ Precio y cantidad deben ser valores válidos")
       return
     }
 
@@ -166,12 +167,12 @@ export function ExtrasReservaManager({
       })
 
       if (resultado.success) {
-        alert("✅ Extra actualizado correctamente")
+        avisar("✅ Extra actualizado correctamente")
         setModalAbierto(false)
         cargarDatos()
         onUpdate?.()
       } else {
-        alert(`❌ Error: ${resultado.error}`)
+        avisar(`❌ Error: ${resultado.error}`)
       }
     } else {
       // Crear nuevo
@@ -186,13 +187,13 @@ export function ExtrasReservaManager({
       })
 
       if (resultado.success) {
-        alert("✅ Extra agregado correctamente")
+        avisar("✅ Extra agregado correctamente")
         setModalAbierto(false)
         resetFormulario()
         cargarDatos()
         onUpdate?.()
       } else {
-        alert(`❌ Error: ${resultado.error}`)
+        avisar(`❌ Error: ${resultado.error}`)
       }
     }
   }
@@ -203,11 +204,11 @@ export function ExtrasReservaManager({
     const resultado = await eliminarExtraReserva(id)
 
     if (resultado.success) {
-      alert("✅ Extra eliminado correctamente")
+      avisar("✅ Extra eliminado correctamente")
       cargarDatos()
       onUpdate?.()
     } else {
-      alert(`❌ Error: ${resultado.error}`)
+      avisar(`❌ Error: ${resultado.error}`)
     }
   }
 

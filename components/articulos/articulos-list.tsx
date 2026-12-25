@@ -1,4 +1,5 @@
 "use client"
+import { avisar } from "@/lib/avisos"
 
 import { useState, useEffect, useCallback, useMemo } from "react"
 import { Card, CardContent } from "@/components/ui/card"
@@ -123,11 +124,11 @@ export function ArticulosList({ searchQuery = "" }: ArticulosListProps) {
       console.log("[ArticulosList] Resultado de eliminación:", result)
       
       if (result.success) {
-        alert("✅ Artículo eliminado correctamente")
+        avisar("✅ Artículo eliminado correctamente")
         // Recargar toda la lista después de eliminar
         cargarArticulos()
       } else {
-        alert(`❌ Error al eliminar el artículo: ${result.error || 'Error desconocido'}`)
+        avisar(`❌ Error al eliminar el artículo: ${result.error || 'Error desconocido'}`)
       }
     }
   }, [cargarArticulos])

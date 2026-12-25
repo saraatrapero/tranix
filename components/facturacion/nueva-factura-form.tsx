@@ -1,4 +1,5 @@
 "use client"
+import { avisar } from "@/lib/avisos"
 
 import type React from "react"
 import { Suspense } from "react"
@@ -269,17 +270,17 @@ function NuevaFacturaFormContent() {
     e.preventDefault()
     
     if (subalbaranesSeleccionados.length === 0) {
-      alert("Debes seleccionar al menos un servicio (subalbaran) para facturar")
+      avisar("Debes seleccionar al menos un servicio (subalbaran) para facturar")
       return
     }
 
     if (!formData.clienteId) {
-      alert("Debes seleccionar un cliente")
+      avisar("Debes seleccionar un cliente")
       return
     }
 
     if (lineas.length === 0 || lineas.every(l => !l.descripcion)) {
-      alert("Debes tener al menos una línea de factura con descripción")
+      avisar("Debes tener al menos una línea de factura con descripción")
       return
     }
     
@@ -302,14 +303,14 @@ function NuevaFacturaFormContent() {
       })
 
       if (resultado.success) {
-        alert(resultado.message || "Factura creada exitosamente")
+        avisar(resultado.message || "Factura creada exitosamente")
         volver()
       } else {
-        alert("Error al crear factura: " + (resultado.error || "Error desconocido"))
+        avisar("Error al crear factura: " + (resultado.error || "Error desconocido"))
       }
     } catch (error) {
       console.error("[NuevaFactura] Error:", error)
-      alert("Error al crear la factura")
+      avisar("Error al crear la factura")
     }
   }
 

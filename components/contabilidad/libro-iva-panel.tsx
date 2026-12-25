@@ -1,4 +1,5 @@
 "use client"
+import { avisar } from "@/lib/avisos"
 
 import { useState, useEffect } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -171,7 +172,7 @@ export function LibroIVAPanel({ ejercicio }: LibroIVAPanelProps) {
 
   const handleGuardarFactura = async () => {
     if (!nuevaFactura.numero_factura || !nuevaFactura.nif_proveedor || !nuevaFactura.nombre_proveedor) {
-      alert("Por favor, complete todos los campos obligatorios")
+      avisar("Por favor, complete todos los campos obligatorios")
       return
     }
 
@@ -197,7 +198,7 @@ export function LibroIVAPanel({ ejercicio }: LibroIVAPanelProps) {
       })
       cargarDatos()
     } else {
-      alert("Error: " + result.error)
+      avisar("Error: " + result.error)
     }
     setGuardando(false)
   }

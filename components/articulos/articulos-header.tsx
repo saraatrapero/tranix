@@ -1,4 +1,5 @@
 "use client"
+import { avisar } from "@/lib/avisos"
 
 import type React from "react"
 
@@ -46,7 +47,7 @@ export function ArticulosHeader({ onSearchChange }: ArticulosHeaderProps) {
       const res = await getArticulos()
       const articulos: any[] = res?.success && Array.isArray(res.data) ? res.data : []
       if (articulos.length === 0) {
-        alert(res?.success === false ? res.error || "No se pudieron cargar los artículos" : "No hay artículos para exportar")
+        avisar(res?.success === false ? res.error || "No se pudieron cargar los artículos" : "No hay artículos para exportar")
         return
       }
       const headers = ["Nombre", "Categoría", "Cantidad", "Precio por Día", "Estado", "Descripción"]
@@ -82,7 +83,7 @@ export function ArticulosHeader({ onSearchChange }: ArticulosHeaderProps) {
 
     const nombreArch = file.name.toLowerCase()
     if (!nombreArch.endsWith(".xlsx") && !nombreArch.endsWith(".csv")) {
-      alert("Sube un archivo Excel (.xlsx). Puedes descargar la plantilla desde el botón «Plantilla Excel».")
+      avisar("Sube un archivo Excel (.xlsx). Puedes descargar la plantilla desde el botón «Plantilla Excel».")
       input.value = ""
       return
     }
@@ -93,7 +94,7 @@ export function ArticulosHeader({ onSearchChange }: ArticulosHeaderProps) {
         ? (await leerXlsx(file)).map((f) => f.map((c) => (c === null || c === undefined ? "" : String(c))))
         : parseCSV((await file.text()).replace(/^\uFEFF/, ""))
       if (filas.length < 2) {
-        alert("El archivo no tiene datos. Descarga la plantilla y rellénala.")
+        avisar("El archivo no tiene datos. Descarga la plantilla y rellénala.")
         return
       }
 
@@ -103,7 +104,7 @@ export function ArticulosHeader({ onSearchChange }: ArticulosHeaderProps) {
       const idx = (...nombres: string[]) => cabeceras.findIndex((c) => nombres.includes(c))
       const iNombre = idx("nombre")
       if (iNombre === -1) {
-        alert('No encuentro la columna "Nombre". Usa la plantilla.')
+        avisar('No encuentro la columna "Nombre". Usa la plantilla.')
         return
       }
       const iCat = idx("categoria")
@@ -128,20 +129,20 @@ export function ArticulosHeader({ onSearchChange }: ArticulosHeaderProps) {
 
       const res: any = await importarArticulos(datos)
       if (res?.error && res.creados === undefined) {
-        alert(res.error)
+        avisar(res.error)
         return
       }
       let msg = `Artículos importados: ${res.creados} de ${res.total}.`
       if (res.errores?.length) {
         msg += `\n\nErrores:\n` + res.errores.slice(0, 10).map((e: any) => `Fila ${e.fila}: ${e.error}`).join("\n")
       }
-      alert(msg)
+      avisar(msg)
       if (res.creados > 0) {
         setIsImportOpen(false)
         window.location.reload()
       }
     } catch (e: any) {
-      alert("Error al importar: " + (e?.message || "desconocido"))
+      avisar("Error al importar: " + (e?.message || "desconocido"))
     } finally {
       setImportando(false)
       input.value = ""

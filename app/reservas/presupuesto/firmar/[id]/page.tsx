@@ -1,4 +1,5 @@
 "use client"
+import { avisar } from "@/lib/avisos"
 
 import { useParams, useRouter } from "next/navigation"
 import { useRef, useState } from "react"
@@ -25,11 +26,11 @@ export default function FirmarPresupuestoReservaPage() {
 
   const handleSave = async () => {
     if (!nombre || !dni) {
-      alert("Por favor, rellena tu nombre y DNI.")
+      avisar("Por favor, rellena tu nombre y DNI.")
       return
     }
     if (!sigCanvas.current || sigCanvas.current.isEmpty()) {
-      alert("Por favor, firma el presupuesto.")
+      avisar("Por favor, firma el presupuesto.")
       return
     }
     setIsSaving(true)
@@ -73,16 +74,16 @@ export default function FirmarPresupuestoReservaPage() {
 
       if (resultado.success) {
         setFirmado(true)
-        alert("✅ Presupuesto firmado correctamente. Ahora se convertirá en pedido confirmado.")
+        avisar("✅ Presupuesto firmado correctamente. Ahora se convertirá en pedido confirmado.")
         setTimeout(() => {
           window.close()
         }, 2000)
       } else {
-        alert("❌ Error al firmar: " + resultado.error)
+        avisar("❌ Error al firmar: " + resultado.error)
       }
     } catch (error: any) {
       console.error('[FirmarPresupuesto] Error:', error)
-      alert("Error al procesar la firma: " + error.message)
+      avisar("Error al procesar la firma: " + error.message)
     } finally {
       setIsSaving(false)
     }

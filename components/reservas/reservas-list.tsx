@@ -1,4 +1,5 @@
 "use client"
+import { avisar } from "@/lib/avisos"
 
 import { useState, useEffect } from "react"
 import { Card, CardContent } from "@/components/ui/card"
@@ -102,10 +103,10 @@ export function ReservasList() {
     if (confirm("¿Está seguro de cancelar esta reserva?")) {
       const resultado = await cancelarReserva(id, "Cancelada por el usuario")
       if (resultado.success) {
-        alert("Reserva cancelada exitosamente")
+        avisar("Reserva cancelada exitosamente")
         cargarReservas()
       } else {
-        alert("Error al cancelar reserva: " + resultado.error)
+        avisar("Error al cancelar reserva: " + resultado.error)
       }
     }
   }
@@ -117,11 +118,11 @@ export function ReservasList() {
       setConvirtiendo(null)
 
       if (resultado.success) {
-        alert("✅ Reserva convertida a pedido confirmado exitosamente")
+        avisar("✅ Reserva convertida a pedido confirmado exitosamente")
         cargarReservas()
         router.push("/pedidos")
       } else {
-        alert("Error al convertir reserva: " + resultado.error)
+        avisar("Error al convertir reserva: " + resultado.error)
       }
     }
   }

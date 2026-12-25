@@ -1,4 +1,5 @@
 "use client"
+import { avisar } from "@/lib/avisos"
 
 import { useEffect, useState, use } from "react"
 import { getClienteById, deleteCliente } from "@/app/actions/clientes-actions"
@@ -39,10 +40,10 @@ export default function ClienteDetailPage({ params }: { params: Promise<{ id: st
 
     const result = await deleteCliente(id)
     if (result.success) {
-      alert("✅ Cliente eliminado exitosamente")
+      avisar("✅ Cliente eliminado exitosamente")
       router.push("/clientes")
     } else {
-      alert(`❌ Error al eliminar cliente: ${result.error}`)
+      avisar(`❌ Error al eliminar cliente: ${result.error}`)
     }
   }
 

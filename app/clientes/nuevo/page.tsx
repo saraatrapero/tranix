@@ -1,4 +1,5 @@
 "use client"
+import { avisar } from "@/lib/avisos"
 
 import type React from "react"
 
@@ -65,7 +66,7 @@ export default function NuevoClientePage() {
       volver()
     } else {
       console.error("[v0] Error creating cliente:", result.error)
-      alert("Error al crear cliente: " + result.error)
+      avisar("Error al crear cliente: " + result.error)
     }
   }
 

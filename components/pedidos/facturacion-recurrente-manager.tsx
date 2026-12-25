@@ -1,4 +1,5 @@
 "use client"
+import { avisar } from "@/lib/avisos"
 
 import { useState, useEffect } from "react"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
@@ -99,13 +100,13 @@ export function FacturacionRecurrenteManager({
       })
 
       if (result.success) {
-        alert("✅ Facturación recurrente activada correctamente")
+        avisar("✅ Facturación recurrente activada correctamente")
         await verificarYCargar()
       } else {
-        alert(`❌ Error: ${result.error}`)
+        avisar(`❌ Error: ${result.error}`)
       }
     } catch (error: any) {
-      alert(`❌ Error: ${error.message}`)
+      avisar(`❌ Error: ${error.message}`)
     } finally {
       setActivando(false)
     }
@@ -117,13 +118,13 @@ export function FacturacionRecurrenteManager({
     try {
       const result = await desactivarFacturacionRecurrente(configuracion.id)
       if (result.success) {
-        alert("✅ Facturación recurrente desactivada")
+        avisar("✅ Facturación recurrente desactivada")
         await verificarYCargar()
       } else {
-        alert(`❌ Error: ${result.error}`)
+        avisar(`❌ Error: ${result.error}`)
       }
     } catch (error: any) {
-      alert(`❌ Error: ${error.message}`)
+      avisar(`❌ Error: ${error.message}`)
     }
   }
 
@@ -134,13 +135,13 @@ export function FacturacionRecurrenteManager({
     try {
       const result = await generarFacturaPeriodo(configuracion.id)
       if (result.success) {
-        alert("✅ Factura generada correctamente")
+        avisar("✅ Factura generada correctamente")
         await verificarYCargar()
       } else {
-        alert(`❌ Error: ${result.error}`)
+        avisar(`❌ Error: ${result.error}`)
       }
     } catch (error: any) {
-      alert(`❌ Error: ${error.message}`)
+      avisar(`❌ Error: ${error.message}`)
     } finally {
       setGenerando(false)
     }

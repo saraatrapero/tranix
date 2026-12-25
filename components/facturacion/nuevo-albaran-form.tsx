@@ -1,4 +1,5 @@
 "use client"
+import { avisar } from "@/lib/avisos"
 
 import type React from "react"
 import { useState, useEffect, useMemo } from "react"
@@ -247,12 +248,12 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
     e.preventDefault()
 
     if (!formData.clienteId) {
-      alert("Por favor selecciona un cliente")
+      avisar("Por favor selecciona un cliente")
       return
     }
 
     if (formData.pedidosIds.length === 0) {
-      alert("Por favor selecciona al menos un pedido")
+      avisar("Por favor selecciona al menos un pedido")
       return
     }
 
@@ -364,14 +365,14 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
     const fallidos = resultados.filter(r => !r.success).length
     
     if (exitosos > 0) {
-      alert(`Se crearon ${exitosos} albaranes correctamente (entrega, recogida y limpiezas si existen)${fallidos > 0 ? `, ${fallidos} fallaron` : ''}`)
+      avisar(`Se crearon ${exitosos} albaranes correctamente (entrega, recogida y limpiezas si existen)${fallidos > 0 ? `, ${fallidos} fallaron` : ''}`)
       volver()
     } else {
-      alert(`Error al crear los albaranes`)
+      avisar(`Error al crear los albaranes`)
     }
   } catch (error) {
     console.error("Error al crear albaranes:", error)
-    alert("Error al crear los albaranes")
+    avisar("Error al crear los albaranes")
   }
 }
 
