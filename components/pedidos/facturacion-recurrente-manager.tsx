@@ -25,6 +25,7 @@ import {
   generarFacturaPeriodo,
   getFacturasRecurrentes,
 } from "@/app/actions/facturacion-recurrente-actions"
+import { confirmar } from "@/lib/confirmar"
 
 interface FacturacionRecurrenteManagerProps {
   pedidoId: string
@@ -113,7 +114,7 @@ export function FacturacionRecurrenteManager({
   }
 
   const handleDesactivar = async () => {
-    if (!configuracion || !confirm("¿Estás seguro de desactivar la facturación recurrente?")) return
+    if (!configuracion || !await confirmar("¿Estás seguro de desactivar la facturación recurrente?")) return
 
     try {
       const result = await desactivarFacturacionRecurrente(configuracion.id)

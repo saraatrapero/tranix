@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { ChevronDown, ChevronRight, Loader2 } from "lucide-react"
 import { getCobros, enviarRecordatorioCliente, registrarRecordatorioWhatsApp, marcarFacturaPagada } from "@/app/actions/cobros-actions"
+import { confirmar } from "@/lib/confirmar"
 
 const eur = (n: number) => n.toLocaleString("es-ES", { style: "currency", currency: "EUR" })
 const fecha = (f?: string) => (f ? new Date(f).toLocaleDateString("es-ES") : "—")
@@ -61,7 +62,7 @@ export function CobrosPanel() {
   }
 
   const pagada = async (id: string) => {
-    if (!confirm("¿Marcar esta factura como pagada?")) return
+    if (!await confirmar("¿Marcar esta factura como pagada?")) return
     const r = await marcarFacturaPagada(id)
     setAviso(r.success ? "Factura marcada como pagada" : r.error || "Error")
     if (r.success) cargar()

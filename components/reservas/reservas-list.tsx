@@ -13,6 +13,7 @@ import { formatCurrency } from "@/lib/utils"
 import { FamiliaSeccion } from "@/components/articulos/familia-seccion"
 import { agruparPorCliente, type OrdenAgrupacion } from "@/lib/agrupar-clientes"
 import { OrdenSelector } from "@/components/comunes/orden-selector"
+import { confirmar } from "@/lib/confirmar"
 
 const statusColors = {
   provisional: "bg-yellow-100 text-yellow-800",
@@ -100,7 +101,7 @@ export function ReservasList() {
   }
 
   const handleCancelar = async (id: string) => {
-    if (confirm("¿Está seguro de cancelar esta reserva?")) {
+    if (await confirmar("¿Está seguro de cancelar esta reserva?")) {
       const resultado = await cancelarReserva(id, "Cancelada por el usuario")
       if (resultado.success) {
         avisar("Reserva cancelada exitosamente")
@@ -112,7 +113,7 @@ export function ReservasList() {
   }
 
   const handleConvertirAPedido = async (id: string) => {
-    if (confirm("¿Desea convertir esta reserva en un pedido confirmado?")) {
+    if (await confirmar("¿Desea convertir esta reserva en un pedido confirmado?")) {
       setConvirtiendo(id)
       const resultado = await convertirReservaAPedido(id)
       setConvirtiendo(null)

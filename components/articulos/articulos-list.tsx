@@ -16,6 +16,7 @@ import { FamiliaSeccion } from "@/components/articulos/familia-seccion"
 import { GrupoArticulos } from "@/components/articulos/grupo-articulos"
 import { agruparArticulosIguales } from "@/lib/agrupar-articulos"
 import { BloqueUnidades } from "@/components/articulos/bloque-unidades"
+import { confirmar } from "@/lib/confirmar"
 
 interface ArticulosListProps {
   searchQuery?: string
@@ -118,7 +119,7 @@ export function ArticulosList({ searchQuery = "" }: ArticulosListProps) {
   }, [cargarArticulos])
 
   const handleEliminar = useCallback(async (id: string) => {
-    if (confirm("¿Está seguro de eliminar este artículo?")) {
+    if (await confirmar("¿Está seguro de eliminar este artículo?")) {
       console.log("[ArticulosList] Intentando eliminar artículo:", id)
       const result = await deleteArticulo(id)
       console.log("[ArticulosList] Resultado de eliminación:", result)

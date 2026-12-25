@@ -80,6 +80,7 @@ import {
   type BackupInfo,
   type BackupConfig,
 } from "@/app/actions/backup-actions"
+import { confirmar } from "@/lib/confirmar"
 
 export default function SeguridadPage() {
   const [backups, setBackups] = useState<BackupInfo[]>([])
@@ -259,7 +260,7 @@ export default function SeguridadPage() {
   }
 
   const handleCleanup = async () => {
-    if (!confirm(`¿Eliminar backups antiguos? Se mantendrán los últimos ${config.keep_count}.`)) return
+    if (!await confirmar(`¿Eliminar backups antiguos? Se mantendrán los últimos ${config.keep_count}.`)) return
     
     try {
       const result = await cleanupBackups(config.keep_count)
@@ -307,7 +308,7 @@ export default function SeguridadPage() {
       return
     }
     
-    if (!confirm("¿Estás seguro? Se sobrescribirán los datos actuales. Se creará un backup de seguridad automático.")) {
+    if (!await confirmar("¿Estás seguro? Se sobrescribirán los datos actuales. Se creará un backup de seguridad automático.")) {
       return
     }
     
@@ -335,7 +336,7 @@ export default function SeguridadPage() {
       return
     }
     
-    if (!confirm("¿Estás seguro? Se sobrescribirán los datos actuales. Se creará un backup de seguridad automático.")) {
+    if (!await confirmar("¿Estás seguro? Se sobrescribirán los datos actuales. Se creará un backup de seguridad automático.")) {
       return
     }
     

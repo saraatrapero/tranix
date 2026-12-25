@@ -11,6 +11,7 @@ import {
   type VehiculoEnVivo, type Alerta, type Vehiculo, type Historial, type InformeIA,
 } from "@/app/actions/flota-actions"
 import type { Marcador } from "./mapa-leaflet"
+import { confirmar } from "@/lib/confirmar"
 
 const Mapa = dynamic(() => import("./mapa-leaflet").then((m) => m.MapaLeaflet), { ssr: false, loading: () => <div className="h-[420px] rounded-lg border grid place-items-center text-sm text-muted-foreground">Cargando mapa…</div> })
 
@@ -336,7 +337,7 @@ function Vehiculos({ onCambio }: { onCambio: () => void }) {
               <div className="text-xs text-muted-foreground">Baliza: {v.gps_dispositivo_id || "sin asignar"} · Conductor: {v.conductor || "sin asignar"} {!v.activo && "· INACTIVO"}</div>
             </div>
             <Button size="sm" variant="ghost" onClick={() => setForm({ id: v.id, matricula: v.matricula, alias: v.alias || "", tipo: v.tipo || "", marca: v.marca || "", modelo: v.modelo || "", conductor_id: v.conductor_id || "", gps_dispositivo_id: v.gps_dispositivo_id || "", notas: v.notas || "" })}><Pencil className="h-4 w-4" /></Button>
-            <Button size="sm" variant="ghost" onClick={async () => { if (confirm(`¿Eliminar ${v.matricula} y todo su histórico GPS?`)) { await eliminarVehiculo(v.id); await cargar(); onCambio() } }}><Trash2 className="h-4 w-4" /></Button>
+            <Button size="sm" variant="ghost" onClick={async () => { if (await confirmar(`¿Eliminar ${v.matricula} y todo su histórico GPS?`)) { await eliminarVehiculo(v.id); await cargar(); onCambio() } }}><Trash2 className="h-4 w-4" /></Button>
           </div>
         ))}
       </div>

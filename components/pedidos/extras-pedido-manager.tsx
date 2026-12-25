@@ -33,6 +33,7 @@ import {
   type ExtraPedido,
   type TipoExtra,
 } from "@/app/actions/extras-actions"
+import { confirmar } from "@/lib/confirmar"
 
 interface ExtrasPedidoManagerProps {
   pedidoId: string
@@ -196,7 +197,7 @@ export function ExtrasPedidoManager({
   }
 
   const handleEliminar = async (id: string) => {
-    if (!confirm("¿Estás seguro de eliminar este extra?")) return
+    if (!await confirmar("¿Estás seguro de eliminar este extra?")) return
 
     const resultado = await eliminarExtraPedido(id)
 

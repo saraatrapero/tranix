@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Loader2 } from "lucide-react"
 import { getUnidadesMantenimiento, getMantenimientos, crearMantenimiento, finalizarMantenimiento } from "@/app/actions/mantenimiento-actions"
+import { pedirTexto } from "@/lib/confirmar"
 
 const eur = (n: number) => Number(n || 0).toLocaleString("es-ES", { style: "currency", currency: "EUR" })
 const fecha = (f?: string) => (f ? new Date(f).toLocaleDateString("es-ES") : "—")
@@ -55,7 +56,7 @@ export function MantenimientoPanel() {
   }
 
   const finalizar = async (m: any) => {
-    const v = prompt("Coste final (€):", String(m.coste || 0))
+    const v = await pedirTexto("Coste final (€):", String(m.coste || 0))
     if (v === null) return
     const r = await finalizarMantenimiento(m.id, Number(v.replace(",", ".")) || 0)
     setAviso(r.success ? "Mantenimiento finalizado: la unidad vuelve a estar disponible" : r.error || "Error")

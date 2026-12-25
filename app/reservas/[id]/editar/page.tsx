@@ -25,6 +25,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { confirmar } from "@/lib/confirmar"
 
 export default function EditarReservaPage() {
   const router = useRouter()
@@ -165,12 +166,12 @@ export default function EditarReservaPage() {
     ))
   }
 
-  const eliminarArticulo = (itemId: string) => {
+  const eliminarArticulo = async (itemId: string) => {
     if (articulosReserva.length === 1) {
       avisar("⚠️ No puedes eliminar el último artículo. La reserva debe tener al menos un artículo.")
       return
     }
-    if (confirm("¿Estás seguro de eliminar este artículo?")) {
+    if (await confirmar("¿Estás seguro de eliminar este artículo?")) {
       // Eliminar inmediatamente en la base de datos
       eliminarItemReserva(itemId, id).then((resultado) => {
         if (resultado.success) {

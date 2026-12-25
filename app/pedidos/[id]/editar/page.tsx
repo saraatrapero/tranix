@@ -26,6 +26,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { confirmar } from "@/lib/confirmar"
 
 export default function EditarPedidoPage() {
   const router = useRouter()
@@ -164,12 +165,12 @@ export default function EditarPedidoPage() {
     ))
   }
 
-  const eliminarArticulo = (itemId: string) => {
+  const eliminarArticulo = async (itemId: string) => {
     if (articulosPedido.length === 1) {
       avisar("⚠️ No puedes eliminar el último artículo. El pedido debe tener al menos un artículo.")
       return
     }
-    if (confirm("¿Estás seguro de eliminar este artículo?")) {
+    if (await confirmar("¿Estás seguro de eliminar este artículo?")) {
       eliminarItemPedido(itemId, id).then((resultado) => {
         if (resultado.success) {
           setArticulosPedido(articulosPedido.filter(item => item.id !== itemId))

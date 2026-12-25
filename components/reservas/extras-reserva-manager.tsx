@@ -33,6 +33,7 @@ import {
   type ExtraReserva,
   type TipoExtra,
 } from "@/app/actions/extras-actions"
+import { confirmar } from "@/lib/confirmar"
 
 interface ExtrasReservaManagerProps {
   reservaId: string
@@ -199,7 +200,7 @@ export function ExtrasReservaManager({
   }
 
   const handleEliminar = async (id: string) => {
-    if (!confirm("¿Estás seguro de eliminar este extra?")) return
+    if (!await confirmar("¿Estás seguro de eliminar este extra?")) return
 
     const resultado = await eliminarExtraReserva(id)
 

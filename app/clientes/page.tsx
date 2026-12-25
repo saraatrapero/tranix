@@ -12,6 +12,7 @@ import { getClientes, deleteCliente } from "@/app/actions/clientes-actions"
 import { useRouter } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
 import { ResumenClientes } from "@/components/resumen/resumen-clientes"
+import { confirmar } from "@/lib/confirmar"
 
 export default function ClientesPage() {
   const router = useRouter()
@@ -65,7 +66,7 @@ export default function ClientesPage() {
   }
 
   const handleEliminar = async (id: string) => {
-    if (!confirm("¿Estás seguro de que quieres eliminar este cliente?")) {
+    if (!await confirmar("¿Estás seguro de que quieres eliminar este cliente?")) {
       return
     }
 
