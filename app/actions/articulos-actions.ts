@@ -59,7 +59,8 @@ export async function getArticulos(filters?: { categoria?: string; estado?: stri
       return { success: true, data: mockStore.getArticulos() }
     }
 
-    return { success: true, data: data || [] }
+    // Los que se han unificado en otro artículo ya no se usan (scripts/78-unificar-articulos.sql)
+    return { success: true, data: (data || []).filter((a: any) => !a.unificado_en) }
   } catch (error) {
     return { success: true, data: mockStore.getArticulos() }
   }
@@ -88,7 +89,7 @@ export async function getArticulosParaSelector(): Promise<{ success: boolean; er
       : mockStore.getArticulos()
     return {
       success: true,
-      data: filas.map((a) => ({
+      data: filas.filter((a) => !a.unificado_en).map((a) => ({
         id: a.id,
         codigo: a.codigo,
         nombre: a.nombre,

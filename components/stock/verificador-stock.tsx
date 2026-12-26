@@ -156,9 +156,9 @@ export function VerificadorStockMultiple({
 
   return (
     <div className="space-y-2">
-      {items.map((item) => (
+      {items.map((item, i) => (
         <VerificadorStock
-          key={item.articulo_id}
+          key={`${item.articulo_id}-${i}`}
           articuloId={item.articulo_id}
           articuloNombre={item.articulo_nombre}
           cantidadSolicitada={item.cantidad}

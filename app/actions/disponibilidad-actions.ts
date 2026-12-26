@@ -64,6 +64,8 @@ export async function getDisponibilidadArticulos(params: {
     // 2. Ocupación en el rango: reservas y pedidos vivos que se solapan con las fechas
     const ocupaciones: {
       articulo_id: string
+      codigo: string
+      nombre: string
       cantidad: number
       origen: "reserva" | "pedido"
       id: string
@@ -77,7 +79,7 @@ export async function getDisponibilidadArticulos(params: {
     const { data: itemsRes, error: reservasError } = await supabase
       .from("items_reserva")
       .select(
-        "id, cantidad, articulo_id, reservas!inner(id, numero_reserva, fecha_inicio, fecha_fin, estado, cliente_nombre, cliente_empresa)",
+        "id, cantidad, articulo_id, articulo_codigo, articulo_nombre, reservas!inner(id, numero_reserva, fecha_inicio, fecha_fin, estado, cliente_nombre, cliente_empresa)",
       )
       .not("reservas.estado", "in", listaFiltro(RESERVAS_QUE_NO_OCUPAN))
       .gte("reservas.fecha_fin", fechaInicio)
@@ -90,6 +92,8 @@ export async function getDisponibilidadArticulos(params: {
       if (!r) continue
       ocupaciones.push({
         articulo_id: it.articulo_id,
+        codigo: it.articulo_codigo || "",
+        nombre: it.articulo_nombre || "",
         cantidad: Number(it.cantidad) || 1,
         origen: "reserva",
         id: r.id,
@@ -105,7 +109,7 @@ export async function getDisponibilidadArticulos(params: {
       const { data: itemsPed, error: pedErr } = await supabase
         .from("items_pedido")
         .select(
-          "id, cantidad, articulo_id, pedidos!inner(id, numero_pedido, fecha_inicio, fecha_fin, estado, cliente_nombre, cliente_empresa)",
+          "id, cantidad, articulo_id, articulo_codigo, articulo_nombre, pedidos!inner(id, numero_pedido, fecha_inicio, fecha_fin, estado, cliente_nombre, cliente_empresa)",
         )
         .not("pedidos.estado", "in", listaFiltro(PEDIDOS_QUE_NO_OCUPAN))
         .gte("pedidos.fecha_fin", fechaInicio)
@@ -116,6 +120,8 @@ export async function getDisponibilidadArticulos(params: {
         if (!r) continue
         ocupaciones.push({
           articulo_id: it.articulo_id,
+          codigo: it.articulo_codigo || "",
+          nombre: it.articulo_nombre || "",
           cantidad: Number(it.cantidad) || 1,
           origen: "pedido",
           id: r.id,
@@ -142,11 +148,15 @@ export async function getDisponibilidadArticulos(params: {
       const dIni = (o: any) => String(o.fecha_inicio || "").slice(0, 10)
       const dFin = (o: any) => String(o.fecha_fin || o.fecha_inicio || "").slice(0, 10)
       const solapa = (x: any, y: any) => dIni(x) <= dFin(y) && dIni(y) <= dFin(x)
+      const esUnidad = (codigo: string, o: any) => !!codigo && (o.codigo === codigo || o.nombre.endsWith(` ${codigo}`))
       const porEntidad: (typeof ocupaciones)[number][][] = entidades.map(() => [])
       const ordenadas = [...reservasArticulo].sort((x, y) => dIni(x).localeCompare(dIni(y)))
       for (const o of ordenadas) {
         for (let n = 0; n < o.cantidad; n++) {
-          let destino = porEntidad.findIndex((lista) => !lista.some((q) => solapa(q, o)))
+          const libre = (lista: typeof ocupaciones) => !lista.some((q) => solapa(q, o))
+          // Si se alquiló una unidad concreta (su número está en la línea), se ocupa esa
+          let destino = porEntidad.findIndex((lista, i) => libre(lista) && esUnidad(entidades[i].codigo_unico, o))
+          if (destino < 0) destino = porEntidad.findIndex(libre)
           if (destino < 0) {
             // Sobre-reserva: va a la unidad con menos ocupaciones
             let min = 0

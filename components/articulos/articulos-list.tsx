@@ -15,6 +15,8 @@ import { FamiliaSeccion } from "@/components/articulos/familia-seccion"
 import { GrupoArticulos } from "@/components/articulos/grupo-articulos"
 import { agruparArticulosIguales } from "@/lib/agrupar-articulos"
 import { BloqueUnidades } from "@/components/articulos/bloque-unidades"
+import { UnificarArticulos } from "@/components/articulos/unificar-articulos"
+import { buscarArticulosPorUnidad } from "@/app/actions/unificar-articulos-actions"
 
 interface ArticulosListProps {
   searchQuery?: string
@@ -86,6 +88,22 @@ export function ArticulosList({ searchQuery = "" }: ArticulosListProps) {
   // Familias desplegadas por el usuario (por defecto todas contraídas)
   const [desplegadas, setDesplegadas] = useState<Set<string>>(new Set())
 
+  // Artículos con una unidad cuyo número coincide con lo buscado (p. ej. «31 01»)
+  const [porUnidad, setPorUnidad] = useState<Set<string>>(new Set())
+  useEffect(() => {
+    setPorUnidad(new Set())
+    if (!searchQuery.trim()) return
+    let vigente = true
+    const t = setTimeout(async () => {
+      const ids = await buscarArticulosPorUnidad(searchQuery)
+      if (vigente) setPorUnidad(new Set(ids))
+    }, 300)
+    return () => {
+      vigente = false
+      clearTimeout(t)
+    }
+  }, [searchQuery])
+
   const cargarArticulos = useCallback(async () => {
     console.log("[ArticulosList] Iniciando carga de artículos...")
     setLoading(true)
@@ -148,6 +166,7 @@ export function ArticulosList({ searchQuery = "" }: ArticulosListProps) {
     if (!searchQuery) return true
     const query = searchQuery.toLowerCase()
     return (
+      porUnidad.has(articulo.id) ||
       articulo.nombre.toLowerCase().includes(query) ||
       articulo.codigo.toLowerCase().includes(query) ||
       (articulo.categoria || "").toLowerCase().includes(query) ||
@@ -196,7 +215,8 @@ export function ArticulosList({ searchQuery = "" }: ArticulosListProps) {
         <p className="text-sm text-gray-500">
           Mostrando <span className="font-semibold text-gray-900">{articulosFiltrados.length}</span> de <span className="font-semibold text-gray-900">{articulos.length}</span> artículos
         </p>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <UnificarArticulos onHecho={cargarArticulos} />
           <Button variant="ghost" size="sm" onClick={() => setDesplegadas(new Set(familias.map((f) => f.clave)))}>
             Expandir todo
           </Button>
