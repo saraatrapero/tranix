@@ -12,7 +12,8 @@ import { ArrowLeft, UserPlus } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useVolver } from "@/lib/use-volver"
 import { toast } from "@/hooks/use-toast"
-import { crearUsuarioSistema, getRoles } from "@/app/actions/usuarios-sistema-actions"
+import { crearUsuarioSistema, getRoles, type PermisoAdHoc } from "@/app/actions/usuarios-sistema-actions"
+import { SelectorAdHoc } from "@/components/usuarios/selector-ad-hoc"
 import { Sidebar } from "@/components/sidebar"
 
 interface Rol {
@@ -26,6 +27,8 @@ export default function NuevoUsuarioPage() {
   const volver = useVolver("/admin/usuarios")
   const [loading, setLoading] = useState(false)
   const [roles, setRoles] = useState<Rol[]>([])
+  const [adHoc, setAdHoc] = useState(false)
+  const [permisosAdHoc, setPermisosAdHoc] = useState<PermisoAdHoc[]>([])
   const [formData, setFormData] = useState({
     username: "",
     password: "",
@@ -88,7 +91,16 @@ export default function NuevoUsuarioPage() {
       return
     }
 
-    if (formData.rolesIds.length === 0) {
+    if (adHoc && !permisosAdHoc.some((p) => p.puede_ver)) {
+      toast({
+        title: "Error",
+        description: "Con el rol ad hoc, marca al menos un módulo",
+        variant: "destructive",
+      })
+      return
+    }
+
+    if (!adHoc && formData.rolesIds.length === 0) {
       toast({
         title: "Error",
         description: "Debes seleccionar al menos un rol",
@@ -99,7 +111,9 @@ export default function NuevoUsuarioPage() {
 
     setLoading(true)
     const { confirmPassword, ...datosUsuario } = formData
-    const result = await crearUsuarioSistema(datosUsuario)
+    const result = await crearUsuarioSistema(
+      adHoc ? { ...datosUsuario, rolesIds: [], adHoc: permisosAdHoc } : datosUsuario,
+    )
 
     if (result.success) {
       toast({
@@ -255,10 +269,11 @@ export default function NuevoUsuarioPage() {
               <p className="text-sm text-muted-foreground">Cargando roles...</p>
             ) : (
               roles.map((rol) => (
-                <div key={rol.id} className="flex items-start space-x-3 p-3 border rounded-lg">
+                <div key={rol.id} className={`flex items-start space-x-3 p-3 border rounded-lg ${adHoc ? "opacity-50" : ""}`}>
                   <Checkbox
                     id={`rol-${rol.id}`}
-                    checked={formData.rolesIds.includes(rol.id)}
+                    checked={!adHoc && formData.rolesIds.includes(rol.id)}
+                    disabled={adHoc}
                     onCheckedChange={() => handleRoleToggle(rol.id)}
                   />
                   <div className="space-y-1">
@@ -270,6 +285,21 @@ export default function NuevoUsuarioPage() {
                 </div>
               ))
             )}
+
+            <div className={`space-y-3 p-3 border rounded-lg ${adHoc ? "border-primary" : ""}`}>
+              <div className="flex items-start space-x-3">
+                <Checkbox id="rol-ad-hoc" checked={adHoc} onCheckedChange={(v) => setAdHoc(v === true)} />
+                <div className="space-y-1">
+                  <Label htmlFor="rol-ad-hoc" className="font-semibold cursor-pointer">
+                    ad hoc
+                  </Label>
+                  <p className="text-sm text-muted-foreground">
+                    Elige tú los módulos que verá este usuario y qué puede hacer en cada uno, en lugar de usar un rol fijo.
+                  </p>
+                </div>
+              </div>
+              {adHoc && <SelectorAdHoc valor={permisosAdHoc} onChange={setPermisosAdHoc} />}
+            </div>
           </CardContent>
         </Card>
 

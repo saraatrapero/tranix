@@ -10,9 +10,13 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ArrowLeft, Save, Key } from "lucide-react"
-import { getUsuarioSistemaById, actualizarUsuarioSistema, getRoles } from "@/app/actions/usuarios-sistema-actions"
+import { getUsuarioSistemaById, actualizarUsuarioSistema, getRoles, getPermisosAdHoc, type PermisoAdHoc } from "@/app/actions/usuarios-sistema-actions"
+import { SelectorAdHoc } from "@/components/usuarios/selector-ad-hoc"
 import { toast } from "@/hooks/use-toast"
 import { Separator } from "@/components/ui/separator"
+
+/** Nombre con el que se muestra el rol ad hoc (ver usuarios-sistema-actions) */
+const AD_HOC = "ad hoc"
 
 export default function EditarUsuarioPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
@@ -29,6 +33,7 @@ export default function EditarUsuarioPage({ params }: { params: Promise<{ id: st
   const [telefono, setTelefono] = useState("")
   const [role, setRole] = useState("standard")
   const [roles, setRoles] = useState<any[]>([])
+  const [permisosAdHoc, setPermisosAdHoc] = useState<PermisoAdHoc[]>([])
   
   // Formulario de contraseña
   const [newPassword, setNewPassword] = useState("")
@@ -72,6 +77,10 @@ export default function EditarUsuarioPage({ params }: { params: Promise<{ id: st
       setEmail(user.email || "")
       setTelefono(user.telefono || "")
       setRole(user.roles?.[0] || "admin")
+      if (user.roles?.[0] === AD_HOC) {
+        const p = await getPermisosAdHoc(id)
+        setPermisosAdHoc(p.data || [])
+      }
     } else {
       toast({
         title: "Error",
@@ -95,6 +104,23 @@ export default function EditarUsuarioPage({ params }: { params: Promise<{ id: st
         description: "ID de usuario inválido",
         variant: "destructive",
       })
+      setSaving(false)
+      return
+    }
+
+    if (role === AD_HOC) {
+      if (!permisosAdHoc.some((p) => p.puede_ver)) {
+        toast({ title: "Error", description: "Con el rol ad hoc, marca al menos un módulo", variant: "destructive" })
+        setSaving(false)
+        return
+      }
+      const r = await actualizarUsuarioSistema(id, { nombre, apellidos, email, telefono, adHoc: permisosAdHoc })
+      if (r.success) {
+        toast({ title: "Éxito", description: "Usuario actualizado correctamente" })
+        volver()
+      } else {
+        toast({ title: "Error", description: r.error || "No se pudo actualizar el usuario", variant: "destructive" })
+      }
       setSaving(false)
       return
     }
@@ -292,8 +318,10 @@ export default function EditarUsuarioPage({ params }: { params: Promise<{ id: st
                             {r.nombre}
                           </SelectItem>
                         ))}
+                        <SelectItem value={AD_HOC}>ad hoc (elegir módulos)</SelectItem>
                       </SelectContent>
                     </Select>
+                    {role === AD_HOC && <SelectorAdHoc valor={permisosAdHoc} onChange={setPermisosAdHoc} />}
                   </div>
 
                   <Separator />
