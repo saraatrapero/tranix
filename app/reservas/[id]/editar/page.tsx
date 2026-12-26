@@ -1,4 +1,5 @@
 "use client"
+import { avisar } from "@/lib/avisos"
 import { logger } from "@/lib/logger"
 
 import { useEffect, useState } from "react"
@@ -28,6 +29,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { confirmar } from "@/lib/confirmar"
 
 export default function EditarReservaPage() {
   const router = useRouter()
@@ -90,11 +92,11 @@ export default function EditarReservaPage() {
         })
       } else {
         console.error('Error al cargar reserva:', resultado.error)
-        alert(`❌ Error al cargar la reserva: ${resultado.error || 'Error desconocido'}`)
+        avisar(`❌ Error al cargar la reserva: ${resultado.error || 'Error desconocido'}`)
       }
     } catch (error) {
       console.error('Error inesperado al cargar reserva:', error)
-      alert('❌ Error inesperado al cargar la reserva')
+      avisar('❌ Error inesperado al cargar la reserva')
     } finally {
       setLoading(false)
     }
@@ -130,7 +132,7 @@ export default function EditarReservaPage() {
     try {
       // Verificar que tenemos fechas
       if (!formData.fecha_inicio || !formData.fecha_fin) {
-        alert('⚠️ Debes tener fechas de inicio y fin para agregar artículos')
+        avisar('⚠️ Debes tener fechas de inicio y fin para agregar artículos')
         return
       }
 
@@ -144,7 +146,7 @@ export default function EditarReservaPage() {
       })
 
       if (!verificacion.hayDisponibilidad) {
-        alert(`❌ ${verificacion.mensaje}`)
+        avisar(`❌ ${verificacion.mensaje}`)
         return
       }
 
@@ -165,17 +167,17 @@ export default function EditarReservaPage() {
         const actualizado = await refrescarArticulos()
         
         // Mostrar confirmación
-        alert(
+        avisar(
           actualizado
             ? "✅ Artículo agregado correctamente"
             : "✅ Artículo agregado, pero no se ha podido actualizar la lista. Guarda los cambios y vuelve a entrar para verlo.",
         )
       } else {
-        alert(`❌ Error al agregar: ${resultado.error || 'Error desconocido'}`)
+        avisar(`❌ Error al agregar: ${resultado.error || 'Error desconocido'}`)
       }
     } catch (error) {
       console.error('Error al agregar artículo:', error)
-      alert(`❌ Error inesperado al agregar artículo`)
+      avisar(`❌ Error inesperado al agregar artículo`)
     }
   }
 
@@ -186,18 +188,18 @@ export default function EditarReservaPage() {
     ))
   }
 
-  const eliminarArticulo = (itemId: string) => {
+  const eliminarArticulo = async (itemId: string) => {
     if (articulosReserva.length === 1) {
-      alert("⚠️ No puedes eliminar el último artículo. La reserva debe tener al menos un artículo.")
+      avisar("⚠️ No puedes eliminar el último artículo. La reserva debe tener al menos un artículo.")
       return
     }
-    if (confirm("¿Estás seguro de eliminar este artículo?")) {
+    if (await confirmar("¿Estás seguro de eliminar este artículo?")) {
       // Eliminar inmediatamente en la base de datos
       eliminarItemReserva(itemId, id).then((resultado) => {
         if (resultado.success) {
           setArticulosReserva((actuales) => actuales.filter(item => item.id !== itemId))
         } else {
-          alert(`❌ Error al eliminar: ${resultado.error}`)
+          avisar(`❌ Error al eliminar: ${resultado.error}`)
         }
       })
     }
@@ -219,7 +221,7 @@ export default function EditarReservaPage() {
         })
 
         if (!verificacion.hayDisponibilidad) {
-          alert(`❌ ${verificacion.mensaje}\n\nArtículo: ${item.articulo_nombre}`)
+          avisar(`❌ ${verificacion.mensaje}\n\nArtículo: ${item.articulo_nombre}`)
           setSaving(false)
           return
         }
@@ -238,10 +240,10 @@ export default function EditarReservaPage() {
     })
     
     if (resultado.success) {
-      alert("✅ Reserva actualizada correctamente")
+      avisar("✅ Reserva actualizada correctamente")
       volver()
     } else {
-      alert(`❌ Error al actualizar: ${resultado.error}`)
+      avisar(`❌ Error al actualizar: ${resultado.error}`)
     }
     
     setSaving(false)

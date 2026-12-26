@@ -1,4 +1,5 @@
 "use client"
+import { avisar } from "@/lib/avisos"
 import { logger } from "@/lib/logger"
 
 import { useParams, useRouter, useSearchParams } from "next/navigation"
@@ -195,7 +196,7 @@ export default function FirmarAlbaranPage() {
   const capturePhoto = () => {
     if (!videoRef.current || !stream) {
       console.error('[capturePhoto] No hay video o stream disponible')
-      alert('Error: No se pudo acceder a la cámara. Intenta usar "Galería".')
+      avisar('Error: No se pudo acceder a la cámara. Intenta usar "Galería".')
       closeCamera()
       return
     }
@@ -213,7 +214,7 @@ export default function FirmarAlbaranPage() {
     const ctx = canvas.getContext("2d")
     if (!ctx) {
       console.error('[capturePhoto] No se pudo obtener contexto 2D')
-      alert('Error al procesar la imagen. Intenta usar "Galería".')
+      avisar('Error al procesar la imagen. Intenta usar "Galería".')
       closeCamera()
       return
     }
@@ -244,7 +245,7 @@ export default function FirmarAlbaranPage() {
       logger.log('[capturePhoto] Foto capturada correctamente')
     } catch (error) {
       console.error('[capturePhoto] Error capturando foto:', error)
-      alert('Error al capturar la foto. Por favor, usa "Galería" para seleccionar una imagen.')
+      avisar('Error al capturar la foto. Por favor, usa "Galería" para seleccionar una imagen.')
     } finally {
       closeCamera()
     }
@@ -264,13 +265,13 @@ export default function FirmarAlbaranPage() {
     if (file) {
       // Validar tamaño (máximo 5MB)
       if (file.size > 5 * 1024 * 1024) {
-        alert("La imagen no puede superar 5MB")
+        avisar("La imagen no puede superar 5MB")
         return
       }
 
       // Validar tipo
       if (!file.type.startsWith("image/")) {
-        alert("El archivo debe ser una imagen")
+        avisar("El archivo debe ser una imagen")
         return
       }
 
@@ -316,7 +317,7 @@ export default function FirmarAlbaranPage() {
       return data.url
     } catch (error: any) {
       console.error("Error subiendo foto:", error)
-      alert("Error al subir la foto: " + error.message)
+      avisar("Error al subir la foto: " + error.message)
       return null
     } finally {
       setUploadingPhoto(false)
@@ -325,11 +326,11 @@ export default function FirmarAlbaranPage() {
 
   const handleSave = async () => {
     if (!nombre || !dni) {
-      alert("Por favor, rellena tu nombre y DNI.")
+      avisar("Por favor, rellena tu nombre y DNI.")
       return
     }
     if (!sigCanvas.current || sigCanvas.current.isEmpty()) {
-      alert("Por favor, firma el albarán.")
+      avisar("Por favor, firma el albarán.")
       return
     }
     setIsSaving(true)
@@ -390,7 +391,7 @@ export default function FirmarAlbaranPage() {
         setCaducado(true)
         return
       }
-      alert(`Error al firmar: ${e.message || 'Por favor, inténtalo de nuevo.'}`)
+      avisar(`Error al firmar: ${e.message || 'Por favor, inténtalo de nuevo.'}`)
     } finally {
       setIsSaving(false)
     }
@@ -630,7 +631,7 @@ export default function FirmarAlbaranPage() {
                     size="sm"
                     onClick={() => {
                       navigator.clipboard.writeText(signUrl)
-                      alert("Enlace copiado al portapapeles")
+                      avisar("Enlace copiado al portapapeles")
                     }}
                   >
                     Copiar enlace

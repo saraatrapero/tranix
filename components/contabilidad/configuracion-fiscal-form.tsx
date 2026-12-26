@@ -1,4 +1,5 @@
 "use client"
+import { avisar } from "@/lib/avisos"
 
 import { useState, useEffect } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -72,7 +73,7 @@ export function ConfiguracionFiscalForm({ configuracion, onSave }: Configuracion
     e.preventDefault()
     
     if (!configEmpresa?.nif || !configEmpresa?.nombre_empresa) {
-      alert("Por favor, configure primero los datos de la empresa en Configuración → Empresa")
+      avisar("Por favor, configure primero los datos de la empresa en Configuración → Empresa")
       return
     }
 
@@ -91,10 +92,10 @@ export function ConfiguracionFiscalForm({ configuracion, onSave }: Configuracion
     const result = await guardarConfiguracionFiscal(datosCompletos)
     
     if (result.success) {
-      alert("Configuración guardada correctamente")
+      avisar("Configuración guardada correctamente")
       onSave()
     } else {
-      alert("Error: " + result.error)
+      avisar("Error: " + result.error)
     }
     setGuardando(false)
   }

@@ -1,4 +1,5 @@
 "use client"
+import { avisar } from "@/lib/avisos"
 
 import { useEffect, useMemo, useState } from "react"
 import { Card, CardContent } from "@/components/ui/card"
@@ -14,7 +15,7 @@ function Tabla({ facturas }: { facturas: any[] }) {
   const abrir = async (id: string) => {
     const r = await urlDocumentoFactura(id)
     if (r.success && r.url) window.open(r.url, "_blank")
-    else alert(r.error || "No se pudo abrir el archivo")
+    else avisar(r.error || "No se pudo abrir el archivo")
   }
   return (
     <div className="divide-y">

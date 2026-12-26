@@ -15,6 +15,7 @@ import { formatCurrency } from "@/lib/utils"
 import { FamiliaSeccion } from "@/components/articulos/familia-seccion"
 import { agruparPorCliente, type OrdenAgrupacion } from "@/lib/agrupar-clientes"
 import { OrdenSelector } from "@/components/comunes/orden-selector"
+import { confirmar } from "@/lib/confirmar"
 import { tipoDesdeImportes } from "@/lib/iva"
 
 const statusColors = {
@@ -176,7 +177,7 @@ export function PedidosList() {
   }
 
   const handleCancelar = async (id: string) => {
-    if (confirm("¿Está seguro de cancelar este pedido?")) {
+    if (await confirmar("¿Está seguro de cancelar este pedido?")) {
       // Recargar pedidos después de cancelar
       const result = await getPedidos()
       if (result.success) {

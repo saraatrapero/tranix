@@ -1,4 +1,5 @@
 "use client"
+import { avisar } from "@/lib/avisos"
 import { logger } from "@/lib/logger"
 
 import { useState, useEffect } from "react"
@@ -15,6 +16,7 @@ import { formatCurrency } from "@/lib/utils"
 import { FamiliaSeccion } from "@/components/articulos/familia-seccion"
 import { agruparPorCliente, type OrdenAgrupacion } from "@/lib/agrupar-clientes"
 import { OrdenSelector } from "@/components/comunes/orden-selector"
+import { confirmar } from "@/lib/confirmar"
 
 const statusColors = {
   provisional: "bg-yellow-100 text-yellow-800",
@@ -102,29 +104,29 @@ export function ReservasList() {
   }
 
   const handleCancelar = async (id: string) => {
-    if (confirm("¿Está seguro de cancelar esta reserva?")) {
+    if (await confirmar("¿Está seguro de cancelar esta reserva?")) {
       const resultado = await cancelarReserva(id, "Cancelada por el usuario")
       if (resultado.success) {
-        alert("Reserva cancelada exitosamente")
+        avisar("Reserva cancelada exitosamente")
         cargarReservas()
       } else {
-        alert("Error al cancelar reserva: " + resultado.error)
+        avisar("Error al cancelar reserva: " + resultado.error)
       }
     }
   }
 
   const handleConvertirAPedido = async (id: string) => {
-    if (confirm("¿Desea convertir esta reserva en un pedido confirmado?")) {
+    if (await confirmar("¿Desea convertir esta reserva en un pedido confirmado?")) {
       setConvirtiendo(id)
       const resultado = await convertirReservaAPedido(id)
       setConvirtiendo(null)
 
       if (resultado.success) {
-        alert("✅ Reserva convertida a pedido confirmado exitosamente")
+        avisar("✅ Reserva convertida a pedido confirmado exitosamente")
         cargarReservas()
         router.push("/pedidos")
       } else {
-        alert("Error al convertir reserva: " + resultado.error)
+        avisar("Error al convertir reserva: " + resultado.error)
       }
     }
   }

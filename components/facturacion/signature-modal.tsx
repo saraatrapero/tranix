@@ -1,4 +1,5 @@
 "use client"
+import { avisar } from "@/lib/avisos"
 import { logger } from "@/lib/logger"
 
 import { useState, useRef, useEffect } from "react"
@@ -117,12 +118,12 @@ export function SignatureModal({
 
   const handleSave = async () => {
     if (!nombre || !dni) {
-      alert("Por favor, rellena tu nombre y DNI.")
+      avisar("Por favor, rellena tu nombre y DNI.")
       return
     }
 
     if (!sigCanvas.current || sigCanvas.current.isEmpty()) {
-      alert("Por favor, firma el albarán con el ratón o el dedo.")
+      avisar("Por favor, firma el albarán con el ratón o el dedo.")
       return
     }
 
@@ -197,11 +198,11 @@ export function SignatureModal({
         }
       }
 
-      alert(`Albarán firmado con éxito por ${nombre}.${enviarEmail && emailsCliente.length > 0 ? ` Se enviará copia a: ${emailsCliente.join(", ")}` : ""}`)
+      avisar(`Albarán firmado con éxito por ${nombre}.${enviarEmail && emailsCliente.length > 0 ? ` Se enviará copia a: ${emailsCliente.join(", ")}` : ""}`)
       onSignatureSave()
     } catch (error: any) {
       console.error('[v0] Error al guardar firma:', error)
-      alert(error.message || 'Error al guardar la firma. Por favor, inténtalo de nuevo.')
+      avisar(error.message || 'Error al guardar la firma. Por favor, inténtalo de nuevo.')
     } finally {
       setIsSaving(false)
     }

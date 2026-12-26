@@ -1,4 +1,5 @@
 "use client"
+import { avisar } from "@/lib/avisos"
 import { logger } from "@/lib/logger"
 
 import type React from "react"
@@ -68,7 +69,7 @@ export default function NuevoProveedorPage() {
       volver()
     } else {
       console.error("[v0] Error al crear proveedor:", result.error)
-      alert("Error al crear proveedor: " + result.error)
+      avisar("Error al crear proveedor: " + result.error)
     }
   }
 

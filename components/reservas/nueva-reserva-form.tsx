@@ -1,4 +1,5 @@
 "use client"
+import { avisar } from "@/lib/avisos"
 import { logger } from "@/lib/logger"
 import { importeLinea, periodo } from "@/lib/importes"
 
@@ -229,7 +230,7 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
       const nombreCompleto = `${formData.nombre} ${formData.apellido}`.trim()
 
       if (articulosSeleccionados.length === 0) {
-        alert(`⚠️ No hay artículos seleccionados. Por favor, selecciona al menos un artículo antes de crear ${tipo === 'reserva' ? 'la reserva' : 'el pedido'}.`)
+        avisar(`⚠️ No hay artículos seleccionados. Por favor, selecciona al menos un artículo antes de crear ${tipo === 'reserva' ? 'la reserva' : 'el pedido'}.`)
         setGuardando(false)
         return
       }
@@ -246,7 +247,7 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
         const fechasLimpieza = generarFechasLimpieza(extras.limpieza.frecuencia, formData.fechaInicio, formData.fechaFin, extras.limpieza.primera, extras.limpieza.fechas)
         const cantidadLimpieza = extras.limpieza.frecuencia === "sin_definir" ? extras.limpieza.cantidad : fechasLimpieza.length
         if (cantidadLimpieza < 1) {
-          alert("⚠️ La frecuencia de limpieza elegida no genera ninguna limpieza en las fechas del pedido. Revisa la primera fecha o elige «Fecha concreta».")
+          avisar("⚠️ La frecuencia de limpieza elegida no genera ninguna limpieza en las fechas del pedido. Revisa la primera fecha o elige «Fecha concreta».")
           setGuardando(false)
           return
         }
@@ -325,20 +326,20 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
         logger.log(`[v0] ${tipo} creado exitosamente:`, resultado.data)
         
         if (tipo === 'reserva') {
-          alert("✅ Reserva creada exitosamente. El cliente tiene 7 días para confirmarla.")
+          avisar("✅ Reserva creada exitosamente. El cliente tiene 7 días para confirmarla.")
           volver()
         } else {
-          alert("✅ Pedido creado exitosamente.")
+          avisar("✅ Pedido creado exitosamente.")
           router.push("/pedidos")
         }
       } else {
         console.error(`[v0] Error al crear ${tipo}:`, resultado.error)
-        alert(`Error al crear ${tipo === 'reserva' ? 'la reserva' : 'el pedido'}: ` + resultado.error)
+        avisar(`Error al crear ${tipo === 'reserva' ? 'la reserva' : 'el pedido'}: ` + resultado.error)
         setGuardando(false)
       }
     } catch (error) {
       console.error(`[v0] Error al crear ${tipo}:`, error)
-      alert(`Error al crear ${tipo === 'reserva' ? 'la reserva' : 'el pedido'}`)
+      avisar(`Error al crear ${tipo === 'reserva' ? 'la reserva' : 'el pedido'}`)
       setGuardando(false)
     }
   }
@@ -1432,7 +1433,7 @@ function PasoDatosContacto({ formData, setFormData }: { formData: any; setFormDa
 
   const crearClienteInline = async () => {
     if (!nuevoCliente.nombre || !nuevoCliente.email || !nuevoCliente.telefono) {
-      alert("Nombre, email y teléfono son obligatorios")
+      avisar("Nombre, email y teléfono son obligatorios")
       return
     }
     setCreando(true)
@@ -1469,11 +1470,11 @@ function PasoDatosContacto({ formData, setFormData }: { formData: any; setFormDa
         setMostrarCrearCliente(false)
         setNuevoCliente({ nombre: "", apellidos: "", email: "", telefono: "", empresa: "", nif: "", calle: "", codigo_postal: "", ciudad: "", pais: "España" })
       } else {
-        alert(res.error || "No se pudo crear el cliente")
+        avisar(res.error || "No se pudo crear el cliente")
       }
     } catch (e) {
       console.error(e)
-      alert("Error al crear el cliente")
+      avisar("Error al crear el cliente")
     } finally {
       setCreando(false)
     }

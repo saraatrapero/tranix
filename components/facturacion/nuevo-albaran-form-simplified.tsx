@@ -1,4 +1,5 @@
 "use client"
+import { avisar } from "@/lib/avisos"
 import { logger } from "@/lib/logger"
 
 import type React from "react"
@@ -74,7 +75,7 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     logger.log('Formulario enviado:', formData)
-    alert('Formulario enviado (versión simplificada)')
+    avisar('Formulario enviado (versión simplificada)')
   }
 
   if (loading) {

@@ -1,4 +1,5 @@
 "use client"
+import { avisar } from "@/lib/avisos"
 import { logger } from "@/lib/logger"
 
 import { useEffect, useState, use } from "react"
@@ -10,6 +11,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Sidebar } from "@/components/sidebar"
 import { FacturasDeCliente } from "@/components/facturacion/facturas-de-cliente"
+import { confirmar } from "@/lib/confirmar"
 
 export default function ClienteDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
@@ -34,16 +36,16 @@ export default function ClienteDetailPage({ params }: { params: Promise<{ id: st
   }, [id])
 
   const handleEliminar = async () => {
-    if (!confirm(`¿Está seguro de eliminar al cliente ${cliente?.nombre}? Esta acción no se puede deshacer.`)) {
+    if (!await confirmar(`¿Está seguro de eliminar al cliente ${cliente?.nombre}? Esta acción no se puede deshacer.`)) {
       return
     }
 
     const result = await deleteCliente(id)
     if (result.success) {
-      alert("✅ Cliente eliminado exitosamente")
+      avisar("✅ Cliente eliminado exitosamente")
       router.push("/clientes")
     } else {
-      alert(`❌ Error al eliminar cliente: ${result.error}`)
+      avisar(`❌ Error al eliminar cliente: ${result.error}`)
     }
   }
 

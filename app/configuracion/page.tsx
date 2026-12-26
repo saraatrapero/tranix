@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Plus, Edit2, Trash2, Check, X } from "lucide-react"
 import { toast } from "sonner"
+import { confirmar } from "@/lib/confirmar"
 
 interface ConfigItem {
   id: string
@@ -99,8 +100,8 @@ function ConfigSection({
     toast.success("Agregado correctamente")
   }
 
-  const handleDelete = (id: string) => {
-    if (!confirm("¿Estás seguro de eliminar este elemento?")) return
+  const handleDelete = async (id: string) => {
+    if (!await confirmar("¿Estás seguro de eliminar este elemento?")) return
     onDelete(id)
     toast.success("Eliminado correctamente")
   }
@@ -280,7 +281,7 @@ export default function ConfiguracionPage() {
   }
 
   const handleDeleteDept = async (id: string) => {
-    if (!confirm("¿Eliminar departamento?")) return
+    if (!await confirmar("¿Eliminar departamento?")) return
     const res = await deleteDepartamento(id)
     if (res.success) {
       setDepartamentos((prev) => prev.filter((d) => d.id !== id))

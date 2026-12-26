@@ -1,4 +1,5 @@
 "use client"
+import { avisar } from "@/lib/avisos"
 import { logger } from "@/lib/logger"
 
 import type React from "react"
@@ -75,7 +76,7 @@ export default function EditarClientePage({ params }: { params: Promise<{ id: st
         })
       } else {
         console.error("[ClienteEditar] Error o sin datos:", result.error)
-        alert("Error al cargar cliente: " + (result.error || "desconocido"))
+        avisar("Error al cargar cliente: " + (result.error || "desconocido"))
       }
       setLoadingData(false)
     }
@@ -109,10 +110,10 @@ export default function EditarClientePage({ params }: { params: Promise<{ id: st
     setLoading(false)
 
     if (result.success) {
-      alert("✅ Cliente actualizado exitosamente")
+      avisar("✅ Cliente actualizado exitosamente")
       volver()
     } else {
-      alert(`❌ Error al actualizar cliente: ${result.error}`)
+      avisar(`❌ Error al actualizar cliente: ${result.error}`)
     }
   }
 

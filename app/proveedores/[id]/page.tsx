@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation"
 import { getProveedorById, deleteProveedor } from "@/app/actions/proveedores-actions"
 import { useToast } from "@/hooks/use-toast"
 import { FacturasDeProveedor } from "@/components/facturacion/facturas-proveedor-panel"
+import { confirmar } from "@/lib/confirmar"
 
 export default function ProveedorDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
@@ -41,7 +42,7 @@ export default function ProveedorDetailPage({ params }: { params: Promise<{ id: 
   }, [id, toast])
 
   const handleEliminar = async () => {
-    if (!confirm("¿Estás seguro de que quieres eliminar este proveedor?")) {
+    if (!await confirmar("¿Estás seguro de que quieres eliminar este proveedor?")) {
       return
     }
 

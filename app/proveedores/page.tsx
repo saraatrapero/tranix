@@ -14,6 +14,7 @@ import { useRouter } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
 import { ResumenProveedores } from "@/components/resumen/resumen-proveedores"
 import { ContabilizarFactura } from "@/components/proveedores/contabilizar-factura"
+import { confirmar } from "@/lib/confirmar"
 
 export default function ProveedoresPage() {
   const router = useRouter()
@@ -64,7 +65,7 @@ export default function ProveedoresPage() {
   }
 
   const handleEliminar = async (id: string) => {
-    if (!confirm("¿Estás seguro de que quieres eliminar este proveedor?")) {
+    if (!await confirmar("¿Estás seguro de que quieres eliminar este proveedor?")) {
       return
     }
 

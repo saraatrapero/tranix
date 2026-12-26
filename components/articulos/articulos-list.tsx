@@ -1,4 +1,5 @@
 "use client"
+import { avisar } from "@/lib/avisos"
 import { logger } from "@/lib/logger"
 import { tarifaArticulo } from "@/lib/importes"
 
@@ -17,6 +18,7 @@ import { FamiliaSeccion } from "@/components/articulos/familia-seccion"
 import { GrupoArticulos } from "@/components/articulos/grupo-articulos"
 import { agruparArticulosIguales } from "@/lib/agrupar-articulos"
 import { BloqueUnidades } from "@/components/articulos/bloque-unidades"
+import { confirmar } from "@/lib/confirmar"
 
 interface ArticulosListProps {
   searchQuery?: string
@@ -120,17 +122,17 @@ export function ArticulosList({ searchQuery = "" }: ArticulosListProps) {
   }, [cargarArticulos])
 
   const handleEliminar = useCallback(async (id: string) => {
-    if (confirm("¿Está seguro de eliminar este artículo?")) {
+    if (await confirmar("¿Está seguro de eliminar este artículo?")) {
       logger.log("[ArticulosList] Intentando eliminar artículo:", id)
       const result = await deleteArticulo(id)
       logger.log("[ArticulosList] Resultado de eliminación:", result)
       
       if (result.success) {
-        alert("✅ Artículo eliminado correctamente")
+        avisar("✅ Artículo eliminado correctamente")
         // Recargar toda la lista después de eliminar
         cargarArticulos()
       } else {
-        alert(`❌ Error al eliminar el artículo: ${result.error || 'Error desconocido'}`)
+        avisar(`❌ Error al eliminar el artículo: ${result.error || 'Error desconocido'}`)
       }
     }
   }, [cargarArticulos])

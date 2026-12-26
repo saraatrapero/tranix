@@ -1,4 +1,5 @@
 "use client"
+import { avisar } from "@/lib/avisos"
 
 import { useEffect, useState, useTransition } from "react"
 import { Button } from "@/components/ui/button"
@@ -29,10 +30,10 @@ export function FacturarCliente() {
     startTransition(async () => {
       const res = await crearFacturaParaCliente(clienteId)
       if (res.success) {
-        alert("Factura creada: " + (res.data?.numero_factura || ""))
+        avisar("Factura creada: " + (res.data?.numero_factura || ""))
         volver()
       } else {
-        alert(res.error || "No se pudo crear la factura")
+        avisar(res.error || "No se pudo crear la factura")
       }
     })
   }
