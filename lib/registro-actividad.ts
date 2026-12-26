@@ -23,7 +23,7 @@ export interface EventoActividad {
 }
 
 /** Tablas que no se registran (ruido o la propia tabla de registro). */
-const TABLAS_IGNORADAS = new Set(["registro_actividad", "firma_eventos", "rate_limits", "sesiones"])
+const TABLAS_IGNORADAS = new Set(["registro_actividad", "firma_eventos", "rate_limits", "sesiones", "errores_app"])
 const CLAVE_SECRETA = /pass|hash|token|secret|clave|api_?key/i
 const ESPERA_MAX_MS = 1500
 

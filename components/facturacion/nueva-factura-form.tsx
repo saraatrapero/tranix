@@ -1,4 +1,5 @@
 "use client"
+import { logger } from "@/lib/logger"
 
 import type React from "react"
 import { Suspense } from "react"
@@ -94,7 +95,7 @@ function NuevaFacturaFormContent() {
         return
       }
 
-      console.log('[NuevaFactura] Cargando líneas de albaranes seleccionados:', subalbaranesSeleccionados)
+      logger.log('[NuevaFactura] Cargando líneas de albaranes seleccionados:', subalbaranesSeleccionados)
 
       const lineasCargadas: any[] = []
       const pedidosYaProcesados = new Set<string>()
@@ -147,7 +148,7 @@ function NuevaFacturaFormContent() {
         }
       }
 
-      console.log('[NuevaFactura] Total líneas cargadas:', lineasCargadas.length)
+      logger.log('[NuevaFactura] Total líneas cargadas:', lineasCargadas.length)
 
       if (lineasCargadas.length > 0) {
         setLineas(lineasCargadas)
@@ -160,19 +161,19 @@ function NuevaFacturaFormContent() {
   }, [subalbaranesSeleccionados, subalbaranes])
 
   const cargarDatos = async () => {
-    console.log('[NuevaFactura] Iniciando carga de subalbaranes...')
+    logger.log('[NuevaFactura] Iniciando carga de subalbaranes...')
     
     // Cargar solo subalbaranes firmados y no facturados
     const resultSubalbaranes = await getSubalbaranesParaFacturar()
 
-    console.log('[NuevaFactura] Subalbaranes recibidos:', {
+    logger.log('[NuevaFactura] Subalbaranes recibidos:', {
       tipo: typeof resultSubalbaranes,
       esArray: Array.isArray(resultSubalbaranes),
       cantidad: resultSubalbaranes?.length || 0,
     })
 
     if (resultSubalbaranes && Array.isArray(resultSubalbaranes)) {
-      console.log('[NuevaFactura] Todos los subalbaranes disponibles:', resultSubalbaranes.length)
+      logger.log('[NuevaFactura] Todos los subalbaranes disponibles:', resultSubalbaranes.length)
       
       setSubalbaranes(resultSubalbaranes)
       
@@ -191,7 +192,7 @@ function NuevaFacturaFormContent() {
       })
       
       const clientesArray = Array.from(clientesConSubalbaranes.values())
-      console.log('[NuevaFactura] Clientes extraídos:', clientesArray)
+      logger.log('[NuevaFactura] Clientes extraídos:', clientesArray)
       setClientes(clientesArray)
     }
   }
@@ -292,7 +293,7 @@ function NuevaFacturaFormContent() {
       return
     }
     
-    console.log("[NuevaFactura] Creando factura:", { 
+    logger.log("[NuevaFactura] Creando factura:", { 
       formData, 
       lineas,
       subalbaranesIds: subalbaranesSeleccionados 

@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger"
 import { signSession, verifySession } from "@/lib/session"
 /**
  * Helpers para autenticación y gestión de permisos
@@ -122,7 +123,7 @@ export async function getUsuarioActual(): Promise<UsuarioSistema | null> {
       .eq("usuario_id", userId)
 
     const roles = rolesData?.map((r: any) => r.roles.nombre) || []
-    console.log("[getUsuarioActual] Roles cargados:", { userId, rolesData, roles })
+    logger.log("[getUsuarioActual] Roles cargados:", { userId, rolesData, roles })
 
     // Obtener permisos a través de roles
     const { data: permisosData } = await supabase
@@ -286,7 +287,7 @@ export async function verificarCredenciales(
   }
 
   try {
-    console.log("[verificarCredenciales] Buscando usuario:", username)
+    logger.log("[verificarCredenciales] Buscando usuario:", username)
     
     // Buscar usuario
     const { data: usuario, error } = await supabase
@@ -295,25 +296,25 @@ export async function verificarCredenciales(
       .eq("username", username)
       .single()
 
-    console.log("[verificarCredenciales] Usuario encontrado:", usuario ? "SÍ" : "NO", error)
+    logger.log("[verificarCredenciales] Usuario encontrado:", usuario ? "SÍ" : "NO", error)
 
     if (error || !usuario) {
-      console.log("[verificarCredenciales] Error al buscar usuario:", error)
+      logger.log("[verificarCredenciales] Error al buscar usuario:", error)
       return { success: false, error: "Usuario o contraseña incorrectos" }
     }
 
     if (!usuario.activo) {
-      console.log("[verificarCredenciales] Usuario desactivado")
+      logger.log("[verificarCredenciales] Usuario desactivado")
       return { success: false, error: "Usuario desactivado" }
     }
 
     // Verificar contraseña
-    console.log("[verificarCredenciales] Hash en BD:", usuario.password_hash)
-    console.log("[verificarCredenciales] Contraseña ingresada:", password)
+    logger.log("[verificarCredenciales] Hash en BD:", usuario.password_hash)
+    logger.log("[verificarCredenciales] Contraseña ingresada:", password)
     
     const passwordValida = await bcrypt.compare(password, usuario.password_hash)
     
-    console.log("[verificarCredenciales] Contraseña válida:", passwordValida)
+    logger.log("[verificarCredenciales] Contraseña válida:", passwordValida)
     
     if (!passwordValida) {
       return { success: false, error: "Usuario o contraseña incorrectos" }

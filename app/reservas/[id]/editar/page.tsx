@@ -1,4 +1,5 @@
 "use client"
+import { logger } from "@/lib/logger"
 
 import { useEffect, useState } from "react"
 import { useRouter, useParams } from "next/navigation"
@@ -61,7 +62,7 @@ export default function EditarReservaPage() {
     if (id && id !== '[id]' && !id.includes('[')) {
       cargarReserva()
     } else if (id === '[id]' || id?.includes('[')) {
-      console.warn('⚠️ ID inválido detectado durante hot reload:', id)
+      logger.warn('⚠️ ID inválido detectado durante hot reload:', id)
     }
   }, [id])
 

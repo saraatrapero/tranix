@@ -1,4 +1,5 @@
 "use client"
+import { logger } from "@/lib/logger"
 
 import type React from "react"
 import { useState, useEffect, useMemo } from "react"
@@ -34,7 +35,7 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
 
     const loadData = async () => {
       try {
-        console.log('[NuevoAlbaran] Iniciando carga de datos...')
+        logger.log('[NuevoAlbaran] Iniciando carga de datos...')
 
         // Cargar datos iniciales en paralelo
         const [resultClientes, resultConductores] = await Promise.all([
@@ -42,28 +43,28 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
           getUsuariosPorRol("conductor")
         ])
 
-        console.log('[NuevoAlbaran] Resultados obtenidos:', {
+        logger.log('[NuevoAlbaran] Resultados obtenidos:', {
           clientes: resultClientes.success ? resultClientes.data?.length : 'error',
           conductores: resultConductores.success ? resultConductores.data?.length : 'error'
         })
 
         if (resultClientes.success && resultClientes.data) {
           setClientes(resultClientes.data)
-          console.log("Clientes cargados:", resultClientes.data.length)
+          logger.log("Clientes cargados:", resultClientes.data.length)
         }
 
         if (resultConductores.success && resultConductores.data) {
           setConductores(resultConductores.data)
-          console.log("Conductores cargados:", resultConductores.data.length)
+          logger.log("Conductores cargados:", resultConductores.data.length)
         }
 
-        console.log('[NuevoAlbaran] Carga inicial completada')
+        logger.log('[NuevoAlbaran] Carga inicial completada')
       } catch (error) {
         console.error("[NuevoAlbaran] Error en carga inicial:", error)
       } finally {
         setLoading(false)
         setDataLoaded(true)
-        console.log('[NuevoAlbaran] Loading desactivado')
+        logger.log('[NuevoAlbaran] Loading desactivado')
       }
     }
 
@@ -72,7 +73,7 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    console.log('Formulario enviado:', formData)
+    logger.log('Formulario enviado:', formData)
     alert('Formulario enviado (versión simplificada)')
   }
 
@@ -89,7 +90,7 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
     )
   }
 
-  console.log('[NuevoAlbaran] Renderizando formulario simplificado, clientes:', clientes.length, 'conductores:', conductores.length)
+  logger.log('[NuevoAlbaran] Renderizando formulario simplificado, clientes:', clientes.length, 'conductores:', conductores.length)
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">

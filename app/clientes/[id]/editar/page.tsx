@@ -1,4 +1,5 @@
 "use client"
+import { logger } from "@/lib/logger"
 
 import type React from "react"
 
@@ -47,12 +48,12 @@ export default function EditarClientePage({ params }: { params: Promise<{ id: st
   useEffect(() => {
     const cargarCliente = async () => {
       setLoadingData(true)
-      console.log("[ClienteEditar] Cargando cliente:", id)
+      logger.log("[ClienteEditar] Cargando cliente:", id)
       const result = await getClienteById(id)
-      console.log("[ClienteEditar] Resultado:", result)
+      logger.log("[ClienteEditar] Resultado:", result)
       if (result.success && result.data) {
         const cliente = result.data
-        console.log("[ClienteEditar] Cliente cargado:", cliente)
+        logger.log("[ClienteEditar] Cliente cargado:", cliente)
         setFormData({
           nombre: cliente.nombre || "",
           apellidos: cliente.apellidos || "",
@@ -85,7 +86,7 @@ export default function EditarClientePage({ params }: { params: Promise<{ id: st
     e.preventDefault()
     setLoading(true)
 
-    console.log("[Cliente] Actualizando cliente con data:", formData)
+    logger.log("[Cliente] Actualizando cliente con data:", formData)
 
     const result = await updateCliente(id, {
       nombre: formData.nombre,

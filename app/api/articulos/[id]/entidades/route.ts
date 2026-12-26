@@ -1,3 +1,4 @@
+import { registrarErrorServidor } from "@/lib/errores-servidor"
 import { NextRequest, NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
 
@@ -17,7 +18,7 @@ export async function GET(
       .order("codigo_unico")
 
     if (error) {
-      console.error("[API] Error obteniendo entidades:", error)
+      registrarErrorServidor("[API] Error obteniendo entidades:", error)
       return NextResponse.json(
         { success: false, error: error.message },
         { status: 400 }
@@ -26,7 +27,7 @@ export async function GET(
 
     return NextResponse.json({ success: true, data })
   } catch (error) {
-    console.error("[API] Error:", error)
+    registrarErrorServidor("[API] Error:", error)
     return NextResponse.json(
       { success: false, error: "Error interno del servidor" },
       { status: 500 }

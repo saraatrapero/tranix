@@ -1,4 +1,5 @@
 "use client"
+import { logger } from "@/lib/logger"
 
 import { useState, useEffect } from "react"
 import { Sidebar } from "@/components/sidebar"
@@ -25,8 +26,8 @@ export default function ClientesPage() {
     setLoading(true)
     const result = await getClientes()
     if (result.success) {
-      console.log("[v0] Clientes cargados:", result.data.length)
-      console.log("[v0] IDs de clientes:", result.data.map(c => ({ id: c.id, nombre: c.nombre })))
+      logger.log("[v0] Clientes cargados:", result.data.length)
+      logger.log("[v0] IDs de clientes:", result.data.map(c => ({ id: c.id, nombre: c.nombre })))
       setClientes(result.data)
     }
     setLoading(false)
@@ -38,7 +39,7 @@ export default function ClientesPage() {
 
   useEffect(() => {
     const handleFocus = () => {
-      console.log("[v0] Page focused, refreshing clientes")
+      logger.log("[v0] Page focused, refreshing clientes")
       cargarClientes()
     }
     window.addEventListener("focus", handleFocus)

@@ -1,4 +1,5 @@
 "use client"
+import { logger } from "@/lib/logger"
 
 import { useState, useEffect, useCallback, useMemo } from "react"
 import { Card, CardContent } from "@/components/ui/card"
@@ -87,12 +88,12 @@ export function ArticulosList({ searchQuery = "" }: ArticulosListProps) {
   const [desplegadas, setDesplegadas] = useState<Set<string>>(new Set())
 
   const cargarArticulos = useCallback(async () => {
-    console.log("[ArticulosList] Iniciando carga de artículos...")
+    logger.log("[ArticulosList] Iniciando carga de artículos...")
     setLoading(true)
     const result = await getArticulos()
-    console.log("[ArticulosList] Resultado:", result)
+    logger.log("[ArticulosList] Resultado:", result)
     if (result.success) {
-      console.log("[ArticulosList] Artículos cargados:", result.data.length)
+      logger.log("[ArticulosList] Artículos cargados:", result.data.length)
       setArticulos(result.data)
     } else {
       console.error("[ArticulosList] Error cargando artículos:", (result as any).error)
@@ -118,9 +119,9 @@ export function ArticulosList({ searchQuery = "" }: ArticulosListProps) {
 
   const handleEliminar = useCallback(async (id: string) => {
     if (confirm("¿Está seguro de eliminar este artículo?")) {
-      console.log("[ArticulosList] Intentando eliminar artículo:", id)
+      logger.log("[ArticulosList] Intentando eliminar artículo:", id)
       const result = await deleteArticulo(id)
-      console.log("[ArticulosList] Resultado de eliminación:", result)
+      logger.log("[ArticulosList] Resultado de eliminación:", result)
       
       if (result.success) {
         alert("✅ Artículo eliminado correctamente")

@@ -1,3 +1,5 @@
+import { logger } from "@/lib/logger"
+import { registrarErrorServidor } from "@/lib/errores-servidor"
 import { NextRequest, NextResponse } from "next/server"
 import { etiquetaIva, tipoDesdeImportes } from "@/lib/iva"
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib"
@@ -68,7 +70,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       },
     })
   } catch (error) {
-    console.error("Error generando PDF de factura:", error)
+    registrarErrorServidor("Error generando PDF de factura:", error)
     return NextResponse.json({ error: "Error al generar el PDF" }, { status: 500 })
   }
 }
@@ -114,11 +116,11 @@ async function obtenerFactura(id: string): Promise<FacturaData | null> {
       .single()
 
     if (facturaError || !factura) {
-      console.error('[PDF Factura] Error obteniendo factura:', facturaError)
+      registrarErrorServidor('[PDF Factura] Error obteniendo factura:', facturaError)
       return null
     }
 
-    console.log('[PDF Factura] Factura obtenida:', factura.numero_factura)
+    logger.log('[PDF Factura] Factura obtenida:', factura.numero_factura)
 
     // Obtener cliente por separado
     let clienteData = null
@@ -131,9 +133,9 @@ async function obtenerFactura(id: string): Promise<FacturaData | null> {
 
       if (!clienteError && cliente) {
         clienteData = cliente
-        console.log('[PDF Factura] Cliente obtenido:', cliente.nombre)
+        logger.log('[PDF Factura] Cliente obtenido:', cliente.nombre)
       } else {
-        console.error('[PDF Factura] Error obteniendo cliente:', clienteError)
+        registrarErrorServidor('[PDF Factura] Error obteniendo cliente:', clienteError)
       }
     }
 
@@ -143,7 +145,7 @@ async function obtenerFactura(id: string): Promise<FacturaData | null> {
       .select("descripcion, cantidad, precio_unitario, subtotal")
       .eq("factura_id", id)
 
-    console.log('[PDF Factura] Líneas obtenidas:', lineas?.length || 0)
+    logger.log('[PDF Factura] Líneas obtenidas:', lineas?.length || 0)
 
     return {
       id: factura.id,
@@ -171,7 +173,7 @@ async function obtenerFactura(id: string): Promise<FacturaData | null> {
       lineas: lineas || [],
     }
   } catch (error) {
-    console.error("Error obteniendo factura:", error)
+    registrarErrorServidor("Error obteniendo factura:", error)
     return null
   }
 }
@@ -249,7 +251,7 @@ async function generarFacturaPDF(factura: FacturaData, config: any): Promise<Uin
         logoWidth = logoDims.width + 30
       }
     } catch (error) {
-      console.error("Error cargando logo:", error)
+      registrarErrorServidor("Error cargando logo:", error)
     }
   }
 

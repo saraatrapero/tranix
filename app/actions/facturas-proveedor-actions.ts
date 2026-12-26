@@ -1,4 +1,5 @@
 "use server"
+import { registrarErrorServidor } from "@/lib/errores-servidor"
 
 import { exigirModulo } from "@/lib/auth-helpers"
 import { generarJSON, IAError } from "@/lib/ai"
@@ -338,7 +339,7 @@ export async function contabilizarFacturasProveedor(formData: FormData): Promise
         }
       }
     } catch (e) {
-      console.error("[facturas-proveedor] no se pudo dividir el PDF", e)
+      registrarErrorServidor("[facturas-proveedor] no se pudo dividir el PDF", e)
     }
   }
 
@@ -354,7 +355,7 @@ export async function contabilizarFacturasProveedor(formData: FormData): Promise
         res.fallos.push({ numero: d.numero_factura || d.proveedor_nombre || "?", motivo: r.error })
       }
     } catch (e) {
-      console.error("[facturas-proveedor] error", e)
+      registrarErrorServidor("[facturas-proveedor] error", e)
       res.fallos.push({ numero: d.numero_factura || "?", motivo: "Error al guardar" })
     }
   }

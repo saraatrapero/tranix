@@ -1,4 +1,6 @@
 "use server"
+import { logger } from "@/lib/logger"
+import { registrarErrorServidor } from "@/lib/errores-servidor"
 
 import { createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
 import { exigirModulo } from "@/lib/auth-helpers"
@@ -72,10 +74,10 @@ export async function getProveedores(search?: string) {
 
     if (error) throw error
 
-    console.log("[v0] Proveedores obtenidos:", data?.length || 0)
+    logger.log("[v0] Proveedores obtenidos:", data?.length || 0)
     return { success: true, data: data || [] }
   } catch (error) {
-    console.error("[v0] Error obteniendo proveedores:", error)
+    registrarErrorServidor("[v0] Error obteniendo proveedores:", error)
     return { success: false, error: "Error al obtener proveedores", data: [] }
   }
 }
@@ -106,7 +108,7 @@ export async function createProveedor(formData: {
   }
 
   try {
-    console.log("[v0] createProveedor - Datos a insertar:", formData)
+    logger.log("[v0] createProveedor - Datos a insertar:", formData)
     
     const { data, error } = await supabase
       .from("proveedores")
@@ -116,11 +118,11 @@ export async function createProveedor(formData: {
 
     if (error) throw error
 
-    console.log("[v0] createProveedor - Proveedor creado:", data)
+    logger.log("[v0] createProveedor - Proveedor creado:", data)
     revalidatePath("/proveedores")
     return { success: true, data }
   } catch (error: any) {
-    console.error("[v0] Error creando proveedor:", error)
+    registrarErrorServidor("[v0] Error creando proveedor:", error)
     if (error.code === "23505") {
       return { success: false, error: "Ya existe un proveedor con ese nombre" }
     }
@@ -163,7 +165,7 @@ export async function getProveedorById(id: string) {
   }
 
   try {
-    console.log("[v0] getProveedorById - Buscando proveedor:", id)
+    logger.log("[v0] getProveedorById - Buscando proveedor:", id)
     const { data, error } = await supabase
       .from("proveedores")
       .select("*")
@@ -171,19 +173,19 @@ export async function getProveedorById(id: string) {
       .maybeSingle()
 
     if (error) {
-      console.error("[v0] getProveedorById - Error de Supabase:", error)
+      registrarErrorServidor("[v0] getProveedorById - Error de Supabase:", error)
       throw error
     }
     if (!data) {
-      console.log("[v0] getProveedorById - Proveedor no encontrado")
+      logger.log("[v0] getProveedorById - Proveedor no encontrado")
       return { success: false, error: "Proveedor no encontrado" }
     }
 
-    console.log("[v0] getProveedorById - Proveedor encontrado:", data)
-    console.log("[v0] getProveedorById - Campos del proveedor:", Object.keys(data))
+    logger.log("[v0] getProveedorById - Proveedor encontrado:", data)
+    logger.log("[v0] getProveedorById - Campos del proveedor:", Object.keys(data))
     return { success: true, data }
   } catch (error) {
-    console.error("[v0] Error obteniendo proveedor:", error)
+    registrarErrorServidor("[v0] Error obteniendo proveedor:", error)
     return { success: false, error: "Error al obtener proveedor" }
   }
 }
@@ -218,7 +220,7 @@ export async function updateProveedor(
   }
 
   try {
-    console.log("[v0] updateProveedor - Datos a actualizar:", formData)
+    logger.log("[v0] updateProveedor - Datos a actualizar:", formData)
     
     const { data, error } = await supabase
       .from("proveedores")
@@ -231,10 +233,10 @@ export async function updateProveedor(
 
     revalidatePath("/proveedores")
     revalidatePath(`/proveedores/${id}`)
-    console.log("[v0] updateProveedor - Proveedor actualizado:", data)
+    logger.log("[v0] updateProveedor - Proveedor actualizado:", data)
     return { success: true, data }
   } catch (error: any) {
-    console.error("[v0] Error actualizando proveedor:", error)
+    registrarErrorServidor("[v0] Error actualizando proveedor:", error)
     if (error.code === "23505") {
       return { success: false, error: "Ya existe un proveedor con ese nombre" }
     }
@@ -262,7 +264,7 @@ export async function deleteProveedor(id: string) {
     revalidatePath("/proveedores")
     return { success: true }
   } catch (error: any) {
-    console.error("[v0] Error eliminando proveedor:", error)
+    registrarErrorServidor("[v0] Error eliminando proveedor:", error)
     if (error.code === "23503") {
       return { success: false, error: "No se puede eliminar el proveedor porque tiene artículos asociados" }
     }

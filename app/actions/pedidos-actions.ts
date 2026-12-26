@@ -1,4 +1,6 @@
 "use server"
+import { logger } from "@/lib/logger"
+import { registrarErrorServidor } from "@/lib/errores-servidor"
 
 import { ivaDeCliente } from "@/lib/iva-server"
 import { cuotaIva } from "@/lib/iva"
@@ -88,10 +90,10 @@ export async function getPedidos(filters?: {
 }) {
   const __auth = await exigirModulo("pedidos", "ver")
   if (!__auth.ok) return { success: false, error: __auth.error, data: [] }
-  console.log("[Pedidos] ===== getPedidos() LLAMADO =====", { filters })
+  logger.log("[Pedidos] ===== getPedidos() LLAMADO =====", { filters })
   
   if (!shouldUseSupabase()) {
-    console.log("[v0] Usando datos mock para pedidos")
+    logger.log("[v0] Usando datos mock para pedidos")
     let pedidos = mockStore.getReservas()
 
     if (filters?.estado && filters.estado !== "todos") {
@@ -123,12 +125,12 @@ export async function getPedidos(filters?: {
 
   const supabase = createAdminClient()
   if (!supabase) {
-    console.log("[v0] Supabase no disponible, usando mock")
+    logger.log("[v0] Supabase no disponible, usando mock")
     return { success: true, data: mockStore.getReservas() }
   }
 
   try {
-    console.log("[Pedidos] Obteniendo pedidos con filtros:", filters)
+    logger.log("[Pedidos] Obteniendo pedidos con filtros:", filters)
     
     let query = supabase
       .from("pedidos")
@@ -166,22 +168,22 @@ export async function getPedidos(filters?: {
     const { data: pedidos, error } = await query
 
     if (error) {
-      console.error("[Pedidos] Error obteniendo pedidos de Supabase:", error)
+      registrarErrorServidor("[Pedidos] Error obteniendo pedidos de Supabase:", error)
       return { success: false, error: error.message, data: [] }
     }
 
     if (!pedidos || pedidos.length === 0) {
-      console.log("[Pedidos] No se encontraron pedidos")
+      logger.log("[Pedidos] No se encontraron pedidos")
       return { success: true, data: [] }
     }
 
-    console.log("[Pedidos] Pedidos obtenidos:", pedidos.length)
+    logger.log("[Pedidos] Pedidos obtenidos:", pedidos.length)
 
-    console.log("[Pedidos] Pedidos obtenidos:", pedidos.length)
+    logger.log("[Pedidos] Pedidos obtenidos:", pedidos.length)
 
     // Obtener los items de todos los pedidos
     const pedidoIds = pedidos.map((p: any) => p.id)
-    console.log("[Pedidos] Obteniendo items para", pedidoIds.length, "pedidos...")
+    logger.log("[Pedidos] Obteniendo items para", pedidoIds.length, "pedidos...")
     
     const { data: items, error: itemsError } = await supabase
       .from("items_pedido")
@@ -189,9 +191,9 @@ export async function getPedidos(filters?: {
       .in("pedido_id", pedidoIds)
 
     if (itemsError) {
-      console.error("[Pedidos] Error obteniendo items de pedidos:", itemsError)
+      registrarErrorServidor("[Pedidos] Error obteniendo items de pedidos:", itemsError)
     } else {
-      console.log("[Pedidos] Items obtenidos:", items?.length || 0)
+      logger.log("[Pedidos] Items obtenidos:", items?.length || 0)
     }
 
     // Agrupar items por pedido_id
@@ -211,14 +213,14 @@ export async function getPedidos(filters?: {
       articulos: itemsByPedido[pedido.id] || [],
     }))
 
-    console.log("[Pedidos] Devolviendo", pedidosConArticulos.length, "pedidos con artículos")
+    logger.log("[Pedidos] Devolviendo", pedidosConArticulos.length, "pedidos con artículos")
     // La firma del presupuesto (imagen, nombre, DNI) solo la ven los administradores
     if (!__auth.usuario.roles?.includes("admin")) {
       for (const p of pedidosConArticulos as any[]) delete p.firma_cliente
     }
     return { success: true, data: pedidosConArticulos }
   } catch (error) {
-    console.error("[v0] Error obteniendo pedidos, usando mock:", error)
+    registrarErrorServidor("[v0] Error obteniendo pedidos, usando mock:", error)
     return { success: true, data: mockStore.getReservas() }
   }
 }
@@ -263,7 +265,7 @@ export async function createPedido(formData: {
   const __auth = await exigirModulo("pedidos", "crear")
   if (!__auth.ok) return { success: false, error: __auth.error }
   if (!shouldUseSupabase()) {
-    console.log("[v0] Usando datos mock para crear pedido")
+    logger.log("[v0] Usando datos mock para crear pedido")
     const cliente = mockStore.getClientes().find((c) => c.id === formData.cliente_id)
 
     const newReserva = mockStore.addReserva({
@@ -307,8 +309,8 @@ export async function createPedido(formData: {
   }
 
   try {
-    console.log("[Pedidos] Iniciando creación de pedido...")
-    console.log("[Pedidos] FormData recibido:", JSON.stringify(formData, null, 2))
+    logger.log("[Pedidos] Iniciando creación de pedido...")
+    logger.log("[Pedidos] FormData recibido:", JSON.stringify(formData, null, 2))
     
     const { count } = await supabase.from("pedidos").select("*", { count: "exact", head: true })
 
@@ -320,14 +322,14 @@ export async function createPedido(formData: {
 
     // Usar items si articulos no está presente (compatibilidad con nuevo formato)
     const articulosData = items || articulos || []
-    console.log("[Pedidos] Artículos a procesar:", articulosData.length)
+    logger.log("[Pedidos] Artículos a procesar:", articulosData.length)
 
     // Manejar fechas flexiblemente
     const fechaInicio = formData.fecha_inicio || formData.fecha_entrega || formData.fecha_pedido
     const fechaFin = formData.fecha_fin || formData.fecha_devolucion
     
     if (!fechaInicio || !fechaFin) {
-      console.error("[Pedidos] Faltan fechas:", { fechaInicio, fechaFin })
+      registrarErrorServidor("[Pedidos] Faltan fechas:", { fechaInicio, fechaFin })
       return { success: false, error: "Fechas de inicio y fin son requeridas" }
     }
 
@@ -335,7 +337,7 @@ export async function createPedido(formData: {
       (new Date(fechaFin).getTime() - new Date(fechaInicio).getTime()) /
         (1000 * 60 * 60 * 24),
     )
-    console.log("[Pedidos] Días calculados:", dias)
+    logger.log("[Pedidos] Días calculados:", dias)
     
     // Convertir fechas para cálculos de fines de semana
     const fechaInicioDate = new Date(fechaInicio)
@@ -350,12 +352,12 @@ export async function createPedido(formData: {
     const iva = cuotaIva(subtotal, tipoIva)
     const totalCalculado = subtotal + iva
     
-    console.log("[Pedidos] Totales:", { subtotal, iva, total: totalCalculado })
+    logger.log("[Pedidos] Totales:", { subtotal, iva, total: totalCalculado })
 
     // Convertir cliente_id vacío a null para evitar error de UUID
     const clienteId = formData.cliente_id && formData.cliente_id.trim() !== "" ? formData.cliente_id : null
 
-    console.log("[Pedidos] Insertando pedido en BD...")
+    logger.log("[Pedidos] Insertando pedido en BD...")
     const { data: pedido, error: pedidoError } = await supabase
       .from("pedidos")
       .insert([
@@ -406,14 +408,14 @@ export async function createPedido(formData: {
       .single()
 
     if (pedidoError) {
-      console.error("[Pedidos] Error insertando pedido:", pedidoError)
+      registrarErrorServidor("[Pedidos] Error insertando pedido:", pedidoError)
       throw pedidoError
     }
 
-    console.log("[Pedidos] Pedido insertado con ID:", pedido.id)
+    logger.log("[Pedidos] Pedido insertado con ID:", pedido.id)
 
     if (articulosData && articulosData.length > 0) {
-      console.log("[Pedidos] Insertando", articulosData.length, "artículos en items_pedido...")
+      logger.log("[Pedidos] Insertando", articulosData.length, "artículos en items_pedido...")
       
       const itemsPedido = articulosData.map((art) => {
         const multiplicador = getMultiplicadorDias(art.tipo_facturacion || 'dia', dias, fechaInicioDate, fechaFinDate)
@@ -428,26 +430,26 @@ export async function createPedido(formData: {
         }
       })
 
-      console.log("[Pedidos] Items a insertar:", JSON.stringify(itemsPedido, null, 2))
+      logger.log("[Pedidos] Items a insertar:", JSON.stringify(itemsPedido, null, 2))
 
       const { data: insertedItems, error: itemsError } = await supabase.from("items_pedido").insert(itemsPedido).select()
 
       if (itemsError) {
-        console.error("[Pedidos] Error insertando items:", itemsError)
+        registrarErrorServidor("[Pedidos] Error insertando items:", itemsError)
         await supabase.from("pedidos").delete().eq("id", pedido.id)
         throw itemsError
       }
 
-      console.log("[Pedidos] Items insertados exitosamente:", insertedItems?.length || 0)
+      logger.log("[Pedidos] Items insertados exitosamente:", insertedItems?.length || 0)
     } else {
-      console.warn("[Pedidos] NO HAY ARTÍCULOS PARA INSERTAR!")
+      logger.warn("[Pedidos] NO HAY ARTÍCULOS PARA INSERTAR!")
     }
 
-    console.log("[Pedidos] Pedido creado exitosamente:", numeroPedido)
+    logger.log("[Pedidos] Pedido creado exitosamente:", numeroPedido)
     
     // Procesar extras si existen
     if (extras && extras.length > 0) {
-      console.log("[Pedidos] Procesando", extras.length, "extras...")
+      logger.log("[Pedidos] Procesando", extras.length, "extras...")
       
       for (const extra of extras) {
         // Calcular subtotal según tipo de cálculo
@@ -459,7 +461,7 @@ export async function createPedido(formData: {
           subtotal = extra.precio_unitario * extra.cantidad
         }
 
-        console.log(`[Pedidos] Insertando extra: ${extra.nombre}, tipo_calculo: ${extra.tipo_calculo}, cantidad: ${extra.cantidad}, precio_unitario: ${extra.precio_unitario}, subtotal calculado: ${subtotal}`)
+        logger.log(`[Pedidos] Insertando extra: ${extra.nombre}, tipo_calculo: ${extra.tipo_calculo}, cantidad: ${extra.cantidad}, precio_unitario: ${extra.precio_unitario}, subtotal calculado: ${subtotal}`)
         
         const filaExtra = {
             pedido_id: pedido.id,
@@ -475,25 +477,25 @@ export async function createPedido(formData: {
         let { data: extraInsertado, error: extraError } = await supabase.from("extras_pedido").insert({ ...filaExtra, ...plan }).select().single()
         if (extraError && Object.keys(plan).length > 0 && /limpieza_/i.test(extraError.message || "")) {
           // Falta ejecutar scripts/65-limpieza-plan.sql: se guarda el extra sin el plan para no bloquear
-          console.warn("[Extras] Sin columnas de plan de limpieza; ejecutar scripts/65-limpieza-plan.sql")
+          logger.warn("[Extras] Sin columnas de plan de limpieza; ejecutar scripts/65-limpieza-plan.sql")
           ;({ data: extraInsertado, error: extraError } = await supabase.from("extras_pedido").insert(filaExtra).select().single())
         }
 
         if (extraError) {
-          console.error("[Pedidos] Error insertando extra:", extraError)
+          registrarErrorServidor("[Pedidos] Error insertando extra:", extraError)
           throw extraError
         }
 
-        console.log("[Pedidos] Extra insertado:", extraInsertado?.nombre, "con subtotal:", extraInsertado?.subtotal)
+        logger.log("[Pedidos] Extra insertado:", extraInsertado?.nombre, "con subtotal:", extraInsertado?.subtotal)
       }
 
       // Recalcular totales incluyendo extras
-      console.log("[Pedidos] Llamando a recalcularTotalesPedidoPublic...")
+      logger.log("[Pedidos] Llamando a recalcularTotalesPedidoPublic...")
       await recalcularTotalesPedidoPublic(pedido.id)
       
-      console.log("[Pedidos] Totales recalculados con extras")
+      logger.log("[Pedidos] Totales recalculados con extras")
     } else {
-      console.log("[Pedidos] No hay extras para procesar")
+      logger.log("[Pedidos] No hay extras para procesar")
     }
     
     // Crear automáticamente los albaranes de entrega y recogida
@@ -510,7 +512,7 @@ export async function createPedido(formData: {
     revalidatePath("/facturacion")
     return { success: true, data: pedido }
   } catch (error) {
-    console.error("[v0] Error creando pedido:", error)
+    registrarErrorServidor("[v0] Error creando pedido:", error)
     return { success: false, error: "Error al crear pedido" }
   }
 }
@@ -584,7 +586,7 @@ export async function updatePedido(id: string, datos: {
     revalidatePath(`/pedidos/${id}`)
     return { success: true, data }
   } catch (error) {
-    console.error("[Pedidos] Error actualizando pedido:", error)
+    registrarErrorServidor("[Pedidos] Error actualizando pedido:", error)
     return { success: false, error: "Error al actualizar pedido" }
   }
 }
@@ -610,7 +612,7 @@ export async function deletePedido(id: string) {
     revalidatePath("/pedidos")
     return { success: true }
   } catch (error) {
-    console.error("[v0] Error eliminando pedido:", error)
+    registrarErrorServidor("[v0] Error eliminando pedido:", error)
     return { success: false, error: "Error al eliminar pedido" }
   }
 }
@@ -647,17 +649,17 @@ export async function getPedidoById(id: string) {
       .maybeSingle()
 
     if (error) {
-      console.error("[v0] Error obteniendo pedido de Supabase, buscando en mock:", error)
+      registrarErrorServidor("[v0] Error obteniendo pedido de Supabase, buscando en mock:", error)
       const reserva = mockStore.getReservas().find((r) => r.id === id)
       return { success: true, data: reserva || null }
     }
 
     if (!pedido) {
-      console.log("[v0] No se encontró el pedido con id:", id)
+      logger.log("[v0] No se encontró el pedido con id:", id)
       return { success: true, data: null }
     }
 
-    console.log("[v0] Pedido encontrado, obteniendo items y albaranes...")
+    logger.log("[v0] Pedido encontrado, obteniendo items y albaranes...")
 
     // Obtener los artículos del pedido desde items_pedido
     const { data: items, error: itemsError } = await supabase
@@ -670,10 +672,10 @@ export async function getPedidoById(id: string) {
       `)
       .eq("pedido_id", id)
 
-    console.log("[v0] Items obtenidos:", { count: items?.length || 0, error: itemsError })
+    logger.log("[v0] Items obtenidos:", { count: items?.length || 0, error: itemsError })
 
     if (itemsError) {
-      console.error("[v0] Error obteniendo items del pedido:", itemsError)
+      registrarErrorServidor("[v0] Error obteniendo items del pedido:", itemsError)
     }
 
     // Obtener albaranes del pedido
@@ -682,14 +684,14 @@ export async function getPedidoById(id: string) {
       .select("id, numero_albaran, tipo, estado, fecha_emision")
       .eq("pedido_id", id)
 
-    console.log("[v0] Albaranes obtenidos:", { 
+    logger.log("[v0] Albaranes obtenidos:", { 
       count: albaranes?.length || 0, 
       error: albaranesError,
       albaranes: albaranes 
     })
 
     if (albaranesError) {
-      console.error("[v0] Error obteniendo albaranes:", albaranesError)
+      registrarErrorServidor("[v0] Error obteniendo albaranes:", albaranesError)
     }
 
     // Obtener extras del pedido
@@ -698,13 +700,13 @@ export async function getPedidoById(id: string) {
       .select("*")
       .eq("pedido_id", id)
 
-    console.log("[v0] Extras obtenidos:", { 
+    logger.log("[v0] Extras obtenidos:", { 
       count: extras?.length || 0, 
       error: extrasError 
     })
 
     if (extrasError) {
-      console.error("[v0] Error obteniendo extras:", extrasError)
+      registrarErrorServidor("[v0] Error obteniendo extras:", extrasError)
     }
 
     // Mapear los items para que coincidan con el formato esperado
@@ -721,10 +723,10 @@ export async function getPedidoById(id: string) {
       unidad_facturacion: item.unidad_facturacion || 'por día',
     }))
 
-    console.log("[v0] Pedido con artículos:", { pedidoId: id, articulosCount: articulos.length })
+    logger.log("[v0] Pedido con artículos:", { pedidoId: id, articulosCount: articulos.length })
 
     const tieneAlbaranes = (albaranes && albaranes.length > 0)
-    console.log("[v0] Pedido tiene albaranes:", tieneAlbaranes)
+    logger.log("[v0] Pedido tiene albaranes:", tieneAlbaranes)
 
     return { 
       success: true, 
@@ -738,7 +740,7 @@ export async function getPedidoById(id: string) {
       } 
     }
   } catch (error) {
-    console.error("[v0] Error obteniendo pedido, buscando en mock:", error)
+    registrarErrorServidor("[v0] Error obteniendo pedido, buscando en mock:", error)
     const reserva = mockStore.getReservas().find((r) => r.id === id)
     return { success: true, data: reserva || null }
   }
@@ -748,7 +750,7 @@ export async function convertirReservaAPedido(reservaId: string) {
   const __auth = await exigirModulo("pedidos", "crear")
   if (!__auth.ok) return { success: false, error: __auth.error }
   if (!shouldUseSupabase()) {
-    console.log("[v0] Usando datos mock para convertir reserva")
+    logger.log("[v0] Usando datos mock para convertir reserva")
     const reserva = mockStore.getReservas().find((r) => r.id === reservaId)
     if (reserva) {
       mockStore.updateReserva(reservaId, { estado: "confirmado" })
@@ -778,7 +780,7 @@ export async function convertirReservaAPedido(reservaId: string) {
     revalidatePath("/pedidos")
     return { success: true, data }
   } catch (error) {
-    console.error("[v0] Error convirtiendo reserva a pedido:", error)
+    registrarErrorServidor("[v0] Error convirtiendo reserva a pedido:", error)
     return { success: false, error: "Error al convertir reserva a pedido" }
   }
 }
@@ -824,11 +826,11 @@ export async function getItemsPedido(pedidoId: string) {
       subtotal: item.subtotal || 0,
     }))
 
-    console.log('[getItemsPedido] Items procesados:', itemsConNombre)
+    logger.log('[getItemsPedido] Items procesados:', itemsConNombre)
 
     return { success: true, data: itemsConNombre }
   } catch (error) {
-    console.error("[Pedidos] Error obteniendo items:", error)
+    registrarErrorServidor("[Pedidos] Error obteniendo items:", error)
     return { success: false, error: "Error al obtener items del pedido", data: [] }
   }
 }
@@ -861,11 +863,11 @@ export async function getExtrasPedido(pedidoId: string) {
 
     if (error) throw error
 
-    console.log('[getExtrasPedido] Extras obtenidos:', data?.length || 0)
+    logger.log('[getExtrasPedido] Extras obtenidos:', data?.length || 0)
 
     return { success: true, data: data || [] }
   } catch (error) {
-    console.error("[Pedidos] Error obteniendo extras:", error)
+    registrarErrorServidor("[Pedidos] Error obteniendo extras:", error)
     return { success: false, error: "Error al obtener extras del pedido", data: [] }
   }
 }
@@ -914,7 +916,7 @@ export async function eliminarItemPedido(itemId: string, pedidoId: string) {
     
     return { success: true }
   } catch (error: any) {
-    console.error("[Pedidos] Error eliminando item:", error)
+    registrarErrorServidor("[Pedidos] Error eliminando item:", error)
     return { success: false, error: error.message }
   }
 }
@@ -962,7 +964,7 @@ export async function agregarItemPedido(pedidoId: string, item: {
     
     return { success: true, data }
   } catch (error: any) {
-    console.error("[Pedidos] Error agregando item:", error)
+    registrarErrorServidor("[Pedidos] Error agregando item:", error)
     return { success: false, error: error.message }
   }
 }
@@ -1036,13 +1038,13 @@ export async function firmarPresupuestoPedido(pedidoId: string, firmaJSON: strin
     }
     await registrarFirmaPresupuesto("presupuesto_pedido", pedidoId, valida.datos, contenidoSha256)
 
-    console.log("[Pedidos] Presupuesto firmado:", pedidoId)
+    logger.log("[Pedidos] Presupuesto firmado:", pedidoId)
     revalidatePath("/pedidos")
     revalidatePath(`/pedidos/${pedidoId}`)
     
     return { success: true }
   } catch (error: any) {
-    console.error("[Pedidos] Error firmando presupuesto:", error)
+    registrarErrorServidor("[Pedidos] Error firmando presupuesto:", error)
     return { success: false, error: error.message }
   }
 }
