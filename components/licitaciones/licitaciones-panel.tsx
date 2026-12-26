@@ -6,7 +6,6 @@ import { Input } from "@/components/ui/input"
 import { FileText, Loader2, RefreshCw, Upload } from "lucide-react"
 import agenteData from "@/data/licitaciones/licitaciones.json"
 import {
-  buscarAhora,
   getEmpresaLicitaciones,
   getEstadoBusqueda,
   getLicitaciones,
@@ -56,6 +55,40 @@ async function leerPdf(file: File, modo: "pliego" | "anexo"): Promise<any> {
   } catch {
     return { success: false, error: "No se pudo leer el PDF. Inténtalo de nuevo." }
   }
+}
+
+type Tramo = { terminado: boolean; nuevas: number; ficheros: number; revisadoHasta: string; errores: string[]; fatal?: boolean }
+
+/** Una llamada de búsqueda. El servidor va enviando una línea por cada fichero leído. */
+async function buscarTramo(progreso: (t: Tramo) => void): Promise<Tramo> {
+  const nada: Tramo = { terminado: false, nuevas: 0, ficheros: 0, revisadoHasta: "", errores: [] }
+  let ultimo = nada
+  try {
+    const res = await fetch("/api/licitaciones/buscar", { method: "POST" })
+    if (!res.ok || !res.body) {
+      const r = await res.json().catch(() => null)
+      return { ...nada, fatal: res.status < 500, errores: [r?.error || "No se pudo buscar"] }
+    }
+    const lector = res.body.pipeThrough(new TextDecoderStream()).getReader()
+    let resto = ""
+    for (;;) {
+      const { done, value } = await lector.read()
+      if (done) break
+      const lineas = (resto + value).split("\n")
+      resto = lineas.pop() || ""
+      for (const l of lineas) {
+        if (!l.trim()) continue // línea vacía: solo mantiene viva la conexión
+        const { fin, ...t } = JSON.parse(l)
+        ultimo = t
+        if (fin) return t
+        progreso(t)
+      }
+    }
+  } catch {
+    // se trata abajo como corte
+  }
+  // Corte antes del final: lo leído ya está guardado y la siguiente llamada continúa
+  return { ...ultimo, terminado: false, errores: ultimo.errores.length ? ultimo.errores : ["Se ha cortado la conexión. Pulsa «Buscar ahora» y seguirá donde lo dejó."] }
 }
 
 function BotonPdf({ texto, ocupado, onFile, principal }: { texto: string; ocupado: boolean; onFile: (f: File) => void; principal?: boolean }) {
@@ -129,26 +162,28 @@ export function LicitacionesPanel() {
     parar.current = false
     setError("")
     setAviso("")
-    setBuscando("Buscando…")
+    setBuscando("Conectando… puede tardar un par de minutos")
     let nuevas = 0
+    let fallos = 0
     try {
       while (!parar.current) {
-        const r = await buscarAhora()
-        nuevas += r.resultado?.nuevas || 0
-        if (!r.success) {
-          setError(r.error || "No se pudo buscar")
-          break
-        }
-        if (r.resultado?.terminado) {
+        const r = await buscarTramo(async (x) => {
+          setBuscando(`Revisando anuncios del ${x.revisadoHasta ? new Date(x.revisadoHasta).toLocaleDateString("es-ES") : "…"} · ${nuevas + x.nuevas} encontradas`)
+          await cargar()
+        })
+        nuevas += r.nuevas
+        if (r.terminado) {
           setAviso(nuevas === 0 ? "Búsqueda terminada: no hay licitaciones nuevas." : `Búsqueda terminada: ${nuevas === 1 ? "1 licitación nueva" : `${nuevas} licitaciones nuevas`}.`)
           break
         }
-        const d = r.resultado?.revisadoHasta
-        setBuscando(`Revisando anuncios del ${d ? new Date(d).toLocaleDateString("es-ES") : "…"} · ${nuevas} encontradas`)
-        await cargar()
+        // Si no se ha podido leer nada se reintenta un par de veces; mientras avance, se sigue
+        fallos = r.ficheros ? 0 : fallos + 1
+        if (r.fatal || fallos >= 3) {
+          setError(r.errores.join(" · ") || "No se pudo buscar")
+          break
+        }
+        if (fallos) setBuscando(`La Plataforma no responde. Reintento ${fallos} de 2…`)
       }
-    } catch {
-      setError("Se ha cortado la búsqueda. Vuelve a pulsar el botón y seguirá donde lo dejó.")
     } finally {
       setBuscando("")
       await cargar()
@@ -237,7 +272,7 @@ export function LicitacionesPanel() {
         <p className="text-sm text-muted-foreground">
           {busqueda.hasta
             ? `Se buscan solas cada día en la Plataforma de Contratación del Sector Público y las plataformas autonómicas. Revisado todo lo publicado hasta el ${new Date(busqueda.hasta).toLocaleDateString("es-ES")}.`
-            : "La primera búsqueda aún no ha terminado. Pulsa «Buscar ahora» y deja esta pantalla abierta: revisa los anuncios de los últimos 60 días y puede tardar bastantes minutos."}
+            : "La primera búsqueda aún no ha terminado. Pulsa «Buscar ahora» y deja esta pantalla abierta: revisa los anuncios de los últimos 30 días y la Plataforma es lenta, así que puede tardar bastante. Verás las licitaciones según aparezcan; si la cierras, la próxima vez sigue donde se quedó."}
           {busqueda.error && <span className="block text-red-700">Último intento con fallo. {busqueda.error}</span>}
         </p>
       )}

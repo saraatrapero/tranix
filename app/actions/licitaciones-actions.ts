@@ -2,7 +2,6 @@
 
 import { exigirModulo } from "@/lib/auth-helpers"
 import { createAdminClient } from "@/lib/supabase/server"
-import { buscarLicitaciones, type ResultadoBusqueda } from "@/lib/licitaciones-sync"
 import { ESTADOS, normalizarEmpresa, normalizarLicitacion, type DatosEmpresa, type Licitacion } from "@/lib/licitaciones"
 
 const MSG_TABLA = "Falta crear las tablas de Licitaciones: ejecuta scripts/77-licitaciones.sql y scripts/79-licitaciones-automaticas.sql en Supabase."
@@ -56,18 +55,6 @@ export async function getEstadoBusqueda(): Promise<EstadoBusqueda> {
   return {
     hasta: completas ? filas.map((f) => new Date(f.hasta).toISOString()).sort()[0] : "",
     error: filas.map((f) => f.error).filter(Boolean).join(" · "),
-  }
-}
-
-/** Busca un rato en los datos oficiales. Si no termina, hay que volver a llamarla: continúa donde lo dejó. */
-export async function buscarAhora(): Promise<{ success: boolean; error?: string; resultado?: ResultadoBusqueda }> {
-  const auth = await exigirModulo("clientes", "editar")
-  if (!auth.ok) return { success: false, error: auth.error }
-  try {
-    const resultado = await buscarLicitaciones(10000)
-    return resultado.errores.length ? { success: false, error: resultado.errores.join(" · "), resultado } : { success: true, resultado }
-  } catch (e: any) {
-    return { success: false, error: msg(e, "No se pudo buscar en la Plataforma de Contratación") }
   }
 }
 
