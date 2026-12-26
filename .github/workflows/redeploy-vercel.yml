@@ -1,10 +1,9 @@
 name: Redeploy to Vercel (Clean)
 
+# Vercel ya publica solo cada cambio en main (integración con GitHub). Este redespliegue
+# forzado fallaba en cada push (pnpm y VERCEL_TOKEN); queda solo para lanzarlo a mano.
 on:
   workflow_dispatch: {}
-  push:
-    branches:
-      - main
 
 concurrency:
   group: redeploy-vercel

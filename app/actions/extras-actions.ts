@@ -1,5 +1,8 @@
 "use server"
 
+import { ivaDeCliente } from "@/lib/iva-server"
+import { cuotaIva } from "@/lib/iva"
+
 import { exigirModulo } from "@/lib/auth-helpers"
 
 import { createAdminClient } from "@/lib/supabase/server"
@@ -17,7 +20,7 @@ async function recalcularTotalesReserva(supabase: any, reservaId: string) {
     // Obtener reserva para calcular días
     const { data: reserva } = await supabase
       .from("reservas")
-      .select("fecha_inicio, fecha_fin")
+      .select("fecha_inicio, fecha_fin, cliente_id")
       .eq("id", reservaId)
       .single()
 
@@ -53,7 +56,8 @@ async function recalcularTotalesReserva(supabase: any, reservaId: string) {
 
     // Calcular totales
     const subtotal = totalItems + totalExtras
-    const iva = subtotal * 0.21
+    const { tipo: tipoIva } = await ivaDeCliente(reserva.cliente_id)
+    const iva = cuotaIva(subtotal, tipoIva)
     const total = subtotal + iva
 
     console.log(`[Extras] Totales recalculados para reserva ${reservaId}:`, { subtotal, iva, total })
@@ -110,7 +114,9 @@ async function recalcularTotalesPedido(supabase: any, pedidoId: string) {
 
     // Calcular totales
     const subtotal = totalItems + totalExtras
-    const iva = subtotal * 0.21
+    const { data: cabPedido } = await supabase.from("pedidos").select("cliente_id").eq("id", pedidoId).maybeSingle()
+    const { tipo: tipoIva } = await ivaDeCliente(cabPedido?.cliente_id)
+    const iva = cuotaIva(subtotal, tipoIva)
     const total = subtotal + iva
 
     console.log(`[Extras] Nuevos totales - subtotal: ${subtotal}, iva: ${iva}, total: ${total}`)

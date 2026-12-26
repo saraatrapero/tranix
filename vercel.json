@@ -5,6 +5,9 @@
     },
     "app/api/backup/route.ts": {
       "maxDuration": 60
+    },
+    "app/api/cron/licitaciones/route.ts": {
+      "maxDuration": 60
     }
   },
   "regions": [
@@ -26,6 +29,10 @@
     {
       "path": "/api/cron/flota",
       "schedule": "30 23 * * *"
+    },
+    {
+      "path": "/api/cron/licitaciones",
+      "schedule": "30 5 * * *"
     }
   ]
 }

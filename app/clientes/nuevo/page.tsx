@@ -15,6 +15,7 @@ import { useRouter } from "next/navigation"
 import { useVolver } from "@/lib/use-volver"
 import { createCliente } from "@/app/actions/clientes-actions"
 import { DireccionSearch } from "@/components/ui/direccion-search"
+import { CampoIva } from "@/components/clientes/campo-iva"
 
 export default function NuevoClientePage() {
   const router = useRouter()
@@ -27,6 +28,8 @@ export default function NuevoClientePage() {
     telefono: "",
     empresa: "",
     nif: "",
+    tipo_iva: 21,
+    motivo_exencion: "",
     tipo_cliente: "particular",
     notas: "",
   })
@@ -52,6 +55,8 @@ export default function NuevoClientePage() {
       telefono: formData.telefono,
       empresa: formData.empresa || undefined,
       nif: formData.nif || undefined,
+      tipo_iva: formData.tipo_iva,
+      motivo_exencion: formData.motivo_exencion || undefined,
       calle: direccionData.calle || undefined,
       codigo_postal: direccionData.codigoPostal || undefined,
       ciudad: direccionData.ciudad || undefined,
@@ -191,6 +196,12 @@ export default function NuevoClientePage() {
                       placeholder="12345678A"
                     />
                   </div>
+
+                  <CampoIva
+                    tipo={formData.tipo_iva}
+                    motivo={formData.motivo_exencion}
+                    onChange={(v) => setFormData((f) => ({ ...f, ...v }))}
+                  />
                 </CardContent>
               </Card>
 

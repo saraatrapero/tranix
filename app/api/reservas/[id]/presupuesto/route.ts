@@ -1,5 +1,8 @@
 import { NextRequest } from "next/server"
+import { cuotaIva, etiquetaIva, normalizarTipoIva } from "@/lib/iva"
 import { urlPublica } from "@/lib/url-publica"
+import { getUsuarioActual } from "@/lib/auth-helpers"
+import { dibujarPresupuestoFirmado } from "@/lib/presupuesto-firma-pdf"
 import { createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib"
 import { getConfiguracionEmpresa } from "@/app/actions/configuracion-empresa-actions"
@@ -37,6 +40,14 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (reservaError || !reserva) {
     console.error("[PDF Presupuesto Reserva] Error al obtener reserva:", reservaError)
     return new Response("Reserva no encontrada", { status: 404 })
+  }
+
+  // Presupuesto ya firmado: solo los administradores pueden verlo (PDF firmado, sin poder editarse)
+  if (reserva.firma_cliente || reserva.fecha_firma) {
+    const usuario = await getUsuarioActual()
+    if (!usuario?.roles?.includes("admin")) {
+      return new Response("Este presupuesto ya está firmado. Solo los administradores pueden verlo.", { status: 403 })
+    }
   }
 
   // Obtener cliente
@@ -86,7 +97,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   return new Response(pdfBytes, {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="presupuesto-reserva-${reserva.numero_reserva || reservaId}.pdf"`
+      "Content-Disposition": `attachment; filename="presupuesto-reserva-${reserva.firma_cliente ? "firmado-" : ""}${reserva.numero_reserva || reservaId}.pdf"`
     }
   })
 }
@@ -530,7 +541,9 @@ async function generarPDFPresupuestoReserva(data: {
   }
   
   const totalBase = subtotalArticulos + subtotalExtras
-  const iva = totalBase * 0.21
+  // IVA del cliente (21 % por defecto; 10 % o 0 % si así está en su ficha)
+  const tipoIva = normalizarTipoIva(cliente?.tipo_iva)
+  const iva = cuotaIva(totalBase, tipoIva)
   const totalFinal = totalBase + iva
 
   const totalesLabelX = width - 220
@@ -540,7 +553,7 @@ async function generarPDFPresupuestoReserva(data: {
   page.drawText(formatCurrency(totalBase), { x: totalesValueX, y: yPos, size: 10, font })
   yPos -= 18
 
-  page.drawText("IVA (21%):", { x: totalesLabelX, y: yPos, size: 10, font })
+  page.drawText(`${etiquetaIva(tipoIva)}:`, { x: totalesLabelX, y: yPos, size: 10, font })
   page.drawText(formatCurrency(iva), { x: totalesValueX, y: yPos, size: 10, font })
   yPos -= 5
 
@@ -554,6 +567,10 @@ async function generarPDFPresupuestoReserva(data: {
 
   page.drawText("TOTAL:", { x: totalesLabelX, y: yPos, size: 12, font: fontBold, color: rgb(0.6, 0.3, 0.1) })
   page.drawText(formatCurrency(totalFinal), { x: totalesValueX, y: yPos, size: 12, font: fontBold, color: rgb(0.6, 0.3, 0.1) })
+  if (tipoIva === 0 && cliente?.motivo_exencion) {
+    yPos -= 14
+    page.drawText(String(cliente.motivo_exencion).slice(0, 110), { x: 50, y: yPos, size: 7.5, font, color: rgb(0.35, 0.35, 0.35) })
+  }
 
   // ============ PIE DE PÁGINA ============
   
@@ -571,112 +588,118 @@ async function generarPDFPresupuestoReserva(data: {
   }
 
   // ============ SECCIÓN DE FIRMA ============
-  yPos = 90
+  if (reserva.firma_cliente || reserva.fecha_firma) {
+    // Ya firmado: en lugar del QR y las instrucciones, los datos de la firma
+    await dibujarPresupuestoFirmado({ pdfDoc, page, font, fontBold, width, firma: reserva.firma_cliente, fechaFirma: reserva.fecha_firma, color: rgb(0.6, 0.3, 0.1) })
+  } else {
+    yPos = 90
   
-  // Generar código QR
-  const baseUrl = data.baseUrl
-  const qrSize = 70
-  // Recuadro de instrucciones a la izquierda; el texto «Escanea para…» va entre el recuadro y el QR, sin solaparse
-  const anchoRecuadro = width - qrSize - 230
-  const xTextoQR = 50 + anchoRecuadro + 12
-  const firmaUrl = `${baseUrl}/reservas/presupuesto/firmar/${reserva.id}`
+    // Generar código QR
+    const baseUrl = data.baseUrl
+    const qrSize = 70
+    // Recuadro de instrucciones a la izquierda; el texto «Escanea para…» va entre el recuadro y el QR, sin solaparse
+    const anchoRecuadro = width - qrSize - 230
+    const xTextoQR = 50 + anchoRecuadro + 12
+    const firmaUrl = `${baseUrl}/reservas/presupuesto/firmar/${reserva.id}`
   
-  try {
-    // Generar QR como PNG
-    const qrDataUrl = await QRCode.toDataURL(firmaUrl, {
-      width: 80,
-      margin: 1,
-      color: {
-        dark: '#000000',
-        light: '#FFFFFF'
-      }
-    })
+    try {
+      // Generar QR como PNG
+      const qrDataUrl = await QRCode.toDataURL(firmaUrl, {
+        width: 80,
+        margin: 1,
+        color: {
+          dark: '#000000',
+          light: '#FFFFFF'
+        }
+      })
     
-    // Extraer los datos base64
-    const qrBase64 = qrDataUrl.split(',')[1]
-    const qrImageBytes = Buffer.from(qrBase64, 'base64')
-    const qrImage = await pdfDoc.embedPng(qrImageBytes)
+      // Extraer los datos base64
+      const qrBase64 = qrDataUrl.split(',')[1]
+      const qrImageBytes = Buffer.from(qrBase64, 'base64')
+      const qrImage = await pdfDoc.embedPng(qrImageBytes)
     
-    // Dibujar QR en la esquina inferior derecha
-    page.drawImage(qrImage, {
-      x: width - qrSize - 55,
+      // Dibujar QR en la esquina inferior derecha
+      page.drawImage(qrImage, {
+        x: width - qrSize - 55,
+        y: 50,
+        width: qrSize,
+        height: qrSize,
+      })
+    
+      // Texto al lado del QR
+      page.drawText("Escanea para", {
+        x: xTextoQR,
+        y: 95,
+        size: 9,
+        font: fontBold,
+        color: rgb(0.6, 0.3, 0.1)
+      })
+    
+      page.drawText("aceptar presupuesto", {
+        x: xTextoQR,
+        y: 83,
+        size: 8,
+        font,
+        color: rgb(0.3, 0.3, 0.3)
+      })
+    } catch (error) {
+      console.error("[PDF] Error generando QR:", error)
+    }
+  
+    // Recuadro para firma (lado izquierdo)
+    page.drawRectangle({
+      x: 50,
       y: 50,
-      width: qrSize,
-      height: qrSize,
+      width: anchoRecuadro,
+      height: 70,
+      borderColor: rgb(0.6, 0.3, 0.1),
+      borderWidth: 1,
     })
-    
-    // Texto al lado del QR
-    page.drawText("Escanea para", {
-      x: xTextoQR,
-      y: 95,
+
+    page.drawText("Para aceptar este presupuesto:", {
+      x: 60,
+      y: 105,
       size: 9,
       font: fontBold,
       color: rgb(0.6, 0.3, 0.1)
     })
-    
-    page.drawText("aceptar presupuesto", {
-      x: xTextoQR,
-      y: 83,
+
+    page.drawText("1. Escanee el código QR o acceda a:", {
+      x: 60,
+      y: 91,
       size: 8,
       font,
-      color: rgb(0.3, 0.3, 0.3)
     })
-  } catch (error) {
-    console.error("[PDF] Error generando QR:", error)
+
+    // URL acortada si es muy larga
+    // El enlace completo, con la letra más pequeña si hace falta para que quepa en el recuadro
+    let tamUrl = 7
+    while (tamUrl > 5 && font.widthOfTextAtSize(firmaUrl, tamUrl) > anchoRecuadro - 20) tamUrl -= 0.5
+    let urlCorta = firmaUrl
+    while (urlCorta.length > 10 && font.widthOfTextAtSize(urlCorta, tamUrl) > anchoRecuadro - 20) urlCorta = urlCorta.slice(0, -4) + '...'
+    page.drawText(urlCorta, {
+      x: 60,
+      y: 79,
+      size: tamUrl,
+      font,
+      color: rgb(0, 0, 0.8)
+    })
+  
+    page.drawText("2. Escriba el código que recibirá por WhatsApp y firme", {
+      x: 60,
+      y: 67,
+      size: 8,
+      font,
+    })
+  
+    page.drawText("3. La reserva se convertirá automáticamente en pedido", {
+      x: 60,
+      y: 55,
+      size: 8,
+      font,
+    })
+
   }
-  
-  // Recuadro para firma (lado izquierdo)
-  page.drawRectangle({
-    x: 50,
-    y: 50,
-    width: anchoRecuadro,
-    height: 70,
-    borderColor: rgb(0.6, 0.3, 0.1),
-    borderWidth: 1,
-  })
-
-  page.drawText("Para aceptar este presupuesto:", {
-    x: 60,
-    y: 105,
-    size: 9,
-    font: fontBold,
-    color: rgb(0.6, 0.3, 0.1)
-  })
-
-  page.drawText("1. Escanee el código QR o acceda a:", {
-    x: 60,
-    y: 91,
-    size: 8,
-    font,
-  })
-
-  // URL acortada si es muy larga
-  // El enlace completo, con la letra más pequeña si hace falta para que quepa en el recuadro
-  let tamUrl = 7
-  while (tamUrl > 5 && font.widthOfTextAtSize(firmaUrl, tamUrl) > anchoRecuadro - 20) tamUrl -= 0.5
-  let urlCorta = firmaUrl
-  while (urlCorta.length > 10 && font.widthOfTextAtSize(urlCorta, tamUrl) > anchoRecuadro - 20) urlCorta = urlCorta.slice(0, -4) + '...'
-  page.drawText(urlCorta, {
-    x: 60,
-    y: 79,
-    size: tamUrl,
-    font,
-    color: rgb(0, 0, 0.8)
-  })
-  
-  page.drawText("2. Complete sus datos y firme digitalmente", {
-    x: 60,
-    y: 67,
-    size: 8,
-    font,
-  })
-  
-  page.drawText("3. La reserva se convertirá automáticamente en pedido", {
-    x: 60,
-    y: 55,
-    size: 8,
-    font,
-  })
 
   // Texto adicional al pie
   page.drawText("Validez del presupuesto: 15 días", {

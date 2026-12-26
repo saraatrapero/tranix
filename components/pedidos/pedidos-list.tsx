@@ -15,6 +15,7 @@ import { FamiliaSeccion } from "@/components/articulos/familia-seccion"
 import { agruparPorCliente, type OrdenAgrupacion } from "@/lib/agrupar-clientes"
 import { OrdenSelector } from "@/components/comunes/orden-selector"
 import { confirmar } from "@/lib/confirmar"
+import { tipoDesdeImportes } from "@/lib/iva"
 
 const statusColors = {
   pendiente: "bg-yellow-100 text-yellow-800",
@@ -112,8 +113,9 @@ export function PedidosList() {
 
     subtotal += totalExtras
 
-    // Aplicar IVA
-    return subtotal * 1.21
+    // Aplicar IVA (el del pedido si ya está calculado; si no, el general)
+    const tipo = Number(pedido.subtotal) > 0 ? tipoDesdeImportes(Number(pedido.subtotal), Number(pedido.iva || 0)) : 21
+    return subtotal * (1 + tipo / 100)
   }
 
   const pedidosFiltrados = pedidos.filter((pedido) => {

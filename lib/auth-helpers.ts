@@ -7,6 +7,29 @@ import { cookies } from "next/headers"
 import { createAdminClient } from "./supabase/server"
 import bcrypt from "bcryptjs"
 
+/**
+ * Con varios roles, los permisos se suman: si un rol permite algo, se permite.
+ * «Solo asignados» solo se mantiene si todos los roles que dan acceso al módulo lo tienen.
+ */
+function sumarPermiso(actual: any, nuevo: any) {
+  if (!actual) {
+    return {
+      puede_ver: Boolean(nuevo.puede_ver),
+      puede_crear: Boolean(nuevo.puede_crear),
+      puede_editar: Boolean(nuevo.puede_editar),
+      puede_eliminar: Boolean(nuevo.puede_eliminar),
+      solo_asignados: Boolean(nuevo.solo_asignados),
+    }
+  }
+  return {
+    puede_ver: Boolean(actual.puede_ver || nuevo.puede_ver),
+    puede_crear: Boolean(actual.puede_crear || nuevo.puede_crear),
+    puede_editar: Boolean(actual.puede_editar || nuevo.puede_editar),
+    puede_eliminar: Boolean(actual.puede_eliminar || nuevo.puede_eliminar),
+    solo_asignados: Boolean(actual.solo_asignados && nuevo.solo_asignados),
+  }
+}
+
 export interface UsuarioSistema {
   id: string
   username: string
@@ -125,13 +148,7 @@ export async function getUsuarioActual(): Promise<UsuarioSistema | null> {
       item.roles?.permisos_modulos?.forEach((permiso: any) => {
         const moduloNombre = permiso.modulos?.nombre
         if (moduloNombre) {
-          permisos[moduloNombre] = {
-            puede_ver: permiso.puede_ver,
-            puede_crear: permiso.puede_crear,
-            puede_editar: permiso.puede_editar,
-            puede_eliminar: permiso.puede_eliminar,
-            solo_asignados: permiso.solo_asignados,
-          }
+          permisos[moduloNombre] = sumarPermiso(permisos[moduloNombre], permiso)
         }
       })
     })
@@ -336,13 +353,7 @@ export async function verificarCredenciales(
       item.roles?.permisos_modulos?.forEach((permiso: any) => {
         const moduloNombre = permiso.modulos?.nombre
         if (moduloNombre) {
-          permisos[moduloNombre] = {
-            puede_ver: permiso.puede_ver,
-            puede_crear: permiso.puede_crear,
-            puede_editar: permiso.puede_editar,
-            puede_eliminar: permiso.puede_eliminar,
-            solo_asignados: permiso.solo_asignados,
-          }
+          permisos[moduloNombre] = sumarPermiso(permisos[moduloNombre], permiso)
         }
       })
     })
