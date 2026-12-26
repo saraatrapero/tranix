@@ -1,5 +1,6 @@
 "use client"
 
+import { enlaceAvisoFallo } from "@/lib/aviso-fallo"
 import type React from "react"
 import { Suspense } from "react"
 import Link from "next/link"
@@ -16,6 +17,7 @@ import {
   FileText,
   Truck,
   LogOut,
+  Bug,
   User,
   Calculator,
   Shield,
@@ -26,6 +28,7 @@ import {
   Route,
   Navigation,
   PhoneCall,
+  Megaphone,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useState, useEffect } from "react"
@@ -55,6 +58,7 @@ const navigation: NavItem[] = [
   { name: "Reservas", href: "/reservas", icon: Calendar, moduleName: "reservas" },
   { name: "Pedidos", href: "/pedidos", icon: ShoppingCart, moduleName: "pedidos" },
   { name: "Clientes", href: "/clientes", icon: Users, moduleName: "clientes" },
+  { name: "Prospección", href: "/prospeccion", icon: Megaphone, moduleName: "clientes" },
   { name: "Proveedores", href: "/proveedores", icon: Truck, moduleName: "proveedores" },
   { name: "Disponibilidad", href: "/disponibilidad", icon: Calendar, moduleName: "inventario" },
   { name: "Facturación", href: "/facturacion", icon: FileText, moduleName: "facturacion" },
@@ -256,6 +260,14 @@ function SidebarContent() {
                 </div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
+              {user.roles?.includes("admin") && (
+                <DropdownMenuItem asChild>
+                  <a href={enlaceAvisoFallo({ pantalla: pathname || "/" })} target="_blank" rel="noopener noreferrer">
+                    <Bug className="mr-2 h-4 w-4" />
+                    Avisar de un fallo
+                  </a>
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem onClick={handleSignOut} disabled={isLoggingOut}>
                 <LogOut className="mr-2 h-4 w-4" />
                 {isLoggingOut ? "Cerrando sesión..." : "Cerrar sesión"}

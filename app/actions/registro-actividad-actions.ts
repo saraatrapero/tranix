@@ -58,6 +58,22 @@ function hoyMadrid(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" }).format(new Date())
 }
 
+/**
+ * Nombre y usuario ACTUALES de cada cuenta (de usuarios_sistema).
+ * El registro guarda el nombre que tenía la sesión al iniciarla; si la cuenta se renombró después,
+ * se mostraría el nombre antiguo. Por eso al leer se sustituye por el actual.
+ */
+async function nombresActuales(admin: any, ids: string[]): Promise<Map<string, { nombre: string; username: string | null }>> {
+  const mapa = new Map<string, { nombre: string; username: string | null }>()
+  const unicos = [...new Set(ids.filter(Boolean))]
+  if (!unicos.length) return mapa
+  const { data } = await admin.from("usuarios_sistema").select("id, username, nombre, apellidos").in("id", unicos)
+  for (const u of (data as any[]) || []) {
+    mapa.set(u.id, { nombre: [u.nombre, u.apellidos].filter(Boolean).join(" ").trim() || u.username || "", username: u.username || null })
+  }
+  return mapa
+}
+
 export async function getRegistroActividad(
   f: FiltrosActividad,
 ): Promise<{ success: boolean; data?: FilaActividad[]; hayMas?: boolean; error?: string }> {
@@ -81,7 +97,17 @@ export async function getRegistroActividad(
   if (f.ocultarSistema) q = q.or("usuario_id.not.is.null,tipo.eq.login_fallido")
   if (f.busqueda?.trim()) {
     const t = f.busqueda.trim().replace(/[%,()]/g, " ")
-    q = q.or(`tabla.ilike.%${t}%,registro_id.ilike.%${t}%,username.ilike.%${t}%,usuario_nombre.ilike.%${t}%,resumen.ilike.%${t}%`)
+    // Buscar también por el nombre actual de la cuenta (aunque el registro guarde uno antiguo)
+    const { data: coinciden } = await admin
+      .from("usuarios_sistema")
+      .select("id")
+      .or(`username.ilike.%${t}%,nombre.ilike.%${t}%,apellidos.ilike.%${t}%`)
+      .limit(50)
+    const ids = ((coinciden as any[]) || []).map((u) => u.id).filter((id) => /^[0-9a-f-]{36}$/i.test(String(id)))
+    q = q.or(
+      `tabla.ilike.%${t}%,registro_id.ilike.%${t}%,username.ilike.%${t}%,usuario_nombre.ilike.%${t}%,resumen.ilike.%${t}%` +
+        (ids.length ? `,usuario_id.in.(${ids.join(",")})` : ""),
+    )
   }
 
   const { data, error } = await q
@@ -92,6 +118,14 @@ export async function getRegistroActividad(
     return { success: false, error: msg }
   }
   const filas = (data || []) as FilaActividad[]
+  const actuales = await nombresActuales(admin, filas.map((r) => r.usuario_id || ""))
+  for (const r of filas) {
+    const a = r.usuario_id ? actuales.get(r.usuario_id) : undefined
+    if (a) {
+      r.usuario_nombre = a.nombre || r.usuario_nombre
+      r.username = a.username || r.username
+    }
+  }
   return { success: true, data: filas.slice(0, TAM_PAGINA), hayMas: filas.length > TAM_PAGINA }
 }
 
@@ -133,6 +167,14 @@ export async function getResumenAccesos(dia?: string): Promise<{ success: boolea
       if (!x.primerAcceso) x.primerAcceso = r.creado_en
       x.ultimoAcceso = r.creado_en
     } else if (["crear", "editar", "eliminar"].includes(r.tipo)) x.ediciones++
+  }
+  const actuales = await nombresActuales(admin, Array.from(mapa.keys()))
+  for (const x of mapa.values()) {
+    const a = actuales.get(x.usuario_id)
+    if (a) {
+      x.nombre = a.nombre || x.nombre
+      x.username = a.username || x.username
+    }
   }
   return { success: true, data: Array.from(mapa.values()).sort((a, b) => (a.primerAcceso || "~").localeCompare(b.primerAcceso || "~")) }
 }

@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { Send, X, Loader2, Volume2, VolumeX, Mic, Square, Check } from "lucide-react"
 import { obtenerSugerencias, registrarFeedbackAsistente, type AccionAsistente, type MensajeChat } from "@/app/actions/asistente-ayuda-actions"
+import { AvisoFallo } from "@/components/aviso-fallo"
+import type { Fallo } from "@/lib/aviso-fallo"
 import { sintetizarVoz } from "@/app/actions/asistente-voz-actions"
 import { interpretarOrden, ejecutarOperacion, type OperacionPendiente } from "@/app/actions/asistente-operaciones-actions"
 import { AVATAR_DATA_URL, AVATAR_BOCA } from "@/components/asistente-avatar-data"
@@ -89,6 +91,7 @@ interface Msg extends MensajeChat {
   voto?: boolean
   operacion?: OperacionPendiente
   estadoOp?: "pendiente" | "ejecutando" | "hecha" | "fallida" | "cancelada"
+  fallo?: Fallo & { directo: boolean }
 }
 
 // Respuestas habladas para confirmar o cancelar una operación preparada
@@ -405,6 +408,7 @@ export function AsistenteAyuda() {
           texto: r.success ? r.respuesta! : r.error || "Ha habido un error",
           acciones: r.acciones,
           operacion: r.operacion,
+          fallo: r.fallo,
           estadoOp: r.operacion ? "pendiente" : undefined,
         },
       ])
@@ -555,6 +559,7 @@ export function AsistenteAyuda() {
                       )}
                     </div>
                   )}
+                  {m.fallo && <AvisoFallo fallo={m.fallo} />}
                   {m.acciones && m.acciones.length > 0 && (
                     <div className="flex flex-wrap gap-2 mt-2">
                       {m.acciones.map((a) => (
