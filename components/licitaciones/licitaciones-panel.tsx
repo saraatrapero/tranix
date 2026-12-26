@@ -3,14 +3,17 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { FileText, Loader2, Upload } from "lucide-react"
+import { FileText, Loader2, RefreshCw, Upload } from "lucide-react"
 import agenteData from "@/data/licitaciones/licitaciones.json"
 import {
+  buscarAhora,
   getEmpresaLicitaciones,
+  getEstadoBusqueda,
   getLicitaciones,
   guardarEmpresaLicitaciones,
   guardarLicitacion,
   guardarSeguimiento,
+  type EstadoBusqueda,
   type FilaLicitacion,
 } from "@/app/actions/licitaciones-actions"
 import {
@@ -31,6 +34,9 @@ import {
 
 const DEL_AGENTE = (agenteData as unknown[]).map(normalizarLicitacion)
 const MAX_MB = 4
+const MODALIDADES: Record<string, string> = { alquiler: "Alquiler", servicio: "Servicio", compra: "Compra" }
+const CERRADAS: Record<string, string> = { EV: "En evaluación", ADJ: "Adjudicada", RES: "Resuelta", ANUL: "Anulada" }
+const EN_CURSO = ["interesa", "preparando", "presentada", "ganada"]
 
 type Fila = Licitacion & { estado: Estado; notas: string }
 
@@ -90,7 +96,11 @@ export function LicitacionesPanel() {
   const [aviso, setAviso] = useState("")
   const [q, setQ] = useState("")
   const [estado, setEstado] = useState<"activas" | "todas" | Estado>("activas")
+  const [modalidad, setModalidad] = useState("")
   const [abierta, setAbierta] = useState("")
+  const [busqueda, setBusqueda] = useState<EstadoBusqueda>({ hasta: "", error: "" })
+  const [buscando, setBuscando] = useState("")
+  const parar = useRef(false)
   const [leyendo, setLeyendo] = useState("")
   const [empresa, setEmpresa] = useState<DatosEmpresa>({})
   const [errorEmpresa, setErrorEmpresa] = useState("")
@@ -104,11 +114,47 @@ export function LicitacionesPanel() {
   }
   useEffect(() => {
     cargar()
+    getEstadoBusqueda().then(setBusqueda)
     getEmpresaLicitaciones().then((r) => {
       setEmpresa(r.data)
       setErrorEmpresa(r.success ? "" : r.error || "")
     })
+    return () => {
+      parar.current = true
+    }
   }, [])
+
+  /** Repite la búsqueda por tramos hasta terminar; la primera vez son muchos ficheros. */
+  const buscar = async () => {
+    parar.current = false
+    setError("")
+    setAviso("")
+    setBuscando("Buscando…")
+    let nuevas = 0
+    try {
+      while (!parar.current) {
+        const r = await buscarAhora()
+        nuevas += r.resultado?.nuevas || 0
+        if (!r.success) {
+          setError(r.error || "No se pudo buscar")
+          break
+        }
+        if (r.resultado?.terminado) {
+          setAviso(nuevas === 0 ? "Búsqueda terminada: no hay licitaciones nuevas." : `Búsqueda terminada: ${nuevas === 1 ? "1 licitación nueva" : `${nuevas} licitaciones nuevas`}.`)
+          break
+        }
+        const d = r.resultado?.revisadoHasta
+        setBuscando(`Revisando anuncios del ${d ? new Date(d).toLocaleDateString("es-ES") : "…"} · ${nuevas} encontradas`)
+        await cargar()
+      }
+    } catch {
+      setError("Se ha cortado la búsqueda. Vuelve a pulsar el botón y seguirá donde lo dejó.")
+    } finally {
+      setBuscando("")
+      await cargar()
+      setBusqueda(await getEstadoBusqueda())
+    }
+  }
 
   const todas = useMemo<Fila[]>(() => {
     const m = new Map<string, Fila>(DEL_AGENTE.map((l) => [l.id, { ...l, estado: "nueva", notas: "" }]))
@@ -121,6 +167,8 @@ export function LicitacionesPanel() {
 
   const lista = todas.filter((l) => {
     const n = dias(l.fin_plazo)
+    if (modalidad && l.modalidad && (modalidad === "sin-compra" ? l.modalidad === "compra" : l.modalidad !== modalidad)) return false
+    if (estado === "activas" && l.situacion && CERRADAS[l.situacion] && !EN_CURSO.includes(l.estado)) return false
     if (estado === "activas" ? ["descartada", "perdida"].includes(l.estado) || (n !== null && n < 0 && !["presentada", "ganada"].includes(l.estado)) : estado !== "todas" && l.estado !== estado)
       return false
     const t = q.trim().toLowerCase()
@@ -176,9 +224,23 @@ export function LicitacionesPanel() {
             </button>
           ))}
         </div>
+        {tab === "lista" && (
+          <Button type="button" variant="outline" disabled={!!buscando} onClick={buscar}>
+            {buscando ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
+            {buscando || "Buscar ahora"}
+          </Button>
+        )}
         {tab === "lista" && <BotonPdf principal texto="Añadir desde un pliego (PDF)" ocupado={leyendo === "nueva"} onFile={(f) => leerPliego(f)} />}
       </div>
 
+      {tab === "lista" && (
+        <p className="text-sm text-muted-foreground">
+          {busqueda.hasta
+            ? `Se buscan solas cada día en la Plataforma de Contratación del Sector Público y las plataformas autonómicas. Revisado todo lo publicado hasta el ${new Date(busqueda.hasta).toLocaleDateString("es-ES")}.`
+            : "La primera búsqueda aún no ha terminado. Pulsa «Buscar ahora» y deja esta pantalla abierta: revisa los anuncios de los últimos 60 días y puede tardar bastantes minutos."}
+          {busqueda.error && <span className="block text-red-700">Último intento con fallo. {busqueda.error}</span>}
+        </p>
+      )}
       {error && (
         <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">
           {error}
@@ -205,6 +267,11 @@ export function LicitacionesPanel() {
                 </option>
               ))}
             </select>
+            <select aria-label="Filtrar por tipo" className="h-10 rounded-md border bg-background px-3 text-sm" value={modalidad} onChange={(e) => setModalidad(e.target.value)}>
+              <option value="">Alquiler, servicio y compra</option>
+              <option value="sin-compra">Sin compras</option>
+              <option value="alquiler">Solo alquiler</option>
+            </select>
           </div>
           {cargando ? (
             <div className="flex items-center gap-2 text-muted-foreground">
@@ -212,7 +279,7 @@ export function LicitacionesPanel() {
             </div>
           ) : lista.length === 0 ? (
             <div className="rounded-lg border border-dashed p-8 text-center text-muted-foreground">
-              {todas.length ? "No hay resultados con estos filtros." : "Todavía no hay licitaciones. Añade una con el PDF de su pliego."}
+              {todas.length ? "No hay resultados con estos filtros." : "Todavía no hay licitaciones. Pulsa «Buscar ahora» o añade una con el PDF de su pliego."}
             </div>
           ) : (
             <div className="space-y-2">
@@ -264,6 +331,9 @@ function Tarjeta({
         <div className="min-w-0 flex-1 basis-64">
           <h3 className="font-semibold">
             {l.objeto || "Sin objeto"} <span className="ml-1 rounded-full bg-muted px-2 py-0.5 align-middle text-xs font-medium">{ESTADOS[l.estado]}</span>
+            {l.modalidad && <span className="ml-1 rounded-full bg-muted px-2 py-0.5 align-middle text-xs font-medium">{MODALIDADES[l.modalidad]}</span>}
+            {l.situacion === "PRE" && <span className="ml-1 rounded-full bg-orange-100 px-2 py-0.5 align-middle text-xs font-medium text-orange-800">Anuncio previo</span>}
+            {l.situacion && CERRADAS[l.situacion] && <span className="ml-1 rounded-full bg-red-100 px-2 py-0.5 align-middle text-xs font-medium text-red-800">{CERRADAS[l.situacion]}</span>}
           </h3>
           <div className="text-sm text-muted-foreground">{[l.organismo, l.provincia, l.expediente && `Exp. ${l.expediente}`].filter(Boolean).join(" · ")}</div>
         </div>
