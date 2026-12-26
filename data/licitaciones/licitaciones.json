@@ -1,5 +1,36 @@
 [
   {
+    "id": "ayuntamiento-de-anora-dos-modulos-prefabricados-para-aseos-publicos-y-punto-de-informacion-turistica",
+    "objeto": "Dos módulos prefabricados portátiles: aseos públicos y punto de información turística",
+    "organismo": "Ayuntamiento de Añora",
+    "provincia": "Córdoba",
+    "expediente": "",
+    "importe": 20825,
+    "fin_plazo": "2026-12-29",
+    "hora_fin": "",
+    "duracion": "3 meses",
+    "fuente": "https://licitaciones.io/licitacion/licitacion-de-modulos-prefabricados-en-anora-4c41281aabac",
+    "alta": "2026-12-26",
+    "resumen": {
+      "necesidades": [],
+      "mejoras": [],
+      "penalizaciones": [],
+      "criterios": [
+        "Oferta económica: 70 %",
+        "Ampliación de garantía: 30 %"
+      ],
+      "solvencia": [],
+      "garantias": [],
+      "documentacion": []
+    },
+    "modalidad": "compra",
+    "epigrafes": [
+      "Sanitarios y aseos portátiles",
+      "Casetas y módulos"
+    ],
+    "sin_confirmar": true
+  },
+  {
     "id": "ajuntament-de-mataro-alquiler-de-cabinas-quimicas-y-modulos-sanitarios-portatiles-2-lotes",
     "objeto": "Alquiler de cabinas químicas y módulos sanitarios portátiles (2 lotes)",
     "organismo": "Ajuntament de Mataró",
