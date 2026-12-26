@@ -1,4 +1,6 @@
 "use client"
+import { avisar } from "@/lib/avisos"
+import { logger } from "@/lib/logger"
 
 import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { useRef, useState, useEffect } from "react"
@@ -12,6 +14,8 @@ import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Check, Eraser, Camera, X, Upload, ImageIcon, Video, Mail, Loader2, QrCode, Share2, AlertTriangle, Plus, Trash2 } from "lucide-react"
 import { updateAlbaranFirma, getClienteEmailByAlbaran, getEstadoAlbaranFirma, generarEnlaceFirma, avisarConductorFirma } from "@/app/actions/albaranes-actions"
+import { CodigoFirma } from "@/components/firma/codigo-firma"
+import { EnviarCodigoFirma } from "@/components/firma/enviar-codigo-firma"
 import Image from "next/image"
 
 export default function FirmarAlbaranPage() {
@@ -22,6 +26,9 @@ export default function FirmarAlbaranPage() {
   const tokenFirma = searchParams.get("t") || ""
   const [enlaceInvalido, setEnlaceInvalido] = useState(false)
   const [caducado, setCaducado] = useState(false)
+  // El cliente (sin sesión) necesita el código que recibió en el móvil para ver y firmar
+  const [necesitaCodigo, setNecesitaCodigo] = useState(false)
+  const esFaltaCodigo = (msg?: string) => /código/i.test(msg || "")
   const [avisoEstado, setAvisoEstado] = useState<"idle" | "enviando" | "enviado" | "error">("idle")
   const [avisoMsg, setAvisoMsg] = useState("")
   const sigCanvas = useRef<SignatureCanvas>(null)
@@ -58,6 +65,7 @@ export default function FirmarAlbaranPage() {
   useEffect(() => {
     getEstadoAlbaranFirma(albaranId, tokenFirma)
       .then((r) => {
+        if (!r?.success && esFaltaCodigo(r?.error)) setNecesitaCodigo(true)
         setEstadoAlb(r)
         if (r?.success && !r.firmado && r.observaciones) setObservaciones((o) => o || r.observaciones || "")
       })
@@ -100,7 +108,8 @@ export default function FirmarAlbaranPage() {
       setCargandoEmail(true)
       try {
         const result = await getClienteEmailByAlbaran(albaranId, tokenFirma)
-        if (!result.success && result.error === "Enlace de firma caducado") setCaducado(true)
+        if (!result.success && esFaltaCodigo(result.error)) setNecesitaCodigo(true)
+        else if (!result.success && result.error === "Enlace de firma caducado") setCaducado(true)
         else if (!result.success && result.error === "Enlace de firma no válido") {
           setEnlaceInvalido(true)
         }
@@ -187,7 +196,7 @@ export default function FirmarAlbaranPage() {
   const capturePhoto = () => {
     if (!videoRef.current || !stream) {
       console.error('[capturePhoto] No hay video o stream disponible')
-      alert('Error: No se pudo acceder a la cámara. Intenta usar "Galería".')
+      avisar('Error: No se pudo acceder a la cámara. Intenta usar "Galería".')
       closeCamera()
       return
     }
@@ -205,7 +214,7 @@ export default function FirmarAlbaranPage() {
     const ctx = canvas.getContext("2d")
     if (!ctx) {
       console.error('[capturePhoto] No se pudo obtener contexto 2D')
-      alert('Error al procesar la imagen. Intenta usar "Galería".')
+      avisar('Error al procesar la imagen. Intenta usar "Galería".')
       closeCamera()
       return
     }
@@ -233,10 +242,10 @@ export default function FirmarAlbaranPage() {
       
       setPhoto(file)
       setPhotoPreview(dataUrl)
-      console.log('[capturePhoto] Foto capturada correctamente')
+      logger.log('[capturePhoto] Foto capturada correctamente')
     } catch (error) {
       console.error('[capturePhoto] Error capturando foto:', error)
-      alert('Error al capturar la foto. Por favor, usa "Galería" para seleccionar una imagen.')
+      avisar('Error al capturar la foto. Por favor, usa "Galería" para seleccionar una imagen.')
     } finally {
       closeCamera()
     }
@@ -256,13 +265,13 @@ export default function FirmarAlbaranPage() {
     if (file) {
       // Validar tamaño (máximo 5MB)
       if (file.size > 5 * 1024 * 1024) {
-        alert("La imagen no puede superar 5MB")
+        avisar("La imagen no puede superar 5MB")
         return
       }
 
       // Validar tipo
       if (!file.type.startsWith("image/")) {
-        alert("El archivo debe ser una imagen")
+        avisar("El archivo debe ser una imagen")
         return
       }
 
@@ -308,7 +317,7 @@ export default function FirmarAlbaranPage() {
       return data.url
     } catch (error: any) {
       console.error("Error subiendo foto:", error)
-      alert("Error al subir la foto: " + error.message)
+      avisar("Error al subir la foto: " + error.message)
       return null
     } finally {
       setUploadingPhoto(false)
@@ -317,11 +326,11 @@ export default function FirmarAlbaranPage() {
 
   const handleSave = async () => {
     if (!nombre || !dni) {
-      alert("Por favor, rellena tu nombre y DNI.")
+      avisar("Por favor, rellena tu nombre y DNI.")
       return
     }
     if (!sigCanvas.current || sigCanvas.current.isEmpty()) {
-      alert("Por favor, firma el albarán.")
+      avisar("Por favor, firma el albarán.")
       return
     }
     setIsSaving(true)
@@ -341,19 +350,19 @@ export default function FirmarAlbaranPage() {
       // 1. Intentar desde _sigPad._canvas
       if (componentInstance._sigPad && componentInstance._sigPad._canvas) {
         canvasElement = componentInstance._sigPad._canvas
-        console.log('[FirmarAlbaran] Canvas desde _sigPad._canvas')
+        logger.log('[FirmarAlbaran] Canvas desde _sigPad._canvas')
       }
       // 2. Intentar desde _canvas directo
       if (!canvasElement && componentInstance._canvas) {
         canvasElement = componentInstance._canvas
-        console.log('[FirmarAlbaran] Canvas desde _canvas')
+        logger.log('[FirmarAlbaran] Canvas desde _canvas')
       }
       // 3. Buscar en DOM
       if (!canvasElement) {
         const canvasInDom = document.querySelector('.sigCanvas') as HTMLCanvasElement
         if (canvasInDom) {
           canvasElement = canvasInDom
-          console.log('[FirmarAlbaran] Canvas desde DOM')
+          logger.log('[FirmarAlbaran] Canvas desde DOM')
         }
       }
       if (!canvasElement) {
@@ -374,11 +383,15 @@ export default function FirmarAlbaranPage() {
       }
     } catch (e: any) {
       console.error('[Firma] Error:', e)
+      if (esFaltaCodigo(e?.message)) {
+        setNecesitaCodigo(true)
+        return
+      }
       if (/caducado/i.test(e?.message || "")) {
         setCaducado(true)
         return
       }
-      alert(`Error al firmar: ${e.message || 'Por favor, inténtalo de nuevo.'}`)
+      avisar(`Error al firmar: ${e.message || 'Por favor, inténtalo de nuevo.'}`)
     } finally {
       setIsSaving(false)
     }
@@ -414,13 +427,17 @@ export default function FirmarAlbaranPage() {
       }
 
       setEmailEnviado(true)
-      console.log("[Email] Enviado correctamente a:", emailsCliente.join(", "))
+      logger.log("[Email] Enviado correctamente a:", emailsCliente.join(", "))
     } catch (error: any) {
       console.error("[Email] Error:", error)
       setEmailError(error.message || "Error al enviar el email")
     } finally {
       setEnviandoEmail(false)
     }
+  }
+
+  if (necesitaCodigo && !firmado) {
+    return <CodigoFirma documento="albaran" refId={albaranId} token={tokenFirma} titulo="Firmar albarán" onCorrecto={() => window.location.reload()} />
   }
 
   if (caducado) {
@@ -614,7 +631,7 @@ export default function FirmarAlbaranPage() {
                     size="sm"
                     onClick={() => {
                       navigator.clipboard.writeText(signUrl)
-                      alert("Enlace copiado al portapapeles")
+                      avisar("Enlace copiado al portapapeles")
                     }}
                   >
                     Copiar enlace
@@ -622,9 +639,20 @@ export default function FirmarAlbaranPage() {
                 </div>
               </div>
             )}
+            {/* Personal: enviar al cliente el código para abrir el enlace en su móvil */}
+            {logueado && (
+              <div className="mt-2">
+                <EnviarCodigoFirma documento="albaran" refId={albaranId} texto="Enviar enlace y código al cliente por WhatsApp" />
+              </div>
+            )}
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
+          <Button asChild variant="outline" className="w-full">
+            <a href={`/api/firma-documento/albaran/${albaranId}${tokenFirma ? `?t=${encodeURIComponent(tokenFirma)}` : ""}`} target="_blank" rel="noopener noreferrer">
+              Ver el albarán (PDF)
+            </a>
+          </Button>
           <Input placeholder="Nombre completo" value={nombre} onChange={(e) => setNombre(e.target.value)} />
           <Input placeholder="DNI / NIF" value={dni} onChange={(e) => setDni(e.target.value)} />
           <div className="flex flex-wrap gap-2">

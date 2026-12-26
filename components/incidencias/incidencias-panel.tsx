@@ -13,6 +13,7 @@ import {
   crearFianza,
   resolverFianza,
 } from "@/app/actions/incidencias-actions"
+import { confirmar, pedirTexto } from "@/lib/confirmar"
 
 const eur = (n: number) => Number(n || 0).toLocaleString("es-ES", { style: "currency", currency: "EUR" })
 const fecha = (f?: string) => (f ? new Date(f).toLocaleDateString("es-ES") : "—")
@@ -97,11 +98,11 @@ export function IncidenciasPanel() {
     const danos = incidencias.filter((i) => i.pedido_id === f.pedido_id && i.cargo_cliente && i.estado !== "resuelta").reduce((s, i) => s + Number(i.coste || 0), 0)
     let importe = 0
     if (estado === "aplicada") {
-      const v = prompt(`Importe de la fianza que se aplica a daños (fianza ${eur(f.importe)}${danos ? `, daños cargables de este pedido: ${eur(danos)}` : ""}):`, String(Math.min(danos || f.importe, f.importe)))
+      const v = await pedirTexto(`Importe de la fianza que se aplica a daños (fianza ${eur(f.importe)}${danos ? `, daños cargables de este pedido: ${eur(danos)}` : ""}):`, String(Math.min(danos || f.importe, f.importe)))
       if (v === null) return
       importe = Number(v.replace(",", "."))
       if (!(importe > 0)) return
-    } else if (!confirm("¿Devolver la fianza completa al cliente?")) return
+    } else if (!await confirmar("¿Devolver la fianza completa al cliente?")) return
     const r = await resolverFianza(f.id, estado, importe)
     setAviso(r.success ? "Fianza actualizada" : r.error || "Error")
     if (r.success) cargar()

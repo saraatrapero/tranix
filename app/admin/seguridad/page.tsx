@@ -1,8 +1,10 @@
 "use client"
+import { avisar } from "@/lib/avisos"
 
 import { useState, useEffect } from "react"
 import { Sidebar } from "@/components/sidebar"
 import { AuditoriaSeguridad } from "@/components/admin/auditoria-seguridad"
+import { ErroresRecientes } from "@/components/admin/errores-recientes"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -79,6 +81,7 @@ import {
   type BackupInfo,
   type BackupConfig,
 } from "@/app/actions/backup-actions"
+import { confirmar } from "@/lib/confirmar"
 
 export default function SeguridadPage() {
   const [backups, setBackups] = useState<BackupInfo[]>([])
@@ -152,10 +155,10 @@ export default function SeguridadPage() {
       if (result.success) {
         await loadData()
       } else {
-        alert("Error al crear backup: " + result.error)
+        avisar("Error al crear backup: " + result.error)
       }
     } catch (error) {
-      alert("Error al crear backup")
+      avisar("Error al crear backup")
     } finally {
       setCreatingBackup(false)
     }
@@ -170,13 +173,13 @@ export default function SeguridadPage() {
     try {
       const result = await restoreBackupAction(backupToRestore)
       if (result.success) {
-        alert("Backup restaurado correctamente")
+        avisar("Backup restaurado correctamente")
         await loadData()
       } else {
-        alert("Error al restaurar: " + result.error)
+        avisar("Error al restaurar: " + result.error)
       }
     } catch (error) {
-      alert("Error al restaurar backup")
+      avisar("Error al restaurar backup")
     } finally {
       setRestoringBackup(null)
       setBackupToRestore(null)
@@ -194,10 +197,10 @@ export default function SeguridadPage() {
       if (result.success) {
         await loadData()
       } else {
-        alert("Error al eliminar: " + result.error)
+        avisar("Error al eliminar: " + result.error)
       }
     } catch (error) {
-      alert("Error al eliminar backup")
+      avisar("Error al eliminar backup")
     } finally {
       setDeletingBackup(null)
       setBackupToDelete(null)
@@ -219,10 +222,10 @@ export default function SeguridadPage() {
         document.body.removeChild(a)
         URL.revokeObjectURL(url)
       } else {
-        alert("Error al exportar: " + result.error)
+        avisar("Error al exportar: " + result.error)
       }
     } catch (error) {
-      alert("Error al exportar backup")
+      avisar("Error al exportar backup")
     }
   }
 
@@ -245,31 +248,31 @@ export default function SeguridadPage() {
     try {
       const result = await saveBackupConfig(config)
       if (result.success) {
-        alert("Configuración guardada correctamente")
+        avisar("Configuración guardada correctamente")
         await loadData()
       } else {
-        alert("Error al guardar: " + result.error)
+        avisar("Error al guardar: " + result.error)
       }
     } catch (error) {
-      alert("Error al guardar configuración")
+      avisar("Error al guardar configuración")
     } finally {
       setSavingConfig(false)
     }
   }
 
   const handleCleanup = async () => {
-    if (!confirm(`¿Eliminar backups antiguos? Se mantendrán los últimos ${config.keep_count}.`)) return
+    if (!await confirmar(`¿Eliminar backups antiguos? Se mantendrán los últimos ${config.keep_count}.`)) return
     
     try {
       const result = await cleanupBackups(config.keep_count)
       if (result.success) {
-        alert(`Se eliminaron ${result.deleted} backups antiguos`)
+        avisar(`Se eliminaron ${result.deleted} backups antiguos`)
         await loadData()
       } else {
-        alert("Error: " + result.error)
+        avisar("Error: " + result.error)
       }
     } catch (error) {
-      alert("Error al limpiar backups")
+      avisar("Error al limpiar backups")
     }
   }
 
@@ -302,11 +305,11 @@ export default function SeguridadPage() {
 
   const handleRestoreFromSaved = async () => {
     if (!selectedBackupForRestore) {
-      alert("Selecciona un backup para restaurar")
+      avisar("Selecciona un backup para restaurar")
       return
     }
     
-    if (!confirm("¿Estás seguro? Se sobrescribirán los datos actuales. Se creará un backup de seguridad automático.")) {
+    if (!await confirmar("¿Estás seguro? Se sobrescribirán los datos actuales. Se creará un backup de seguridad automático.")) {
       return
     }
     
@@ -315,14 +318,14 @@ export default function SeguridadPage() {
     try {
       const result = await restoreBackupAction(selectedBackupForRestore)
       if (result.success) {
-        alert("Backup restaurado correctamente")
+        avisar("Backup restaurado correctamente")
         await loadData()
         setSelectedBackupForRestore("")
       } else {
-        alert("Error al restaurar: " + result.error)
+        avisar("Error al restaurar: " + result.error)
       }
     } catch (error) {
-      alert("Error al restaurar backup")
+      avisar("Error al restaurar backup")
     } finally {
       setRestoringBackup(null)
     }
@@ -330,11 +333,11 @@ export default function SeguridadPage() {
 
   const handleRestoreFromExternal = async () => {
     if (!externalFileContent || !externalFileValidation?.valid) {
-      alert("Selecciona un archivo válido primero")
+      avisar("Selecciona un archivo válido primero")
       return
     }
     
-    if (!confirm("¿Estás seguro? Se sobrescribirán los datos actuales. Se creará un backup de seguridad automático.")) {
+    if (!await confirmar("¿Estás seguro? Se sobrescribirán los datos actuales. Se creará un backup de seguridad automático.")) {
       return
     }
     
@@ -347,16 +350,16 @@ export default function SeguridadPage() {
       )
       
       if (result.success) {
-        alert(`Backup restaurado correctamente.\nTablas: ${result.restored?.tablesCount}\nRegistros: ${result.restored?.totalRows}${result.error ? `\n\nAdvertencia: ${result.error}` : ""}`)
+        avisar(`Backup restaurado correctamente.\nTablas: ${result.restored?.tablesCount}\nRegistros: ${result.restored?.totalRows}${result.error ? `\n\nAdvertencia: ${result.error}` : ""}`)
         await loadData()
         setExternalFile(null)
         setExternalFileContent("")
         setExternalFileValidation(null)
       } else {
-        alert("Error al restaurar: " + result.error)
+        avisar("Error al restaurar: " + result.error)
       }
     } catch (error) {
-      alert("Error al restaurar desde archivo externo")
+      avisar("Error al restaurar desde archivo externo")
     } finally {
       setRestoringFromFile(false)
     }
@@ -490,6 +493,9 @@ export default function SeguridadPage() {
 
           {/* Tabs principales */}
           <AuditoriaSeguridad />
+
+          {/* Errores del servidor guardados en errores_app */}
+          <ErroresRecientes />
 
           <Tabs defaultValue="backups" className="space-y-4">
             <TabsList>

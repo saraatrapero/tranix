@@ -1,3 +1,4 @@
+import { registrarErrorServidor } from "@/lib/errores-servidor"
 import { NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { getUsuarioActual } from "@/lib/auth-helpers"
@@ -30,7 +31,7 @@ export async function GET(request: Request) {
     ])
     return NextResponse.json(await auditarVerifactu(registros, facturas, libro))
   } catch (e) {
-    console.error("[Auditoria Contable] Error:", e)
+    registrarErrorServidor("[Auditoria Contable] Error:", e)
     return NextResponse.json({ error: "Error ejecutando la auditoría" }, { status: 500 })
   }
 }

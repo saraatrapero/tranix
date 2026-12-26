@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from "react"
 import { usePathname, useRouter } from "next/navigation"
-import { Send, X, Loader2, Volume2, VolumeX } from "lucide-react"
-import { preguntarAsistente, obtenerSugerencias, registrarFeedbackAsistente, type AccionAsistente, type MensajeChat } from "@/app/actions/asistente-ayuda-actions"
+import { Send, X, Loader2, Volume2, VolumeX, Mic, Square, Check } from "lucide-react"
+import { obtenerSugerencias, registrarFeedbackAsistente, type AccionAsistente, type MensajeChat } from "@/app/actions/asistente-ayuda-actions"
 import { AvisoFallo } from "@/components/aviso-fallo"
 import type { Fallo } from "@/lib/aviso-fallo"
 import { sintetizarVoz } from "@/app/actions/asistente-voz-actions"
+import { interpretarOrden, ejecutarOperacion, type OperacionPendiente } from "@/app/actions/asistente-operaciones-actions"
 import { AVATAR_DATA_URL, AVATAR_BOCA } from "@/components/asistente-avatar-data"
 
 // Boca: posición del centro (x,y en % de la imagen) y ancho (% de la imagen) sobre la caricatura.
@@ -88,8 +89,14 @@ function crearSilencioUrl(): string {
 interface Msg extends MensajeChat {
   acciones?: AccionAsistente[]
   voto?: boolean
+  operacion?: OperacionPendiente
+  estadoOp?: "pendiente" | "ejecutando" | "hecha" | "fallida" | "cancelada"
   fallo?: Fallo & { directo: boolean }
 }
+
+// Respuestas habladas para confirmar o cancelar una operación preparada
+const reSi = /^(s[ií]|vale|ok|okey|confirm[oa]?|adelante|hazlo|dale|de acuerdo|perfecto|correcto|claro)(?=$|[\s,.!¡?¿])/i
+const reNo = /^(no|cancela|cancelar|d[eé]jalo|olv[ií]dalo|para|espera)(?=$|[\s,.!¡?¿])/i
 
 export function AsistenteAyuda() {
   const pathname = usePathname() || "/"
@@ -98,7 +105,7 @@ export function AsistenteAyuda() {
   const [texto, setTexto] = useState("")
   const [cargando, setCargando] = useState(false)
   const [msgs, setMsgs] = useState<Msg[]>([
-    { rol: "bot", texto: "¡Hola! Soy Tranix. Pregúntame cómo hacer cualquier cosa en la app, o pídeme que busque un artículo o un cliente." },
+    { rol: "bot", texto: "¡Hola! Soy Tranix. Pulsa el micrófono y dime lo que necesitas: crear una reserva o un pedido, dar de alta un cliente, enviar un presupuesto por correo, consultar disponibilidad… Antes de cambiar nada te pediré confirmación." },
   ])
   const fin = useRef<HTMLDivElement>(null)
   const [vozOn, setVozOn] = useState(true)
@@ -112,6 +119,8 @@ export function AsistenteAyuda() {
   const [avisoVoz, setAvisoVoz] = useState("")
   const [sugeridas, setSugeridas] = useState(false)
   const [estadoVoz, setEstadoVoz] = useState("")
+  const [escuchando, setEscuchando] = useState(false)
+  const recRef = useRef<any>(null)
 
   useEffect(() => {
     try {
@@ -341,22 +350,118 @@ export function AsistenteAyuda() {
 
   if (pathname.startsWith("/login") || pathname.includes("/firmar")) return null
 
-  const enviar = async () => {
-    const t = texto.trim()
-    if (!t || cargando) return
+  const decir = (t: string) => {
+    if (vozOn) reproducir(t)
+  }
+
+  const confirmar = async (i: number) => {
+    const m = msgs[i]
+    if (!m?.operacion || m.estadoOp !== "pendiente") return
     prepararAudio()
-    const nuevo: Msg[] = [...msgs, { rol: "user", texto: t }]
-    setMsgs(nuevo)
-    setTexto("")
+    setMsgs((arr) => arr.map((x, j) => (j === i ? { ...x, estadoOp: "ejecutando" as const } : x)))
     setCargando(true)
     try {
-      const r = await preguntarAsistente(nuevo.map(({ rol, texto }) => ({ rol, texto })), pathname)
-      setMsgs((m) => [...m, { rol: "bot", texto: r.success ? r.respuesta! : r.error || "Ha habido un error", acciones: r.acciones, fallo: r.fallo }])
-      if (r.success && r.respuesta && vozOn) reproducir(r.respuesta)
+      const r = await ejecutarOperacion(m.operacion)
+      setMsgs((arr) => [
+        ...arr.map((x, j) => (j === i ? { ...x, estadoOp: (r.success ? "hecha" : "fallida") as Msg["estadoOp"] } : x)),
+        { rol: "bot", texto: r.success ? `Hecho. ${r.mensaje}` : `No se ha podido: ${r.mensaje}`, acciones: r.ruta ? [{ ruta: r.ruta, etiqueta: "Abrir" }] : undefined },
+      ])
+      decir(r.success ? `Hecho. ${r.mensaje}` : `No se ha podido. ${r.mensaje}`)
+      if (r.success) router.refresh()
+    } catch {
+      setMsgs((arr) => [...arr.map((x, j) => (j === i ? { ...x, estadoOp: "fallida" as const } : x)), { rol: "bot", texto: "No he podido conectar. Inténtalo de nuevo." }])
+    } finally {
+      setCargando(false)
+    }
+  }
+
+  const descartar = (i: number) => {
+    setMsgs((arr) => [...arr.map((x, j) => (j === i ? { ...x, estadoOp: "cancelada" as const } : x)), { rol: "bot", texto: "Vale, no hago nada." }])
+    decir("Vale, no hago nada.")
+  }
+
+  const enviar = async (dicho?: string) => {
+    const t = (dicho ?? texto).trim()
+    if (!t || cargando) return
+    prepararAudio()
+    setTexto("")
+
+    // ¿Hay una operación esperando confirmación? Un "sí" o un "no" la resuelve.
+    const iPend = msgs.map((m) => m.estadoOp).lastIndexOf("pendiente")
+    if (iPend >= 0 && t.split(/\s+/).length <= 4 && (reSi.test(t) || reNo.test(t))) {
+      setMsgs((m) => [...m, { rol: "user", texto: t }])
+      if (reSi.test(t)) await confirmar(iPend)
+      else descartar(iPend)
+      return
+    }
+
+    // Cualquier otra cosa sustituye a la operación pendiente
+    const nuevo: Msg[] = [...msgs.map((m) => (m.estadoOp === "pendiente" ? { ...m, estadoOp: "cancelada" as const } : m)), { rol: "user", texto: t }]
+    setMsgs(nuevo)
+    setCargando(true)
+    try {
+      const r = await interpretarOrden(nuevo.map(({ rol, texto }) => ({ rol, texto })), pathname)
+      setMsgs((m) => [
+        ...m,
+        {
+          rol: "bot",
+          texto: r.success ? r.respuesta! : r.error || "Ha habido un error",
+          acciones: r.acciones,
+          operacion: r.operacion,
+          fallo: r.fallo,
+          estadoOp: r.operacion ? "pendiente" : undefined,
+        },
+      ])
+      if (r.success && r.respuesta) decir(r.respuesta)
     } catch {
       setMsgs((m) => [...m, { rol: "bot", texto: "No he podido conectar. Inténtalo de nuevo." }])
     } finally {
       setCargando(false)
+    }
+  }
+
+  // Dictado con el reconocimiento de voz del navegador (Chrome, Edge y Safari)
+  const escuchar = () => {
+    if (escuchando) {
+      recRef.current?.stop()
+      return
+    }
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+    if (!SR) {
+      setAvisoVoz("Este navegador no permite dictar. Usa Chrome, Edge o Safari, o el micrófono del teclado del móvil.")
+      return
+    }
+    prepararAudio()
+    pararVoz()
+    const rec = new SR()
+    rec.lang = "es-ES"
+    rec.interimResults = true
+    rec.continuous = false
+    let final = ""
+    rec.onresult = (e: any) => {
+      let parcial = ""
+      for (let k = e.resultIndex; k < e.results.length; k++) {
+        if (e.results[k].isFinal) final += e.results[k][0].transcript
+        else parcial += e.results[k][0].transcript
+      }
+      setTexto((final + parcial).trim())
+    }
+    rec.onerror = (e: any) => {
+      if (e?.error === "not-allowed" || e?.error === "service-not-allowed") setAvisoVoz("Permite el uso del micrófono para esta web en el navegador.")
+      else if (e?.error !== "no-speech" && e?.error !== "aborted") setAvisoVoz(`El dictado falló (${e?.error || "error"}). Inténtalo otra vez.`)
+    }
+    rec.onend = () => {
+      setEscuchando(false)
+      recRef.current = null
+      if (final.trim()) enviar(final.trim())
+    }
+    recRef.current = rec
+    setAvisoVoz("")
+    setEscuchando(true)
+    try {
+      rec.start()
+    } catch {
+      setEscuchando(false)
     }
   }
 
@@ -368,7 +473,7 @@ export function AsistenteAyuda() {
             <Avatar size={72} habla={habla} />
             <div className="flex-1">
               <p className="font-semibold leading-tight">Tranix</p>
-              <p className="text-xs text-gray-500">{habla.abre > 0.04 ? "Hablando..." : "Asistente de ayuda"}</p>
+              <p className="text-xs text-gray-500">{escuchando ? "Te escucho..." : habla.abre > 0.04 ? "Hablando..." : "Asistente por voz"}</p>
             </div>
             <button onClick={alternarVoz} aria-label={vozOn ? "Silenciar voz" : "Activar voz"} className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-800">
               {vozOn ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5" />}
@@ -427,6 +532,33 @@ export function AsistenteAyuda() {
                       ))}
                     </span>
                   )}
+                  {m.operacion && (
+                    <div className="mt-2 rounded-xl border border-indigo-200 bg-white text-gray-900 p-2 space-y-1">
+                      <p className="font-semibold text-xs">{m.operacion.titulo}</p>
+                      <ul className="text-xs space-y-0.5">
+                        {m.operacion.detalles.map((d, k) => (
+                          <li key={k}>{d}</li>
+                        ))}
+                      </ul>
+                      {m.operacion.avisos.map((a, k) => (
+                        <p key={k} className="text-xs text-amber-700">⚠ {a}</p>
+                      ))}
+                      {m.estadoOp === "pendiente" ? (
+                        <div className="flex gap-2 pt-1">
+                          <button onClick={() => confirmar(i)} disabled={cargando} className="flex items-center gap-1 text-xs px-3 py-1.5 rounded-full bg-indigo-600 text-white disabled:opacity-50">
+                            <Check className="w-3 h-3" /> Sí, hazlo
+                          </button>
+                          <button onClick={() => descartar(i)} disabled={cargando} className="text-xs px-3 py-1.5 rounded-full border border-gray-300">
+                            No
+                          </button>
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-gray-500">
+                          {{ ejecutando: "Haciéndolo...", hecha: "Hecho ✓", fallida: "No se pudo hacer", cancelada: "Cancelado" }[m.estadoOp || "cancelada"]}
+                        </p>
+                      )}
+                    </div>
+                  )}
                   {m.fallo && <AvisoFallo fallo={m.fallo} />}
                   {m.acciones && m.acciones.length > 0 && (
                     <div className="flex flex-wrap gap-2 mt-2">
@@ -464,10 +596,19 @@ export function AsistenteAyuda() {
             <input
               value={texto}
               onChange={(e) => setTexto(e.target.value)}
-              placeholder="¿En qué te ayudo?"
-              maxLength={500}
+              placeholder={escuchando ? "Te escucho..." : "Habla o escribe lo que necesitas"}
+              maxLength={1500}
               className="flex-1 border border-gray-300 rounded-full px-4 py-2 text-sm bg-white text-gray-900 placeholder:text-gray-400"
             />
+            <button
+              type="button"
+              onClick={escuchar}
+              disabled={cargando}
+              aria-label={escuchando ? "Dejar de escuchar" : "Hablar"}
+              className={`p-2 rounded-full text-white disabled:opacity-50 ${escuchando ? "bg-red-600 animate-pulse" : "bg-emerald-600"}`}
+            >
+              {escuchando ? <Square className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+            </button>
             <button type="submit" disabled={cargando || !texto.trim()} aria-label="Enviar" className="p-2 rounded-full bg-indigo-600 text-white disabled:opacity-50">
               <Send className="w-4 h-4" />
             </button>

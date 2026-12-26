@@ -1,4 +1,7 @@
 "use client"
+import { avisar } from "@/lib/avisos"
+import { logger } from "@/lib/logger"
+import { tarifaArticulo } from "@/lib/importes"
 
 import { useState, useEffect, useCallback, useMemo } from "react"
 import { Card, CardContent } from "@/components/ui/card"
@@ -17,6 +20,7 @@ import { agruparArticulosIguales } from "@/lib/agrupar-articulos"
 import { BloqueUnidades } from "@/components/articulos/bloque-unidades"
 import { UnificarArticulos } from "@/components/articulos/unificar-articulos"
 import { buscarArticulosPorUnidad } from "@/app/actions/unificar-articulos-actions"
+import { confirmar } from "@/lib/confirmar"
 
 interface ArticulosListProps {
   searchQuery?: string
@@ -30,6 +34,7 @@ interface Articulo {
   descripcion?: string
   imagenes?: string[]
   precio_dia: number
+  precios?: unknown
   stock_disponible: number
   stock_total: number
 }
@@ -105,12 +110,12 @@ export function ArticulosList({ searchQuery = "" }: ArticulosListProps) {
   }, [searchQuery])
 
   const cargarArticulos = useCallback(async () => {
-    console.log("[ArticulosList] Iniciando carga de artículos...")
+    logger.log("[ArticulosList] Iniciando carga de artículos...")
     setLoading(true)
     const result = await getArticulos()
-    console.log("[ArticulosList] Resultado:", result)
+    logger.log("[ArticulosList] Resultado:", result)
     if (result.success) {
-      console.log("[ArticulosList] Artículos cargados:", result.data.length)
+      logger.log("[ArticulosList] Artículos cargados:", result.data.length)
       setArticulos(result.data)
     } else {
       console.error("[ArticulosList] Error cargando artículos:", (result as any).error)
@@ -135,17 +140,17 @@ export function ArticulosList({ searchQuery = "" }: ArticulosListProps) {
   }, [cargarArticulos])
 
   const handleEliminar = useCallback(async (id: string) => {
-    if (confirm("¿Está seguro de eliminar este artículo?")) {
-      console.log("[ArticulosList] Intentando eliminar artículo:", id)
+    if (await confirmar("¿Está seguro de eliminar este artículo?")) {
+      logger.log("[ArticulosList] Intentando eliminar artículo:", id)
       const result = await deleteArticulo(id)
-      console.log("[ArticulosList] Resultado de eliminación:", result)
+      logger.log("[ArticulosList] Resultado de eliminación:", result)
       
       if (result.success) {
-        alert("✅ Artículo eliminado correctamente")
+        avisar("✅ Artículo eliminado correctamente")
         // Recargar toda la lista después de eliminar
         cargarArticulos()
       } else {
-        alert(`❌ Error al eliminar el artículo: ${result.error || 'Error desconocido'}`)
+        avisar(`❌ Error al eliminar el artículo: ${result.error || 'Error desconocido'}`)
       }
     }
   }, [cargarArticulos])
@@ -298,7 +303,7 @@ function ArticuloGridItem({ articulo, onEliminar, onDuplicar, onCambio }: { arti
           </div>
           <p className="text-xs text-gray-500 line-clamp-2">{articulo.descripcion}</p>
           <div className="flex items-center justify-between text-sm">
-            <span className="font-medium text-blue-700">{formatCurrency(articulo.precio_dia)}/día</span>
+            <span className="font-medium text-blue-700">{formatCurrency(tarifaArticulo(articulo).precio_unitario)} {tarifaArticulo(articulo).unidad_facturacion}</span>
             <span className="text-gray-500">
               {articulo.stock_disponible}/{articulo.stock_total} disponibles
             </span>
@@ -341,7 +346,7 @@ function ArticuloListItem({ articulo, onEliminar, onDuplicar, onCambio }: { arti
             </div>
             <div className="flex items-center gap-4 mt-2">
               <Badge variant="secondary">{articulo.categoria}</Badge>
-              <span className="text-sm font-medium text-blue-700">{formatCurrency(articulo.precio_dia)}/día</span>
+              <span className="text-sm font-medium text-blue-700">{formatCurrency(tarifaArticulo(articulo).precio_unitario)} {tarifaArticulo(articulo).unidad_facturacion}</span>
               <span className="text-sm text-gray-500">
                 {articulo.stock_disponible}/{articulo.stock_total} disponibles
               </span>

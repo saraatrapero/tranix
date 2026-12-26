@@ -1,4 +1,5 @@
 "use client"
+import { avisar } from "@/lib/avisos"
 
 import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
@@ -32,6 +33,7 @@ import {
   type ExtraReserva,
   type TipoExtra,
 } from "@/app/actions/extras-actions"
+import { confirmar } from "@/lib/confirmar"
 
 interface ExtrasReservaManagerProps {
   reservaId: string
@@ -106,13 +108,8 @@ export function ExtrasReservaManager({
       setTipoCalculo(tipo.tipo_calculo)
       setPrecioUnitario(tipo.precio_base.toString())
 
-      // Si es por día, calcular días automáticamente
-      if (tipo.tipo_calculo === "por_dia") {
-        const dias = calcularDias()
-        setCantidad(dias.toString())
-      } else {
-        setCantidad("1")
-      }
+      // Los días los multiplica el servidor: la cantidad son unidades
+      setCantidad("1")
     }
   }
 
@@ -144,7 +141,7 @@ export function ExtrasReservaManager({
 
   const handleGuardar = async () => {
     if (!nombre || !precioUnitario || !cantidad) {
-      alert("⚠️ Por favor completa todos los campos requeridos")
+      avisar("⚠️ Por favor completa todos los campos requeridos")
       return
     }
 
@@ -152,7 +149,7 @@ export function ExtrasReservaManager({
     const cant = parseInt(cantidad)
 
     if (isNaN(precio) || isNaN(cant) || precio < 0 || cant < 1) {
-      alert("⚠️ Precio y cantidad deben ser valores válidos")
+      avisar("⚠️ Precio y cantidad deben ser valores válidos")
       return
     }
 
@@ -166,12 +163,12 @@ export function ExtrasReservaManager({
       })
 
       if (resultado.success) {
-        alert("✅ Extra actualizado correctamente")
+        avisar("✅ Extra actualizado correctamente")
         setModalAbierto(false)
         cargarDatos()
         onUpdate?.()
       } else {
-        alert(`❌ Error: ${resultado.error}`)
+        avisar(`❌ Error: ${resultado.error}`)
       }
     } else {
       // Crear nuevo
@@ -186,28 +183,28 @@ export function ExtrasReservaManager({
       })
 
       if (resultado.success) {
-        alert("✅ Extra agregado correctamente")
+        avisar("✅ Extra agregado correctamente")
         setModalAbierto(false)
         resetFormulario()
         cargarDatos()
         onUpdate?.()
       } else {
-        alert(`❌ Error: ${resultado.error}`)
+        avisar(`❌ Error: ${resultado.error}`)
       }
     }
   }
 
   const handleEliminar = async (id: string) => {
-    if (!confirm("¿Estás seguro de eliminar este extra?")) return
+    if (!await confirmar("¿Estás seguro de eliminar este extra?")) return
 
     const resultado = await eliminarExtraReserva(id)
 
     if (resultado.success) {
-      alert("✅ Extra eliminado correctamente")
+      avisar("✅ Extra eliminado correctamente")
       cargarDatos()
       onUpdate?.()
     } else {
-      alert(`❌ Error: ${resultado.error}`)
+      avisar(`❌ Error: ${resultado.error}`)
     }
   }
 
@@ -318,7 +315,8 @@ export function ExtrasReservaManager({
               {precioUnitario && cantidad && (
                 <div className="p-3 bg-muted rounded-md">
                   <p className="text-sm font-medium">
-                    Subtotal: {formatCurrency(parseFloat(precioUnitario) * parseInt(cantidad))}
+                    Subtotal: {formatCurrency(parseFloat(precioUnitario) * parseInt(cantidad) * (tipoCalculo === "por_dia" ? calcularDias() : 1))}
+                    {tipoCalculo === "por_dia" && ` (${calcularDias()} días)`}
                   </p>
                 </div>
               )}
@@ -363,7 +361,7 @@ export function ExtrasReservaManager({
                     </p>
                   )}
                   <p className="text-sm mt-1">
-                    {formatCurrency(extra.precio_unitario)} x {extra.cantidad}
+                    {formatCurrency(extra.precio_unitario)} x {extra.cantidad}{extra.tipo_calculo === "por_dia" && ` x ${calcularDias()} días`}
                     {extra.tipo_calculo === "por_dia" && " días"}
                     {extra.tipo_calculo === "por_articulo" && " artículos"}
                   </p>

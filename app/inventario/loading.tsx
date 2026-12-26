@@ -1,3 +1,5 @@
+import { CargaModulo } from "@/components/carga-modulo"
+
 export default function Loading() {
-  return null
+  return <CargaModulo />
 }

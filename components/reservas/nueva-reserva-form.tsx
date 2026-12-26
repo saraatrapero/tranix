@@ -1,4 +1,7 @@
 "use client"
+import { avisar } from "@/lib/avisos"
+import { logger } from "@/lib/logger"
+import { importeLinea, periodo } from "@/lib/importes"
 
 import { useState, useEffect } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -25,6 +28,7 @@ import { formatCurrency } from "@/lib/utils"
 import { agruparPorFamilia } from "@/lib/familias"
 import { FamiliaSeccion } from "@/components/articulos/familia-seccion"
 import { calcularDistanciaEntrega } from "@/app/actions/distancia-actions"
+import { cuotaIva, etiquetaIva, normalizarTipoIva } from "@/lib/iva"
 
 const pasos = [
   { id: 1, nombre: "Paso principal", descripcion: "Selección de artículos y fechas", icono: Package },
@@ -117,7 +121,7 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
   const [guardando, setGuardando] = useState(false)
 
   const siguientePaso = () => {
-    console.log("[NuevaReservaForm] Intentando siguiente paso. todosDisponibles:", todosDisponibles, "artículos:", articulosSeleccionados.length)
+    logger.log("[NuevaReservaForm] Intentando siguiente paso. todosDisponibles:", todosDisponibles, "artículos:", articulosSeleccionados.length)
     if (pasoActual < pasos.length) {
       setPasoActual(pasoActual + 1)
     }
@@ -145,8 +149,8 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
       }
     }
     
-    console.log('[Reservas] Precios del artículo:', precios)
-    console.log('[Reservas] Tipo facturación seleccionado:', tipoFacturacionSeleccionado)
+    logger.log('[Reservas] Precios del artículo:', precios)
+    logger.log('[Reservas] Tipo facturación seleccionado:', tipoFacturacionSeleccionado)
     
     // Usar el tipo de facturación seleccionado en el modal, o el primero activo
     let tipoFacturacion = tipoFacturacionSeleccionado || 'dia'
@@ -225,25 +229,8 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
         : ''
       const nombreCompleto = `${formData.nombre} ${formData.apellido}`.trim()
 
-      const dias = Math.max(
-        1,
-        Math.ceil(
-          (new Date(formData.fechaFin).getTime() - new Date(formData.fechaInicio).getTime()) / (1000 * 60 * 60 * 24)
-        )
-      )
-      // Para pedidos no se multiplica por días, solo para reservas
-      const multiplicador = tipo === 'pedido' ? 1 : dias
-      const total = articulosSeleccionados.reduce((sum, art) => sum + art.cantidad * art.precio_unitario * multiplicador, 0)
-
-      const articulosMapeados = articulosSeleccionados.map((art) => ({
-        articulo_id: art.id,
-        nombre: art.nombre,
-        cantidad: art.cantidad,
-        precio_unitario: art.precio_unitario,
-      }))
-
-      if (articulosMapeados.length === 0) {
-        alert(`⚠️ No hay artículos seleccionados. Por favor, selecciona al menos un artículo antes de crear ${tipo === 'reserva' ? 'la reserva' : 'el pedido'}.`)
+      if (articulosSeleccionados.length === 0) {
+        avisar(`⚠️ No hay artículos seleccionados. Por favor, selecciona al menos un artículo antes de crear ${tipo === 'reserva' ? 'la reserva' : 'el pedido'}.`)
         setGuardando(false)
         return
       }
@@ -260,7 +247,7 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
         const fechasLimpieza = generarFechasLimpieza(extras.limpieza.frecuencia, formData.fechaInicio, formData.fechaFin, extras.limpieza.primera, extras.limpieza.fechas)
         const cantidadLimpieza = extras.limpieza.frecuencia === "sin_definir" ? extras.limpieza.cantidad : fechasLimpieza.length
         if (cantidadLimpieza < 1) {
-          alert("⚠️ La frecuencia de limpieza elegida no genera ninguna limpieza en las fechas del pedido. Revisa la primera fecha o elige «Fecha concreta».")
+          avisar("⚠️ La frecuencia de limpieza elegida no genera ninguna limpieza en las fechas del pedido. Revisa la primera fecha o elige «Fecha concreta».")
           setGuardando(false)
           return
         }
@@ -315,6 +302,8 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
           articulo_nombre: art.nombre,
           cantidad: art.cantidad,
           precio_unitario: art.precio_unitario,
+          tipo_facturacion: art.tipo_facturacion,
+          unidad_facturacion: art.unidad_facturacion,
         })),
         extras: extrasArray,
         notas: formData.notas,
@@ -334,23 +323,23 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
       }
 
       if (resultado.success) {
-        console.log(`[v0] ${tipo} creado exitosamente:`, resultado.data)
+        logger.log(`[v0] ${tipo} creado exitosamente:`, resultado.data)
         
         if (tipo === 'reserva') {
-          alert("✅ Reserva creada exitosamente. El cliente tiene 7 días para confirmarla.")
+          avisar("✅ Reserva creada exitosamente. El cliente tiene 7 días para confirmarla.")
           volver()
         } else {
-          alert("✅ Pedido creado exitosamente.")
+          avisar("✅ Pedido creado exitosamente.")
           router.push("/pedidos")
         }
       } else {
         console.error(`[v0] Error al crear ${tipo}:`, resultado.error)
-        alert(`Error al crear ${tipo === 'reserva' ? 'la reserva' : 'el pedido'}: ` + resultado.error)
+        avisar(`Error al crear ${tipo === 'reserva' ? 'la reserva' : 'el pedido'}: ` + resultado.error)
         setGuardando(false)
       }
     } catch (error) {
       console.error(`[v0] Error al crear ${tipo}:`, error)
-      alert(`Error al crear ${tipo === 'reserva' ? 'la reserva' : 'el pedido'}`)
+      avisar(`Error al crear ${tipo === 'reserva' ? 'la reserva' : 'el pedido'}`)
       setGuardando(false)
     }
   }
@@ -531,16 +520,16 @@ function PasoPrincipal({
   }, [busqueda, articulos])
 
   const cargarArticulos = async () => {
-    console.log("[v0] Cargando artículos...")
+    logger.log("[v0] Cargando artículos...")
     setCargando(true)
     const resultado = await getArticulosParaSelector()
-    console.log("[v0] Resultado de getArticulosParaSelector:", resultado.success)
+    logger.log("[v0] Resultado de getArticulosParaSelector:", resultado.success)
     if (resultado.success && resultado.data) {
-      console.log("[v0] Artículos cargados:", resultado.data.length)
+      logger.log("[v0] Artículos cargados:", resultado.data.length)
       setArticulos(resultado.data)
       setArticulosFiltrados(resultado.data)
     } else {
-      console.log("[v0] Error cargando artículos:", (resultado as any).error)
+      logger.log("[v0] Error cargando artículos:", (resultado as any).error)
     }
     setCargando(false)
   }
@@ -1428,6 +1417,7 @@ function PasoDatosContacto({ formData, setFormData }: { formData: any; setFormDa
     setFormData({
       ...formData,
       clienteId: cliente.id,
+      tipoIva: normalizarTipoIva((cliente as any).tipo_iva),
       nombre: cliente.nombre,
       apellido: (cliente as any).apellidos || cliente.apellido || "",
       email: cliente.email,
@@ -1443,7 +1433,7 @@ function PasoDatosContacto({ formData, setFormData }: { formData: any; setFormDa
 
   const crearClienteInline = async () => {
     if (!nuevoCliente.nombre || !nuevoCliente.email || !nuevoCliente.telefono) {
-      alert("Nombre, email y teléfono son obligatorios")
+      avisar("Nombre, email y teléfono son obligatorios")
       return
     }
     setCreando(true)
@@ -1480,11 +1470,11 @@ function PasoDatosContacto({ formData, setFormData }: { formData: any; setFormDa
         setMostrarCrearCliente(false)
         setNuevoCliente({ nombre: "", apellidos: "", email: "", telefono: "", empresa: "", nif: "", calle: "", codigo_postal: "", ciudad: "", pais: "España" })
       } else {
-        alert(res.error || "No se pudo crear el cliente")
+        avisar(res.error || "No se pudo crear el cliente")
       }
     } catch (e) {
       console.error(e)
-      alert("Error al crear el cliente")
+      avisar("Error al crear el cliente")
     } finally {
       setCreando(false)
     }
@@ -1525,7 +1515,7 @@ function PasoDatosContacto({ formData, setFormData }: { formData: any; setFormDa
                 onClick={() => {
                   setClienteSeleccionado(null)
                   setBusquedaCliente("")
-                  setFormData({ ...formData, clienteId: "" })
+                  setFormData({ ...formData, clienteId: "", tipoIva: 21 })
                 }}
               >
                 Cambiar
@@ -1742,42 +1732,9 @@ function PasoPagos({
         )
       : 1
 
-  // Calcular fines de semana entre las fechas
-  const calcularFinesDeSemana = () => {
-    if (!formData.fechaInicio || !formData.fechaFin) return 1
-    let count = 0
-    const start = new Date(formData.fechaInicio)
-    const end = new Date(formData.fechaFin)
-    const current = new Date(start)
-    while (current <= end) {
-      const day = current.getDay()
-      if (day === 0 || day === 6) count++ // Domingo=0, Sábado=6
-      current.setDate(current.getDate() + 1)
-    }
-    return Math.max(1, Math.ceil(count / 2)) // Cada fin de semana = 2 días
-  }
-
-  // Función para calcular el multiplicador según el tipo de facturación
-  const getMultiplicadorPorTipo = (tipoFacturacion: string) => {
-    if (tipo === 'pedido') return 1 // Pedidos no multiplican
-    switch (tipoFacturacion) {
-      case 'evento': return 1 // Precio fijo por evento
-      case 'finSemana': return calcularFinesDeSemana() // Por fin de semana
-      case 'mes': return Math.max(1, Math.ceil(dias / 30)) // Por mes
-      case 'hora': return 1 // Las horas se especifican manualmente
-      case 'metro': return 1 // Los metros se especifican en cantidad
-      case 'dia':
-      case 'diaCalendario':
-      case 'noche':
-      default:
-        return dias // Multiplicar por días
-    }
-  }
-
   // Calcular subtotal respetando el tipo de facturación de cada artículo
   const subtotalArticulos = articulosSeleccionados.reduce((sum, art) => {
-    const multiplicador = getMultiplicadorPorTipo(art.tipo_facturacion || "dia")
-    return sum + art.cantidad * art.precio_unitario * multiplicador
+    return sum + importeLinea(art, formData.fechaInicio, formData.fechaFin)
   }, 0)
   
   // Calcular total de extras
@@ -1787,7 +1744,8 @@ function PasoPagos({
     (extras.transporteVuelta.activo ? extras.transporteVuelta.precio : 0)
   
   const subtotal = subtotalArticulos + totalExtras
-  const iva = subtotal * 0.21
+  const tipoIva = normalizarTipoIva(formData.tipoIva)
+  const iva = cuotaIva(subtotal, tipoIva)
   const total = subtotal + iva
 
   // Verificar si hay extras activos
@@ -1807,23 +1765,12 @@ function PasoPagos({
               ) : (
                 <>
                   {articulosSeleccionados.map((articulo) => {
-                    const mult = getMultiplicadorPorTipo(articulo.tipo_facturacion || "dia")
-                    const etiquetaMultiplicador = {
-                      dia: `× ${dias} días`,
-                      diaCalendario: `× ${dias} días`,
-                      noche: `× ${dias} noches`,
-                      evento: '(evento)',
-                      finSemana: `× ${calcularFinesDeSemana()} fin(es) de semana`,
-                      mes: `× ${Math.max(1, Math.ceil(dias / 30))} mes(es)`,
-                      hora: '',
-                      metro: ''
-                    }
                     return (
                       <div key={articulo.id} className="flex justify-between text-sm">
                         <span>
-                          {articulo.nombre} ({articulo.cantidad}x{tipo === 'reserva' && articulo.tipo_facturacion !== 'evento' ? ` ${etiquetaMultiplicador[articulo.tipo_facturacion as keyof typeof etiquetaMultiplicador] || ''}` : articulo.tipo_facturacion === 'evento' ? ' (evento)' : ''})
+                          {articulo.nombre} ({articulo.cantidad} × {formatCurrency(articulo.precio_unitario)} × {periodo(articulo.tipo_facturacion, formData.fechaInicio, formData.fechaFin).texto})
                         </span>
-                        <span>{formatCurrency(articulo.cantidad * articulo.precio_unitario * mult)}</span>
+                        <span>{formatCurrency(importeLinea(articulo, formData.fechaInicio, formData.fechaFin))}</span>
                       </div>
                     )
                   })}
@@ -1860,7 +1807,7 @@ function PasoPagos({
                     <span>{formatCurrency(subtotal)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>IVA (21%)</span>
+                    <span>{etiquetaIva(tipoIva)}</span>
                     <span>{formatCurrency(iva)}</span>
                   </div>
                   <Separator />

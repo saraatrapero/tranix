@@ -1,4 +1,6 @@
 "use client"
+import { avisar } from "@/lib/avisos"
+import { logger } from "@/lib/logger"
 
 import { useEffect, useState } from "react"
 import { useRouter, useParams } from "next/navigation"
@@ -18,6 +20,7 @@ import { ArrowLeft, Loader2, Plus, Minus, Trash2 } from "lucide-react"
 import { getReservaById, updateReserva, eliminarItemReserva, agregarItemReserva } from "@/app/actions/reservas-actions"
 import { verificarDisponibilidad } from "@/app/actions/stock-actions"
 import { getArticulosParaSelector } from "@/app/actions/articulos-actions"
+import { tarifaArticulo } from "@/lib/importes"
 import { ExtrasReservaManager } from "@/components/reservas/extras-reserva-manager"
 import {
   Dialog,
@@ -26,6 +29,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { confirmar } from "@/lib/confirmar"
 
 export default function EditarReservaPage() {
   const router = useRouter()
@@ -61,7 +65,7 @@ export default function EditarReservaPage() {
     if (id && id !== '[id]' && !id.includes('[')) {
       cargarReserva()
     } else if (id === '[id]' || id?.includes('[')) {
-      console.warn('⚠️ ID inválido detectado durante hot reload:', id)
+      logger.warn('⚠️ ID inválido detectado durante hot reload:', id)
     }
   }, [id])
 
@@ -88,11 +92,11 @@ export default function EditarReservaPage() {
         })
       } else {
         console.error('Error al cargar reserva:', resultado.error)
-        alert(`❌ Error al cargar la reserva: ${resultado.error || 'Error desconocido'}`)
+        avisar(`❌ Error al cargar la reserva: ${resultado.error || 'Error desconocido'}`)
       }
     } catch (error) {
       console.error('Error inesperado al cargar reserva:', error)
-      alert('❌ Error inesperado al cargar la reserva')
+      avisar('❌ Error inesperado al cargar la reserva')
     } finally {
       setLoading(false)
     }
@@ -128,7 +132,7 @@ export default function EditarReservaPage() {
     try {
       // Verificar que tenemos fechas
       if (!formData.fecha_inicio || !formData.fecha_fin) {
-        alert('⚠️ Debes tener fechas de inicio y fin para agregar artículos')
+        avisar('⚠️ Debes tener fechas de inicio y fin para agregar artículos')
         return
       }
 
@@ -142,7 +146,7 @@ export default function EditarReservaPage() {
       })
 
       if (!verificacion.hayDisponibilidad) {
-        alert(`❌ ${verificacion.mensaje}`)
+        avisar(`❌ ${verificacion.mensaje}`)
         return
       }
 
@@ -152,7 +156,7 @@ export default function EditarReservaPage() {
         articulo_codigo: articulo.codigo || 'N/A',
         articulo_nombre: articulo.nombre,
         cantidad,
-        precio_unitario: articulo.precio_por_dia || articulo.precio_dia || 0
+        ...tarifaArticulo(articulo),
       })
 
       if (resultado.success) {
@@ -163,17 +167,17 @@ export default function EditarReservaPage() {
         const actualizado = await refrescarArticulos()
         
         // Mostrar confirmación
-        alert(
+        avisar(
           actualizado
             ? "✅ Artículo agregado correctamente"
             : "✅ Artículo agregado, pero no se ha podido actualizar la lista. Guarda los cambios y vuelve a entrar para verlo.",
         )
       } else {
-        alert(`❌ Error al agregar: ${resultado.error || 'Error desconocido'}`)
+        avisar(`❌ Error al agregar: ${resultado.error || 'Error desconocido'}`)
       }
     } catch (error) {
       console.error('Error al agregar artículo:', error)
-      alert(`❌ Error inesperado al agregar artículo`)
+      avisar(`❌ Error inesperado al agregar artículo`)
     }
   }
 
@@ -184,18 +188,18 @@ export default function EditarReservaPage() {
     ))
   }
 
-  const eliminarArticulo = (itemId: string) => {
+  const eliminarArticulo = async (itemId: string) => {
     if (articulosReserva.length === 1) {
-      alert("⚠️ No puedes eliminar el último artículo. La reserva debe tener al menos un artículo.")
+      avisar("⚠️ No puedes eliminar el último artículo. La reserva debe tener al menos un artículo.")
       return
     }
-    if (confirm("¿Estás seguro de eliminar este artículo?")) {
+    if (await confirmar("¿Estás seguro de eliminar este artículo?")) {
       // Eliminar inmediatamente en la base de datos
       eliminarItemReserva(itemId, id).then((resultado) => {
         if (resultado.success) {
           setArticulosReserva((actuales) => actuales.filter(item => item.id !== itemId))
         } else {
-          alert(`❌ Error al eliminar: ${resultado.error}`)
+          avisar(`❌ Error al eliminar: ${resultado.error}`)
         }
       })
     }
@@ -217,7 +221,7 @@ export default function EditarReservaPage() {
         })
 
         if (!verificacion.hayDisponibilidad) {
-          alert(`❌ ${verificacion.mensaje}\n\nArtículo: ${item.articulo_nombre}`)
+          avisar(`❌ ${verificacion.mensaje}\n\nArtículo: ${item.articulo_nombre}`)
           setSaving(false)
           return
         }
@@ -236,10 +240,10 @@ export default function EditarReservaPage() {
     })
     
     if (resultado.success) {
-      alert("✅ Reserva actualizada correctamente")
+      avisar("✅ Reserva actualizada correctamente")
       volver()
     } else {
-      alert(`❌ Error al actualizar: ${resultado.error}`)
+      avisar(`❌ Error al actualizar: ${resultado.error}`)
     }
     
     setSaving(false)

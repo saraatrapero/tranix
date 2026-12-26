@@ -1,4 +1,5 @@
 "use client"
+import { avisar } from "@/lib/avisos"
 
 import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
@@ -206,7 +207,7 @@ export function ContabilizarFactura({ onProveedorCreado }: { onProveedorCreado?:
   const verPdf = async (id: string) => {
     const r = await urlDocumentoFactura(id)
     if (r.success && r.url) window.open(r.url, "_blank")
-    else alert(r.error || "No se pudo abrir")
+    else avisar(r.error || "No se pudo abrir")
   }
 
   const campo = (i: number, label: string, k: keyof DatosFactura, tipo = "text", ancho = "") => (

@@ -1,17 +1,22 @@
 "use client"
+import { avisar } from "@/lib/avisos"
+import { logger } from "@/lib/logger"
 
 import { useState, useEffect } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { MoreHorizontal, Edit, Trash2, Eye, Calendar, MapPin, User, CheckCircle, FileText } from "lucide-react"
+import { MoreHorizontal, Edit, Trash2, Eye, Calendar, MapPin, User, CheckCircle, FileText, Mail } from "lucide-react"
+import { enviarPresupuestoReserva } from "@/app/actions/presupuesto-email-actions"
+import { toast } from "sonner"
 import { useRouter } from "next/navigation"
 import { getReservas, convertirReservaAPedido, cancelarReserva } from "@/app/actions/reservas-actions"
 import { formatCurrency } from "@/lib/utils"
 import { FamiliaSeccion } from "@/components/articulos/familia-seccion"
 import { agruparPorCliente, type OrdenAgrupacion } from "@/lib/agrupar-clientes"
 import { OrdenSelector } from "@/components/comunes/orden-selector"
+import { confirmar } from "@/lib/confirmar"
 
 const statusColors = {
   provisional: "bg-yellow-100 text-yellow-800",
@@ -51,7 +56,7 @@ export function ReservasList() {
     setCargando(true)
     const resultado = await getReservas()
     if (resultado.success) {
-      console.log("[Reservas] Reservas cargadas:", resultado.data)
+      logger.log("[Reservas] Reservas cargadas:", resultado.data)
       setReservas(resultado.data)
     } else {
       console.error("[Reservas] Error cargando reservas:", resultado.error)
@@ -99,29 +104,29 @@ export function ReservasList() {
   }
 
   const handleCancelar = async (id: string) => {
-    if (confirm("¿Está seguro de cancelar esta reserva?")) {
+    if (await confirmar("¿Está seguro de cancelar esta reserva?")) {
       const resultado = await cancelarReserva(id, "Cancelada por el usuario")
       if (resultado.success) {
-        alert("Reserva cancelada exitosamente")
+        avisar("Reserva cancelada exitosamente")
         cargarReservas()
       } else {
-        alert("Error al cancelar reserva: " + resultado.error)
+        avisar("Error al cancelar reserva: " + resultado.error)
       }
     }
   }
 
   const handleConvertirAPedido = async (id: string) => {
-    if (confirm("¿Desea convertir esta reserva en un pedido confirmado?")) {
+    if (await confirmar("¿Desea convertir esta reserva en un pedido confirmado?")) {
       setConvirtiendo(id)
       const resultado = await convertirReservaAPedido(id)
       setConvirtiendo(null)
 
       if (resultado.success) {
-        alert("✅ Reserva convertida a pedido confirmado exitosamente")
+        avisar("✅ Reserva convertida a pedido confirmado exitosamente")
         cargarReservas()
         router.push("/pedidos")
       } else {
-        alert("Error al convertir reserva: " + resultado.error)
+        avisar("Error al convertir reserva: " + resultado.error)
       }
     }
   }
@@ -210,6 +215,18 @@ export function ReservasList() {
                           <DropdownMenuItem onClick={() => window.open(`/api/reservas/${reserva.id}/presupuesto`, '_blank')}>
                             <FileText className="mr-2 h-4 w-4" />
                             PDF Presupuesto
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={async () => {
+                              const destino = window.prompt("¿A qué correo envío el presupuesto?", reserva.cliente_email || "")
+                              if (!destino) return
+                              const r = await enviarPresupuestoReserva(reserva.id, destino.trim())
+                              if (r.success) toast.success(`Presupuesto enviado a ${r.email}`)
+                              else toast.error(r.error || "No se pudo enviar el presupuesto")
+                            }}
+                          >
+                            <Mail className="mr-2 h-4 w-4" />
+                            Enviar por correo
                           </DropdownMenuItem>
                           {reserva.estado === "provisional" && (
                             <>

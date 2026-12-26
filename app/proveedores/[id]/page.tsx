@@ -1,4 +1,5 @@
 "use client"
+import { logger } from "@/lib/logger"
 
 import { useState, useEffect, use } from "react"
 import { Sidebar } from "@/components/sidebar"
@@ -10,6 +11,7 @@ import { useRouter } from "next/navigation"
 import { getProveedorById, deleteProveedor } from "@/app/actions/proveedores-actions"
 import { useToast } from "@/hooks/use-toast"
 import { FacturasDeProveedor } from "@/components/facturacion/facturas-proveedor-panel"
+import { confirmar } from "@/lib/confirmar"
 
 export default function ProveedorDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
@@ -21,9 +23,9 @@ export default function ProveedorDetailPage({ params }: { params: Promise<{ id: 
   useEffect(() => {
     const cargarProveedor = async () => {
       setLoading(true)
-      console.log("[ProveedorDetail] Cargando proveedor:", id)
+      logger.log("[ProveedorDetail] Cargando proveedor:", id)
       const result = await getProveedorById(id)
-      console.log("[ProveedorDetail] Resultado:", result)
+      logger.log("[ProveedorDetail] Resultado:", result)
       if (result.success && result.data) {
         setProveedor(result.data)
       } else {
@@ -40,7 +42,7 @@ export default function ProveedorDetailPage({ params }: { params: Promise<{ id: 
   }, [id, toast])
 
   const handleEliminar = async () => {
-    if (!confirm("¿Estás seguro de que quieres eliminar este proveedor?")) {
+    if (!await confirmar("¿Estás seguro de que quieres eliminar este proveedor?")) {
       return
     }
 

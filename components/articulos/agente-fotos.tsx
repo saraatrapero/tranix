@@ -10,6 +10,7 @@ import { toast } from "sonner"
 import { proponerFotosArticulos, asignarFotosLote, type PropuestaFoto } from "@/app/actions/fotos-articulos-actions"
 import { importarImagenStock } from "@/app/actions/upload-actions"
 import { updateArticulo } from "@/app/actions/articulos-actions"
+import { confirmar } from "@/lib/confirmar"
 
 export function AgenteFotos() {
   const router = useRouter()
@@ -41,7 +42,7 @@ export function AgenteFotos() {
 
   /** Asigna la primera foto a TODOS los artículos sin foto, en lotes, sin revisión. */
   const asignarTodas = async () => {
-    if (!confirm("Se pondrá automáticamente la primera foto encontrada a todos los artículos sin foto. ¿Continuar?")) return
+    if (!await confirmar("Se pondrá automáticamente la primera foto encontrada a todos los artículos sin foto. ¿Continuar?")) return
     setAplicando(true)
     let total = 0
     const omitidos: string[] = []

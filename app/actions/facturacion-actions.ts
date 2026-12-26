@@ -1,4 +1,12 @@
 "use server"
+import { logger } from "@/lib/logger"
+import { registrarErrorServidor } from "@/lib/errores-servidor"
+
+import { ivaDeCliente } from "@/lib/iva-server"
+import { cuotaIva } from "@/lib/iva"
+
+/** La columna no existe todavía (falta ejecutar un script de Supabase). */
+const faltaColumna = (e: any) => e?.code === "42703" || e?.code === "PGRST204" || /column .* does not exist|Could not find the .* column/i.test(String(e?.message || ""))
 
 import { exigirModulo } from "@/lib/auth-helpers"
 import { tokenFirmaAlbaran } from "@/lib/session"
@@ -132,13 +140,18 @@ export async function crearFacturaParaCliente(clienteId: string) {
 
     // 6) Calcular totales
     const subtotal = lineas.reduce((s, l) => s + Number(l.subtotal || 0), 0)
-    const iva = subtotal * 0.21
+    const ivaCli = await ivaDeCliente(clienteId)
+    const iva = cuotaIva(subtotal, ivaCli.tipo)
     const total = subtotal + iva
 
-    const { error: updateFacturaError } = await supabase
+    let { error: updateFacturaError } = await supabase
       .from("facturas")
-      .update({ subtotal, iva, total })
+      .update({ subtotal, iva, total, tipo_iva: ivaCli.tipo, motivo_exencion: ivaCli.motivo })
       .eq("id", factura.id)
+    if (updateFacturaError && faltaColumna(updateFacturaError)) {
+      // Sin el script 74: se guarda como antes
+      ;({ error: updateFacturaError } = await supabase.from("facturas").update({ subtotal, iva, total }).eq("id", factura.id))
+    }
 
     if (updateFacturaError) throw updateFacturaError
 
@@ -153,7 +166,7 @@ export async function crearFacturaParaCliente(clienteId: string) {
     revalidatePath("/facturacion")
     return { success: true, data: { ...factura, subtotal, iva, total } }
   } catch (error: any) {
-    console.error("[v0] Error creando factura:", error)
+    registrarErrorServidor("[v0] Error creando factura:", error)
     return { success: false, error: error.message || "Error al crear factura" }
   }
 }
@@ -161,7 +174,7 @@ export async function crearFacturaParaCliente(clienteId: string) {
 export async function getFacturas() {
   const __auth = await exigirModulo("facturacion", "ver")
   if (!__auth.ok) return { success: false, error: __auth.error, data: [] }
-  console.log("[getFacturas] Iniciando carga de facturas - VERSION NUEVA SIN CONFLICTOS")
+  logger.log("[getFacturas] Iniciando carga de facturas - VERSION NUEVA SIN CONFLICTOS")
   
   if (!shouldUseSupabase()) {
     return { success: true, data: mockStore.getFacturas() }
@@ -176,7 +189,7 @@ export async function getFacturas() {
     const usuario = await getUsuarioActual()
     
     if (usuario?.permisos?.facturacion?.solo_asignados) {
-      console.log("[getFacturas] Usuario con solo_asignados - devolviendo array vacío")
+      logger.log("[getFacturas] Usuario con solo_asignados - devolviendo array vacío")
       return { success: true, data: [] }
     }
     
@@ -187,15 +200,15 @@ export async function getFacturas() {
       .order("created_at", { ascending: false })
 
     if (error) {
-      console.error("[getFacturas] Error obteniendo facturas:", error)
+      registrarErrorServidor("[getFacturas] Error obteniendo facturas:", error)
       throw error
     }
     
-    console.log("[getFacturas] Facturas obtenidas:", facturas?.length || 0)
+    logger.log("[getFacturas] Facturas obtenidas:", facturas?.length || 0)
     
     // Obtener clientes únicos
     const clienteIds = [...new Set(facturas?.map(f => f.cliente_id).filter(Boolean))]
-    console.log("[getFacturas] IDs de clientes únicos:", clienteIds.length)
+    logger.log("[getFacturas] IDs de clientes únicos:", clienteIds.length)
     
     let clientesMap = new Map()
     if (clienteIds.length > 0) {
@@ -204,7 +217,7 @@ export async function getFacturas() {
         .select("id, nombre, apellidos, empresa, email, nif")
         .in("id", clienteIds)
       
-      console.log("[getFacturas] Clientes obtenidos:", clientes?.length || 0)
+      logger.log("[getFacturas] Clientes obtenidos:", clientes?.length || 0)
       clientes?.forEach(c => clientesMap.set(c.id, c))
     }
     
@@ -214,10 +227,10 @@ export async function getFacturas() {
       cliente: clientesMap.get(f.cliente_id) || null
     }))
     
-    console.log("[getFacturas] ÉXITO - Facturas con clientes:", facturasConCliente.length)
+    logger.log("[getFacturas] ÉXITO - Facturas con clientes:", facturasConCliente.length)
     return { success: true, data: facturasConCliente }
   } catch (error: any) {
-    console.error("[getFacturas] ERROR FATAL:", error)
+    registrarErrorServidor("[getFacturas] ERROR FATAL:", error)
     return { success: false, error: error.message, data: [] }
   }
 }
@@ -258,7 +271,7 @@ export async function getFacturaDetalle(facturaId: string) {
 export async function getAlbaranDetalle(albaranId: string) {
   const __auth = await exigirModulo("facturacion", "ver")
   if (!__auth.ok) return { success: false, error: __auth.error }
-  console.log("[Albaranes] ===== getAlbaranDetalle() LLAMADO =====", { albaranId })
+  logger.log("[Albaranes] ===== getAlbaranDetalle() LLAMADO =====", { albaranId })
   const supabase = createAdminClient()
   if (!supabase) return { success: false, error: "Supabase no configurado" }
   try {
@@ -269,7 +282,7 @@ export async function getAlbaranDetalle(albaranId: string) {
       .single()
     if (albaranError) throw albaranError
     
-    console.log("[Albaranes] Albarán obtenido:", {
+    logger.log("[Albaranes] Albarán obtenido:", {
       id: albaran.id,
       numero_albaran: albaran.numero_albaran,
       pedido_id: albaran.pedido_id,
@@ -281,7 +294,7 @@ export async function getAlbaranDetalle(albaranId: string) {
       .select("articulo_nombre, cantidad, precio_unitario, subtotal")
       .eq("pedido_id", albaran.pedido_id)
     
-    console.log("[Albaranes] Items consultados:", {
+    logger.log("[Albaranes] Items consultados:", {
       pedido_id: albaran.pedido_id,
       items_count: items?.length || 0,
       items: items,
@@ -296,18 +309,18 @@ export async function getAlbaranDetalle(albaranId: string) {
         .eq("id", albaran.pedido.cliente_id)
         .single()
       cliente = c
-      console.log("[Albaranes] Cliente obtenido:", cliente?.nombre || "No encontrado")
+      logger.log("[Albaranes] Cliente obtenido:", cliente?.nombre || "No encontrado")
     }
 
     const resultado = { ...albaran, items, cliente, token_firma: await tokenFirmaAlbaran(albaran.id) }
-    console.log("[Albaranes] Devolviendo detalle completo:", {
+    logger.log("[Albaranes] Devolviendo detalle completo:", {
       tiene_items: !!items && items.length > 0,
       num_items: items?.length || 0
     })
 
     return { success: true, data: resultado }
   } catch (error: any) {
-    console.error("[Albaranes] Error en getAlbaranDetalle:", error)
+    registrarErrorServidor("[Albaranes] Error en getAlbaranDetalle:", error)
     return { success: false, error: error.message }
   }
 }
@@ -339,7 +352,7 @@ export async function crearFacturaDesdeAlbaranes(datos: {
   }
 
   try {
-    console.log('[crearFacturaDesdeAlbaranes] Datos recibidos:', datos)
+    logger.log('[crearFacturaDesdeAlbaranes] Datos recibidos:', datos)
 
     // Calcular totales
     const subtotal = datos.lineas.reduce((sum, linea) => {
@@ -347,13 +360,12 @@ export async function crearFacturaDesdeAlbaranes(datos: {
       return sum + (lineaSubtotal - (lineaSubtotal * linea.descuento) / 100)
     }, 0)
     
-    const iva = subtotal * 0.21
+    const ivaCli = await ivaDeCliente(datos.clienteId)
+    const iva = cuotaIva(subtotal, ivaCli.tipo)
     const total = subtotal + iva
 
     // 1. Crear la factura
-    const { data: factura, error: facturaError } = await supabase
-      .from('facturas')
-      .insert({
+    const filaFactura: any = {
         numero_factura: datos.numeroFactura,
         cliente_id: datos.clienteId,
         fecha_emision: datos.fechaEmision,
@@ -364,16 +376,23 @@ export async function crearFacturaDesdeAlbaranes(datos: {
         iva,
         total,
         estado: 'pendiente',
-      })
+    }
+    let { data: factura, error: facturaError } = await supabase
+      .from('facturas')
+      .insert({ ...filaFactura, tipo_iva: ivaCli.tipo, motivo_exencion: ivaCli.motivo })
       .select()
       .single()
+    if (facturaError && faltaColumna(facturaError)) {
+      // Sin el script 74: se guarda como antes
+      ;({ data: factura, error: facturaError } = await supabase.from('facturas').insert(filaFactura).select().single())
+    }
 
     if (facturaError) {
-      console.error('[crearFacturaDesdeAlbaranes] Error creando factura:', facturaError)
+      registrarErrorServidor('[crearFacturaDesdeAlbaranes] Error creando factura:', facturaError)
       throw facturaError
     }
 
-    console.log('[crearFacturaDesdeAlbaranes] Factura creada:', factura)
+    logger.log('[crearFacturaDesdeAlbaranes] Factura creada:', factura)
 
     // 2. Crear las líneas de la factura
     const lineasParaInsertar = datos.lineas.map((linea) => ({
@@ -389,11 +408,11 @@ export async function crearFacturaDesdeAlbaranes(datos: {
       .insert(lineasParaInsertar)
 
     if (lineasError) {
-      console.error('[crearFacturaDesdeAlbaranes] Error creando líneas:', lineasError)
+      registrarErrorServidor('[crearFacturaDesdeAlbaranes] Error creando líneas:', lineasError)
       throw lineasError
     }
 
-    console.log('[crearFacturaDesdeAlbaranes] Líneas creadas:', lineasParaInsertar.length)
+    logger.log('[crearFacturaDesdeAlbaranes] Líneas creadas:', lineasParaInsertar.length)
 
     // 3. Vincular albaranes con la factura en la tabla facturas_albaranes
     const vinculosAlbaranes = datos.albaranesIds.map((albaranId) => ({
@@ -406,10 +425,10 @@ export async function crearFacturaDesdeAlbaranes(datos: {
       .insert(vinculosAlbaranes)
 
     if (vinculosError) {
-      console.error('[crearFacturaDesdeAlbaranes] Error vinculando albaranes:', vinculosError)
+      registrarErrorServidor('[crearFacturaDesdeAlbaranes] Error vinculando albaranes:', vinculosError)
       // No es crítico, continuamos
     } else {
-      console.log('[crearFacturaDesdeAlbaranes] Albaranes vinculados:', datos.albaranesIds.length)
+      logger.log('[crearFacturaDesdeAlbaranes] Albaranes vinculados:', datos.albaranesIds.length)
     }
 
     // 4. Actualizar estado de los albaranes a 'facturado'
@@ -419,10 +438,10 @@ export async function crearFacturaDesdeAlbaranes(datos: {
       .in('id', datos.albaranesIds)
 
     if (albaranesError) {
-      console.error('[crearFacturaDesdeAlbaranes] Error actualizando estado albaranes:', albaranesError)
+      registrarErrorServidor('[crearFacturaDesdeAlbaranes] Error actualizando estado albaranes:', albaranesError)
       // No es crítico, continuamos
     } else {
-      console.log('[crearFacturaDesdeAlbaranes] Albaranes marcados como facturados')
+      logger.log('[crearFacturaDesdeAlbaranes] Albaranes marcados como facturados')
     }
 
     // Revalidar todas las rutas relevantes
@@ -436,7 +455,7 @@ export async function crearFacturaDesdeAlbaranes(datos: {
       message: `Factura ${factura.numero_factura} creada exitosamente`
     }
   } catch (error: any) {
-    console.error('[crearFacturaDesdeAlbaranes] Error:', error)
+    registrarErrorServidor('[crearFacturaDesdeAlbaranes] Error:', error)
     return { 
       success: false, 
       error: error.message || 'Error al crear la factura' 

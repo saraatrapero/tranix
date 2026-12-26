@@ -1,14 +1,16 @@
 "use client"
+import { avisar } from "@/lib/avisos"
 
 import { useParams, useRouter } from "next/navigation"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import SignatureCanvas from "react-signature-canvas"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-import { Check, Eraser } from "lucide-react"
-import { firmarPresupuestoPedido } from "@/app/actions/pedidos-actions"
+import { Check, Eraser, FileText } from "lucide-react"
+import { CodigoFirma } from "@/components/firma/codigo-firma"
+import { firmarPresupuestoPedido, estadoFirmaPresupuestoPedido } from "@/app/actions/pedidos-actions"
 
 export default function FirmarPresupuestoPedidoPage() {
   const params = useParams<{ id: string }>()
@@ -20,16 +22,30 @@ export default function FirmarPresupuestoPedidoPage() {
   const [observaciones, setObservaciones] = useState("")
   const [isSaving, setIsSaving] = useState(false)
   const [firmado, setFirmado] = useState(false)
+  // Estado del enlace: un presupuesto ya firmado no se puede volver a abrir
+  const [estadoEnlace, setEstadoEnlace] = useState<"cargando" | "disponible" | "firmado" | "no_existe" | "codigo">("cargando")
+  const [consentimiento, setConsentimiento] = useState(false)
+  const [recargar, setRecargar] = useState(0)
+
+  useEffect(() => {
+    estadoFirmaPresupuestoPedido(params.id)
+      .then((r) => setEstadoEnlace(!r.existe ? "no_existe" : r.firmado ? "firmado" : r.necesitaCodigo ? "codigo" : "disponible"))
+      .catch(() => setEstadoEnlace("codigo"))
+  }, [params.id, recargar])
 
   const clearSignature = () => sigCanvas.current?.clear()
 
   const handleSave = async () => {
     if (!nombre || !dni) {
-      alert("Por favor, rellena tu nombre y DNI.")
+      avisar("Por favor, rellena tu nombre y DNI.")
+      return
+    }
+    if (!consentimiento) {
+      alert("Marca la casilla para confirmar que has leído y aceptas el presupuesto.")
       return
     }
     if (!sigCanvas.current || sigCanvas.current.isEmpty()) {
-      alert("Por favor, firma el presupuesto.")
+      avisar("Por favor, firma el presupuesto.")
       return
     }
     setIsSaving(true)
@@ -66,6 +82,7 @@ export default function FirmarPresupuestoPedidoPage() {
         nombre,
         dni,
         observaciones,
+        consentimiento: true,
         fecha: new Date().toISOString()
       })
 
@@ -73,19 +90,50 @@ export default function FirmarPresupuestoPedidoPage() {
 
       if (resultado.success) {
         setFirmado(true)
-        alert("✅ Presupuesto firmado correctamente.")
+        avisar("✅ Presupuesto firmado correctamente.")
         setTimeout(() => {
           window.close()
         }, 2000)
+      } else if ((resultado as any).yaFirmado) {
+        setEstadoEnlace("firmado")
+      } else if ((resultado as any).necesitaCodigo) {
+        setEstadoEnlace("codigo")
       } else {
-        alert("❌ Error al firmar: " + resultado.error)
+        avisar("❌ Error al firmar: " + resultado.error)
       }
     } catch (error: any) {
       console.error('[FirmarPresupuesto] Error:', error)
-      alert("Error al procesar la firma: " + error.message)
+      avisar("Error al procesar la firma: " + error.message)
     } finally {
       setIsSaving(false)
     }
+  }
+
+  if (estadoEnlace === "cargando") {
+    return <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4 text-gray-500">Cargando…</div>
+  }
+
+  if (!firmado && estadoEnlace === "codigo") {
+    return <CodigoFirma documento="presupuesto_pedido" refId={params.id} titulo="Firmar presupuesto" onCorrecto={() => setRecargar((n) => n + 1)} />
+  }
+
+  if (!firmado && (estadoEnlace === "firmado" || estadoEnlace === "no_existe")) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
+        <Card className="max-w-md w-full">
+          <CardHeader className="text-center">
+            <CardTitle className="text-2xl">
+              {estadoEnlace === "firmado" ? "Presupuesto ya firmado" : "Enlace no válido"}
+            </CardTitle>
+            <CardDescription>
+              {estadoEnlace === "firmado"
+                ? "Este presupuesto ya se firmó y el enlace ya no está disponible. Si necesitas una copia, pídela a Tranix."
+                : "Este enlace de firma no existe o ya no está disponible."}
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      </div>
+    )
   }
 
   if (firmado) {
@@ -156,6 +204,14 @@ export default function FirmarPresupuestoPedidoPage() {
               </div>
             </div>
 
+            {/* Leer el presupuesto antes de firmar */}
+            <Button asChild variant="outline" className="w-full">
+              <a href={`/api/firma-documento/presupuesto_pedido/${params.id}`} target="_blank" rel="noopener noreferrer">
+                <FileText className="w-4 h-4 mr-2" />
+                Ver el presupuesto (PDF)
+              </a>
+            </Button>
+
             {/* Canvas de firma */}
             <div className="space-y-2">
               <label className="block text-sm font-medium">
@@ -182,10 +238,16 @@ export default function FirmarPresupuestoPedidoPage() {
               </Button>
             </div>
 
+            {/* Consentimiento */}
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-1 h-4 w-4" checked={consentimiento} onChange={(e) => setConsentimiento(e.target.checked)} />
+              <span>He leído el presupuesto y lo acepto. Entiendo que mi firma electrónica, junto con el código recibido en mi móvil, tiene el mismo valor que mi firma manuscrita.</span>
+            </label>
+
             {/* Botón de confirmación */}
             <Button
               onClick={handleSave}
-              disabled={isSaving}
+              disabled={isSaving || !consentimiento}
               className="w-full"
               size="lg"
             >

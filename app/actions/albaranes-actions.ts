@@ -1,4 +1,6 @@
 "use server"
+import { logger } from "@/lib/logger"
+import { registrarErrorServidor } from "@/lib/errores-servidor"
 
 import { exigirModulo } from "@/lib/auth-helpers"
 import { infoServicio } from "@/lib/servicio-albaran"
@@ -48,7 +50,7 @@ export async function getAlbaranes(filtros?: { conductorId?: string }): Promise<
 
   // Si el usuario tiene solo_asignados en facturación, solo puede ver sus albaranes
   if (usuario?.permisos?.facturacion?.solo_asignados) {
-    console.log("[getAlbaranes] Usuario con solo_asignados, filtrando por:", usuario.id)
+    logger.log("[getAlbaranes] Usuario con solo_asignados, filtrando por:", usuario.id)
     conductorIdFinal = usuario.id
   }
 
@@ -74,7 +76,7 @@ export async function getAlbaranes(filtros?: { conductorId?: string }): Promise<
   const { data: albaranesData, error: albaranesError } = await query
 
   if (albaranesError) {
-    console.error("[v0] Error al obtener albaranes:", albaranesError)
+    registrarErrorServidor("[v0] Error al obtener albaranes:", albaranesError)
     return []
   }
 
@@ -96,7 +98,7 @@ export async function getAlbaranes(filtros?: { conductorId?: string }): Promise<
       .in("id", clienteIds)
 
     if (clientesError) {
-      console.error("[v0] Error al obtener clientes:", clientesError)
+      registrarErrorServidor("[v0] Error al obtener clientes:", clientesError)
     } else {
       clientesData = data || []
     }
@@ -183,7 +185,7 @@ export async function getAlbaranesConJerarquia(filtros?: { conductorId?: string 
   const { data: albaranesData, error: albaranesError } = await query
 
   if (albaranesError) {
-    console.error("[getAlbaranesConJerarquia] Error:", albaranesError)
+    registrarErrorServidor("[getAlbaranesConJerarquia] Error:", albaranesError)
     return []
   }
 
@@ -236,7 +238,7 @@ export async function getAlbaranesConJerarquia(filtros?: { conductorId?: string 
     }
   }))
 
-  console.log("[getAlbaranesConJerarquia] Albaranes cargados:", albaranes.length)
+  logger.log("[getAlbaranesConJerarquia] Albaranes cargados:", albaranes.length)
   return albaranes
 }
 
@@ -358,7 +360,7 @@ export async function getClienteEmailByAlbaran(albaranId: string, token?: string
       .single()
 
     if (albaranError || !albaran) {
-      console.error("[getClienteEmailByAlbaran] Error al obtener albarán:", albaranError)
+      registrarErrorServidor("[getClienteEmailByAlbaran] Error al obtener albarán:", albaranError)
       return { success: false, error: "Albarán no encontrado" }
     }
 
@@ -375,7 +377,7 @@ export async function getClienteEmailByAlbaran(albaranId: string, token?: string
       .single()
 
     if (clienteError || !cliente) {
-      console.error("[getClienteEmailByAlbaran] Error al obtener cliente:", clienteError)
+      registrarErrorServidor("[getClienteEmailByAlbaran] Error al obtener cliente:", clienteError)
       return { success: false, error: "Cliente no encontrado" }
     }
 
@@ -389,7 +391,7 @@ export async function getClienteEmailByAlbaran(albaranId: string, token?: string
       nombreCliente: nombreCliente || "Cliente"
     }
   } catch (error) {
-    console.error("[getClienteEmailByAlbaran] Error:", error)
+    registrarErrorServidor("[getClienteEmailByAlbaran] Error:", error)
     return { success: false, error: "Error al obtener datos del cliente" }
   }
 }
@@ -411,7 +413,7 @@ export async function updateAlbaranFirma(
   if (acceso !== "ok") {
     throw new Error(msgAcceso(acceso))
   }
-  console.log('[updateAlbaranFirma] Iniciando actualización:', {
+  logger.log('[updateAlbaranFirma] Iniciando actualización:', {
     albaranId,
     nombre: firmaData.nombre,
     dni: firmaData.dni,
@@ -422,7 +424,7 @@ export async function updateAlbaranFirma(
 
   const supabase = createAdminClient()
   if (!supabase) {
-    console.error('[updateAlbaranFirma] Supabase no configurado')
+    registrarErrorServidor('[updateAlbaranFirma] Supabase no configurado')
     throw new Error("Supabase no configurado")
   }
 
@@ -454,7 +456,7 @@ export async function updateAlbaranFirma(
         })
       
       if (uploadError) {
-        console.error('[updateAlbaranFirma] Error subiendo foto:', uploadError)
+        registrarErrorServidor('[updateAlbaranFirma] Error subiendo foto:', uploadError)
       } else {
         const { data: { publicUrl } } = supabase.storage
           .from('imagenes')
@@ -498,7 +500,7 @@ export async function updateAlbaranFirma(
     updateData.observaciones = firmaData.observaciones
   }
 
-  console.log('[updateAlbaranFirma] Datos a actualizar:', {
+  logger.log('[updateAlbaranFirma] Datos a actualizar:', {
     ...updateData,
     firma_cliente: `${updateData.firma_cliente.substring(0, 100)}...` // Solo mostrar inicio
   })
@@ -510,11 +512,11 @@ export async function updateAlbaranFirma(
     .select()
 
   if (error) {
-    console.error("[updateAlbaranFirma] Error de Supabase:", error)
+    registrarErrorServidor("[updateAlbaranFirma] Error de Supabase:", error)
     throw new Error(`Error al actualizar firma: ${error.message}`)
   }
 
-  console.log('[updateAlbaranFirma] Actualización exitosa:', data)
+  logger.log('[updateAlbaranFirma] Actualización exitosa:', data)
 
   // Evidencias de firma: consentimiento, firma (con huellas) y cierre del expediente
   const firmante = firmaData.nombre
@@ -553,7 +555,7 @@ export async function updateAlbaran(id: string, data: {
   }
 
   try {
-    console.log('[updateAlbaran] Actualizando albarán:', id, data)
+    logger.log('[updateAlbaran] Actualizando albarán:', id, data)
 
     const { data: result, error } = await supabase
       .from("albaranes")
@@ -563,11 +565,11 @@ export async function updateAlbaran(id: string, data: {
       .single()
 
     if (error) {
-      console.error('[updateAlbaran] Error actualizando albarán:', error)
+      registrarErrorServidor('[updateAlbaran] Error actualizando albarán:', error)
       throw error
     }
 
-    console.log('[updateAlbaran] Albarán actualizado exitosamente:', result)
+    logger.log('[updateAlbaran] Albarán actualizado exitosamente:', result)
     
     // Revalidar rutas
     revalidatePath('/facturacion')
@@ -576,7 +578,7 @@ export async function updateAlbaran(id: string, data: {
     
     return { success: true, data: result }
   } catch (error: any) {
-    console.error('[updateAlbaran] Error:', error.message || error)
+    registrarErrorServidor('[updateAlbaran] Error:', error.message || error)
     return { success: false, error: error.message || "Error al actualizar albarán" }
   }
 }
@@ -602,7 +604,7 @@ export async function createAlbaran(formData: {
   }
 
   try {
-    console.log("[v0] Creando albarán:", formData)
+    logger.log("[v0] Creando albarán:", formData)
 
     if (!formData.pedido_id || formData.pedido_id.length < 36) {
       return { success: false, error: "ID de pedido inválido" }
@@ -633,11 +635,11 @@ export async function createAlbaran(formData: {
       .single()
 
     if (error) {
-      console.error("[v0] Error creando albarán:", error.message)
+      registrarErrorServidor("[v0] Error creando albarán:", error.message)
       throw error
     }
 
-    console.log("[v0] Albarán creado exitosamente:", data)
+    logger.log("[v0] Albarán creado exitosamente:", data)
     
     // Revalidar rutas para que aparezcan inmediatamente
     revalidatePath('/facturacion')
@@ -645,7 +647,7 @@ export async function createAlbaran(formData: {
     
     return { success: true, data }
   } catch (error: any) {
-    console.error("[v0] Error creando albarán:", error.message || error)
+    registrarErrorServidor("[v0] Error creando albarán:", error.message || error)
     return { success: false, error: error.message || "Error al crear albarán" }
   }
 }
@@ -666,7 +668,7 @@ export async function getAlbaranesByPedido(pedidoId: string): Promise<any[]> {
     .order("tipo", { ascending: true }) // entrega antes que recogida
 
   if (albaranesError) {
-    console.error("[v0] Error al obtener albaranes del pedido:", albaranesError)
+    registrarErrorServidor("[v0] Error al obtener albaranes del pedido:", albaranesError)
     return []
   }
 
@@ -738,11 +740,11 @@ async function aplicarPlanLimpieza(supabase: any, pedidoId: string, planArg?: Pl
           delete fila.fecha_pendiente
           ;({ error } = await supabase.from("albaranes").insert(fila))
         }
-        if (error) console.warn("[Albaranes] No se pudo crear la limpieza", i + 1, error.message)
+        if (error) logger.warn("[Albaranes] No se pudo crear la limpieza", i + 1, error.message)
       }
     }
   } catch (e) {
-    console.warn("[Albaranes] No se pudo aplicar el plan de limpieza:", e)
+    logger.warn("[Albaranes] No se pudo aplicar el plan de limpieza:", e)
   }
 }
 
@@ -750,7 +752,7 @@ async function aplicarPlanLimpieza(supabase: any, pedidoId: string, planArg?: Pl
 export async function crearAlbaranesPedido(pedidoId: string, pedidoData: any, planLimpieza?: PlanLimpieza) {
   const __auth = await exigirModulo(["facturacion", "pedidos"], "crear")
   if (!__auth.ok) return { success: false, error: __auth.error }
-  console.log("[Albaranes] ===== crearAlbaranesPedido() LLAMADO =====", {
+  logger.log("[Albaranes] ===== crearAlbaranesPedido() LLAMADO =====", {
     pedidoId,
     fecha_inicio: pedidoData.fecha_inicio,
     fecha_fin: pedidoData.fecha_fin,
@@ -769,9 +771,9 @@ export async function crearAlbaranesPedido(pedidoId: string, pedidoData: any, pl
       .eq("pedido_id", pedidoId)
     
     if (checkError) {
-      console.error("[Albaranes] Error verificando albaranes existentes:", checkError)
+      registrarErrorServidor("[Albaranes] Error verificando albaranes existentes:", checkError)
     } else if (albaranesExistentes && albaranesExistentes.length > 0) {
-      console.warn("[Albaranes] ⚠️ Ya existen albaranes para este pedido:", albaranesExistentes)
+      logger.warn("[Albaranes] ⚠️ Ya existen albaranes para este pedido:", albaranesExistentes)
       return { 
         success: false, 
         error: `Ya existen ${albaranesExistentes.length} albaranes para este pedido` 
@@ -784,20 +786,20 @@ export async function crearAlbaranesPedido(pedidoId: string, pedidoData: any, pl
       .select("*")
       .eq("pedido_id", pedidoId)
     
-    console.log("[Albaranes] Items del pedido encontrados:", {
+    logger.log("[Albaranes] Items del pedido encontrados:", {
       pedido_id: pedidoId,
       num_items: itemsPedido?.length || 0,
       error: itemsError
     })
     
     if (!itemsPedido || itemsPedido.length === 0) {
-      console.warn("[Albaranes] ⚠️ ADVERTENCIA: El pedido no tiene items en items_pedido")
+      logger.warn("[Albaranes] ⚠️ ADVERTENCIA: El pedido no tiene items en items_pedido")
     }
 
     // Usar la función SQL que crea albaranes + subalbaranes para TODOS los extras.
     // Si la función no existe en la base de datos (error PGRST202 / 404), hacemos
     // un fallback a la implementación antigua `crear_albaranes_con_limpiezas`.
-    console.log("[Albaranes] Llamando a crear_albaranes_completos()...")
+    logger.log("[Albaranes] Llamando a crear_albaranes_completos()...")
 
     let resultado: any = null
     try {
@@ -805,33 +807,33 @@ export async function crearAlbaranesPedido(pedidoId: string, pedidoData: any, pl
 
       if (rpcError) {
         // Lanzamos para entrar en el catch y ejecutar fallback
-        console.warn("[Albaranes] crear_albaranes_completos RPC error:", rpcError)
+        logger.warn("[Albaranes] crear_albaranes_completos RPC error:", rpcError)
         throw rpcError
       }
 
       resultado = rpcData
     } catch (rpcErr: any) {
       // Probablemente la función no está aplicada en Supabase. Intentar fallback
-      console.warn("[Albaranes] Fallback: intentar crear_albaranes_con_limpiezas(), error:", rpcErr?.message || rpcErr)
+      logger.warn("[Albaranes] Fallback: intentar crear_albaranes_con_limpiezas(), error:", rpcErr?.message || rpcErr)
 
       const { data: fallbackData, error: fallbackError } = await supabase.rpc('crear_albaranes_con_limpiezas', { pedido_uuid: pedidoId })
 
       if (fallbackError) {
-        console.error("[Albaranes] ❌ Tanto crear_albaranes_completos como crear_albaranes_con_limpiezas fallaron:", fallbackError)
+        registrarErrorServidor("[Albaranes] ❌ Tanto crear_albaranes_completos como crear_albaranes_con_limpiezas fallaron:", fallbackError)
         // Re-throw para que el catch exterior lo capture y retorne error al cliente
         throw fallbackError
       }
 
       resultado = fallbackData
-      console.log("[Albaranes] ✅ Fallback a crear_albaranes_con_limpiezas exitoso:", resultado)
+      logger.log("[Albaranes] ✅ Fallback a crear_albaranes_con_limpiezas exitoso:", resultado)
     }
 
-    console.log("[Albaranes] ✅ Albaranes creados:", resultado)
+    logger.log("[Albaranes] ✅ Albaranes creados:", resultado)
 
     // El resultado puede venir como array (rpc devuelve rows) o como objeto
     const albaranesCreados = Array.isArray(resultado) ? resultado[0] : resultado
     
-    console.log("[Albaranes] Desglose de albaranes creados:", {
+    logger.log("[Albaranes] Desglose de albaranes creados:", {
       entrega_id: albaranesCreados.albaran_entrega_id,
       recogida_id: albaranesCreados.albaran_recogida_id,
       subalbaranes: albaranesCreados.subalbaranes_ids,
@@ -842,16 +844,16 @@ export async function crearAlbaranesPedido(pedidoId: string, pedidoData: any, pl
     await aplicarPlanLimpieza(supabase, pedidoId, planLimpieza)
 
     // Actualizar el estado del pedido para evitar duplicados
-    console.log("[Albaranes] Actualizando estado del pedido a 'confirmado'...")
+    logger.log("[Albaranes] Actualizando estado del pedido a 'confirmado'...")
     const { error: updateError } = await supabase
       .from("pedidos")
       .update({ estado: "confirmado" })
       .eq("id", pedidoId)
 
     if (updateError) {
-      console.error("[Albaranes] ⚠️ Error actualizando estado del pedido:", updateError)
+      registrarErrorServidor("[Albaranes] ⚠️ Error actualizando estado del pedido:", updateError)
     } else {
-      console.log("[Albaranes] ✅ Estado del pedido actualizado a 'confirmado'")
+      logger.log("[Albaranes] ✅ Estado del pedido actualizado a 'confirmado'")
     }
 
     // Obtener los albaranes completos para retornarlos
@@ -872,7 +874,7 @@ export async function crearAlbaranesPedido(pedidoId: string, pedidoData: any, pl
       .select("*")
       .in("id", albaranesCreados.subalbaranes_ids || [])
 
-    console.log("[Albaranes] ✅ TODOS LOS ALBARANES CREADOS EXITOSAMENTE", {
+    logger.log("[Albaranes] ✅ TODOS LOS ALBARANES CREADOS EXITOSAMENTE", {
       entrega_id: albaranesCreados.albaran_entrega_id,
       recogida_id: albaranesCreados.albaran_recogida_id,
       subalbaranes_count: subalbaranes?.length || 0,
@@ -894,7 +896,7 @@ export async function crearAlbaranesPedido(pedidoId: string, pedidoData: any, pl
       },
     }
   } catch (error: any) {
-    console.error("[Albaranes] ❌ Error creando albaranes del pedido:", error.message || error)
+    registrarErrorServidor("[Albaranes] ❌ Error creando albaranes del pedido:", error.message || error)
     return { success: false, error: error.message || "Error al crear albaranes" }
   }
 }
@@ -950,7 +952,7 @@ export async function getSubalbaranesParaFacturar(filtros?: { clienteId?: string
     const { data: albaranesData, error: albaranesError } = await query
 
     if (albaranesError) {
-      console.error("[v0] Error al obtener albaranes:", albaranesError)
+      registrarErrorServidor("[v0] Error al obtener albaranes:", albaranesError)
       return []
     }
 
@@ -972,7 +974,7 @@ export async function getSubalbaranesParaFacturar(filtros?: { clienteId?: string
         .in("id", clienteIds)
 
       if (clientesError) {
-        console.error("[v0] Error al obtener clientes:", clientesError)
+        registrarErrorServidor("[v0] Error al obtener clientes:", clientesError)
       } else {
         clientesData = data || []
       }
@@ -1006,7 +1008,7 @@ export async function getSubalbaranesParaFacturar(filtros?: { clienteId?: string
 
     return albaranesConCliente
   } catch (error: any) {
-    console.error("[v0] Error en getSubalbaranesParaFacturar:", error)
+    registrarErrorServidor("[v0] Error en getSubalbaranesParaFacturar:", error)
     return []
   }
 }
@@ -1026,7 +1028,7 @@ export async function getAlbaranesByResponsable(responsable: string): Promise<an
     .order("fecha_emision", { ascending: false })
 
   if (albaranesError) {
-    console.error("[v0] Error al obtener albaranes por responsable:", albaranesError)
+    registrarErrorServidor("[v0] Error al obtener albaranes por responsable:", albaranesError)
     return []
   }
 
@@ -1053,7 +1055,7 @@ export async function getAlbaranesByResponsable(responsable: string): Promise<an
     .in("id", pedidoIds)
 
   if (pedidosError) {
-    console.error("[v0] Error al obtener pedidos:", pedidosError)
+    registrarErrorServidor("[v0] Error al obtener pedidos:", pedidosError)
   }
 
   const clienteIds = (pedidosData || []).map((p: any) => p.cliente_id).filter(Boolean)
@@ -1066,7 +1068,7 @@ export async function getAlbaranesByResponsable(responsable: string): Promise<an
       .in("id", clienteIds)
 
     if (clientesError) {
-      console.error("[v0] Error al obtener clientes:", clientesError)
+      registrarErrorServidor("[v0] Error al obtener clientes:", clientesError)
     } else {
       clientesData = data || []
     }

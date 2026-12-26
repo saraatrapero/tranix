@@ -1,3 +1,5 @@
+import { logger } from "@/lib/logger"
+import { registrarErrorServidor } from "@/lib/errores-servidor"
 import { NextResponse } from 'next/server'
 import { createBackup, cleanupOldBackups } from '@/lib/backup'
 import { isValidCronRequest } from '@/lib/cron-auth'
@@ -26,7 +28,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    console.log('[API Backup] Iniciando backup...')
+    logger.log('[API Backup] Iniciando backup...')
     
     // Crear backup
     const result = await createBackup()
@@ -51,7 +53,7 @@ export async function GET(request: Request) {
     })
 
   } catch (error) {
-    console.error('[API Backup] Error:', error)
+    registrarErrorServidor('[API Backup] Error:', error)
     return NextResponse.json({
       success: false,
       error: 'Error interno del servidor'
