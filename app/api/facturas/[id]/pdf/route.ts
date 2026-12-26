@@ -1,6 +1,7 @@
 import { logger } from "@/lib/logger"
 import { registrarErrorServidor } from "@/lib/errores-servidor"
 import { NextRequest, NextResponse } from "next/server"
+import { etiquetaIva, tipoDesdeImportes } from "@/lib/iva"
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib"
 import { createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
 import { getConfiguracionEmpresa } from "@/app/actions/configuracion-empresa-actions"
@@ -21,6 +22,8 @@ interface FacturaData {
   subtotal: number
   iva: number
   total: number
+  tipo_iva?: number
+  motivo_exencion?: string | null
   cliente?: {
     nombre?: string
     empresa?: string
@@ -153,6 +156,8 @@ async function obtenerFactura(id: string): Promise<FacturaData | null> {
       subtotal: factura.subtotal || 0,
       iva: factura.iva || 0,
       total: factura.total || 0,
+      tipo_iva: factura.tipo_iva ?? tipoDesdeImportes(Number(factura.subtotal || 0), Number(factura.iva || 0)),
+      motivo_exencion: factura.motivo_exencion || null,
       cliente: clienteData
         ? {
             nombre: clienteData.nombre,
@@ -603,7 +608,7 @@ async function generarFacturaPDF(factura: FacturaData, config: any): Promise<Uin
 
   y -= 18
 
-  page.drawText("IVA (21%):", {
+  page.drawText(`${etiquetaIva(Number((factura as any).tipo_iva ?? 21))}:`, {
     x: totalesX,
     y,
     size: 10,
@@ -646,6 +651,12 @@ async function generarFacturaPDF(factura: FacturaData, config: any): Promise<Uin
   })
 
   y -= 40
+
+  // Factura sin IVA: motivo legal (lo indica la ficha del cliente al emitirla)
+  if (Number((factura as any).tipo_iva) === 0 && (factura as any).motivo_exencion) {
+    page.drawText(String((factura as any).motivo_exencion).slice(0, 120), { x: margin, y, size: 8.5, font: fontRegular, color: darkGray })
+    y -= 18
+  }
 
   // ==========================================
   // PIE DE PÁGINA

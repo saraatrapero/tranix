@@ -26,6 +26,7 @@ import { formatCurrency } from "@/lib/utils"
 import { agruparPorFamilia } from "@/lib/familias"
 import { FamiliaSeccion } from "@/components/articulos/familia-seccion"
 import { calcularDistanciaEntrega } from "@/app/actions/distancia-actions"
+import { cuotaIva, etiquetaIva, normalizarTipoIva } from "@/lib/iva"
 
 const pasos = [
   { id: 1, nombre: "Paso principal", descripcion: "Selección de artículos y fechas", icono: Package },
@@ -1429,6 +1430,7 @@ function PasoDatosContacto({ formData, setFormData }: { formData: any; setFormDa
     setFormData({
       ...formData,
       clienteId: cliente.id,
+      tipoIva: normalizarTipoIva((cliente as any).tipo_iva),
       nombre: cliente.nombre,
       apellido: (cliente as any).apellidos || cliente.apellido || "",
       email: cliente.email,
@@ -1526,7 +1528,7 @@ function PasoDatosContacto({ formData, setFormData }: { formData: any; setFormDa
                 onClick={() => {
                   setClienteSeleccionado(null)
                   setBusquedaCliente("")
-                  setFormData({ ...formData, clienteId: "" })
+                  setFormData({ ...formData, clienteId: "", tipoIva: 21 })
                 }}
               >
                 Cambiar
@@ -1788,7 +1790,8 @@ function PasoPagos({
     (extras.transporteVuelta.activo ? extras.transporteVuelta.precio : 0)
   
   const subtotal = subtotalArticulos + totalExtras
-  const iva = subtotal * 0.21
+  const tipoIva = normalizarTipoIva(formData.tipoIva)
+  const iva = cuotaIva(subtotal, tipoIva)
   const total = subtotal + iva
 
   // Verificar si hay extras activos
@@ -1861,7 +1864,7 @@ function PasoPagos({
                     <span>{formatCurrency(subtotal)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>IVA (21%)</span>
+                    <span>{etiquetaIva(tipoIva)}</span>
                     <span>{formatCurrency(iva)}</span>
                   </div>
                   <Separator />

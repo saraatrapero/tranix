@@ -11,6 +11,7 @@ import { useState, useEffect } from "react"
 import { toast } from "sonner"
 import { getFacturas } from "@/app/actions/facturacion-actions"
 import { AgrupadoPorCliente, claveCliente } from "@/components/ui/agrupado-por-cliente"
+import { etiquetaIva, tipoDesdeImportes } from "@/lib/iva"
 
 const statusColors = {
   pendiente: "bg-orange-100 text-orange-800",
@@ -211,7 +212,7 @@ export function FacturasList() {
                     <p className="text-sm font-medium">€{factura.subtotal.toFixed(2)}</p>
                   </div>
                   <div>
-                    <p className="text-xs text-muted-foreground">IVA (21%)</p>
+                    <p className="text-xs text-muted-foreground">{etiquetaIva(Number((factura as any).tipo_iva ?? tipoDesdeImportes(Number(factura.subtotal), Number(factura.iva))))}</p>
                     <p className="text-sm font-medium">€{factura.iva.toFixed(2)}</p>
                   </div>
                   <div>
