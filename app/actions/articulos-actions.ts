@@ -4,6 +4,7 @@ import { createServerClient, createAdminClient, shouldUseSupabase, isTableNotFou
 import { exigirModulo } from "@/lib/auth-helpers"
 import { mockStore } from "@/lib/mock-data-store"
 import { revalidatePath } from "next/cache"
+import { leerPaginado } from "@/lib/leer-paginado"
 
 // ... (la función getArticulos no cambia) ...
 export async function getArticulos(filters?: { categoria?: string; estado?: string; search?: string }) {
@@ -61,6 +62,49 @@ export async function getArticulos(filters?: { categoria?: string; estado?: stri
     return { success: true, data: data || [] }
   } catch (error) {
     return { success: true, data: mockStore.getArticulos() }
+  }
+}
+
+/**
+ * Todos los artículos para elegirlos en una reserva o pedido. Lee por páginas
+ * (getArticulos se queda en los 1.000 más recientes) y devuelve solo lo que usa
+ * el selector, para que la respuesta no pese.
+ */
+export async function getArticulosParaSelector(): Promise<{ success: boolean; error?: string; data: any[] }> {
+  const __auth = await exigirModulo(["articulos", "reservas", "pedidos"], "ver")
+  if (!__auth.ok) return { success: false, error: __auth.error, data: [] }
+
+  const supabase = shouldUseSupabase() ? createServerClient() : null
+  try {
+    const filas: any[] = supabase
+      ? await leerPaginado<any>((desde, hasta) =>
+          supabase
+            .from("articulos")
+            .select("*")
+            .order("created_at", { ascending: false })
+            .order("id", { ascending: true })
+            .range(desde, hasta),
+        )
+      : mockStore.getArticulos()
+    return {
+      success: true,
+      data: filas.map((a) => ({
+        id: a.id,
+        codigo: a.codigo,
+        nombre: a.nombre,
+        categoria: a.categoria_string || a.categoria,
+        precio_dia: a.precio_dia,
+        precio_por_dia: a.precio_por_dia,
+        precio_alquiler: a.precio_alquiler,
+        precios: a.precios,
+        tipo_precio: a.tipo_precio,
+        cantidad_total: a.cantidad_total,
+        stock_disponible: a.stock_disponible,
+      })),
+    }
+  } catch (error: any) {
+    console.error("[getArticulosParaSelector] Error:", error)
+    return { success: false, error: "No se han podido cargar los artículos", data: [] }
   }
 }
 
