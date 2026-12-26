@@ -6,6 +6,7 @@ import { exigirModulo } from "@/lib/auth-helpers"
 
 import { createAdminClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
+import { PEDIDOS_QUE_NO_OCUPAN, RESERVAS_QUE_NO_OCUPAN, listaFiltro } from "@/lib/ocupacion"
 
 /**
  * Obtiene la disponibilidad de artículos con entidades físicas
@@ -80,7 +81,7 @@ export async function getDisponibilidadArticulos(params: {
       .select(
         "id, cantidad, articulo_id, reservas!inner(id, numero_reserva, fecha_inicio, fecha_fin, estado, cliente_nombre, cliente_empresa)",
       )
-      .not("reservas.estado", "in", "(cancelada,expirada,convertida,convertida_a_pedido)")
+      .not("reservas.estado", "in", listaFiltro(RESERVAS_QUE_NO_OCUPAN))
       .gte("reservas.fecha_fin", fechaInicio)
       .lte("reservas.fecha_inicio", fechaFin)
     if (reservasError) {
@@ -108,7 +109,7 @@ export async function getDisponibilidadArticulos(params: {
         .select(
           "id, cantidad, articulo_id, pedidos!inner(id, numero_pedido, fecha_inicio, fecha_fin, estado, cliente_nombre, cliente_empresa)",
         )
-        .not("pedidos.estado", "in", "(cancelado,cancelada,completado,finalizado,devuelto,borrador)")
+        .not("pedidos.estado", "in", listaFiltro(PEDIDOS_QUE_NO_OCUPAN))
         .gte("pedidos.fecha_fin", fechaInicio)
         .lte("pedidos.fecha_inicio", fechaFin)
       if (pedErr) registrarErrorServidor("[getDisponibilidadArticulos] Error obteniendo pedidos:", pedErr)

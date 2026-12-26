@@ -133,7 +133,7 @@ export default function EditarPedidoPage() {
         cantidad_solicitada: cantidad,
         fecha_inicio: formData.fecha_inicio,
         fecha_fin: formData.fecha_fin,
-        excluir_reserva_id: id,
+        excluir_pedido_id: id,
       })
 
       if (!verificacion.hayDisponibilidad) {
@@ -197,7 +197,7 @@ export default function EditarPedidoPage() {
           cantidad_solicitada: item.cantidad,
           fecha_inicio: formData.fecha_inicio,
           fecha_fin: formData.fecha_fin,
-          excluir_reserva_id: id,
+          excluir_pedido_id: id,
         })
 
         if (!verificacion.hayDisponibilidad) {
