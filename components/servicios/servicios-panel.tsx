@@ -10,6 +10,8 @@ import { AlertTriangle, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Loade
 import { getServicios, planificarRuta, getCobrosConductor, asignarConductor, asignarFechaServicio, getAvisosConductor, marcarAvisoLeido, type AvisoConductor, type Servicio, type PlanRuta, type CobroCliente } from "@/app/actions/servicios-actions"
 import { getUsuariosPorRol } from "@/app/actions/admin-usuarios-actions"
 
+const CLAVE_COPIA = "tranix.servicios.ultimaCopia"
+
 type Vista = "dia" | "semana" | "mes" | "anio" | "rango"
 type Filtro = "todos" | "realizado" | "pendiente" | "futuro" | "sin_fecha"
 
@@ -68,6 +70,7 @@ export function ServiciosPanel() {
   const [restringido, setRestringido] = useState(false)
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState("")
+  const [copiaSinConexion, setCopiaSinConexion] = useState<string | null>(null)
   const [abiertos, setAbiertos] = useState<Set<string>>(new Set())
   const [version, setVersion] = useState(0)
   const [aviso, setAviso] = useState("")
@@ -127,9 +130,32 @@ export function ServiciosPanel() {
           setServicios(r.servicios)
           setRestringido(r.restringido)
           setError("")
+          setCopiaSinConexion(null)
+          // Copia para poder consultarlos sin cobertura (solo en este dispositivo)
+          try {
+            localStorage.setItem(CLAVE_COPIA, JSON.stringify({ desde, hasta, conductor, guardado: new Date().toISOString(), servicios: r.servicios, restringido: r.restringido }))
+          } catch {
+            /* sin almacenamiento */
+          }
         } else setError(r.error || "No se pudieron cargar los servicios")
       })
-      .catch(() => vivo && setError("No se pudieron cargar los servicios"))
+      .catch(() => {
+        if (!vivo) return
+        // Sin conexión: se muestran los últimos servicios cargados en este dispositivo
+        try {
+          const c = JSON.parse(localStorage.getItem(CLAVE_COPIA) || "null")
+          if (c?.servicios) {
+            setServicios(c.servicios)
+            setRestringido(Boolean(c.restringido))
+            setCopiaSinConexion(c.guardado)
+            setError("")
+            return
+          }
+        } catch {
+          /* sin copia */
+        }
+        setError("No se pudieron cargar los servicios")
+      })
       .finally(() => vivo && setCargando(false))
     return () => {
       vivo = false
@@ -336,6 +362,11 @@ export function ServiciosPanel() {
       <AgenteRuta restringido={restringido} conductores={conductores} conductorSel={conductor} fechaInicial={vista === "dia" ? ancla : hoy} />
 
       {error && <p className="text-sm text-red-600">{error}</p>}
+      {copiaSinConexion && (
+        <p className="rounded-md bg-amber-100 px-3 py-2 text-sm text-amber-900">
+          Sin conexión: estás viendo los servicios guardados el {new Date(copiaSinConexion).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}. Las firmas y los cambios necesitan cobertura.
+        </p>
+      )}
       {cargando && <p className="text-sm text-gray-500 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Cargando servicios...</p>}
       {!cargando && !error && porDia.length === 0 && sinFechaLista.length === 0 && <p className="text-sm text-gray-500">No hay servicios en este periodo.</p>}
 
