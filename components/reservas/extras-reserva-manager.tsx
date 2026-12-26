@@ -108,13 +108,8 @@ export function ExtrasReservaManager({
       setTipoCalculo(tipo.tipo_calculo)
       setPrecioUnitario(tipo.precio_base.toString())
 
-      // Si es por día, calcular días automáticamente
-      if (tipo.tipo_calculo === "por_dia") {
-        const dias = calcularDias()
-        setCantidad(dias.toString())
-      } else {
-        setCantidad("1")
-      }
+      // Los días los multiplica el servidor: la cantidad son unidades
+      setCantidad("1")
     }
   }
 
@@ -320,7 +315,8 @@ export function ExtrasReservaManager({
               {precioUnitario && cantidad && (
                 <div className="p-3 bg-muted rounded-md">
                   <p className="text-sm font-medium">
-                    Subtotal: {formatCurrency(parseFloat(precioUnitario) * parseInt(cantidad))}
+                    Subtotal: {formatCurrency(parseFloat(precioUnitario) * parseInt(cantidad) * (tipoCalculo === "por_dia" ? calcularDias() : 1))}
+                    {tipoCalculo === "por_dia" && ` (${calcularDias()} días)`}
                   </p>
                 </div>
               )}
@@ -365,7 +361,7 @@ export function ExtrasReservaManager({
                     </p>
                   )}
                   <p className="text-sm mt-1">
-                    {formatCurrency(extra.precio_unitario)} x {extra.cantidad}
+                    {formatCurrency(extra.precio_unitario)} x {extra.cantidad}{extra.tipo_calculo === "por_dia" && ` x ${calcularDias()} días`}
                     {extra.tipo_calculo === "por_dia" && " días"}
                     {extra.tipo_calculo === "por_articulo" && " artículos"}
                   </p>

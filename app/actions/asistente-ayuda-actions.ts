@@ -1,6 +1,7 @@
 "use server"
 
 import { getUsuarioActual } from "@/lib/auth-helpers"
+import { tarifaArticulo } from "@/lib/importes"
 import { generarJSON, IAError } from "@/lib/ai"
 import { getArticulos } from "./articulos-actions"
 import { getClientes } from "./clientes-actions"
@@ -59,7 +60,7 @@ async function ejecutarConsulta(tipo: string, q: string): Promise<string> {
     const hits = (r.data as any[])
       .filter((a) => `${a.nombre} ${a.codigo ?? ""}`.toLowerCase().includes(texto))
       .slice(0, 8)
-      .map((a) => `${a.nombre} (cód. ${a.codigo ?? "-"}) · ${Number(a.precio_dia ?? 0)} €/día · stock total ${a.stock_total ?? "?"}, disponible hoy ${a.stock_disponible ?? "?"}`)
+      .map((a) => `${a.nombre} (cód. ${a.codigo ?? "-"}) · ${tarifaArticulo(a).precio_unitario} € ${tarifaArticulo(a).unidad_facturacion} · stock total ${a.stock_total ?? "?"}, disponible hoy ${a.stock_disponible ?? "?"}`)
     return hits.length ? hits.join("\n") : "Sin coincidencias"
   }
   if (tipo === "buscar_cliente") {

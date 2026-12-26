@@ -22,6 +22,7 @@ import {
   XCircle
 } from "lucide-react"
 import { getReservaById } from "@/app/actions/reservas-actions"
+import { importeLinea, periodo } from "@/lib/importes"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { ExtrasReservaManager } from "@/components/reservas/extras-reserva-manager"
 import { formatCurrency } from "@/lib/utils"
@@ -148,7 +149,7 @@ export function ReservaDetalles({ reservaId }: ReservaDetallesProps) {
 
     // Multiplicar por días ya que el precio_unitario es precio por día (SIN IVA)
     const totalItems = reserva.items.reduce((sum: number, item: any) => {
-      const itemTotal = item.cantidad * item.precio_unitario * dias
+      const itemTotal = importeLinea(item, reserva.fecha_inicio, reserva.fecha_fin)
       logger.log(`[ReservaDetalles] Item ${item.articulo_nombre}: ${item.cantidad} x ${item.precio_unitario} x ${dias} = ${itemTotal}`)
       return sum + itemTotal
     }, 0)
@@ -385,8 +386,7 @@ export function ReservaDetalles({ reservaId }: ReservaDetallesProps) {
           {reserva.items && reserva.items.length > 0 ? (
             <div className="space-y-3">
               {reserva.items.map((item: any, index: number) => {
-                const dias = calcularDias()
-                const subtotalItem = item.cantidad * item.precio_unitario * dias
+                const subtotalItem = importeLinea(item, reserva.fecha_inicio, reserva.fecha_fin)
                 
                 return (
                   <div 
@@ -401,7 +401,7 @@ export function ReservaDetalles({ reservaId }: ReservaDetallesProps) {
                     </div>
                     <div className="text-right">
                       <div className="font-medium">
-                        {item.cantidad} x {formatCurrency(item.precio_unitario)}/día x {dias} {dias === 1 ? 'día' : 'días'}
+                        {item.cantidad} x {formatCurrency(item.precio_unitario)} x {periodo(item.tipo_facturacion, reserva.fecha_inicio, reserva.fecha_fin).texto}
                       </div>
                       <div className="text-sm text-muted-foreground">
                         Subtotal: {formatCurrency(subtotalItem)}

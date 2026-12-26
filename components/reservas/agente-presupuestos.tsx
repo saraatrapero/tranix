@@ -14,6 +14,7 @@ import { proponerPresupuesto, type PropuestaPresupuesto } from "@/app/actions/ag
 import { createReserva } from "@/app/actions/reservas-actions"
 import { enviarPresupuestoReserva } from "@/app/actions/presupuesto-email-actions"
 import { getArticulos } from "@/app/actions/articulos-actions"
+import { diasAlquiler, importeLinea, tarifaArticulo } from "@/lib/importes"
 
 export function AgentePresupuestos() {
   const router = useRouter()
@@ -58,7 +59,7 @@ export function AgentePresupuestos() {
             articulo_codigo: String(a.codigo ?? ""),
             articulo_nombre: String(a.nombre),
             cantidad: 1,
-            precio_unitario: Number(a.precio_dia ?? 0),
+            ...tarifaArticulo(a),
             disponibles: null,
             motivo: "Añadido manualmente",
           },
@@ -109,10 +110,10 @@ export function AgentePresupuestos() {
 
   const dias =
     fechaInicio && fechaFin && fechaFin >= fechaInicio
-      ? Math.round((Date.parse(fechaFin) - Date.parse(fechaInicio)) / 86400000) + 1
+      ? diasAlquiler(fechaInicio, fechaFin)
       : 1
   const totalExtras = extras.reduce((s, x) => s + x.precio * x.cantidad * (x.tipo === "por_dia" ? dias : 1), 0)
-  const total = p ? p.lineas.reduce((s, l) => s + l.cantidad * l.precio_unitario, 0) * dias + totalExtras : 0
+  const total = p ? p.lineas.reduce((s, l) => s + importeLinea(l, fechaInicio, fechaFin), 0) + totalExtras : 0
   const coincidencias =
     catalogo && busqueda.trim().length >= 2
       ? catalogo.filter((a) => `${a.nombre} ${a.codigo ?? ""}`.toLowerCase().includes(busqueda.trim().toLowerCase())).slice(0, 8)
@@ -140,6 +141,8 @@ export function AgentePresupuestos() {
           articulo_nombre: l.articulo_nombre,
           cantidad: l.cantidad,
           precio_unitario: l.precio_unitario,
+          tipo_facturacion: l.tipo_facturacion,
+          unidad_facturacion: l.unidad_facturacion,
         })),
       })
       if (r?.success) {
@@ -235,7 +238,7 @@ export function AgentePresupuestos() {
                     value={l.cantidad}
                     onChange={(e) => cambiarCantidad(l.articulo_id, parseInt(e.target.value, 10))}
                   />
-                  <span className="w-24 text-right text-sm">€{(l.cantidad * l.precio_unitario).toFixed(2)}/día</span>
+                  <span className="w-24 text-right text-sm">€{(l.cantidad * l.precio_unitario).toFixed(2)} {l.unidad_facturacion}</span>
                   <Button variant="ghost" size="sm" onClick={() => quitar(l.articulo_id)} aria-label="Quitar">
                     <Trash2 className="w-4 h-4" />
                   </Button>
@@ -262,7 +265,7 @@ export function AgentePresupuestos() {
                 >
                   <span>{a.nombre}</span>
                   <span className="text-muted-foreground flex items-center gap-2">
-                    €{Number(a.precio_dia ?? 0).toFixed(2)}/día <Plus className="w-4 h-4" />
+                    €{tarifaArticulo(a).precio_unitario.toFixed(2)} {tarifaArticulo(a).unidad_facturacion} <Plus className="w-4 h-4" />
                   </span>
                 </button>
               ))}

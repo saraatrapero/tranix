@@ -1,6 +1,7 @@
 "use client"
 import { avisar } from "@/lib/avisos"
 import { logger } from "@/lib/logger"
+import { tarifaArticulo } from "@/lib/importes"
 
 import { useState, useEffect, useCallback, useMemo } from "react"
 import { Card, CardContent } from "@/components/ui/card"
@@ -31,6 +32,7 @@ interface Articulo {
   descripcion?: string
   imagenes?: string[]
   precio_dia: number
+  precios?: unknown
   stock_disponible: number
   stock_total: number
 }
@@ -281,7 +283,7 @@ function ArticuloGridItem({ articulo, onEliminar, onDuplicar, onCambio }: { arti
           </div>
           <p className="text-xs text-gray-500 line-clamp-2">{articulo.descripcion}</p>
           <div className="flex items-center justify-between text-sm">
-            <span className="font-medium text-blue-700">{formatCurrency(articulo.precio_dia)}/día</span>
+            <span className="font-medium text-blue-700">{formatCurrency(tarifaArticulo(articulo).precio_unitario)} {tarifaArticulo(articulo).unidad_facturacion}</span>
             <span className="text-gray-500">
               {articulo.stock_disponible}/{articulo.stock_total} disponibles
             </span>
@@ -324,7 +326,7 @@ function ArticuloListItem({ articulo, onEliminar, onDuplicar, onCambio }: { arti
             </div>
             <div className="flex items-center gap-4 mt-2">
               <Badge variant="secondary">{articulo.categoria}</Badge>
-              <span className="text-sm font-medium text-blue-700">{formatCurrency(articulo.precio_dia)}/día</span>
+              <span className="text-sm font-medium text-blue-700">{formatCurrency(tarifaArticulo(articulo).precio_unitario)} {tarifaArticulo(articulo).unidad_facturacion}</span>
               <span className="text-sm text-gray-500">
                 {articulo.stock_disponible}/{articulo.stock_total} disponibles
               </span>
