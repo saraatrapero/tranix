@@ -50,6 +50,8 @@ export interface Licitacion {
   epigrafes?: Epigrafe[]
   /** Datos tomados de una web que no es la oficial */
   sin_confirmar?: boolean
+  /** Lo contestado en «Presentarse» que solo vale para esta licitación (precio, mejoras…) */
+  respuestas?: Record<string, string>
 }
 
 export const ESTADOS = {
@@ -81,6 +83,10 @@ export function normalizarLicitacion(r: any): Licitacion {
     resumen[k] = Array.isArray(lista) ? lista.map((x) => txt(x)).filter(Boolean).slice(0, 60) : []
   }
   const fuente = txt(r?.fuente, 2000)
+  const respuestas = Object.entries(r?.respuestas && typeof r.respuestas === "object" ? r.respuestas : {})
+    .filter(([k, v]) => k.startsWith("o:") && k.length < 80 && txt(v))
+    .slice(0, 20)
+    .map(([k, v]) => [k, txt(v, 3000)])
   const epigrafes = EPIGRAFES.filter((e) => Array.isArray(r?.epigrafes) && r.epigrafes.includes(e))
   return {
     id: txt(r?.id, 150),
@@ -99,6 +105,7 @@ export function normalizarLicitacion(r: any): Licitacion {
     ...(["alquiler", "servicio", "compra"].includes(r?.modalidad) && { modalidad: r.modalidad }),
     ...(!Number.isNaN(Date.parse(txt(r?.actualizado))) && { actualizado: txt(r.actualizado) }),
     ...(epigrafes.length && { epigrafes }),
+    ...(respuestas.length && { respuestas: Object.fromEntries(respuestas) }),
     ...(r?.sin_confirmar === true && { sin_confirmar: true }),
   }
 }
@@ -270,11 +277,24 @@ ${FIRMA}`,
 
 const escapar = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 
-/** Documento que Word abre y permite editar. Los huecos salen en amarillo. */
-export function aWord(texto: string): string {
-  const cuerpo = texto
-    .split("\n")
-    .map((l) => `<p>${escapar(l).replace(/\[COMPLETAR[^\]]*\]/g, '<span style="background:yellow">$&</span>') || "&nbsp;"}</p>`)
-    .join("\n")
+/** Documento que Word abre y permite editar; varios textos van seguidos, cada uno en página nueva. Los huecos salen en amarillo. */
+export function aWord(...textos: string[]): string {
+  const cuerpo = textos
+    .map((texto) =>
+      texto
+        .split("\n")
+        .map((l) => `<p>${escapar(l).replace(/\[COMPLETAR[^\]]*\]/g, '<span style="background:yellow">$&</span>') || "&nbsp;"}</p>`)
+        .join("\n"),
+    )
+    .join('\n<br clear="all" style="page-break-before:always">\n')
   return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><style>body{font-family:Calibri,Arial,sans-serif;font-size:11pt}p{margin:0 0 6pt}</style></head><body>${cuerpo}</body></html>`
+}
+
+export function descargarWord(nombre: string, ...textos: string[]) {
+  const url = URL.createObjectURL(new Blob(["\ufeff", aWord(...textos)], { type: "application/msword" }))
+  const a = document.createElement("a")
+  a.href = url
+  a.download = nombre.replace(/[^\p{L}\p{N} ._-]+/gu, "-").trim() + ".doc"
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

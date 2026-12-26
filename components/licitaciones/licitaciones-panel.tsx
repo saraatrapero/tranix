@@ -3,7 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { FileText, Loader2, RefreshCw, Upload } from "lucide-react"
+import { FileText, Loader2, RefreshCw, Send } from "lucide-react"
+import { BotonPdf, leerPdf } from "@/components/licitaciones/pdf"
+import { Presentarse } from "@/components/licitaciones/presentarse"
 import agenteData from "@/data/licitaciones/licitaciones.json"
 import {
   getEmpresaLicitaciones,
@@ -17,9 +19,9 @@ import {
 } from "@/app/actions/licitaciones-actions"
 import {
   APARTADOS,
-  aWord,
   CAMPOS_EMPRESA,
   crearId,
+  descargarWord,
   EPIGRAFES,
   ESTADOS,
   fusionar,
@@ -35,7 +37,6 @@ import { lugares, mismoAnuncio } from "@/lib/licitaciones-filtros"
 import { epigrafes } from "@/lib/licitaciones-oficiales"
 
 const DEL_AGENTE = (agenteData as unknown[]).map(normalizarLicitacion)
-const MAX_MB = 4
 const MODALIDADES: Record<string, string> = { alquiler: "Alquiler", servicio: "Servicio", compra: "Compra" }
 const CERRADAS: Record<string, string> = { EV: "En evaluación", ADJ: "Adjudicada", RES: "Resuelta", ANUL: "Anulada" }
 const EN_CURSO = ["interesa", "preparando", "presentada", "ganada"]
@@ -55,19 +56,6 @@ const hoyISO = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/
 const dias = (s: string) => (s ? Math.round((Date.parse(s) - Date.parse(hoyISO())) / 864e5) : null)
 const fd = (s: string) => s.split("-").reverse().join("/")
 const euros = (n: number) => n.toLocaleString("es-ES", { style: "currency", currency: "EUR" })
-
-async function leerPdf(file: File, modo: "pliego" | "anexo"): Promise<any> {
-  if (file.size > MAX_MB * 1024 * 1024) return { success: false, error: `El PDF supera los ${MAX_MB} MB. Prueba a dividirlo o a reducirlo.` }
-  const fd = new FormData()
-  fd.append("file", file)
-  fd.append("modo", modo)
-  try {
-    const r = await fetch("/api/licitaciones/leer", { method: "POST", body: fd })
-    return await r.json()
-  } catch {
-    return { success: false, error: "No se pudo leer el PDF. Inténtalo de nuevo." }
-  }
-}
 
 type Tramo = { terminado: boolean; nuevas: number; ficheros: number; revisadoHasta: string; errores: string[]; fatal?: boolean }
 
@@ -103,36 +91,6 @@ async function buscarTramo(progreso: (t: Tramo) => void): Promise<Tramo> {
   return { ...ultimo, terminado: false, errores: ultimo.errores.length ? ultimo.errores : ["Se ha cortado la conexión. Pulsa «Buscar ahora» y seguirá donde lo dejó."] }
 }
 
-function BotonPdf({ texto, ocupado, onFile, principal }: { texto: string; ocupado: boolean; onFile: (f: File) => void; principal?: boolean }) {
-  const ref = useRef<HTMLInputElement>(null)
-  return (
-    <>
-      <input
-        ref={ref}
-        type="file"
-        accept="application/pdf"
-        className="hidden"
-        aria-label={texto}
-        onChange={(e) => {
-          const f = e.target.files?.[0]
-          e.target.value = ""
-          if (f) onFile(f)
-        }}
-      />
-      <Button
-        type="button"
-        variant={principal ? "default" : "outline"}
-        className={principal ? "bg-orange-500 text-white hover:bg-orange-600" : ""}
-        disabled={ocupado}
-        onClick={() => ref.current?.click()}
-      >
-        {ocupado ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
-        {ocupado ? "Leyendo…" : texto}
-      </Button>
-    </>
-  )
-}
-
 export function LicitacionesPanel() {
   const [tab, setTab] = useState<"lista" | "empresa">("lista")
   const [filas, setFilas] = useState<FilaLicitacion[]>([])
@@ -151,6 +109,7 @@ export function LicitacionesPanel() {
   const [empresa, setEmpresa] = useState<DatosEmpresa>({})
   const [errorEmpresa, setErrorEmpresa] = useState("")
   const [documentos, setDocumentos] = useState<Fila | null>(null)
+  const [presentar, setPresentar] = useState<Fila | null>(null)
 
   const cargar = async () => {
     const r = await getLicitaciones()
@@ -391,11 +350,24 @@ export function LicitacionesPanel() {
                   onPliego={(f) => leerPliego(f, l)}
                   onSeguir={(c) => seguir(l, c)}
                   onDocumentos={() => setDocumentos(l)}
+                  onPresentar={() => setPresentar(l)}
                 />
               ))}
             </div>
           )}
         </>
+      )}
+      {presentar && (
+        <Presentarse
+          l={presentar}
+          empresa={empresa}
+          puedeGuardarEmpresa={!errorEmpresa}
+          onEmpresa={setEmpresa}
+          onCerrar={() => {
+            setPresentar(null)
+            cargar()
+          }}
+        />
       )}
       {documentos && <Documentos l={documentos} empresa={empresa} errorEmpresa={errorEmpresa} onCerrar={() => setDocumentos(null)} />}
     </div>
@@ -410,6 +382,7 @@ function Tarjeta({
   onPliego,
   onSeguir,
   onDocumentos,
+  onPresentar,
 }: {
   l: Fila
   abierta: boolean
@@ -418,14 +391,17 @@ function Tarjeta({
   onPliego: (f: File) => void
   onSeguir: (c: Partial<Pick<Fila, "estado" | "notas">>) => void
   onDocumentos: () => void
+  onPresentar: () => void
 }) {
   const [notas, setNotas] = useState(l.notas)
   useEffect(() => setNotas(l.notas), [l.notas])
   const n = dias(l.fin_plazo)
+  const admite = (n === null || n >= 0) && !(l.situacion && CERRADAS[l.situacion])
   const urge = n !== null && n >= 0 && n <= 7
   return (
     <div className="rounded-lg border bg-card">
-      <button type="button" aria-expanded={abierta} onClick={onAbrir} className="flex w-full flex-wrap items-start justify-between gap-3 p-4 text-left">
+      <div className="flex flex-wrap items-center">
+      <button type="button" aria-expanded={abierta} onClick={onAbrir} className="flex min-w-0 flex-1 basis-72 flex-wrap items-start justify-between gap-3 p-4 text-left">
         <div className="min-w-0 flex-1 basis-64">
           <h3 className="font-semibold">
             {l.objeto || "Sin objeto"} <span className="ml-1 rounded-full bg-muted px-2 py-0.5 align-middle text-xs font-medium">{ESTADOS[l.estado]}</span>
@@ -445,12 +421,19 @@ function Tarjeta({
           </div>
         </div>
       </button>
+      {admite && (
+        <Button type="button" className="mx-4 mb-4 bg-orange-500 text-white hover:bg-orange-600 sm:mb-0 sm:ml-0" onClick={onPresentar}>
+          <Send className="mr-2 h-4 w-4" />
+          Presentarse
+        </Button>
+      )}
+      </div>
       {abierta && (
         <div className="space-y-4 border-t p-4">
           <div className="flex flex-wrap gap-2">
-            <Button type="button" className="bg-orange-500 text-white hover:bg-orange-600" onClick={onDocumentos}>
+            <Button type="button" variant="outline" onClick={onDocumentos}>
               <FileText className="mr-2 h-4 w-4" />
-              Preparar documentos
+              Editar un documento suelto
             </Button>
             <BotonPdf texto="Leer otro pliego (PDF)" ocupado={leyendo} onFile={onPliego} />
             {l.fuente && (
@@ -576,14 +559,7 @@ function Documentos({ l, empresa, errorEmpresa, onCerrar }: { l: Fila; empresa: 
     if (!r.success) return setError(r.error || "No se pudo leer el anexo")
     poner(r.titulo, r.texto)
   }
-  const descargar = () => {
-    const url = URL.createObjectURL(new Blob(["\ufeff", aWord(texto)], { type: "application/msword" }))
-    const a = document.createElement("a")
-    a.href = url
-    a.download = `${titulo} ${l.expediente}`.replace(/[^\p{L}\p{N} ._-]+/gu, "-").trim() + ".doc"
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
-  }
+  const descargar = () => descargarWord(`${titulo} ${l.expediente}`, texto)
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-3">
