@@ -1,1 +1,309 @@
-[]
+[
+  {
+    "id": "ajuntament-de-mataro-alquiler-de-cabinas-quimicas-y-modulos-sanitarios-portatiles-2-lotes",
+    "objeto": "Alquiler de cabinas químicas y módulos sanitarios portátiles (2 lotes)",
+    "organismo": "Ajuntament de Mataró",
+    "provincia": "Barcelona",
+    "expediente": "",
+    "importe": 75141.01,
+    "fin_plazo": "2026-12-28",
+    "hora_fin": "",
+    "duracion": "2 años",
+    "fuente": "https://licitaciones.io/licitacion/suministro-en-regimen-de-alquiler-de-cabinas-sanitarias-y-modulos-sanitarios-portatiles-para-el-ayuntamiento-de-mataro-ec02dc93b76a",
+    "alta": "2026-12-26",
+    "resumen": {
+      "necesidades": [],
+      "mejoras": [],
+      "penalizaciones": [],
+      "criterios": [],
+      "solvencia": [],
+      "garantias": [],
+      "documentacion": []
+    },
+    "modalidad": "alquiler",
+    "epigrafes": [
+      "Sanitarios y aseos portátiles"
+    ],
+    "sin_confirmar": true
+  },
+  {
+    "id": "ayuntamiento-de-aranda-de-duero-vallas-peatonales-y-antivuelco-sillas-y-repuestos-de-banos-quimicos",
+    "objeto": "Vallas peatonales y antivuelco, sillas y repuestos de baños químicos",
+    "organismo": "Ayuntamiento de Aranda de Duero",
+    "provincia": "Burgos",
+    "expediente": "",
+    "importe": 35454.05,
+    "fin_plazo": "2026-12-28",
+    "hora_fin": "",
+    "duracion": "60 días",
+    "fuente": "https://licitaciones.io/licitacion/licitacion-de-material-logistico-para-festejos-en-aranda-de-duero-b89004892b0d",
+    "alta": "2026-12-26",
+    "resumen": {
+      "necesidades": [
+        "No consta si es alquiler o compra: comprobar en el pliego"
+      ],
+      "mejoras": [],
+      "penalizaciones": [],
+      "criterios": [],
+      "solvencia": [],
+      "garantias": [],
+      "documentacion": []
+    },
+    "epigrafes": [
+      "Sanitarios y aseos portátiles",
+      "Vallas y vallado"
+    ],
+    "sin_confirmar": true
+  },
+  {
+    "id": "ayuntamiento-de-chipiona-modulos-wc-para-las-fiestas",
+    "objeto": "Módulos WC para las fiestas",
+    "organismo": "Ayuntamiento de Chipiona",
+    "provincia": "Cádiz",
+    "expediente": "",
+    "importe": 17356,
+    "fin_plazo": "2027-01-07",
+    "hora_fin": "",
+    "duracion": "2 años",
+    "fuente": "https://licitaciones.io/licitacion/licitacion-de-modulos-sanitarios-portatiles-en-chipiona-d03e06a83ec2",
+    "alta": "2026-12-26",
+    "resumen": {
+      "necesidades": [
+        "No consta si es alquiler o compra: comprobar en el pliego"
+      ],
+      "mejoras": [],
+      "penalizaciones": [],
+      "criterios": [],
+      "solvencia": [],
+      "garantias": [],
+      "documentacion": []
+    },
+    "epigrafes": [
+      "Sanitarios y aseos portátiles"
+    ],
+    "sin_confirmar": true
+  },
+  {
+    "id": "mancomunitat-intermunicipal-deltatres-acuerdo-marco-de-alquiler-y-logistica-de-eventos-11-lotes-wc-portatiles-carpas-inf",
+    "objeto": "Acuerdo marco de alquiler y logística de eventos, 11 lotes: WC portátiles, carpas, infraestructuras y otros",
+    "organismo": "Mancomunitat Intermunicipal Deltatres",
+    "provincia": "Tarragona",
+    "expediente": "",
+    "importe": 7075634.15,
+    "fin_plazo": "2027-01-11",
+    "hora_fin": "",
+    "duracion": "4 años",
+    "fuente": "https://licitaciones.io/licitacion/acuerdo-marco-para-suministro-en-arrendamiento-y-servicios-de-logistica-de-eventos-municipales-de-la-mancomunitat-intermunicipal-deltatres-en-deltebre-4f1dc270b0ce",
+    "alta": "2026-12-26",
+    "resumen": {
+      "necesidades": [],
+      "mejoras": [],
+      "penalizaciones": [],
+      "criterios": [],
+      "solvencia": [],
+      "garantias": [],
+      "documentacion": []
+    },
+    "modalidad": "alquiler",
+    "epigrafes": [
+      "Sanitarios y aseos portátiles",
+      "Carpas",
+      "Infraestructura para eventos"
+    ],
+    "sin_confirmar": true
+  },
+  {
+    "id": "ajuntament-de-canovelles-alquiler-de-cabinas-sanitarias-portatiles-y-urinarios-para-actos-municipales",
+    "objeto": "Alquiler de cabinas sanitarias portátiles y urinarios para actos municipales",
+    "organismo": "Ajuntament de Canovelles",
+    "provincia": "Barcelona",
+    "expediente": "",
+    "importe": 50754,
+    "fin_plazo": "2027-01-12",
+    "hora_fin": "",
+    "duracion": "",
+    "fuente": "https://licitaciones.io/licitacion/arrendamiento-integral-de-cabinas-sanitarias-portatiles-y-urinarios-para-eventos-municipales-del-ayuntamiento-de-canovelles-dbfcf71c4cc6",
+    "alta": "2026-12-26",
+    "resumen": {
+      "necesidades": [],
+      "mejoras": [],
+      "penalizaciones": [],
+      "criterios": [],
+      "solvencia": [],
+      "garantias": [],
+      "documentacion": []
+    },
+    "modalidad": "alquiler",
+    "epigrafes": [
+      "Sanitarios y aseos portátiles"
+    ],
+    "sin_confirmar": true
+  },
+  {
+    "id": "ayuntamiento-de-san-fernando-de-henares-cuatro-modulos-prefabricados-para-vestuarios-del-polideportivo-justo-gomez-salto",
+    "objeto": "Cuatro módulos prefabricados para vestuarios del polideportivo Justo Gómez Salto",
+    "organismo": "Ayuntamiento de San Fernando de Henares",
+    "provincia": "Madrid",
+    "expediente": "",
+    "importe": null,
+    "fin_plazo": "2026-12-28",
+    "hora_fin": "",
+    "duracion": "",
+    "fuente": "https://licitaciones.io/licitacion/licitacion-de-modulos-prefabricados-vestuarios-san-fernando-f3f6c53cb71d",
+    "alta": "2026-12-26",
+    "resumen": {
+      "necesidades": [
+        "Importe publicado: 26.446,28 €, sin aclarar si incluye IVA"
+      ],
+      "mejoras": [],
+      "penalizaciones": [],
+      "criterios": [],
+      "solvencia": [],
+      "garantias": [],
+      "documentacion": []
+    },
+    "modalidad": "compra",
+    "epigrafes": [
+      "Casetas y módulos"
+    ],
+    "sin_confirmar": true
+  },
+  {
+    "id": "ayuntamiento-de-gijon-casetas-de-salvamento-con-instalacion-y-desinstalacion-por-lotes",
+    "objeto": "Casetas de salvamento, con instalación y desinstalación, por lotes",
+    "organismo": "Ayuntamiento de Gijón",
+    "provincia": "Asturias",
+    "expediente": "",
+    "importe": 177756.25,
+    "fin_plazo": "2026-12-28",
+    "hora_fin": "",
+    "duracion": "",
+    "fuente": "https://licitaciones.io/licitacion/licitacion-de-casetas-de-salvamento-en-gijon-a64b8bc61c37",
+    "alta": "2026-12-26",
+    "resumen": {
+      "necesidades": [],
+      "mejoras": [],
+      "penalizaciones": [],
+      "criterios": [],
+      "solvencia": [],
+      "garantias": [],
+      "documentacion": []
+    },
+    "modalidad": "compra",
+    "epigrafes": [
+      "Casetas y módulos"
+    ],
+    "sin_confirmar": true
+  },
+  {
+    "id": "ayuntamiento-de-riosa-modulos-prefabricados-para-vestuarios-del-campo-de-futbol-incluye-obra-civil",
+    "objeto": "Módulos prefabricados para vestuarios del campo de fútbol; incluye obra civil",
+    "organismo": "Ayuntamiento de Riosa",
+    "provincia": "Asturias",
+    "expediente": "",
+    "importe": null,
+    "fin_plazo": "2026-12-30",
+    "hora_fin": "",
+    "duracion": "",
+    "fuente": "https://licitaciones.io/licitacion/licitacion-de-modulos-prefabricados-para-vestuarios-en-riosa-7a5efaa1f0f6",
+    "alta": "2026-12-26",
+    "resumen": {
+      "necesidades": [
+        "Importe publicado: 126.213,19 €, sin aclarar si incluye IVA"
+      ],
+      "mejoras": [],
+      "penalizaciones": [],
+      "criterios": [],
+      "solvencia": [],
+      "garantias": [],
+      "documentacion": []
+    },
+    "modalidad": "compra",
+    "epigrafes": [
+      "Casetas y módulos"
+    ],
+    "sin_confirmar": true
+  },
+  {
+    "id": "servicio-andaluz-de-salud-0000986-2026",
+    "objeto": "Alquiler de módulos prefabricados para los planes Romero y Cerro 2027",
+    "organismo": "Servicio Andaluz de Salud",
+    "provincia": "Sevilla, Huelva, Jaén",
+    "expediente": "0000986/2026",
+    "importe": 63437.81,
+    "fin_plazo": "2027-01-04",
+    "hora_fin": "",
+    "duracion": "",
+    "fuente": "https://licitaciones.io/licitacion/licitacion-de-modulos-prefabricados-sanitarios-plan-romero-y-cerro-2027-579e15fd758e",
+    "alta": "2026-12-26",
+    "resumen": {
+      "necesidades": [],
+      "mejoras": [],
+      "penalizaciones": [],
+      "criterios": [],
+      "solvencia": [],
+      "garantias": [],
+      "documentacion": []
+    },
+    "modalidad": "alquiler",
+    "epigrafes": [
+      "Casetas y módulos"
+    ],
+    "sin_confirmar": true
+  },
+  {
+    "id": "serveis-mediambientals-de-la-selva-nora-s-a-alquiler-de-un-modulo-prefabricado-para-oficina-en-el-parque-medioambiental",
+    "objeto": "Alquiler de un módulo prefabricado para oficina en el Parque Medioambiental de la Selva",
+    "organismo": "Serveis Mediambientals de la Selva NORA, S.A.",
+    "provincia": "Girona",
+    "expediente": "",
+    "importe": 15188,
+    "fin_plazo": "2027-01-07",
+    "hora_fin": "",
+    "duracion": "",
+    "fuente": "https://licitaciones.io/licitacion/suministro-en-regimen-de-arrendamiento-de-modulo-prefabricado-para-oficina-y-despacho-en-el-parque-medioambiental-de-la-selva-843294165f99",
+    "alta": "2026-12-26",
+    "resumen": {
+      "necesidades": [],
+      "mejoras": [],
+      "penalizaciones": [],
+      "criterios": [],
+      "solvencia": [],
+      "garantias": [],
+      "documentacion": []
+    },
+    "modalidad": "alquiler",
+    "epigrafes": [
+      "Casetas y módulos"
+    ],
+    "sin_confirmar": true
+  },
+  {
+    "id": "ayuntamiento-de-canet-d-en-berenguer-modulo-prefabricado-para-aseos-y-vestuarios",
+    "objeto": "Módulo prefabricado para aseos y vestuarios",
+    "organismo": "Ayuntamiento de Canet d’en Berenguer",
+    "provincia": "Valencia",
+    "expediente": "",
+    "importe": 33057.85,
+    "fin_plazo": "2027-01-14",
+    "hora_fin": "",
+    "duracion": "",
+    "fuente": "https://licitaciones.io/licitacion/licitacion-de-modulo-prefabricado-aseos-vestuarios-canet-den-berenguer-be0685795f61",
+    "alta": "2026-12-26",
+    "resumen": {
+      "necesidades": [],
+      "mejoras": [],
+      "penalizaciones": [],
+      "criterios": [],
+      "solvencia": [],
+      "garantias": [],
+      "documentacion": []
+    },
+    "modalidad": "compra",
+    "epigrafes": [
+      "Sanitarios y aseos portátiles",
+      "Casetas y módulos"
+    ],
+    "sin_confirmar": true
+  }
+]

@@ -13,6 +13,18 @@ export const APARTADOS = [
 export type Apartado = (typeof APARTADOS)[number][0]
 export type Resumen = Record<Apartado, string[]>
 
+export const EPIGRAFES = [
+  "Sanitarios y aseos portátiles",
+  "Camerinos",
+  "Casetas y módulos",
+  "Vallas y vallado",
+  "Contenedores",
+  "Carpas",
+  "Escenarios, tarimas y gradas",
+  "Infraestructura para eventos",
+] as const
+export type Epigrafe = (typeof EPIGRAFES)[number]
+
 export interface Licitacion {
   id: string
   objeto: string
@@ -34,6 +46,10 @@ export interface Licitacion {
   modalidad?: string
   /** Fecha y hora ISO del último cambio oficial */
   actualizado?: string
+  /** Tipos de material; si falta, se deduce del objeto */
+  epigrafes?: Epigrafe[]
+  /** Datos tomados de una web que no es la oficial */
+  sin_confirmar?: boolean
 }
 
 export const ESTADOS = {
@@ -65,6 +81,7 @@ export function normalizarLicitacion(r: any): Licitacion {
     resumen[k] = Array.isArray(lista) ? lista.map((x) => txt(x)).filter(Boolean).slice(0, 60) : []
   }
   const fuente = txt(r?.fuente, 2000)
+  const epigrafes = EPIGRAFES.filter((e) => Array.isArray(r?.epigrafes) && r.epigrafes.includes(e))
   return {
     id: txt(r?.id, 150),
     objeto: txt(r?.objeto),
@@ -81,6 +98,8 @@ export function normalizarLicitacion(r: any): Licitacion {
     ...(/^[A-Z]{2,5}$/.test(txt(r?.situacion)) && { situacion: txt(r.situacion) }),
     ...(["alquiler", "servicio", "compra"].includes(r?.modalidad) && { modalidad: r.modalidad }),
     ...(!Number.isNaN(Date.parse(txt(r?.actualizado))) && { actualizado: txt(r.actualizado) }),
+    ...(epigrafes.length && { epigrafes }),
+    ...(r?.sin_confirmar === true && { sin_confirmar: true }),
   }
 }
 
