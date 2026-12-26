@@ -1,3 +1,4 @@
+import { registrarErrorServidor } from "@/lib/errores-servidor"
 import { NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { getUsuarioActual } from "@/lib/auth-helpers"
@@ -32,7 +33,7 @@ export async function GET(request: Request) {
     .maybeSingle()
 
   if (error) {
-    console.error("[Verificar Backup] Error:", error)
+    registrarErrorServidor("[Verificar Backup] Error:", error)
     return NextResponse.json({ error: "No se pudo leer system_backups" }, { status: 500 })
   }
 

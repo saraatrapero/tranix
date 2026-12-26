@@ -1,3 +1,4 @@
+import { registrarErrorServidor } from "@/lib/errores-servidor"
 import { NextResponse } from "next/server"
 import { getUsuarioActual } from "@/lib/auth-helpers"
 import { isValidCronRequest } from "@/lib/cron-auth"
@@ -20,7 +21,7 @@ export async function GET(request: Request) {
   try {
     return NextResponse.json(await cargarResumenDeuda())
   } catch (error) {
-    console.error("[API Deuda] Error:", error)
+    registrarErrorServidor("[API Deuda] Error:", error)
     return NextResponse.json({ error: "Error consultando facturas" }, { status: 500 })
   }
 }

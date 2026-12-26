@@ -1,4 +1,5 @@
 "use client"
+import { logger } from "@/lib/logger"
 
 import { useEffect, useState } from "react"
 import { useRouter, useParams } from "next/navigation"
@@ -61,7 +62,7 @@ export default function EditarPedidoPage() {
     if (id && id !== '[id]' && !id.includes('[')) {
       cargarPedido()
     } else if (id === '[id]' || id?.includes('[')) {
-      console.warn('⚠️ ID inválido detectado durante hot reload:', id)
+      logger.warn('⚠️ ID inválido detectado durante hot reload:', id)
     }
   }, [id])
 
@@ -77,7 +78,7 @@ export default function EditarPedidoPage() {
         const resultadoExtras = await getExtrasPedido(id)
         if (resultadoExtras.success) {
           setExtrasPedido(resultadoExtras.data || [])
-          console.log('🔍 [EditarPedido] Extras cargados:', resultadoExtras.data?.length || 0)
+          logger.log('🔍 [EditarPedido] Extras cargados:', resultadoExtras.data?.length || 0)
         } else {
           console.error('Error al cargar extras del pedido:', resultadoExtras.error)
         }
@@ -266,12 +267,12 @@ export default function EditarPedidoPage() {
   }
 
   // Verificar si el pedido tiene albaranes
-  console.log('🔍 [EditarPedido] Pedido completo:', pedido)
-  console.log('🔍 [EditarPedido] tiene_albaranes:', pedido.tiene_albaranes)
-  console.log('🔍 [EditarPedido] albaranes:', pedido.albaranes)
+  logger.log('🔍 [EditarPedido] Pedido completo:', pedido)
+  logger.log('🔍 [EditarPedido] tiene_albaranes:', pedido.tiene_albaranes)
+  logger.log('🔍 [EditarPedido] albaranes:', pedido.albaranes)
   
   const tieneAlbaranes = pedido.tiene_albaranes || (pedido.albaranes && pedido.albaranes.length > 0)
-  console.log('🔍 [EditarPedido] Resultado tieneAlbaranes:', tieneAlbaranes)
+  logger.log('🔍 [EditarPedido] Resultado tieneAlbaranes:', tieneAlbaranes)
 
   return (
     <div className="flex min-h-screen bg-background">

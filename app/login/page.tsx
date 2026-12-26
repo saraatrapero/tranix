@@ -1,4 +1,5 @@
 "use client"
+import { logger } from "@/lib/logger"
 
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
@@ -20,7 +21,7 @@ export default function LoginPage() {
   // Marcar como montado para evitar problemas de hidratación
   useEffect(() => {
     setMounted(true)
-    console.log("[Login] Componente montado correctamente")
+    logger.log("[Login] Componente montado correctamente")
   }, [])
 
   // Verificar si ya hay sesión
@@ -32,7 +33,7 @@ export default function LoginPage() {
       const sessionCookie = cookies.find(c => c.trim().startsWith('user_session='))
       
       if (sessionCookie) {
-        console.log("[Login] Ya hay sesión activa, redirigiendo...")
+        logger.log("[Login] Ya hay sesión activa, redirigiendo...")
         window.location.href = "/"
       }
     }
@@ -43,12 +44,12 @@ export default function LoginPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    console.log("[Login] handleSubmit llamado - username:", username)
+    logger.log("[Login] handleSubmit llamado - username:", username)
     setError("")
     setLoading(true)
 
     try {
-      console.log("[Login] Enviando credenciales a /api/auth/login...")
+      logger.log("[Login] Enviando credenciales a /api/auth/login...")
       const response = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -56,10 +57,10 @@ export default function LoginPage() {
         body: JSON.stringify({ username, password }),
       })
       const result = await response.json()
-      console.log("[Login] Resultado:", result)
+      logger.log("[Login] Resultado:", result)
 
       if (result.success) {
-        console.log("[Login] Login exitoso, redirigiendo al dashboard...")
+        logger.log("[Login] Login exitoso, redirigiendo al dashboard...")
         window.location.href = "/"
       } else {
         setError(result.error || "Error al iniciar sesión")

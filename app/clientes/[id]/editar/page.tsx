@@ -1,4 +1,5 @@
 "use client"
+import { logger } from "@/lib/logger"
 
 import type React from "react"
 
@@ -15,6 +16,7 @@ import { useRouter } from "next/navigation"
 import { useVolver } from "@/lib/use-volver"
 import { getClienteById, updateCliente } from "@/app/actions/clientes-actions"
 import { DireccionSearch } from "@/components/ui/direccion-search"
+import { CampoIva } from "@/components/clientes/campo-iva"
 
 export default function EditarClientePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
@@ -29,6 +31,8 @@ export default function EditarClientePage({ params }: { params: Promise<{ id: st
     telefono: "",
     empresa: "",
     nif: "",
+    tipo_iva: 21,
+    motivo_exencion: "",
     tipo_cliente: "particular",
     notas: "",
   })
@@ -44,12 +48,12 @@ export default function EditarClientePage({ params }: { params: Promise<{ id: st
   useEffect(() => {
     const cargarCliente = async () => {
       setLoadingData(true)
-      console.log("[ClienteEditar] Cargando cliente:", id)
+      logger.log("[ClienteEditar] Cargando cliente:", id)
       const result = await getClienteById(id)
-      console.log("[ClienteEditar] Resultado:", result)
+      logger.log("[ClienteEditar] Resultado:", result)
       if (result.success && result.data) {
         const cliente = result.data
-        console.log("[ClienteEditar] Cliente cargado:", cliente)
+        logger.log("[ClienteEditar] Cliente cargado:", cliente)
         setFormData({
           nombre: cliente.nombre || "",
           apellidos: cliente.apellidos || "",
@@ -57,6 +61,8 @@ export default function EditarClientePage({ params }: { params: Promise<{ id: st
           telefono: cliente.telefono || "",
           empresa: cliente.empresa || "",
           nif: cliente.nif || "",
+          tipo_iva: Number(cliente.tipo_iva ?? 21),
+          motivo_exencion: cliente.motivo_exencion || "",
           tipo_cliente: cliente.tipo_cliente || "particular",
           notas: cliente.notas || "",
         })
@@ -80,7 +86,7 @@ export default function EditarClientePage({ params }: { params: Promise<{ id: st
     e.preventDefault()
     setLoading(true)
 
-    console.log("[Cliente] Actualizando cliente con data:", formData)
+    logger.log("[Cliente] Actualizando cliente con data:", formData)
 
     const result = await updateCliente(id, {
       nombre: formData.nombre,
@@ -89,6 +95,8 @@ export default function EditarClientePage({ params }: { params: Promise<{ id: st
       telefono: formData.telefono,
       empresa: formData.empresa || undefined,
       nif: formData.nif || undefined,
+      tipo_iva: formData.tipo_iva,
+      motivo_exencion: formData.motivo_exencion || null,
       tipo_cliente: formData.tipo_cliente,
       calle: direccionData.calle || undefined,
       numero: direccionData.numero || undefined,
@@ -216,6 +224,12 @@ export default function EditarClientePage({ params }: { params: Promise<{ id: st
                     />
                   </div>
                 </div>
+
+                <CampoIva
+                  tipo={formData.tipo_iva}
+                  motivo={formData.motivo_exencion}
+                  onChange={(v) => setFormData((f) => ({ ...f, ...v }))}
+                />
 
                 <div className="space-y-2">
                   <Label htmlFor="tipo_cliente">Tipo de Cliente</Label>

@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger"
 import type { NextRequest } from "next/server"
 import { NextResponse } from "next/server"
 import { verifySession } from "@/lib/session"
@@ -101,7 +102,7 @@ export async function middleware(request: NextRequest) {
 
   // Rate limiting: bloquear si excede límites
   if (!checkRateLimit(clientIP)) {
-    console.log(`[Middleware] Rate limit excedido para IP: ${clientIP}`)
+    logger.log(`[Middleware] Rate limit excedido para IP: ${clientIP}`)
     return new NextResponse('Demasiadas solicitudes. Intente más tarde.', { 
       status: 429,
       headers: {
@@ -118,7 +119,7 @@ export async function middleware(request: NextRequest) {
   const SKIP_AUTH = process.env.SKIP_AUTH === "true" && isLocalhost
 
   if (DEVELOPMENT_MODE || SKIP_AUTH) {
-    console.log("[Middleware] Modo desarrollo LOCAL, permitiendo:", pathname)
+    logger.log("[Middleware] Modo desarrollo LOCAL, permitiendo:", pathname)
     const response = NextResponse.next()
     // Añadir headers de seguridad incluso en desarrollo
     Object.entries(SECURITY_HEADERS).forEach(([key, value]) => {
@@ -143,6 +144,8 @@ export async function middleware(request: NextRequest) {
     "/facturacion/albaran/firmar",
     "/reservas/presupuesto/firmar",
     "/pedidos/presupuesto/firmar",
+    // PDF para leer antes de firmar: exige el código del móvil (lo comprueba la propia ruta)
+    "/api/firma-documento/",
   ]
   // Solo lo que necesita la página pública de firma de albaranes (POST foto / send-email)
   const isAlbaranFirmaApi =
@@ -153,7 +156,7 @@ export async function middleware(request: NextRequest) {
     request.method === "GET" &&
     !!tokenInterno &&
     request.headers.get("x-internal-token") === tokenInterno &&
-    (/^\/api\/(albaranes|facturas)\/[^/]+\/pdf$/.test(pathname) || /^\/api\/reservas\/[^/]+\/presupuesto$/.test(pathname))
+    (/^\/api\/(albaranes|facturas)\/[^/]+\/pdf$/.test(pathname) || /^\/api\/(pedidos|reservas)\/[^/]+\/presupuesto$/.test(pathname))
   const isPublicPath = isAlbaranFirmaApi || isPdfInterno || publicPaths.some((path) => pathname.startsWith(path))
 
   // Si es ruta pública, permitir acceso con headers de seguridad
@@ -169,7 +172,7 @@ export async function middleware(request: NextRequest) {
   const sessionCookie = request.cookies.get("user_session")
 
   if (!sessionCookie) {
-    console.log("[Middleware] No hay sesión, redirigiendo a login:", pathname)
+    logger.log("[Middleware] No hay sesión, redirigiendo a login:", pathname)
     const loginUrl = new URL("/login", request.url)
     loginUrl.protocol = request.nextUrl.protocol
     loginUrl.host = request.nextUrl.host
@@ -178,17 +181,17 @@ export async function middleware(request: NextRequest) {
 
   try {
     // Validar que la sesión sea válida
-    console.log("[Middleware] Cookie encontrada, parseando...")
+    logger.log("[Middleware] Cookie encontrada, parseando...")
     const sessionData = await verifySession(sessionCookie.value)
     if (!sessionData) {
-      console.log("[Middleware] Firma de sesión inválida")
+      logger.log("[Middleware] Firma de sesión inválida")
       const response = NextResponse.redirect(new URL("/login", request.url))
       response.cookies.delete("user_session")
       return response
     }
 
     if (!sessionData.userId || !sessionData.timestamp) {
-      console.log("[Middleware] Sesión inválida - falta userId o timestamp")
+      logger.log("[Middleware] Sesión inválida - falta userId o timestamp")
       const loginUrl = new URL("/login", request.url)
       loginUrl.protocol = request.nextUrl.protocol
       loginUrl.host = request.nextUrl.host
@@ -200,7 +203,7 @@ export async function middleware(request: NextRequest) {
     const maxAge = 7 * 24 * 60 * 60 * 1000 // 7 días en ms
 
     if (sessionAge > maxAge) {
-      console.log("[Middleware] Sesión expirada")
+      logger.log("[Middleware] Sesión expirada")
       const response = NextResponse.redirect(new URL("/login", request.url))
       response.cookies.delete("user_session")
       return response
@@ -216,7 +219,7 @@ export async function middleware(request: NextRequest) {
 
     // Dashboard siempre accesible para usuarios autenticados
     if (pathname === "/" || pathname === "/dashboard") {
-      console.log("[Middleware] Acceso a dashboard permitido para:", sessionData.username)
+      logger.log("[Middleware] Acceso a dashboard permitido para:", sessionData.username)
       const response = NextResponse.next()
       Object.entries(SECURITY_HEADERS).forEach(([key, value]) => {
         response.headers.set(key, value)
@@ -244,7 +247,7 @@ export async function middleware(request: NextRequest) {
       const permisoModulo = permisos?.[modulo]
 
       if (permisos && !permisoModulo?.puede_ver) {
-        console.log(`[Middleware] Usuario sin permiso para módulo '${modulo}', redirigiendo al dashboard`)
+        logger.log(`[Middleware] Usuario sin permiso para módulo '${modulo}', redirigiendo al dashboard`)
         return NextResponse.redirect(new URL("/", request.url))
       }
     }

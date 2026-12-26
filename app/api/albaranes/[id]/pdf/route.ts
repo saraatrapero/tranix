@@ -1,19 +1,21 @@
+import { logger } from "@/lib/logger"
+import { registrarErrorServidor } from "@/lib/errores-servidor"
 import { NextRequest } from "next/server"
 import { createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
 import { PDFDocument, StandardFonts, rgb, PDFPage } from "pdf-lib"
 import { getConfiguracionEmpresa } from "@/app/actions/configuracion-empresa-actions"
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  console.log("[PDF] ===== INICIO: Generando PDF de albarán =====")
-  console.log("[PDF] Request URL:", _req.url)
-  console.log("[PDF] Request method:", _req.method)
+  logger.log("[PDF] ===== INICIO: Generando PDF de albarán =====")
+  logger.log("[PDF] Request URL:", _req.url)
+  logger.log("[PDF] Request method:", _req.method)
   
   const { id: albaranId } = await params
-  console.log("[PDF] Albarán ID recibido:", albaranId)
+  logger.log("[PDF] Albarán ID recibido:", albaranId)
 
   // Verificar si Supabase está configurado
   if (!shouldUseSupabase()) {
-    console.log("[PDF] Modo demo - generando PDF de prueba")
+    logger.log("[PDF] Modo demo - generando PDF de prueba")
     return generateDemoPDF(albaranId)
   }
 
@@ -21,8 +23,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   try {
     supabase = createAdminClient()
   } catch (error) {
-    console.error("[PDF] Error al crear cliente Supabase:", error)
-    console.log("[PDF] Fallback a modo demo")
+    registrarErrorServidor("[PDF] Error al crear cliente Supabase:", error)
+    logger.log("[PDF] Fallback a modo demo")
     return generateDemoPDF(albaranId)
   }
   if (!supabase) {
@@ -37,11 +39,11 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     .single()
 
   if (albError || !albaran) {
-    console.error("[PDF] Error al obtener albarán:", albError)
+    registrarErrorServidor("[PDF] Error al obtener albarán:", albError)
     return new Response("Albarán no encontrado", { status: 404 })
   }
   
-  console.log("[PDF] Albarán encontrado:", {
+  logger.log("[PDF] Albarán encontrado:", {
     numero: albaran.numero_albaran,
     pedido_id: albaran.pedido_id,
     tipo: albaran.tipo
@@ -84,14 +86,14 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     subtotal: item.subtotal || 0
   })) || []
   
-  console.log("[PDF] Items encontrados:", itemsConNombre.length)
-  console.log("[PDF] Primer item:", itemsConNombre[0])
+  logger.log("[PDF] Items encontrados:", itemsConNombre.length)
+  logger.log("[PDF] Primer item:", itemsConNombre[0])
 
   // Obtener configuración de empresa
   const { data: configEmpresa } = await getConfiguracionEmpresa()
 
   // 2) Crear PDF con diseño profesional
-  console.log("[PDF] Generando documento PDF profesional...")
+  logger.log("[PDF] Generando documento PDF profesional...")
 
   // Por seguridad, limpiamos los campos económicos de los items antes de
   // pasarlos al generador de PDF de albarán para garantizar que nunca
@@ -109,11 +111,11 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 // Función para generar PDF profesional
 async function generateProfessionalPDF(albaran: any, cliente: any, items: any[], configEmpresa: any) {
   try {
-    console.log("[PDF] Iniciando generación de PDF profesional")
-    console.log("[PDF] Albarán:", { numero: albaran.numero_albaran, tipo: albaran.tipo })
-    console.log("[PDF] Cliente:", cliente?.nombre || 'Sin cliente')
-    console.log("[PDF] Items:", items?.length || 0)
-    console.log("[PDF] Config empresa:", configEmpresa?.nombre_empresa || 'Sin config')
+    logger.log("[PDF] Iniciando generación de PDF profesional")
+    logger.log("[PDF] Albarán:", { numero: albaran.numero_albaran, tipo: albaran.tipo })
+    logger.log("[PDF] Cliente:", cliente?.nombre || 'Sin cliente')
+    logger.log("[PDF] Items:", items?.length || 0)
+    logger.log("[PDF] Config empresa:", configEmpresa?.nombre_empresa || 'Sin config')
     
     const pdfDoc = await PDFDocument.create()
     const page = pdfDoc.addPage([595.28, 841.89]) // A4
@@ -176,7 +178,7 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
         logoWidth = logoDims.width + 30
       }
     } catch (error) {
-      console.error("[PDF] Error al cargar logo:", error)
+      registrarErrorServidor("[PDF] Error al cargar logo:", error)
     }
   }
 
@@ -648,7 +650,7 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
               })
             }
           } catch (fotoError) {
-            console.error("[PDF] Error al cargar foto:", fotoError)
+            registrarErrorServidor("[PDF] Error al cargar foto:", fotoError)
             page.drawText("Foto no disponible", {
               x: margin + 240,
               y: y - 60,
@@ -728,7 +730,7 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
         })
       }
     } catch (e) {
-      console.error("[PDF] Error al cargar firma:", e)
+      registrarErrorServidor("[PDF] Error al cargar firma:", e)
       page.drawText("Error al cargar firma", {
         x: margin + 10,
         y: y - 60,
@@ -751,7 +753,7 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
   })
 
   const pdfBytes = await pdfDoc.save()
-  console.log("[PDF] PDF profesional generado, tamaño:", pdfBytes.length, "bytes")
+  logger.log("[PDF] PDF profesional generado, tamaño:", pdfBytes.length, "bytes")
 
   const headers = new Headers({
     "Content-Type": "application/pdf",
@@ -760,7 +762,7 @@ async function generateProfessionalPDF(albaran: any, cliente: any, items: any[],
   
   return new Response(pdfBytes, { status: 200, headers })
   } catch (error) {
-    console.error("[PDF] Error generando PDF:", error)
+    registrarErrorServidor("[PDF] Error generando PDF:", error)
     return new Response(`Error generando PDF: ${error}`, { status: 500 })
   }
 }
@@ -785,7 +787,7 @@ function wrapText(text: string, maxChars: number): string[] {
 
 // Función para generar PDF de prueba en modo demo
 async function generateDemoPDF(albaranId: string) {
-  console.log("[PDF] Generando PDF de demostración para albarán:", albaranId)
+  logger.log("[PDF] Generando PDF de demostración para albarán:", albaranId)
   
   const pdfDoc = await PDFDocument.create()
   const page = pdfDoc.addPage([595.28, 841.89]) // A4
@@ -866,7 +868,7 @@ async function generateDemoPDF(albaranId: string) {
   drawText("MODO DEMOSTRACIÓN", width / 2 - 50, y, { size: 10, bold: true })
 
   const pdfBytes = await pdfDoc.save()
-  console.log("[PDF] PDF de demostración generado, tamaño:", pdfBytes.length, "bytes")
+  logger.log("[PDF] PDF de demostración generado, tamaño:", pdfBytes.length, "bytes")
   
   const headers = new Headers({
     "Content-Type": "application/pdf",

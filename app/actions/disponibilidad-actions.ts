@@ -1,4 +1,6 @@
 "use server"
+import { logger } from "@/lib/logger"
+import { registrarErrorServidor } from "@/lib/errores-servidor"
 
 import { exigirModulo } from "@/lib/auth-helpers"
 
@@ -53,7 +55,7 @@ export async function getDisponibilidadArticulos(params: {
     const { data: articulos, error: articulosError } = await queryArticulos
 
     if (articulosError) {
-      console.error("[getDisponibilidadArticulos] Error obteniendo artículos:", articulosError)
+      registrarErrorServidor("[getDisponibilidadArticulos] Error obteniendo artículos:", articulosError)
       return { success: false, error: articulosError.message }
     }
 
@@ -83,7 +85,7 @@ export async function getDisponibilidadArticulos(params: {
       .gte("reservas.fecha_fin", fechaInicio)
       .lte("reservas.fecha_inicio", fechaFin)
     if (reservasError) {
-      console.error("[getDisponibilidadArticulos] Error obteniendo reservas:", reservasError)
+      registrarErrorServidor("[getDisponibilidadArticulos] Error obteniendo reservas:", reservasError)
     }
     for (const it of (itemsRes as any[]) || []) {
       const r = Array.isArray(it.reservas) ? it.reservas[0] : it.reservas
@@ -110,7 +112,7 @@ export async function getDisponibilidadArticulos(params: {
         .not("pedidos.estado", "in", listaFiltro(PEDIDOS_QUE_NO_OCUPAN))
         .gte("pedidos.fecha_fin", fechaInicio)
         .lte("pedidos.fecha_inicio", fechaFin)
-      if (pedErr) console.error("[getDisponibilidadArticulos] Error obteniendo pedidos:", pedErr)
+      if (pedErr) registrarErrorServidor("[getDisponibilidadArticulos] Error obteniendo pedidos:", pedErr)
       for (const it of (itemsPed as any[]) || []) {
         const r = Array.isArray(it.pedidos) ? it.pedidos[0] : it.pedidos
         if (!r) continue
@@ -127,7 +129,7 @@ export async function getDisponibilidadArticulos(params: {
         })
       }
     } catch (e) {
-      console.error("[getDisponibilidadArticulos] pedidos no disponibles:", e)
+      registrarErrorServidor("[getDisponibilidadArticulos] pedidos no disponibles:", e)
     }
 
     // 3. Calcular disponibilidad por artículo
@@ -195,13 +197,13 @@ export async function getDisponibilidadArticulos(params: {
       }
     })
 
-    console.log(
+    logger.log(
       `[getDisponibilidadArticulos] ${articulosConDisponibilidad.length} artículos con disponibilidad`
     )
 
     return { success: true, data: articulosConDisponibilidad }
   } catch (error) {
-    console.error("[getDisponibilidadArticulos] Error:", error)
+    registrarErrorServidor("[getDisponibilidadArticulos] Error:", error)
     return {
       success: false,
       error: error instanceof Error ? error.message : "Error desconocido",
@@ -226,13 +228,13 @@ export async function getCategoriasArticulos() {
       .order("nombre")
 
     if (error) {
-      console.error("[getCategoriasArticulos] Error:", error)
+      registrarErrorServidor("[getCategoriasArticulos] Error:", error)
       return { success: false, error: error.message }
     }
 
     return { success: true, data: (data || []).map((c: any) => ({ id: c.valor, nombre: c.nombre })) }
   } catch (error) {
-    console.error("[getCategoriasArticulos] Error:", error)
+    registrarErrorServidor("[getCategoriasArticulos] Error:", error)
     return {
       success: false,
       error: error instanceof Error ? error.message : "Error desconocido",
@@ -276,7 +278,7 @@ export async function crearReservaRapida(params: {
       .single()
 
     if (reservaError) {
-      console.error("[crearReservaRapida] Error creando reserva:", reservaError)
+      registrarErrorServidor("[crearReservaRapida] Error creando reserva:", reservaError)
       return { success: false, error: reservaError.message }
     }
 
@@ -288,7 +290,7 @@ export async function crearReservaRapida(params: {
       .single()
 
     if (articuloError) {
-      console.error("[crearReservaRapida] Error obteniendo artículo:", articuloError)
+      registrarErrorServidor("[crearReservaRapida] Error obteniendo artículo:", articuloError)
       return { success: false, error: articuloError.message }
     }
 
@@ -307,7 +309,7 @@ export async function crearReservaRapida(params: {
     })
 
     if (itemError) {
-      console.error("[crearReservaRapida] Error creando item:", itemError)
+      registrarErrorServidor("[crearReservaRapida] Error creando item:", itemError)
       // Intentar eliminar la reserva creada
       await supabase.from("reservas").delete().eq("id", reserva.id)
       return { success: false, error: itemError.message }
@@ -320,11 +322,11 @@ export async function crearReservaRapida(params: {
     revalidatePath("/disponibilidad")
     revalidatePath("/reservas")
 
-    console.log("[crearReservaRapida] Reserva creada:", reserva.id)
+    logger.log("[crearReservaRapida] Reserva creada:", reserva.id)
 
     return { success: true, data: reserva }
   } catch (error) {
-    console.error("[crearReservaRapida] Error:", error)
+    registrarErrorServidor("[crearReservaRapida] Error:", error)
     return {
       success: false,
       error: error instanceof Error ? error.message : "Error desconocido",

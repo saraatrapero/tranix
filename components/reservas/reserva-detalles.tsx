@@ -1,4 +1,5 @@
 "use client"
+import { logger } from "@/lib/logger"
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
@@ -25,6 +26,7 @@ import { importeLinea, periodo } from "@/lib/importes"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { ExtrasReservaManager } from "@/components/reservas/extras-reserva-manager"
 import { formatCurrency } from "@/lib/utils"
+import { EnviarCodigoFirma } from "@/components/firma/enviar-codigo-firma"
 
 interface ReservaDetallesProps {
   reservaId: string
@@ -128,14 +130,14 @@ export function ReservaDetalles({ reservaId }: ReservaDetallesProps) {
   const calcularTotal = () => {
     // Si la reserva ya tiene total calculado del servidor, usarlo (ya incluye IVA)
     if (reserva.total && reserva.total > 0) {
-      console.log("[ReservaDetalles] Usando total del servidor:", reserva.total)
+      logger.log("[ReservaDetalles] Usando total del servidor:", reserva.total)
       return reserva.total
     }
 
     // Fallback: calcular manualmente (solo si no hay total del servidor)
-    console.log("[ReservaDetalles] Calculando total manualmente")
+    logger.log("[ReservaDetalles] Calculando total manualmente")
     if (!reserva.items || reserva.items.length === 0) {
-      console.log("[ReservaDetalles] No hay items")
+      logger.log("[ReservaDetalles] No hay items")
       return 0
     }
 
@@ -143,31 +145,31 @@ export function ReservaDetalles({ reservaId }: ReservaDetallesProps) {
     const dias = Math.ceil(
       (new Date(reserva.fecha_fin).getTime() - new Date(reserva.fecha_inicio).getTime()) / (1000 * 60 * 60 * 24)
     )
-    console.log("[ReservaDetalles] Días calculados:", dias)
+    logger.log("[ReservaDetalles] Días calculados:", dias)
 
     // Multiplicar por días ya que el precio_unitario es precio por día (SIN IVA)
     const totalItems = reserva.items.reduce((sum: number, item: any) => {
       const itemTotal = importeLinea(item, reserva.fecha_inicio, reserva.fecha_fin)
-      console.log(`[ReservaDetalles] Item ${item.articulo_nombre}: ${item.cantidad} x ${item.precio_unitario} x ${dias} = ${itemTotal}`)
+      logger.log(`[ReservaDetalles] Item ${item.articulo_nombre}: ${item.cantidad} x ${item.precio_unitario} x ${dias} = ${itemTotal}`)
       return sum + itemTotal
     }, 0)
-    console.log("[ReservaDetalles] Total items (sin IVA):", totalItems)
+    logger.log("[ReservaDetalles] Total items (sin IVA):", totalItems)
 
     // Sumar extras si existen (ya incluyen IVA en subtotal)
     const totalExtras = (reserva.extras || []).reduce((sum: number, extra: any) => {
-      console.log(`[ReservaDetalles] Extra ${extra.nombre}: ${extra.subtotal || 0}`)
+      logger.log(`[ReservaDetalles] Extra ${extra.nombre}: ${extra.subtotal || 0}`)
       return sum + (extra.subtotal || 0)
     }, 0)
-    console.log("[ReservaDetalles] Total extras:", totalExtras)
+    logger.log("[ReservaDetalles] Total extras:", totalExtras)
 
     const subtotalSinIVA = totalItems
-    console.log("[ReservaDetalles] Subtotal sin IVA:", subtotalSinIVA)
+    logger.log("[ReservaDetalles] Subtotal sin IVA:", subtotalSinIVA)
 
     const totalConIVA = subtotalSinIVA * 1.21 // IVA 21%
-    console.log("[ReservaDetalles] Total con IVA:", totalConIVA)
+    logger.log("[ReservaDetalles] Total con IVA:", totalConIVA)
 
     const totalFinal = totalConIVA + totalExtras
-    console.log("[ReservaDetalles] Total final:", totalFinal)
+    logger.log("[ReservaDetalles] Total final:", totalFinal)
 
     return totalFinal
   }
@@ -424,6 +426,33 @@ export function ReservaDetalles({ reservaId }: ReservaDetallesProps) {
         fechaFin={reserva.fecha_fin}
         onUpdate={cargarReserva}
       />
+
+      {/* Firma del presupuesto: enlace + código de un solo uso por WhatsApp */}
+      {reserva.firma_cliente || reserva.fecha_firma ? (
+        <Card className="border-green-300">
+          <CardHeader>
+            <CardTitle>Presupuesto firmado</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-2 text-sm">
+            <span>Firmado el {new Date(reserva.fecha_firma).toLocaleString("es-ES")}.</span>
+            <a className="underline" href={`/api/reservas/${reservaId}/informe-firma-presupuesto`} target="_blank" rel="noopener noreferrer">
+              Informe de firma (solo administradores)
+            </a>
+          </CardContent>
+        </Card>
+      ) : (
+        <Card>
+          <CardHeader>
+            <CardTitle>Firma del presupuesto</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            <p className="text-sm text-muted-foreground">
+              El cliente recibe por WhatsApp el enlace y un código de 6 cifras. Sin el código nadie puede ver ni firmar el presupuesto.
+            </p>
+            <EnviarCodigoFirma documento="presupuesto_reserva" refId={reservaId} />
+          </CardContent>
+        </Card>
+      )}
     </div>
   )
 }

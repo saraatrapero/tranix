@@ -21,6 +21,7 @@ const consulta = (t: string) => {
     update: (x: any) => ((cambio = x), q),
     insert: (x: any) => ((nuevas = [x].flat().map((f) => ({ id: `n${T[t].length}`, tipo_facturacion: "dia", ...f }))), q),
     single: async () => ({ data: ejecutar()[0], error: null }),
+    maybeSingle: async () => ({ data: ejecutar()[0] ?? null, error: null }),
     then: (ok: any) => Promise.resolve({ data: ejecutar(), error: null }).then(ok),
   }
   return q
@@ -43,6 +44,7 @@ beforeEach(() => {
     { id: "f", [c]: "x", cantidad: 1, precio_unitario: 5, subtotal: 50, tipo_calculo: "por_dia" },
   ]
   T = {
+    clientes: [{ id: "c10", tipo_iva: 10 }],
     reservas: [{ id: "x", ...fechas }], pedidos: [{ id: "x", ...fechas }],
     items_reserva: lineas("reserva_id"), items_pedido: lineas("pedido_id"), extras_reserva: extras("reserva_id"), extras_pedido: extras("pedido_id"),
   }
@@ -68,4 +70,10 @@ it("un artículo añadido a un pedido cuenta sus días y entra en el total", asy
   await agregarItemPedido("x", { articulo_id: "1", articulo_codigo: "V", articulo_nombre: "Valla", cantidad: 4, precio_unitario: 1 })
   expect(T.items_pedido[2].subtotal).toBe(40)
   expect(T.pedidos[0].subtotal).toBe(690)
+})
+
+it("el recálculo respeta el IVA de la ficha del cliente", async () => {
+  T.reservas[0].cliente_id = "c10"
+  await recalcularTotalesReservaPublic("x")
+  expect(T.reservas[0]).toMatchObject({ subtotal: 650, iva: 65, total: 715 })
 })

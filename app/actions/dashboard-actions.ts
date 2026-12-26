@@ -1,4 +1,5 @@
 "use server"
+import { registrarErrorServidor } from "@/lib/errores-servidor"
 
 import {
   createServerClient,
@@ -109,7 +110,7 @@ export async function getDashboardStats() {
       totalClientes: totalClientes || 0,
     }
   } catch (error) {
-    console.error("[dashboard] error", error)
+    registrarErrorServidor("[dashboard] error", error)
     return { ingresosMes: 0, ingresosMesAnterior: null as number | null, pedidosActivos: 0, articulosDisponibles: 0, totalClientes: 0 }
   }
 }
@@ -176,7 +177,7 @@ export async function getRecentOrders() {
 
     return data || []
   } catch (error) {
-    console.error("[dashboard] error", error)
+    registrarErrorServidor("[dashboard] error", error)
     return []
   }
 }
@@ -240,7 +241,7 @@ export async function getUpcomingDeliveries() {
 
     return data || []
   } catch (error) {
-    console.error("[dashboard] error", error)
+    registrarErrorServidor("[dashboard] error", error)
     return []
   }
 }

@@ -29,6 +29,11 @@ export interface Licitacion {
   /** AAAA-MM-DD */
   alta: string
   resumen: Resumen
+  /** Solo en las que llegan de la Plataforma: código oficial (PRE, PUB, EV, ADJ, RES, ANUL) */
+  situacion?: string
+  modalidad?: string
+  /** Fecha y hora ISO del último cambio oficial */
+  actualizado?: string
 }
 
 export const ESTADOS = {
@@ -73,6 +78,9 @@ export function normalizarLicitacion(r: any): Licitacion {
     fuente: /^https:\/\//.test(fuente) ? fuente : "",
     alta: fecha(r?.alta),
     resumen,
+    ...(/^[A-Z]{2,5}$/.test(txt(r?.situacion)) && { situacion: txt(r.situacion) }),
+    ...(["alquiler", "servicio", "compra"].includes(r?.modalidad) && { modalidad: r.modalidad }),
+    ...(!Number.isNaN(Date.parse(txt(r?.actualizado))) && { actualizado: txt(r.actualizado) }),
   }
 }
 

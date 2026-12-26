@@ -1,4 +1,5 @@
 "use client"
+import { logger } from "@/lib/logger"
 
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -14,6 +15,7 @@ import { formatCurrency } from "@/lib/utils"
 import { FamiliaSeccion } from "@/components/articulos/familia-seccion"
 import { agruparPorCliente, type OrdenAgrupacion } from "@/lib/agrupar-clientes"
 import { OrdenSelector } from "@/components/comunes/orden-selector"
+import { tipoDesdeImportes } from "@/lib/iva"
 
 const statusColors = {
   pendiente: "bg-yellow-100 text-yellow-800",
@@ -111,8 +113,9 @@ export function PedidosList() {
 
     subtotal += totalExtras
 
-    // Aplicar IVA
-    return subtotal * 1.21
+    // Aplicar IVA (el del pedido si ya está calculado; si no, el general)
+    const tipo = Number(pedido.subtotal) > 0 ? tipoDesdeImportes(Number(pedido.subtotal), Number(pedido.iva || 0)) : 21
+    return subtotal * (1 + tipo / 100)
   }
 
   const pedidosFiltrados = pedidos.filter((pedido) => {
@@ -344,7 +347,7 @@ export function PedidosList() {
             const pendiente = pedido.pendiente || (total - pagado)
             
             // Debug: ver qué fechas tiene el pedido
-            console.log('[Pedido]', numeroPedido, {
+            logger.log('[Pedido]', numeroPedido, {
               fecha_inicio: pedido.fecha_inicio,
               fecha_fin: pedido.fecha_fin,
               fechaRecogida: pedido.fechaRecogida,

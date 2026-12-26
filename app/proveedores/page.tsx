@@ -1,4 +1,5 @@
 "use client"
+import { logger } from "@/lib/logger"
 
 import { useState, useEffect } from "react"
 import { Sidebar } from "@/components/sidebar"
@@ -38,7 +39,7 @@ export default function ProveedoresPage() {
     setLoading(true)
     const result = await getProveedores()
     if (result.success) {
-      console.log("[v0] Proveedores cargados:", result.data.length)
+      logger.log("[v0] Proveedores cargados:", result.data.length)
       setProveedores(result.data)
     }
     setLoading(false)

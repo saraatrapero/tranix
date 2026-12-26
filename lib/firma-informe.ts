@@ -9,6 +9,10 @@ const NOMBRES_EVENTO: Record<string, string> = {
   firma_registrada: "Firma registrada",
   expediente_completado: "Expediente completado",
   email_enviado: "Copia enviada por email",
+  codigo_enviado: "Codigo de acceso enviado al movil",
+  codigo_verificado: "Codigo de acceso verificado",
+  codigo_incorrecto: "Codigo de acceso incorrecto",
+  documento_visto: "Documento abierto por el firmante",
 }
 
 const fh = (iso: string | null | undefined) =>
@@ -24,11 +28,19 @@ export interface DatosInformeFirma {
   eventos: EventoFirma[]
   empresa: string
   cliente: string
+  /** Textos para documentos que no son albaranes (presupuestos) */
+  textos?: {
+    asunto: string
+    referencia: string
+    documento: string
+    pie: string
+    modalidad?: string
+  }
 }
 
 /** Construye el PDF del informe de evidencias de firma de un albarán. */
 export async function construirInformeFirma(d: DatosInformeFirma): Promise<Uint8Array> {
-  const { albaranId, albaran, firma, eventos, empresa, cliente } = d
+  const { albaranId, albaran, firma, eventos, empresa, cliente, textos } = d
   const cadena = verificarCadena(eventos)
   const evFirma = eventos.find((e) => e.tipo === "firma_registrada")
   const evConsent = eventos.find((e) => e.tipo === "consentimiento_aceptado")
@@ -124,10 +136,10 @@ export async function construirInformeFirma(d: DatosInformeFirma): Promise<Uint8
   linea()
 
   campo("Expediente", albaranId.slice(0, 8).toUpperCase())
-  campo("Asunto", `Albaran ${albaran.numero_albaran || ""} (${albaran.tipo || ""}) - ${cliente}`)
-  campo("Referencia de la aplicacion", `${albaran.pedido?.numero_pedido || albaran.pedido_id || "-"}`)
+  campo("Asunto", textos?.asunto ?? `Albaran ${albaran.numero_albaran || ""} (${albaran.tipo || ""}) - ${cliente}`)
+  campo("Referencia de la aplicacion", textos?.referencia ?? `${albaran.pedido?.numero_pedido || albaran.pedido_id || "-"}`)
   campo("Identificador del expediente", albaranId)
-  campo("Modalidad", "firma presencial/remota mediante enlace o QR")
+  campo("Modalidad", textos?.modalidad ?? "firma presencial/remota mediante enlace o QR")
   campo("Creado", fh(eventos[0]?.creado_en || albaran.created_at))
   campo("Completado", fh(evCompletado?.creado_en || tsFirma))
   campo("Informe generado", fh(generado))
@@ -164,28 +176,37 @@ export async function construirInformeFirma(d: DatosInformeFirma): Promise<Uint8
   void filaTop
 
   // 2 Documentos
-  titulo(2, "Documento", "Huella SHA-256 del contenido del albaran en el momento de firmar. Cualquier cambio posterior produce otra huella.")
+  titulo(2, "Documento", `Huella SHA-256 del contenido del ${textos ? "presupuesto" : "albaran"} en el momento de firmar. Cualquier cambio posterior produce otra huella.`)
   const huellaCont = evFirma?.datos?.contenido_sha256
-  parrafo(`Albaran ${albaran.numero_albaran || ""} - tipo ${albaran.tipo || "-"} - ${albaran.direccion_entrega || "sin direccion"}`, 9, fB)
+  parrafo(textos?.documento ?? `Albaran ${albaran.numero_albaran || ""} - tipo ${albaran.tipo || "-"} - ${albaran.direccion_entrega || "sin direccion"}`, 9, fB)
   parrafo(`HUELLA SHA-256 DEL CONTENIDO AL FIRMAR`, 7, fB, M, W - 2 * M, rgb(0.45, 0.45, 0.45))
   parrafo(huellaCont || "no disponible (firmado antes de activarse el registro de evidencias)", 8, fM)
 
   // 3 Dispositivos y conexiones
   titulo(3, "Dispositivos y conexiones", "Datos tecnicos observados por el servidor: tipo de dispositivo, sistema, navegador y direccion de red.")
   const accesos = eventos.filter((e) => e.tipo === "enlace_abierto")
-  const delFirmante = eventos.filter((e) => ["enlace_abierto", "consentimiento_aceptado", "firma_registrada"].includes(e.tipo))
+  const delFirmante = eventos.filter((e) =>
+    ["enlace_abierto", "codigo_verificado", "codigo_incorrecto", "documento_visto", "consentimiento_aceptado", "firma_registrada"].includes(e.tipo),
+  )
   if (delFirmante.length === 0) parrafo("Sin conexiones registradas.", 9)
   else {
     const primera = delFirmante[0]
     const ultima = delFirmante[delFirmante.length - 1]
     parrafo(`${firma.nombre || "Firmante"}: ${accesos.length} accesos al enlace - primera conexion ${fh(primera.creado_en)} - ultima ${fh(ultima.creado_en)}`, 9, fB)
     parrafo(`Direccion IP: ${ultima.ip || "-"} - Dispositivo: ${dispositivoDe(ultima.user_agent)}`, 9)
+    // Todas las IP y dispositivos distintos desde los que actuó el firmante
+    const distintos = [...new Map(delFirmante.map((e) => [`${e.ip}|${e.user_agent}`, e])).values()]
+    if (distintos.length > 1) for (const e of distintos) parrafo(`- ${e.ip || "-"} - ${dispositivoDe(e.user_agent)} - desde ${fh(e.creado_en)}`, 8.5)
+    const verif = eventos.find((e) => e.tipo === "codigo_verificado")
+    if (verif) parrafo(`Identidad verificada con codigo de un solo uso enviado al movil el ${fh(verif.creado_en)} (IP ${verif.ip || "-"}).`, 9, fB)
   }
 
   // 4 Comunicaciones
-  titulo(4, "Comunicaciones enviadas", "Envios de la copia del albaran realizados por la plataforma.")
+  titulo(4, "Comunicaciones enviadas", "Codigos de acceso y copias enviados por la plataforma.")
   const emails = eventos.filter((e) => e.tipo === "email_enviado")
-  if (emails.length === 0) parrafo("Sin envios: el enlace se entrego en mano o por codigo QR.", 9)
+  const codigos = eventos.filter((e) => e.tipo === "codigo_enviado")
+  if (emails.length === 0 && codigos.length === 0) parrafo("Sin envios: el enlace se entrego en mano o por codigo QR.", 9)
+  for (const e of codigos) parrafo(`${fh(e.creado_en)} - ${e.datos?.canal || "whatsapp"} - movil ${e.datos?.telefono || "-"} - codigo de acceso enviado por ${e.actor || "-"} - valido hasta ${fh(e.datos?.caduca)}`, 9)
   for (const e of emails) parrafo(`${fh(e.creado_en)} - email - ${e.datos?.destinatario || "-"} - ${e.datos?.estado || "enviado"} - id proveedor ${e.datos?.id_proveedor || "-"}`, 9)
 
   // 5 Cronología
@@ -258,7 +279,7 @@ export async function construirInformeFirma(d: DatosInformeFirma): Promise<Uint8
   // pie en todas las páginas
   const paginas = pdf.getPages()
   paginas.forEach((p, i) => {
-    p.drawText(limpio(`${empresa} - albaran ${albaran.numero_albaran || ""} - expediente ${albaranId.slice(0, 8)} - informe de evidencias ${i + 1} / ${paginas.length}`), {
+    p.drawText(limpio(`${empresa} - ${textos?.pie ?? `albaran ${albaran.numero_albaran || ""}`} - expediente ${albaranId.slice(0, 8)} - informe de evidencias ${i + 1} / ${paginas.length}`), {
       x: M,
       y: 24,
       size: 7.5,

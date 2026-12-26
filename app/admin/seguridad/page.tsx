@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react"
 import { Sidebar } from "@/components/sidebar"
 import { AuditoriaSeguridad } from "@/components/admin/auditoria-seguridad"
+import { ErroresRecientes } from "@/components/admin/errores-recientes"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -490,6 +491,9 @@ export default function SeguridadPage() {
 
           {/* Tabs principales */}
           <AuditoriaSeguridad />
+
+          {/* Errores del servidor guardados en errores_app */}
+          <ErroresRecientes />
 
           <Tabs defaultValue="backups" className="space-y-4">
             <TabsList>
