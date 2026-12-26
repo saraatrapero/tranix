@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { Send, X, Loader2, Volume2, VolumeX } from "lucide-react"
 import { preguntarAsistente, obtenerSugerencias, registrarFeedbackAsistente, type AccionAsistente, type MensajeChat } from "@/app/actions/asistente-ayuda-actions"
+import { AvisoFallo } from "@/components/aviso-fallo"
+import type { Fallo } from "@/lib/aviso-fallo"
 import { sintetizarVoz } from "@/app/actions/asistente-voz-actions"
 import { AVATAR_DATA_URL, AVATAR_BOCA } from "@/components/asistente-avatar-data"
 
@@ -86,6 +88,7 @@ function crearSilencioUrl(): string {
 interface Msg extends MensajeChat {
   acciones?: AccionAsistente[]
   voto?: boolean
+  fallo?: Fallo & { directo: boolean }
 }
 
 export function AsistenteAyuda() {
@@ -348,7 +351,7 @@ export function AsistenteAyuda() {
     setCargando(true)
     try {
       const r = await preguntarAsistente(nuevo.map(({ rol, texto }) => ({ rol, texto })), pathname)
-      setMsgs((m) => [...m, { rol: "bot", texto: r.success ? r.respuesta! : r.error || "Ha habido un error", acciones: r.acciones }])
+      setMsgs((m) => [...m, { rol: "bot", texto: r.success ? r.respuesta! : r.error || "Ha habido un error", acciones: r.acciones, fallo: r.fallo }])
       if (r.success && r.respuesta && vozOn) reproducir(r.respuesta)
     } catch {
       setMsgs((m) => [...m, { rol: "bot", texto: "No he podido conectar. Inténtalo de nuevo." }])
@@ -424,6 +427,7 @@ export function AsistenteAyuda() {
                       ))}
                     </span>
                   )}
+                  {m.fallo && <AvisoFallo fallo={m.fallo} />}
                   {m.acciones && m.acciones.length > 0 && (
                     <div className="flex flex-wrap gap-2 mt-2">
                       {m.acciones.map((a) => (
