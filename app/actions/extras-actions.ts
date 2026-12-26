@@ -4,10 +4,50 @@ import { exigirModulo } from "@/lib/auth-helpers"
 
 import { createAdminClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
+import { diasAlquiler, importeLinea, redondear } from "@/lib/importes"
 
 // ============================================
 // UTILIDADES
 // ============================================
+
+/**
+ * Vuelve a calcular el importe de cada línea con sus fechas y su tipo de facturación, corrige las que
+ * no coincidan y devuelve la suma sin IVA.
+ */
+async function recalcularLineas(supabase: any, tabla: string, columna: string, id: string, fechas: any): Promise<number> {
+  const { data, error } = await supabase.from(tabla).select("id, cantidad, precio_unitario, subtotal, tipo_facturacion").eq(columna, id)
+  if (error) throw error
+  let suma = 0
+  for (const l of data || []) {
+    const importe = importeLinea(l, fechas.fecha_inicio, fechas.fecha_fin)
+    suma += importe
+    if (Number(l.subtotal) !== importe) {
+      const { error } = await supabase.from(tabla).update({ subtotal: importe }).eq("id", l.id)
+      if (error) throw error
+    }
+  }
+  return redondear(suma)
+}
+
+/** Igual con los extras: solo cambian con las fechas los que se cobran por día. */
+async function recalcularExtras(supabase: any, tabla: string, columna: string, id: string, fechas: any): Promise<number> {
+  const { data, error } = await supabase.from(tabla).select("id, cantidad, precio_unitario, subtotal, tipo_calculo").eq(columna, id)
+  if (error) throw error
+  const dias = diasAlquiler(fechas.fecha_inicio, fechas.fecha_fin)
+  let suma = 0
+  for (const x of data || []) {
+    let importe = Number(x.subtotal) || 0
+    if (x.tipo_calculo === "por_dia") {
+      importe = redondear((Number(x.cantidad) || 0) * (Number(x.precio_unitario) || 0) * dias)
+      if (Number(x.subtotal) !== importe) {
+        const { error } = await supabase.from(tabla).update({ subtotal: importe }).eq("id", x.id)
+        if (error) throw error
+      }
+    }
+    suma += importe
+  }
+  return redondear(suma)
+}
 
 /**
  * Recalcular totales de una reserva (items + extras + IVA)
@@ -26,29 +66,9 @@ async function recalcularTotalesReserva(supabase: any, reservaId: string) {
       return
     }
 
-    // Calcular días
-    const dias = Math.ceil(
-      (new Date(reserva.fecha_fin).getTime() - new Date(reserva.fecha_inicio).getTime()) / (1000 * 60 * 60 * 24)
-    )
-    console.log(`[Extras] Reserva ${reservaId} tiene ${dias} días`)
+    const totalItems = await recalcularLineas(supabase, "items_reserva", "reserva_id", reservaId, reserva)
 
-    // Obtener items (subtotales ya incluyen precio_unitario * cantidad, sin días)
-    const { data: items } = await supabase
-      .from("items_reserva")
-      .select("subtotal")
-      .eq("reserva_id", reservaId)
-    
-    const totalItemsSinDias = items?.reduce((sum: number, item: any) => sum + (item.subtotal || 0), 0) || 0
-    const totalItems = totalItemsSinDias * dias
-    console.log(`[Extras] Total items (sin días: ${totalItemsSinDias}, con días: ${totalItems}): ${totalItems}`)
-
-    // Obtener total de extras (pueden incluir días según tipo_calculo)
-    const { data: extras } = await supabase
-      .from("extras_reserva")
-      .select("subtotal")
-      .eq("reserva_id", reservaId)
-    
-    const totalExtras = extras?.reduce((sum: number, extra: any) => sum + (extra.subtotal || 0), 0) || 0
+    const totalExtras = await recalcularExtras(supabase, "extras_reserva", "reserva_id", reservaId, reserva)
     console.log(`[Extras] Total extras: ${totalExtras}`)
 
     // Calcular totales
@@ -80,33 +100,14 @@ async function recalcularTotalesPedido(supabase: any, pedidoId: string) {
   try {
     console.log(`[Extras] Iniciando recálculo de totales para pedido ${pedidoId}`)
 
-    // Obtener total de items (ya incluyen días en subtotal)
-    const { data: items, error: itemsError } = await supabase
-      .from("items_pedido")
-      .select("subtotal")
-      .eq("pedido_id", pedidoId)
-
-    if (itemsError) {
-      console.error("[Extras] Error obteniendo items:", itemsError)
+    const { data: fechas, error: fechasError } = await supabase.from("pedidos").select("fecha_inicio, fecha_fin").eq("id", pedidoId).single()
+    if (fechasError) {
+      console.error("[Extras] Error obteniendo el pedido:", fechasError)
       return
     }
+    const totalItems = await recalcularLineas(supabase, "items_pedido", "pedido_id", pedidoId, fechas)
 
-    const totalItems = items?.reduce((sum: number, item: any) => sum + (item.subtotal || 0), 0) || 0
-    console.log(`[Extras] Total items (ya incluye días): ${totalItems}, num items: ${items?.length || 0}`)
-
-    // Obtener total de extras
-    const { data: extras, error: extrasError } = await supabase
-      .from("extras_pedido")
-      .select("subtotal")
-      .eq("pedido_id", pedidoId)
-
-    if (extrasError) {
-      console.error("[Extras] Error obteniendo extras:", extrasError)
-      return
-    }
-
-    const totalExtras = extras?.reduce((sum: number, extra: any) => sum + (extra.subtotal || 0), 0) || 0
-    console.log(`[Extras] Total extras: ${totalExtras}, num extras: ${extras?.length || 0}`)
+    const totalExtras = await recalcularExtras(supabase, "extras_pedido", "pedido_id", pedidoId, fechas)
 
     // Calcular totales
     const subtotal = totalItems + totalExtras
@@ -331,9 +332,7 @@ export async function agregarExtraPedido(datos: {
         .single()
 
       if (pedido) {
-        const dias = Math.ceil(
-          (new Date(pedido.fecha_fin).getTime() - new Date(pedido.fecha_inicio).getTime()) / (1000 * 60 * 60 * 24)
-        )
+        const dias = diasAlquiler(pedido.fecha_inicio, pedido.fecha_fin)
         subtotal = datos.precio_unitario * datos.cantidad * dias
       } else {
         subtotal = datos.precio_unitario * datos.cantidad
@@ -429,9 +428,7 @@ export async function updateExtraPedido(
         .single()
 
       if (pedido) {
-        const dias = Math.ceil(
-          (new Date(pedido.fecha_fin).getTime() - new Date(pedido.fecha_inicio).getTime()) / (1000 * 60 * 60 * 24)
-        )
+        const dias = diasAlquiler(pedido.fecha_inicio, pedido.fecha_fin)
         subtotal = precioFinal * cantidadFinal * dias
       } else {
         subtotal = precioFinal * cantidadFinal
@@ -594,9 +591,7 @@ export async function agregarExtraReserva(datos: {
         .single()
 
       if (reserva) {
-        const dias = Math.ceil(
-          (new Date(reserva.fecha_fin).getTime() - new Date(reserva.fecha_inicio).getTime()) / (1000 * 60 * 60 * 24)
-        )
+        const dias = diasAlquiler(reserva.fecha_inicio, reserva.fecha_fin)
         subtotal = datos.precio_unitario * datos.cantidad * dias
       } else {
         subtotal = datos.precio_unitario * datos.cantidad
@@ -692,9 +687,7 @@ export async function updateExtraReserva(
         .single()
 
       if (reserva) {
-        const dias = Math.ceil(
-          (new Date(reserva.fecha_fin).getTime() - new Date(reserva.fecha_inicio).getTime()) / (1000 * 60 * 60 * 24)
-        )
+        const dias = diasAlquiler(reserva.fecha_inicio, reserva.fecha_fin)
         subtotal = precioFinal * cantidadFinal * dias
       } else {
         subtotal = precioFinal * cantidadFinal

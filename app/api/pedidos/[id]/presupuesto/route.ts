@@ -5,6 +5,7 @@ import { PDFDocument, StandardFonts, rgb } from "pdf-lib"
 import { getConfiguracionEmpresa } from "@/app/actions/configuracion-empresa-actions"
 import QRCode from "qrcode"
 import { agruparPorFamilia } from "@/lib/familias"
+import { diasAlquiler, importeExtra, importeLinea, periodo, redondear } from "@/lib/importes"
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   console.log("[PDF Presupuesto] ===== INICIO: Generando presupuesto =====")
@@ -199,10 +200,8 @@ async function generarPDFPresupuesto(data: {
     })
     yPos -= 12
 
-    const dias = Math.ceil(
-      (new Date(pedido.fecha_fin).getTime() - new Date(pedido.fecha_inicio).getTime()) / (1000 * 60 * 60 * 24)
-    )
-    page.drawText(`Duración: ${dias} días`, {
+    const dias = diasAlquiler(pedido.fecha_inicio, pedido.fecha_fin)
+    page.drawText(`Duración: ${dias} ${dias === 1 ? 'día' : 'días'}`, {
       x: infoX,
       y: yPos,
       size: 9,
@@ -410,15 +409,13 @@ async function generarPDFPresupuesto(data: {
   page.drawText("Código", { x: colCodigo, y: yPos - 12, size: 9, font: fontBold })
   page.drawText("Descripción", { x: colDescripcion, y: yPos - 12, size: 9, font: fontBold })
   page.drawText("Cant.", { x: colCantidad, y: yPos - 12, size: 9, font: fontBold })
-  page.drawText("Precio/día", { x: colPrecio, y: yPos - 12, size: 9, font: fontBold })
-  page.drawText("Días", { x: colDias, y: yPos - 12, size: 9, font: fontBold })
+  page.drawText("Precio", { x: colPrecio, y: yPos - 12, size: 9, font: fontBold })
+  page.drawText("Periodo", { x: colDias, y: yPos - 12, size: 9, font: fontBold })
   page.drawText("Importe", { x: colTotal, y: yPos - 12, size: 9, font: fontBold })
   
   yPos -= 25
 
-  const dias = pedido.fecha_inicio && pedido.fecha_fin 
-    ? Math.ceil((new Date(pedido.fecha_fin).getTime() - new Date(pedido.fecha_inicio).getTime()) / (1000 * 60 * 60 * 24))
-    : 1
+  const dias = diasAlquiler(pedido.fecha_inicio, pedido.fecha_fin)
 
   let subtotalArticulos = 0
 
@@ -447,7 +444,7 @@ async function generarPDFPresupuesto(data: {
       const nombre = item.articulo_nombre || item.articulos?.nombre || 'Sin nombre'
       const cantidad = item.cantidad || 0
       const precioUnitario = item.precio_unitario || 0
-      const totalLinea = cantidad * precioUnitario * dias
+      const totalLinea = importeLinea(item, pedido.fecha_inicio, pedido.fecha_fin)
 
       subtotalArticulos += totalLinea
 
@@ -455,7 +452,7 @@ async function generarPDFPresupuesto(data: {
       page.drawText(truncate(nombre, 30), { x: colDescripcion, y: yPos, size: 8, font })
       page.drawText(cantidad.toString(), { x: colCantidad, y: yPos, size: 8, font })
       page.drawText(formatCurrency(precioUnitario), { x: colPrecio, y: yPos, size: 8, font })
-      page.drawText(dias.toString(), { x: colDias, y: yPos, size: 8, font })
+      page.drawText(periodo(item.tipo_facturacion, pedido.fecha_inicio, pedido.fecha_fin).texto, { x: colDias, y: yPos, size: 8, font })
       page.drawText(formatCurrency(totalLinea), { x: colTotal, y: yPos, size: 8, font })
 
       yPos -= 15
@@ -515,13 +512,18 @@ async function generarPDFPresupuesto(data: {
 
       const cantidad = extra.cantidad || 1
       const precio_unitario = extra.precio_unitario || extra.precio_base || 0
-      const subtotal = extra.subtotal || (cantidad * precio_unitario)
+      const subtotal = importeExtra(extra, dias)
 
       subtotalExtras += subtotal
 
       page.drawText(`• ${nombreExtra}`, { x: colCodigo, y: yPos, size: 8, font })
       page.drawText(cantidad.toString(), { x: colCantidad, y: yPos, size: 8, font })
       page.drawText(formatCurrency(precio_unitario), { x: colPrecio, y: yPos, size: 8, font })
+      // Lo que multiplica al precio además de la cantidad (días, artículos)
+      const veces = cantidad * precio_unitario ? redondear(subtotal / (cantidad * precio_unitario)) : 1
+      if (veces !== 1 && ["por_dia", "por_articulo"].includes(extra.tipo_calculo)) {
+        page.drawText(extra.tipo_calculo === "por_dia" ? `${veces} días` : `${veces} art.`, { x: colDias, y: yPos, size: 8, font })
+      }
       page.drawText(formatCurrency(subtotal), { x: colTotal, y: yPos, size: 8, font })
 
       yPos -= 15
@@ -544,9 +546,9 @@ async function generarPDFPresupuesto(data: {
     yPos = height - 60
   }
   
-  const totalBase = subtotalArticulos + subtotalExtras
+  const totalBase = redondear(subtotalArticulos + subtotalExtras)
   const iva = totalBase * 0.21
-  const totalFinal = totalBase + iva
+  const totalFinal = totalBase + redondear(iva)
 
   const totalesLabelX = width - 220
   const totalesValueX = width - 110

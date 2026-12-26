@@ -7,71 +7,7 @@ import { revalidatePath } from "next/cache"
 import { crearAlbaranesPedido } from "./albaranes-actions"
 import { planDeExtra } from "@/lib/limpieza-plan"
 import { recalcularTotalesPedidoPublic } from "./extras-actions"
-
-/**
- * Calcula el multiplicador según el tipo de facturación
- * - dia, diaCalendario, noche: multiplica por días
- * - hora: días * 24 (horas totales)
- * - evento: precio fijo (no multiplica)
- * - finSemana: multiplicar por número de fines de semana en el período
- * - metro: no multiplica por días (los metros van en cantidad)
- * - mes: no multiplica por días (precio fijo mensual)
- */
-function getMultiplicadorDias(
-  tipoFacturacion: string, 
-  dias: number, 
-  fechaInicio?: Date, 
-  fechaFin?: Date
-): number {
-  switch (tipoFacturacion) {
-    case 'dia':
-    case 'diaCalendario':
-    case 'noche':
-      return dias
-    
-    case 'hora':
-      return dias * 24
-    
-    case 'finSemana':
-      // Contar número de fines de semana en el período
-      if (fechaInicio && fechaFin) {
-        return contarFinesDeSemana(fechaInicio, fechaFin)
-      }
-      // Fallback: estimar 1 fin de semana por cada 7 días
-      return Math.max(1, Math.ceil(dias / 7))
-    
-    case 'mes':
-      // Calcular número de meses (cada 30 días = 1 mes)
-      return Math.max(1, Math.ceil(dias / 30))
-    
-    case 'evento':
-    case 'metro':
-    default:
-      // Precio fijo, no multiplicar por días
-      return 1
-  }
-}
-
-/**
- * Cuenta el número de fines de semana (sábado y domingo) en un período
- */
-function contarFinesDeSemana(fechaInicio: Date, fechaFin: Date): number {
-  let count = 0
-  const current = new Date(fechaInicio)
-  
-  while (current <= fechaFin) {
-    const dayOfWeek = current.getDay()
-    // 0 = Domingo, 6 = Sábado
-    if (dayOfWeek === 0 || dayOfWeek === 6) {
-      count++
-    }
-    current.setDate(current.getDate() + 1)
-  }
-  
-  // Dividir por 2 porque un fin de semana tiene 2 días
-  // Redondear hacia arriba para contar fines de semana parciales
-  return Math.max(1, Math.ceil(count / 2))
-}
+import { diasAlquiler, importeLinea } from "@/lib/importes"
 
 export async function getPedidos(filters?: {
   estado?: string
@@ -179,7 +115,7 @@ export async function getPedidos(filters?: {
     
     const { data: items, error: itemsError } = await supabase
       .from("items_pedido")
-      .select("pedido_id, articulo_id, articulo_codigo, articulo_nombre, cantidad, precio_unitario, subtotal")
+      .select("pedido_id, articulo_id, articulo_codigo, articulo_nombre, cantidad, precio_unitario, subtotal, tipo_facturacion")
       .in("pedido_id", pedidoIds)
 
     if (itemsError) {
@@ -321,10 +257,7 @@ export async function createPedido(formData: {
       return { success: false, error: "Fechas de inicio y fin son requeridas" }
     }
 
-    const dias = Math.ceil(
-      (new Date(fechaFin).getTime() - new Date(fechaInicio).getTime()) /
-        (1000 * 60 * 60 * 24),
-    )
+    const dias = diasAlquiler(fechaInicio, fechaFin)
     console.log("[Pedidos] Días calculados:", dias)
     
     // Convertir fechas para cálculos de fines de semana
@@ -333,8 +266,7 @@ export async function createPedido(formData: {
     
     // Calcular subtotal considerando el tipo de facturación de cada artículo
     const subtotal = articulosData.reduce((sum, art) => {
-      const multiplicador = getMultiplicadorDias(art.tipo_facturacion || 'dia', dias, fechaInicioDate, fechaFinDate)
-      return sum + art.cantidad * art.precio_unitario * multiplicador
+      return sum + importeLinea(art, fechaInicioDate, fechaFinDate)
     }, 0)
     const iva = subtotal * 0.21
     const totalCalculado = subtotal + iva
@@ -405,13 +337,12 @@ export async function createPedido(formData: {
       console.log("[Pedidos] Insertando", articulosData.length, "artículos en items_pedido...")
       
       const itemsPedido = articulosData.map((art) => {
-        const multiplicador = getMultiplicadorDias(art.tipo_facturacion || 'dia', dias, fechaInicioDate, fechaFinDate)
         return {
           pedido_id: pedido.id,
           articulo_id: art.articulo_id,
           cantidad: art.cantidad,
           precio_unitario: art.precio_unitario,
-          subtotal: art.cantidad * art.precio_unitario * multiplicador,
+          subtotal: importeLinea(art, fechaInicioDate, fechaFinDate),
           tipo_facturacion: art.tipo_facturacion || 'dia',
           unidad_facturacion: art.unidad_facturacion || 'por día',
         }
@@ -550,24 +481,13 @@ export async function updatePedido(id: string, datos: {
     // Actualizar cantidades de items si se proporcionaron
     if (items && items.length > 0) {
       for (const item of items) {
-        // Obtener precio unitario del item
-        const { data: itemData } = await adminClient
-          .from("items_pedido")
-          .select("precio_unitario")
-          .eq("id", item.id)
-          .single()
-
-        const precio_unitario = itemData?.precio_unitario || 0
-
-        await adminClient
-          .from("items_pedido")
-          .update({ 
-            cantidad: item.cantidad,
-            subtotal: item.cantidad * precio_unitario
-          })
-          .eq("id", item.id)
+        const { error: itemError } = await adminClient.from("items_pedido").update({ cantidad: item.cantidad }).eq("id", item.id)
+        if (itemError) throw itemError
       }
     }
+
+    // Si cambian cantidades o fechas, cambian los importes
+    if (items?.length || datos.fecha_inicio || datos.fecha_fin) await recalcularTotalesPedidoPublic(id)
 
     revalidatePath("/pedidos")
     revalidatePath(`/pedidos/${id}`)
@@ -898,6 +818,8 @@ export async function eliminarItemPedido(itemId: string, pedidoId: string) {
 
     if (error) throw error
 
+    await recalcularTotalesPedidoPublic(pedidoId)
+
     revalidatePath("/pedidos")
     revalidatePath(`/pedidos/${pedidoId}`)
     
@@ -945,6 +867,8 @@ export async function agregarItemPedido(pedidoId: string, item: {
       .single()
 
     if (error) throw error
+
+    await recalcularTotalesPedidoPublic(pedidoId)
 
     revalidatePath("/pedidos")
     revalidatePath(`/pedidos/${pedidoId}`)
