@@ -1,4 +1,5 @@
 "use server"
+import { registrarErrorServidor } from "@/lib/errores-servidor"
 
 import { exigirModulo } from "@/lib/auth-helpers"
 import { createAdminClient } from "@/lib/supabase/server"
@@ -31,7 +32,7 @@ export async function getCobros(): Promise<{
     const { data: empresa } = await getConfiguracionEmpresa()
     return { success: true, resumen, ultimosRecordatorios: ultimos, empresa: (empresa as any)?.nombre_empresa || "Tranix" }
   } catch (e) {
-    console.error("[cobros] error", e)
+    registrarErrorServidor("[cobros] error", e)
     return { success: false, error: "No se pudo cargar la deuda" }
   }
 }
@@ -79,7 +80,7 @@ export async function enviarRecordatorioCliente(clienteId: string): Promise<{ su
     revalidatePath("/cobros")
     return { success: true }
   } catch (e) {
-    console.error("[cobros] enviar", e)
+    registrarErrorServidor("[cobros] enviar", e)
     return { success: false, error: "No se pudo enviar el recordatorio" }
   }
 }

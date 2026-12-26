@@ -13,10 +13,19 @@ export type TipoEventoFirma =
   | "firma_registrada"
   | "expediente_completado"
   | "email_enviado"
+  | "codigo_enviado"
+  | "codigo_verificado"
+  | "codigo_incorrecto"
+  | "documento_visto"
+
+/** Documento al que pertenece la cronología: albarán (por defecto) o presupuesto de pedido/reserva. */
+export type DocumentoFirma = "albaran" | "presupuesto_pedido" | "presupuesto_reserva"
 
 export interface EventoFirma {
   id?: string
+  /** id del documento (albarán, pedido o reserva); la columna se llama albaran_id por compatibilidad */
   albaran_id: string
+  documento?: DocumentoFirma | string
   seq: number
   creado_en: string
   tipo: TipoEventoFirma | string
@@ -37,10 +46,11 @@ export function canonico(v: any): string {
   return "{" + Object.keys(v).sort().map((k) => JSON.stringify(k) + ":" + canonico(v[k])).join(",") + "}"
 }
 
-export function hashEvento(e: Pick<EventoFirma, "albaran_id" | "seq" | "creado_en" | "tipo" | "actor" | "ip" | "user_agent" | "datos" | "hash_prev">): string {
-  return sha256(
-    canonico({ a: e.albaran_id, s: e.seq, t: e.creado_en, ty: e.tipo, ac: e.actor, ip: e.ip, ua: e.user_agent, d: e.datos, p: e.hash_prev }),
-  )
+export function hashEvento(e: Pick<EventoFirma, "albaran_id" | "documento" | "seq" | "creado_en" | "tipo" | "actor" | "ip" | "user_agent" | "datos" | "hash_prev">): string {
+  const base: any = { a: e.albaran_id, s: e.seq, t: e.creado_en, ty: e.tipo, ac: e.actor, ip: e.ip, ua: e.user_agent, d: e.datos, p: e.hash_prev }
+  // Los albaranes conservan la huella de siempre; los demás documentos incluyen su tipo
+  if (e.documento && e.documento !== "albaran") base.doc = e.documento
+  return sha256(canonico(base))
 }
 
 /** Comprueba que cada evento encadena con el anterior y que su hash es correcto. */
@@ -74,23 +84,26 @@ async function red(): Promise<{ ip: string | null; ua: string | null }> {
   }
 }
 
-/** Añade un evento a la cadena del albarán (con la IP y el dispositivo observados por el servidor). */
-export async function registrarEventoFirma(albaranId: string, tipo: TipoEventoFirma, actor: string | null, datos?: any): Promise<void> {
+/** Añade un evento a la cadena del documento (con la IP y el dispositivo observados por el servidor). */
+export async function registrarEventoFirma(
+  albaranId: string,
+  tipo: TipoEventoFirma,
+  actor: string | null,
+  datos?: any,
+  documento: DocumentoFirma = "albaran",
+): Promise<void> {
   try {
     const supabase = createAdminClient()
     if (!supabase) return
     const { ip, ua } = await red()
     for (let intento = 0; intento < 3; intento++) {
-      const { data: ult } = await supabase
-        .from("firma_eventos")
-        .select("seq, hash")
-        .eq("albaran_id", albaranId)
-        .order("seq", { ascending: false })
-        .limit(1)
-        .maybeSingle()
+      let q = supabase.from("firma_eventos").select("seq, hash").eq("albaran_id", albaranId)
+      if (documento !== "albaran") q = q.eq("documento", documento)
+      const { data: ult } = await q.order("seq", { ascending: false }).limit(1).maybeSingle()
       const seq = (ult?.seq ?? 0) + 1
       const base = {
         albaran_id: albaranId,
+        ...(documento !== "albaran" ? { documento } : {}),
         seq,
         creado_en: new Date().toISOString(),
         tipo,
@@ -109,11 +122,14 @@ export async function registrarEventoFirma(albaranId: string, tipo: TipoEventoFi
   }
 }
 
-export async function leerEventosFirma(albaranId: string): Promise<EventoFirma[]> {
+export async function leerEventosFirma(albaranId: string, documento: DocumentoFirma = "albaran"): Promise<EventoFirma[]> {
   const supabase = createAdminClient()
   if (!supabase) return []
-  const { data } = await supabase.from("firma_eventos").select("*").eq("albaran_id", albaranId).order("seq", { ascending: true })
-  return (data as EventoFirma[]) || []
+  let q = supabase.from("firma_eventos").select("*").eq("albaran_id", albaranId)
+  if (documento !== "albaran") q = q.eq("documento", documento)
+  const { data } = await q.order("seq", { ascending: true })
+  // Al verificar, los eventos de albarán se calculan sin tipo de documento (como siempre)
+  return ((data as EventoFirma[]) || []).map((e) => (documento === "albaran" ? { ...e, documento: undefined } : e))
 }
 
 /** Huella SHA-256 del contenido del albarán (sin firma ni fotos) para detectar cambios posteriores. */

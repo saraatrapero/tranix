@@ -1,4 +1,5 @@
 "use client"
+import { logger } from "@/lib/logger"
 
 import { useState, useEffect } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -10,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator"
 import { Badge } from "@/components/ui/badge"
 import { MapPin, User, Package, CreditCard, ArrowRight, ArrowLeft, Check, Search, X, Plus, Minus } from "lucide-react"
-import { getArticulos } from "@/app/actions/articulos-actions"
+import { getArticulosParaSelector } from "@/app/actions/articulos-actions"
 import { getClientes, createCliente } from "@/app/actions/clientes-actions"
 import { createReserva } from "@/app/actions/reservas-actions"
 import { createPedido } from "@/app/actions/pedidos-actions"
@@ -24,6 +25,7 @@ import { formatCurrency } from "@/lib/utils"
 import { agruparPorFamilia } from "@/lib/familias"
 import { FamiliaSeccion } from "@/components/articulos/familia-seccion"
 import { calcularDistanciaEntrega } from "@/app/actions/distancia-actions"
+import { cuotaIva, etiquetaIva, normalizarTipoIva } from "@/lib/iva"
 
 const pasos = [
   { id: 1, nombre: "Paso principal", descripcion: "Selección de artículos y fechas", icono: Package },
@@ -116,7 +118,7 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
   const [guardando, setGuardando] = useState(false)
 
   const siguientePaso = () => {
-    console.log("[NuevaReservaForm] Intentando siguiente paso. todosDisponibles:", todosDisponibles, "artículos:", articulosSeleccionados.length)
+    logger.log("[NuevaReservaForm] Intentando siguiente paso. todosDisponibles:", todosDisponibles, "artículos:", articulosSeleccionados.length)
     if (pasoActual < pasos.length) {
       setPasoActual(pasoActual + 1)
     }
@@ -144,8 +146,8 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
       }
     }
     
-    console.log('[Reservas] Precios del artículo:', precios)
-    console.log('[Reservas] Tipo facturación seleccionado:', tipoFacturacionSeleccionado)
+    logger.log('[Reservas] Precios del artículo:', precios)
+    logger.log('[Reservas] Tipo facturación seleccionado:', tipoFacturacionSeleccionado)
     
     // Usar el tipo de facturación seleccionado en el modal, o el primero activo
     let tipoFacturacion = tipoFacturacionSeleccionado || 'dia'
@@ -333,7 +335,7 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
       }
 
       if (resultado.success) {
-        console.log(`[v0] ${tipo} creado exitosamente:`, resultado.data)
+        logger.log(`[v0] ${tipo} creado exitosamente:`, resultado.data)
         
         if (tipo === 'reserva') {
           alert("✅ Reserva creada exitosamente. El cliente tiene 7 días para confirmarla.")
@@ -530,16 +532,16 @@ function PasoPrincipal({
   }, [busqueda, articulos])
 
   const cargarArticulos = async () => {
-    console.log("[v0] Cargando artículos...")
+    logger.log("[v0] Cargando artículos...")
     setCargando(true)
-    const resultado = await getArticulos()
-    console.log("[v0] Resultado de getArticulos:", resultado)
+    const resultado = await getArticulosParaSelector()
+    logger.log("[v0] Resultado de getArticulosParaSelector:", resultado.success)
     if (resultado.success && resultado.data) {
-      console.log("[v0] Artículos cargados:", resultado.data.length)
+      logger.log("[v0] Artículos cargados:", resultado.data.length)
       setArticulos(resultado.data)
       setArticulosFiltrados(resultado.data)
     } else {
-      console.log("[v0] Error cargando artículos:", (resultado as any).error)
+      logger.log("[v0] Error cargando artículos:", (resultado as any).error)
     }
     setCargando(false)
   }
@@ -1427,6 +1429,7 @@ function PasoDatosContacto({ formData, setFormData }: { formData: any; setFormDa
     setFormData({
       ...formData,
       clienteId: cliente.id,
+      tipoIva: normalizarTipoIva((cliente as any).tipo_iva),
       nombre: cliente.nombre,
       apellido: (cliente as any).apellidos || cliente.apellido || "",
       email: cliente.email,
@@ -1524,7 +1527,7 @@ function PasoDatosContacto({ formData, setFormData }: { formData: any; setFormDa
                 onClick={() => {
                   setClienteSeleccionado(null)
                   setBusquedaCliente("")
-                  setFormData({ ...formData, clienteId: "" })
+                  setFormData({ ...formData, clienteId: "", tipoIva: 21 })
                 }}
               >
                 Cambiar
@@ -1786,7 +1789,8 @@ function PasoPagos({
     (extras.transporteVuelta.activo ? extras.transporteVuelta.precio : 0)
   
   const subtotal = subtotalArticulos + totalExtras
-  const iva = subtotal * 0.21
+  const tipoIva = normalizarTipoIva(formData.tipoIva)
+  const iva = cuotaIva(subtotal, tipoIva)
   const total = subtotal + iva
 
   // Verificar si hay extras activos
@@ -1859,7 +1863,7 @@ function PasoPagos({
                     <span>{formatCurrency(subtotal)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>IVA (21%)</span>
+                    <span>{etiquetaIva(tipoIva)}</span>
                     <span>{formatCurrency(iva)}</span>
                   </div>
                   <Separator />

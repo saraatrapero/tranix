@@ -1,11 +1,14 @@
 "use client"
+import { logger } from "@/lib/logger"
 
 import { useState, useEffect } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { MoreHorizontal, Edit, Trash2, Eye, Calendar, MapPin, User, CheckCircle, FileText } from "lucide-react"
+import { MoreHorizontal, Edit, Trash2, Eye, Calendar, MapPin, User, CheckCircle, FileText, Mail } from "lucide-react"
+import { enviarPresupuestoReserva } from "@/app/actions/presupuesto-email-actions"
+import { toast } from "sonner"
 import { useRouter } from "next/navigation"
 import { getReservas, convertirReservaAPedido, cancelarReserva } from "@/app/actions/reservas-actions"
 import { formatCurrency } from "@/lib/utils"
@@ -51,7 +54,7 @@ export function ReservasList() {
     setCargando(true)
     const resultado = await getReservas()
     if (resultado.success) {
-      console.log("[Reservas] Reservas cargadas:", resultado.data)
+      logger.log("[Reservas] Reservas cargadas:", resultado.data)
       setReservas(resultado.data)
     } else {
       console.error("[Reservas] Error cargando reservas:", resultado.error)
@@ -210,6 +213,18 @@ export function ReservasList() {
                           <DropdownMenuItem onClick={() => window.open(`/api/reservas/${reserva.id}/presupuesto`, '_blank')}>
                             <FileText className="mr-2 h-4 w-4" />
                             PDF Presupuesto
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={async () => {
+                              const destino = window.prompt("¿A qué correo envío el presupuesto?", reserva.cliente_email || "")
+                              if (!destino) return
+                              const r = await enviarPresupuestoReserva(reserva.id, destino.trim())
+                              if (r.success) toast.success(`Presupuesto enviado a ${r.email}`)
+                              else toast.error(r.error || "No se pudo enviar el presupuesto")
+                            }}
+                          >
+                            <Mail className="mr-2 h-4 w-4" />
+                            Enviar por correo
                           </DropdownMenuItem>
                           {reserva.estado === "provisional" && (
                             <>

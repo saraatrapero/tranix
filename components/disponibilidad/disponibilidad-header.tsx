@@ -1,4 +1,5 @@
 "use client"
+import { logger } from "@/lib/logger"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -79,7 +80,7 @@ export function DisponibilidadHeader({
   const abrirVistaCalendario = () => {
     setIsMonthViewOpen(true)
     // Aquí se podría implementar la vista de calendario mensual
-    console.log("[v0] Abriendo vista mensual de calendario")
+    logger.log("[v0] Abriendo vista mensual de calendario")
   }
 
   return (

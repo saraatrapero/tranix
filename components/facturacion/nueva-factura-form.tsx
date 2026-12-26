@@ -1,4 +1,5 @@
 "use client"
+import { logger } from "@/lib/logger"
 
 import type React from "react"
 import { Suspense } from "react"
@@ -19,6 +20,8 @@ import { getSubalbaranesParaFacturar } from "@/app/actions/albaranes-actions"
 import { getClientes } from "@/app/actions/clientes-actions"
 import { getItemsPedido } from "@/app/actions/pedidos-actions"
 import { crearFacturaDesdeAlbaranes } from "@/app/actions/facturacion-actions"
+import { getIvaCliente } from "@/app/actions/clientes-actions"
+import { cuotaIva, etiquetaIva } from "@/lib/iva"
 
 // Mapeo de iconos para tipos de servicio
 const servicioInfo: Record<string, { icon: string; label: string; color: string }> = {
@@ -92,7 +95,7 @@ function NuevaFacturaFormContent() {
         return
       }
 
-      console.log('[NuevaFactura] Cargando líneas de albaranes seleccionados:', subalbaranesSeleccionados)
+      logger.log('[NuevaFactura] Cargando líneas de albaranes seleccionados:', subalbaranesSeleccionados)
 
       const lineasCargadas: any[] = []
       const pedidosYaProcesados = new Set<string>()
@@ -145,7 +148,7 @@ function NuevaFacturaFormContent() {
         }
       }
 
-      console.log('[NuevaFactura] Total líneas cargadas:', lineasCargadas.length)
+      logger.log('[NuevaFactura] Total líneas cargadas:', lineasCargadas.length)
 
       if (lineasCargadas.length > 0) {
         setLineas(lineasCargadas)
@@ -158,19 +161,19 @@ function NuevaFacturaFormContent() {
   }, [subalbaranesSeleccionados, subalbaranes])
 
   const cargarDatos = async () => {
-    console.log('[NuevaFactura] Iniciando carga de subalbaranes...')
+    logger.log('[NuevaFactura] Iniciando carga de subalbaranes...')
     
     // Cargar solo subalbaranes firmados y no facturados
     const resultSubalbaranes = await getSubalbaranesParaFacturar()
 
-    console.log('[NuevaFactura] Subalbaranes recibidos:', {
+    logger.log('[NuevaFactura] Subalbaranes recibidos:', {
       tipo: typeof resultSubalbaranes,
       esArray: Array.isArray(resultSubalbaranes),
       cantidad: resultSubalbaranes?.length || 0,
     })
 
     if (resultSubalbaranes && Array.isArray(resultSubalbaranes)) {
-      console.log('[NuevaFactura] Todos los subalbaranes disponibles:', resultSubalbaranes.length)
+      logger.log('[NuevaFactura] Todos los subalbaranes disponibles:', resultSubalbaranes.length)
       
       setSubalbaranes(resultSubalbaranes)
       
@@ -189,7 +192,7 @@ function NuevaFacturaFormContent() {
       })
       
       const clientesArray = Array.from(clientesConSubalbaranes.values())
-      console.log('[NuevaFactura] Clientes extraídos:', clientesArray)
+      logger.log('[NuevaFactura] Clientes extraídos:', clientesArray)
       setClientes(clientesArray)
     }
   }
@@ -258,9 +261,16 @@ function NuevaFacturaFormContent() {
     return subtotal - (subtotal * linea.descuento) / 100
   }
 
+  // IVA del cliente elegido (21 % por defecto)
+  const [tipoIva, setTipoIva] = useState(21)
+  useEffect(() => {
+    if (!formData.clienteId) return setTipoIva(21)
+    getIvaCliente(formData.clienteId).then((r) => setTipoIva(r.tipo)).catch(() => setTipoIva(21))
+  }, [formData.clienteId])
+
   const calcularTotales = () => {
     const subtotal = lineas.reduce((sum, linea) => sum + calcularSubtotal(linea), 0)
-    const iva = subtotal * 0.21
+    const iva = cuotaIva(subtotal, tipoIva)
     const total = subtotal + iva
     return { subtotal, iva, total }
   }
@@ -283,7 +293,7 @@ function NuevaFacturaFormContent() {
       return
     }
     
-    console.log("[NuevaFactura] Creando factura:", { 
+    logger.log("[NuevaFactura] Creando factura:", { 
       formData, 
       lineas,
       subalbaranesIds: subalbaranesSeleccionados 
@@ -648,7 +658,7 @@ function NuevaFacturaFormContent() {
                 <span className="font-medium">€{totales.subtotal.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-lg">
-                <span>IVA (21%):</span>
+                <span>{etiquetaIva(tipoIva)}:</span>
                 <span className="font-medium">€{totales.iva.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-2xl font-bold pt-3 border-t">

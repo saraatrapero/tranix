@@ -1,4 +1,5 @@
 "use client"
+import { logger } from "@/lib/logger"
 
 import { useEffect, useState, use } from "react"
 import { getClienteById, deleteCliente } from "@/app/actions/clientes-actions"
@@ -19,9 +20,9 @@ export default function ClienteDetailPage({ params }: { params: Promise<{ id: st
   useEffect(() => {
     const cargarCliente = async () => {
       setLoading(true)
-      console.log("[ClienteDetail] Cargando cliente:", id)
+      logger.log("[ClienteDetail] Cargando cliente:", id)
       const result = await getClienteById(id)
-      console.log("[ClienteDetail] Resultado:", result)
+      logger.log("[ClienteDetail] Resultado:", result)
       if (result.success && result.data) {
         setCliente(result.data)
       } else {

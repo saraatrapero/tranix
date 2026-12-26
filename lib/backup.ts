@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger"
 /**
  * SISTEMA DE BACKUP AUTOMÁTICO - Tranix
  * Copia de seguridad semanal de la base de datos
@@ -103,7 +104,7 @@ export async function createBackup(): Promise<BackupResult> {
   const timestamp = new Date()
   const backupId = `backup_${timestamp.toISOString().replace(/[:.]/g, '-')}`
   
-  console.log(`[Backup] Iniciando backup: ${backupId}`)
+  logger.log(`[Backup] Iniciando backup: ${backupId}`)
   
   try {
     const supabase = createAdminClient()
@@ -138,12 +139,12 @@ export async function createBackup(): Promise<BackupResult> {
           backupData.tables[tableName] = data
           rowCounts[tableName] = data.length
           backedUpTables.push(tableName)
-          console.log(`[Backup] ${tableName}: ${data.length} registros`)
+          logger.log(`[Backup] ${tableName}: ${data.length} registros`)
         }
       } catch (tableError) {
         // Un fallo en una tabla debe hacer fallar el backup, no pasar desapercibido
         fallidas.push(tableName)
-        console.warn(`[Backup] No se pudo respaldar ${tableName}:`, tableError instanceof Error ? tableError.message : tableError)
+        logger.warn(`[Backup] No se pudo respaldar ${tableName}:`, tableError instanceof Error ? tableError.message : tableError)
       }
     }
 
@@ -175,7 +176,7 @@ export async function createBackup(): Promise<BackupResult> {
       console.error('[Backup] Tablas con error:', fallidas.join(', '))
     }
 
-    console.log(`[Backup] Completado: ${backedUpTables.length} tablas, ${Object.values(rowCounts).reduce((a, b) => a + b, 0)} registros`)
+    logger.log(`[Backup] Completado: ${backedUpTables.length} tablas, ${Object.values(rowCounts).reduce((a, b) => a + b, 0)} registros`)
 
     return {
       success: true,
@@ -229,7 +230,7 @@ export async function getBackupsList(): Promise<{ id: string; created_at: string
  * Restaurar backup específico
  */
 export async function restoreBackup(backupId: string): Promise<{ success: boolean; error?: string }> {
-  console.log(`[Restore] Iniciando restauración: ${backupId}`)
+  logger.log(`[Restore] Iniciando restauración: ${backupId}`)
   
   try {
     const supabase = createAdminClient()
@@ -262,16 +263,16 @@ export async function restoreBackup(backupId: string): Promise<{ success: boolea
           .upsert(records, { onConflict: 'id' })
 
         if (error) {
-          console.warn(`[Restore] Error en ${tableName}:`, error.message)
+          logger.warn(`[Restore] Error en ${tableName}:`, error.message)
         } else {
-          console.log(`[Restore] ${tableName}: ${records.length} registros restaurados`)
+          logger.log(`[Restore] ${tableName}: ${records.length} registros restaurados`)
         }
       } catch {
-        console.warn(`[Restore] No se pudo restaurar ${tableName}`)
+        logger.warn(`[Restore] No se pudo restaurar ${tableName}`)
       }
     }
 
-    console.log('[Restore] Restauración completada')
+    logger.log('[Restore] Restauración completada')
     return { success: true }
 
   } catch (error) {
@@ -309,7 +310,7 @@ export async function cleanupOldBackups(keepCount: number = 8): Promise<void> {
       .in('id', toDelete)
 
     if (!error) {
-      console.log(`[Backup] Eliminados ${toDelete.length} backups antiguos`)
+      logger.log(`[Backup] Eliminados ${toDelete.length} backups antiguos`)
     }
   } catch (error) {
     console.error('[Backup] Error limpiando backups:', error)

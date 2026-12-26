@@ -1,8 +1,20 @@
 "use server"
+import { registrarErrorServidor } from "@/lib/errores-servidor"
 
 import { exigirModulo } from "@/lib/auth-helpers"
 
 import { createAdminClient } from "@/lib/supabase/server"
+import { PEDIDOS_QUE_NO_OCUPAN, RESERVAS_QUE_NO_OCUPAN, listaFiltro, maximoOcupado, type Ocupacion } from "@/lib/ocupacion"
+
+/** Si no se puede leer la ocupación, no se da por libre: podría alquilarse dos veces. */
+const sinComprobar = () => ({
+  success: false,
+  error: "No se ha podido comprobar el stock",
+  mensaje: "No se ha podido comprobar el stock. Vuelve a intentarlo.",
+  disponible: 0,
+  solicitado: 0,
+  hayDisponibilidad: false,
+})
 
 /**
  * Verifica la disponibilidad de artículos para un rango de fechas
@@ -75,7 +87,7 @@ export async function verificarDisponibilidad(params: {
       .eq("items_reserva.articulo_id", articulo_id)
       .lte("fecha_inicio", fecha_fin)
       .gte("fecha_fin", fecha_inicio)
-      .in("estado", ["confirmada", "pendiente", "en_proceso"])
+      .not("estado", "in", listaFiltro(RESERVAS_QUE_NO_OCUPAN))
 
     if (excluir_reserva_id) {
       queryReservas = queryReservas.neq("id", excluir_reserva_id)
@@ -84,7 +96,8 @@ export async function verificarDisponibilidad(params: {
     const { data: reservasData, error: reservasError } = await queryReservas
 
     if (reservasError) {
-      console.error("[verificarDisponibilidad] Error obteniendo reservas:", reservasError)
+      registrarErrorServidor("[verificarDisponibilidad] Error obteniendo reservas:", reservasError)
+      return sinComprobar()
     }
 
     // 3. Buscar pedidos que se solapen
@@ -104,7 +117,7 @@ export async function verificarDisponibilidad(params: {
       .eq("items_pedido.articulo_id", articulo_id)
       .lte("fecha_inicio", fecha_fin)
       .gte("fecha_fin", fecha_inicio)
-      .in("estado", ["confirmado", "en_proceso", "preparando"])
+      .not("estado", "in", listaFiltro(PEDIDOS_QUE_NO_OCUPAN))
 
     if (excluir_pedido_id) {
       queryPedidos = queryPedidos.neq("id", excluir_pedido_id)
@@ -113,40 +126,25 @@ export async function verificarDisponibilidad(params: {
     const { data: pedidosData, error: pedidosError } = await queryPedidos
 
     if (pedidosError) {
-      console.error("[verificarDisponibilidad] Error obteniendo pedidos:", pedidosError)
+      registrarErrorServidor("[verificarDisponibilidad] Error obteniendo pedidos:", pedidosError)
+      return sinComprobar()
     }
 
-    // 4. Calcular cantidad ocupada
-    // Las queries ya traen solo las reservas/pedidos que se solapan gracias a los filtros de fecha
-    let cantidadOcupada = 0
-
-    // Sumar cantidades de reservas que se solapan
-    if (reservasData && Array.isArray(reservasData)) {
-      for (const reserva of reservasData) {
-        if (reserva.items_reserva && Array.isArray(reserva.items_reserva)) {
-          for (const item of reserva.items_reserva) {
-            if (item.articulo_id === articulo_id) {
-              cantidadOcupada += item.cantidad || 0
-            }
-          }
-        }
+    // 4. Unidades ocupadas a la vez en el peor día del rango
+    const ocupaciones: Ocupacion[] = []
+    for (const reserva of reservasData || []) {
+      for (const item of reserva.items_reserva || []) {
+        ocupaciones.push({ fecha_inicio: reserva.fecha_inicio, fecha_fin: reserva.fecha_fin, cantidad: item.cantidad })
       }
     }
-
-    // Sumar cantidades de pedidos que se solapan
-    if (pedidosData && Array.isArray(pedidosData)) {
-      for (const pedido of pedidosData) {
-        if (pedido.items_pedido && Array.isArray(pedido.items_pedido)) {
-          for (const item of pedido.items_pedido) {
-            if (item.articulo_id === articulo_id) {
-              cantidadOcupada += item.cantidad || 0
-            }
-          }
-        }
+    for (const pedido of pedidosData || []) {
+      for (const item of pedido.items_pedido || []) {
+        ocupaciones.push({ fecha_inicio: pedido.fecha_inicio, fecha_fin: pedido.fecha_fin, cantidad: item.cantidad })
       }
     }
+    const cantidadOcupada = maximoOcupado(ocupaciones)
 
-    const disponible = totalEntidades - cantidadOcupada
+    const disponible = Math.max(0, totalEntidades - cantidadOcupada)
     const hayDisponibilidad = disponible >= cantidad_solicitada
 
     return {
@@ -161,7 +159,7 @@ export async function verificarDisponibilidad(params: {
         : `Solo hay ${disponible} unidades disponibles, pero se solicitaron ${cantidad_solicitada}`,
     }
   } catch (error) {
-    console.error("[verificarDisponibilidad] Error:", error)
+    registrarErrorServidor("[verificarDisponibilidad] Error:", error)
     return {
       success: false,
       error: error instanceof Error ? error.message : "Error desconocido",
@@ -249,7 +247,7 @@ export async function obtenerCalendarioOcupacion(params: {
         )
       `)
       .eq("articulo_id", articulo_id)
-      .in("reservas.estado", ["confirmada", "pendiente", "en_proceso"])
+      .not("reservas.estado", "in", listaFiltro(RESERVAS_QUE_NO_OCUPAN))
       .gte("reservas.fecha_fin", fecha_inicio)
       .lte("reservas.fecha_inicio", fecha_fin)
 
@@ -267,7 +265,7 @@ export async function obtenerCalendarioOcupacion(params: {
         )
       `)
       .eq("articulo_id", articulo_id)
-      .in("pedidos.estado", ["confirmado", "en_proceso", "preparando"])
+      .not("pedidos.estado", "in", listaFiltro(PEDIDOS_QUE_NO_OCUPAN))
       .gte("pedidos.fecha_fin", fecha_inicio)
       .lte("pedidos.fecha_inicio", fecha_fin)
 
@@ -339,7 +337,7 @@ export async function obtenerCalendarioOcupacion(params: {
       ocupacionPorDia,
     }
   } catch (error) {
-    console.error("[obtenerCalendarioOcupacion] Error:", error)
+    registrarErrorServidor("[obtenerCalendarioOcupacion] Error:", error)
     return {
       success: false,
       error: error instanceof Error ? error.message : "Error desconocido",

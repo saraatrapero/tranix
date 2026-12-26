@@ -1,4 +1,9 @@
 "use server"
+import { logger } from "@/lib/logger"
+import { registrarErrorServidor } from "@/lib/errores-servidor"
+
+import { ivaDeCliente } from "@/lib/iva-server"
+import { cuotaIva } from "@/lib/iva"
 
 import { exigirModulo } from "@/lib/auth-helpers"
 
@@ -17,12 +22,12 @@ async function recalcularTotalesReserva(supabase: any, reservaId: string) {
     // Obtener reserva para calcular días
     const { data: reserva } = await supabase
       .from("reservas")
-      .select("fecha_inicio, fecha_fin")
+      .select("fecha_inicio, fecha_fin, cliente_id")
       .eq("id", reservaId)
       .single()
 
     if (!reserva) {
-      console.error("[Extras] Reserva no encontrada:", reservaId)
+      registrarErrorServidor("[Extras] Reserva no encontrada:", reservaId)
       return
     }
 
@@ -30,7 +35,7 @@ async function recalcularTotalesReserva(supabase: any, reservaId: string) {
     const dias = Math.ceil(
       (new Date(reserva.fecha_fin).getTime() - new Date(reserva.fecha_inicio).getTime()) / (1000 * 60 * 60 * 24)
     )
-    console.log(`[Extras] Reserva ${reservaId} tiene ${dias} días`)
+    logger.log(`[Extras] Reserva ${reservaId} tiene ${dias} días`)
 
     // Obtener items (subtotales ya incluyen precio_unitario * cantidad, sin días)
     const { data: items } = await supabase
@@ -40,7 +45,7 @@ async function recalcularTotalesReserva(supabase: any, reservaId: string) {
     
     const totalItemsSinDias = items?.reduce((sum: number, item: any) => sum + (item.subtotal || 0), 0) || 0
     const totalItems = totalItemsSinDias * dias
-    console.log(`[Extras] Total items (sin días: ${totalItemsSinDias}, con días: ${totalItems}): ${totalItems}`)
+    logger.log(`[Extras] Total items (sin días: ${totalItemsSinDias}, con días: ${totalItems}): ${totalItems}`)
 
     // Obtener total de extras (pueden incluir días según tipo_calculo)
     const { data: extras } = await supabase
@@ -49,14 +54,15 @@ async function recalcularTotalesReserva(supabase: any, reservaId: string) {
       .eq("reserva_id", reservaId)
     
     const totalExtras = extras?.reduce((sum: number, extra: any) => sum + (extra.subtotal || 0), 0) || 0
-    console.log(`[Extras] Total extras: ${totalExtras}`)
+    logger.log(`[Extras] Total extras: ${totalExtras}`)
 
     // Calcular totales
     const subtotal = totalItems + totalExtras
-    const iva = subtotal * 0.21
+    const { tipo: tipoIva } = await ivaDeCliente(reserva.cliente_id)
+    const iva = cuotaIva(subtotal, tipoIva)
     const total = subtotal + iva
 
-    console.log(`[Extras] Totales recalculados para reserva ${reservaId}:`, { subtotal, iva, total })
+    logger.log(`[Extras] Totales recalculados para reserva ${reservaId}:`, { subtotal, iva, total })
 
     // Actualizar reserva
     await supabase
@@ -69,7 +75,7 @@ async function recalcularTotalesReserva(supabase: any, reservaId: string) {
       })
       .eq("id", reservaId)
   } catch (error) {
-    console.error("[Extras] Error recalculando totales de reserva:", error)
+    registrarErrorServidor("[Extras] Error recalculando totales de reserva:", error)
   }
 }
 
@@ -78,7 +84,7 @@ async function recalcularTotalesReserva(supabase: any, reservaId: string) {
  */
 async function recalcularTotalesPedido(supabase: any, pedidoId: string) {
   try {
-    console.log(`[Extras] Iniciando recálculo de totales para pedido ${pedidoId}`)
+    logger.log(`[Extras] Iniciando recálculo de totales para pedido ${pedidoId}`)
 
     // Obtener total de items (ya incluyen días en subtotal)
     const { data: items, error: itemsError } = await supabase
@@ -87,12 +93,12 @@ async function recalcularTotalesPedido(supabase: any, pedidoId: string) {
       .eq("pedido_id", pedidoId)
 
     if (itemsError) {
-      console.error("[Extras] Error obteniendo items:", itemsError)
+      registrarErrorServidor("[Extras] Error obteniendo items:", itemsError)
       return
     }
 
     const totalItems = items?.reduce((sum: number, item: any) => sum + (item.subtotal || 0), 0) || 0
-    console.log(`[Extras] Total items (ya incluye días): ${totalItems}, num items: ${items?.length || 0}`)
+    logger.log(`[Extras] Total items (ya incluye días): ${totalItems}, num items: ${items?.length || 0}`)
 
     // Obtener total de extras
     const { data: extras, error: extrasError } = await supabase
@@ -101,19 +107,21 @@ async function recalcularTotalesPedido(supabase: any, pedidoId: string) {
       .eq("pedido_id", pedidoId)
 
     if (extrasError) {
-      console.error("[Extras] Error obteniendo extras:", extrasError)
+      registrarErrorServidor("[Extras] Error obteniendo extras:", extrasError)
       return
     }
 
     const totalExtras = extras?.reduce((sum: number, extra: any) => sum + (extra.subtotal || 0), 0) || 0
-    console.log(`[Extras] Total extras: ${totalExtras}, num extras: ${extras?.length || 0}`)
+    logger.log(`[Extras] Total extras: ${totalExtras}, num extras: ${extras?.length || 0}`)
 
     // Calcular totales
     const subtotal = totalItems + totalExtras
-    const iva = subtotal * 0.21
+    const { data: cabPedido } = await supabase.from("pedidos").select("cliente_id").eq("id", pedidoId).maybeSingle()
+    const { tipo: tipoIva } = await ivaDeCliente(cabPedido?.cliente_id)
+    const iva = cuotaIva(subtotal, tipoIva)
     const total = subtotal + iva
 
-    console.log(`[Extras] Nuevos totales - subtotal: ${subtotal}, iva: ${iva}, total: ${total}`)
+    logger.log(`[Extras] Nuevos totales - subtotal: ${subtotal}, iva: ${iva}, total: ${total}`)
 
     // Actualizar pedido
     const { error: updateError } = await supabase
@@ -127,13 +135,13 @@ async function recalcularTotalesPedido(supabase: any, pedidoId: string) {
       .eq("id", pedidoId)
 
     if (updateError) {
-      console.error("[Extras] Error actualizando pedido:", updateError)
+      registrarErrorServidor("[Extras] Error actualizando pedido:", updateError)
       return
     }
 
-    console.log(`[Extras] Totales recalculados exitosamente para pedido ${pedidoId}`)
+    logger.log(`[Extras] Totales recalculados exitosamente para pedido ${pedidoId}`)
   } catch (error) {
-    console.error("[Extras] Error general recalculando totales:", error)
+    registrarErrorServidor("[Extras] Error general recalculando totales:", error)
   }
 }
 
@@ -210,7 +218,7 @@ export async function getTiposExtras() {
 
     return { success: true, data: data || [] }
   } catch (error: any) {
-    console.error("[getTiposExtras] Error:", error)
+    registrarErrorServidor("[getTiposExtras] Error:", error)
     return { success: false, data: [], error: error.message }
   }
 }
@@ -249,7 +257,7 @@ export async function createTipoExtra(datos: {
     revalidatePath("/configuracion")
     return { success: true, data }
   } catch (error: any) {
-    console.error("[createTipoExtra] Error:", error)
+    registrarErrorServidor("[createTipoExtra] Error:", error)
     return { success: false, error: error.message }
   }
 }
@@ -292,7 +300,7 @@ export async function getExtrasPedido(pedidoId: string) {
 
     return { success: true, data: data || [] }
   } catch (error: any) {
-    console.error("[getExtrasPedido] Error:", error)
+    registrarErrorServidor("[getExtrasPedido] Error:", error)
     return { success: false, data: [], error: error.message }
   }
 }
@@ -352,7 +360,7 @@ export async function agregarExtraPedido(datos: {
       subtotal = datos.precio_unitario * datos.cantidad
     }
 
-    console.log(`[agregarExtraPedido] Calculando subtotal para ${datos.nombre}: ${subtotal} (${datos.tipo_calculo})`)
+    logger.log(`[agregarExtraPedido] Calculando subtotal para ${datos.nombre}: ${subtotal} (${datos.tipo_calculo})`)
 
     const { data, error } = await supabase
       .from("extras_pedido")
@@ -378,7 +386,7 @@ export async function agregarExtraPedido(datos: {
     revalidatePath(`/pedidos/${datos.pedido_id}`)
     return { success: true, data }
   } catch (error: any) {
-    console.error("[agregarExtraPedido] Error:", error)
+    registrarErrorServidor("[agregarExtraPedido] Error:", error)
     return { success: false, error: error.message }
   }
 }
@@ -450,7 +458,7 @@ export async function updateExtraPedido(
       subtotal = precioFinal * cantidadFinal
     }
 
-    console.log(`[updateExtraPedido] Recalculando subtotal para ${extraActual.nombre}: ${subtotal} (${extraActual.tipo_calculo})`)
+    logger.log(`[updateExtraPedido] Recalculando subtotal para ${extraActual.nombre}: ${subtotal} (${extraActual.tipo_calculo})`)
 
     const { data, error } = await supabase
       .from("extras_pedido")
@@ -472,7 +480,7 @@ export async function updateExtraPedido(
     revalidatePath(`/pedidos/${extraActual.pedido_id}`)
     return { success: true, data }
   } catch (error: any) {
-    console.error("[updateExtraPedido] Error:", error)
+    registrarErrorServidor("[updateExtraPedido] Error:", error)
     return { success: false, error: error.message }
   }
 }
@@ -512,7 +520,7 @@ export async function eliminarExtraPedido(id: string) {
     revalidatePath(`/pedidos/${extra.pedido_id}`)
     return { success: true }
   } catch (error: any) {
-    console.error("[eliminarExtraPedido] Error:", error)
+    registrarErrorServidor("[eliminarExtraPedido] Error:", error)
     return { success: false, error: error.message }
   }
 }
@@ -555,7 +563,7 @@ export async function getExtrasReserva(reservaId: string) {
 
     return { success: true, data: data || [] }
   } catch (error: any) {
-    console.error("[getExtrasReserva] Error:", error)
+    registrarErrorServidor("[getExtrasReserva] Error:", error)
     return { success: false, data: [], error: error.message }
   }
 }
@@ -615,7 +623,7 @@ export async function agregarExtraReserva(datos: {
       subtotal = datos.precio_unitario * datos.cantidad
     }
 
-    console.log(`[agregarExtraReserva] Calculando subtotal para ${datos.nombre}: ${subtotal} (${datos.tipo_calculo})`)
+    logger.log(`[agregarExtraReserva] Calculando subtotal para ${datos.nombre}: ${subtotal} (${datos.tipo_calculo})`)
 
     const { data, error } = await supabase
       .from("extras_reserva")
@@ -641,7 +649,7 @@ export async function agregarExtraReserva(datos: {
     revalidatePath(`/reservas/${datos.reserva_id}`)
     return { success: true, data }
   } catch (error: any) {
-    console.error("[agregarExtraReserva] Error:", error)
+    registrarErrorServidor("[agregarExtraReserva] Error:", error)
     return { success: false, error: error.message }
   }
 }
@@ -713,7 +721,7 @@ export async function updateExtraReserva(
       subtotal = precioFinal * cantidadFinal
     }
 
-    console.log(`[updateExtraReserva] Recalculando subtotal para ${extraActual.nombre}: ${subtotal} (${extraActual.tipo_calculo})`)
+    logger.log(`[updateExtraReserva] Recalculando subtotal para ${extraActual.nombre}: ${subtotal} (${extraActual.tipo_calculo})`)
 
     const { data, error } = await supabase
       .from("extras_reserva")
@@ -735,7 +743,7 @@ export async function updateExtraReserva(
     revalidatePath(`/reservas/${extraActual.reserva_id}`)
     return { success: true, data }
   } catch (error: any) {
-    console.error("[updateExtraReserva] Error:", error)
+    registrarErrorServidor("[updateExtraReserva] Error:", error)
     return { success: false, error: error.message }
   }
 }
@@ -775,7 +783,7 @@ export async function eliminarExtraReserva(id: string) {
     revalidatePath(`/reservas/${extra.reserva_id}`)
     return { success: true }
   } catch (error: any) {
-    console.error("[eliminarExtraReserva] Error:", error)
+    registrarErrorServidor("[eliminarExtraReserva] Error:", error)
     return { success: false, error: error.message }
   }
 }

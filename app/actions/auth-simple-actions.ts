@@ -1,4 +1,6 @@
 "use server"
+import { logger } from "@/lib/logger"
+import { registrarErrorServidor } from "@/lib/errores-servidor"
 
 import { createAdminClient } from "@/lib/supabase/server"
 import { signSession } from "@/lib/session"
@@ -36,7 +38,7 @@ export async function loginSimple(username: string, password: string): Promise<L
                headersList.get('x-real-ip') || 
                'unknown'
   } catch (e) {
-    console.error('[Login] Error obteniendo headers:', e)
+    registrarErrorServidor('[Login] Error obteniendo headers:', e)
   }
   
   // Sanitizar username - simplificado para evitar bloqueos
@@ -60,22 +62,22 @@ export async function loginSimple(username: string, password: string): Promise<L
       }
     }
   } catch (e) {
-    console.error('[Login] Error en rate limiting:', e)
+    registrarErrorServidor('[Login] Error en rate limiting:', e)
     // Continuar sin rate limiting si falla
   }
 
-  console.log('[Login] Iniciando proceso de login para:', sanitizedUsername)
+  logger.log('[Login] Iniciando proceso de login para:', sanitizedUsername)
 
   try {
     const supabase = createAdminClient()
-    console.log('[Login] Cliente Supabase creado en:', (performance.now() - startTime).toFixed(2), 'ms')
+    logger.log('[Login] Cliente Supabase creado en:', (performance.now() - startTime).toFixed(2), 'ms')
 
     if (!supabase) {
-      console.error('[Login] Supabase no configurado - verificar variables de entorno')
+      registrarErrorServidor('[Login] Supabase no configurado - verificar variables de entorno')
       return { success: false, error: "Error de configuración del servidor. Contacte al administrador." }
     }
 
-    console.log('[Login] Buscando usuario en base de datos...')
+    logger.log('[Login] Buscando usuario en base de datos...')
 
     // Buscar usuario por username en usuarios_sistema (case-insensitive)
     const queryStartTime = performance.now()
@@ -94,7 +96,7 @@ export async function loginSimple(username: string, password: string): Promise<L
       .ilike("username", sanitizedUsername)
       .eq("activo", true)
 
-    console.log('[Login] Consulta de usuario completada en:', (performance.now() - queryStartTime).toFixed(2), 'ms')
+    logger.log('[Login] Consulta de usuario completada en:', (performance.now() - queryStartTime).toFixed(2), 'ms')
 
     if (queryError) {
       // Extraer propiedades del error de forma segura
@@ -114,10 +116,10 @@ export async function loginSimple(username: string, password: string): Promise<L
         errorInfo = `Code: ${errorCode || 'N/A'}, Message: ${truncatedMessage}, Details: ${errorDetails || 'N/A'}`
       } catch (e) {
         // Si falla al extraer info del error
-        console.error("[Login] Error extrayendo info del error:", e)
+        registrarErrorServidor("[Login] Error extrayendo info del error:", e)
       }
       
-      console.error("[Login] Error en query:", errorInfo)
+      registrarErrorServidor("[Login] Error en query:", errorInfo)
 
       if (hasTableNotFoundError) {
         return { success: false, error: "La tabla de usuarios no existe. Ejecute los scripts de configuración de la base de datos." }
@@ -127,22 +129,22 @@ export async function loginSimple(username: string, password: string): Promise<L
     }
 
     if (!usuarios || usuarios.length === 0) {
-      console.error("[Login] Usuario no encontrado:", sanitizedUsername)
+      registrarErrorServidor("[Login] Usuario no encontrado:", sanitizedUsername)
       try { logSecurityEvent({ type: 'login_failure', ip: clientIP, username: sanitizedUsername, details: 'Usuario no encontrado' }) } catch(e) {}
       await registrarActividad({ tipo: "login_fallido", username: sanitizedUsername, resumen: "Intento de acceso con usuario inexistente" })
       return { success: false, error: "Usuario no encontrado. Verifica que el nombre de usuario sea correcto." }
     }
 
     const usuario = usuarios[0]
-    console.log('[Login] Usuario encontrado:', usuario.username)
+    logger.log('[Login] Usuario encontrado:', usuario.username)
 
     // Verificar contraseña con timeout
     if (!usuario.password_hash) {
-      console.error("[Login] Usuario sin contraseña configurada:", sanitizedUsername)
+      registrarErrorServidor("[Login] Usuario sin contraseña configurada:", sanitizedUsername)
       return { success: false, error: "Usuario sin contraseña configurada. Contacte al administrador." }
     }
 
-    console.log("[Login] Verificando contraseña...")
+    logger.log("[Login] Verificando contraseña...")
     const bcryptStartTime = performance.now()
 
     // Agregar timeout a bcrypt para evitar esperas largas
@@ -154,14 +156,14 @@ export async function loginSimple(username: string, password: string): Promise<L
     let passwordMatch: boolean
     try {
       passwordMatch = await Promise.race([passwordMatchPromise, timeoutPromise]) as boolean
-      console.log('[Login] Verificación de contraseña completada en:', (performance.now() - bcryptStartTime).toFixed(2), 'ms')
+      logger.log('[Login] Verificación de contraseña completada en:', (performance.now() - bcryptStartTime).toFixed(2), 'ms')
     } catch (error) {
-      console.error('[Login] Timeout en verificación de contraseña')
+      registrarErrorServidor('[Login] Timeout en verificación de contraseña')
       return { success: false, error: "Error al verificar credenciales. Intente nuevamente." }
     }
 
     if (!passwordMatch) {
-      console.error("[Login] Contraseña incorrecta para:", sanitizedUsername)
+      registrarErrorServidor("[Login] Contraseña incorrecta para:", sanitizedUsername)
       try { logSecurityEvent({ type: 'login_failure', ip: clientIP, username: sanitizedUsername, userId: usuario.id, details: 'Contraseña incorrecta' }) } catch(e) {}
       await registrarActividad({ tipo: "login_fallido", usuario_id: usuario.id, username: usuario.username, usuario_nombre: [usuario.nombre, usuario.apellidos].filter(Boolean).join(" ") || null, resumen: "Contraseña incorrecta" })
       return { success: false, error: "Contraseña incorrecta. Verifica que la contraseña sea correcta." }
@@ -172,7 +174,7 @@ export async function loginSimple(username: string, password: string): Promise<L
     try { logSecurityEvent({ type: 'login_success', ip: clientIP, username: sanitizedUsername, userId: usuario.id }) } catch(e) {}
 
     // Obtener roles del usuario con timeout
-    console.log('[Login] Obteniendo roles del usuario...')
+    logger.log('[Login] Obteniendo roles del usuario...')
     const rolesStartTime = performance.now()
 
     const rolesPromise = supabase
@@ -192,14 +194,14 @@ export async function loginSimple(username: string, password: string): Promise<L
     try {
       const rolesResult = await Promise.race([rolesPromise, rolesTimeoutPromise]) as any
       rolesData = rolesResult.data
-      console.log('[Login] Consulta de roles completada en:', (performance.now() - rolesStartTime).toFixed(2), 'ms')
+      logger.log('[Login] Consulta de roles completada en:', (performance.now() - rolesStartTime).toFixed(2), 'ms')
     } catch (error) {
-      console.error('[Login] Timeout obteniendo roles, usando rol por defecto')
+      registrarErrorServidor('[Login] Timeout obteniendo roles, usando rol por defecto')
       rolesData = [] // Usar rol por defecto
     }
 
     const roles = rolesData?.map((r: any) => r.roles.nombre) || []
-    console.log("[Login] Roles del usuario:", roles)
+    logger.log("[Login] Roles del usuario:", roles)
 
     // Preparar datos del usuario para la sesión
     const userData = {
@@ -223,7 +225,7 @@ export async function loginSimple(username: string, password: string): Promise<L
       maxAge: 60 * 60 * 24 * 7, // 7 días
     })
 
-    console.log("[Login] Cookie de sesión creada para:", username)
+    logger.log("[Login] Cookie de sesión creada para:", username)
 
     await registrarActividad({
       tipo: "login",
@@ -247,7 +249,7 @@ export async function loginSimple(username: string, password: string): Promise<L
       }
     }
   } catch (error: any) {
-    console.error("[Login] Error general en login:", error, "- Tiempo total:", (performance.now() - startTime).toFixed(2), 'ms')
+    registrarErrorServidor("[Login] Error general en login:", error, "- Tiempo total:", (performance.now() - startTime).toFixed(2), 'ms')
     return { success: false, error: "Error al iniciar sesión. Verifique su conexión e intente nuevamente." }
   }
 }
@@ -272,7 +274,7 @@ export async function ensureAdminUser(): Promise<{ success: boolean; message: st
     if (tableCheckError) {
       // Si la tabla no existe, intentar crearla
       if (tableCheckError.code === '42P01') {
-        console.log("[ensureAdminUser] Tabla usuarios_sistema no existe, intentando crear estructura básica...")
+        logger.log("[ensureAdminUser] Tabla usuarios_sistema no existe, intentando crear estructura básica...")
 
         // Generar hash correcto para admin123
         const bcryptModule = await import("bcryptjs")
@@ -301,11 +303,11 @@ export async function ensureAdminUser(): Promise<{ success: boolean; message: st
             .upsert([adminUser], { onConflict: "username" })
 
           if (!insertError) {
-            console.log("[ensureAdminUser] Usuario admin creado exitosamente")
+            logger.log("[ensureAdminUser] Usuario admin creado exitosamente")
             return { success: true, message: "Usuario admin creado" }
           }
         } catch (insertError) {
-          console.log("[ensureAdminUser] No se pudo crear usuario admin, usando modo demo")
+          logger.log("[ensureAdminUser] No se pudo crear usuario admin, usando modo demo")
         }
       }
 
@@ -341,18 +343,18 @@ export async function ensureAdminUser(): Promise<{ success: boolean; message: st
         })
 
       if (createError) {
-        console.error("[ensureAdminUser] Error creando usuario admin:", createError)
+        registrarErrorServidor("[ensureAdminUser] Error creando usuario admin:", createError)
         return { success: false, message: "Error creando usuario admin" }
       }
 
-      console.log("[ensureAdminUser] Usuario admin creado exitosamente")
+      logger.log("[ensureAdminUser] Usuario admin creado exitosamente")
       return { success: true, message: "Usuario admin creado con contraseña admin123" }
     }
 
     // Si ya existe, no se toca nada (nunca restablecer contraseñas)
     return { success: true, message: "Usuario admin ya existe" }
   } catch (error) {
-    console.error("[ensureAdminUser] Error:", error)
+    registrarErrorServidor("[ensureAdminUser] Error:", error)
     return { success: false, message: "Error verificando configuración" }
   }
 }
@@ -361,10 +363,10 @@ export async function getCurrentUserSimple() {
     const cookieStore = await cookies()
     const sessionCookie = cookieStore.get("user_session")
 
-    console.log("[Auth] Has session cookie:", !!sessionCookie?.value)
+    logger.log("[Auth] Has session cookie:", !!sessionCookie?.value)
 
     if (!sessionCookie?.value) {
-      console.log("[Auth] No hay sesión activa")
+      logger.log("[Auth] No hay sesión activa")
       return { success: false, data: null, error: "No autenticado" }
     }
 
@@ -377,7 +379,7 @@ export async function getCurrentUserSimple() {
     
     return { success: true, data: userData }
   } catch (error) {
-    console.error("[Auth] Error obteniendo usuario:", error)
+    registrarErrorServidor("[Auth] Error obteniendo usuario:", error)
     return { success: false, data: null, error: "Error al obtener usuario" }
   }
 }
@@ -392,7 +394,7 @@ export async function logoutSimple() {
     cookieStore.delete("user_session")
     return { success: true }
   } catch (error) {
-    console.error("[Logout] Error:", error)
+    registrarErrorServidor("[Logout] Error:", error)
     return { success: false, error: "Error al cerrar sesión" }
   }
 }

@@ -21,6 +21,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { ExtrasPedidoManager } from "@/components/pedidos/extras-pedido-manager"
 import { FacturacionRecurrenteManager } from "@/components/pedidos/facturacion-recurrente-manager"
 import { formatCurrency } from "@/lib/utils"
+import { PresupuestoFirmado } from "@/components/pedidos/presupuesto-firmado"
+import { etiquetaIva, tipoDesdeImportes } from "@/lib/iva"
 
 const estadoColors = {
   pendiente: "bg-yellow-500",
@@ -318,7 +320,7 @@ export function PedidoDetalles({ pedidoId }: PedidoDetallesProps) {
                     <span>{formatCurrency(subtotal)}</span>
                   </div>
                   <div className="flex justify-between text-sm">
-                    <span>IVA (21%)</span>
+                    <span>{etiquetaIva(tipoDesdeImportes(Number(subtotal), Number(iva)))}</span>
                     <span>{formatCurrency(iva)}</span>
                   </div>
                   <Separator />
@@ -350,6 +352,9 @@ export function PedidoDetalles({ pedidoId }: PedidoDetallesProps) {
         fechaFin={pedido.fecha_fin}
         total={totalConDias}
       />
+
+      {/* Presupuesto firmado por el cliente (desde el QR o el enlace) */}
+      <PresupuestoFirmado pedidoId={pedido.id} />
 
       {/* Notas */}
       {pedido.notas && (
