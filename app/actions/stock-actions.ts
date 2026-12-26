@@ -187,7 +187,8 @@ export async function verificarDisponibilidadMultiple(params: {
     params.items.map((item) =>
       verificarDisponibilidad({
         articulo_id: item.articulo_id,
-        cantidad_solicitada: item.cantidad,
+        // El mismo artículo puede ir en varias líneas: cuentan todas juntas
+        cantidad_solicitada: params.items.reduce((s, x) => (x.articulo_id === item.articulo_id ? s + x.cantidad : s), 0),
         fecha_inicio: params.fecha_inicio,
         fecha_fin: params.fecha_fin,
         excluir_reserva_id: params.excluir_reserva_id,
