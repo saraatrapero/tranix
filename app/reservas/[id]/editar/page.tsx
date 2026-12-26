@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { useRouter, useParams } from "next/navigation"
 import { useVolver } from "@/lib/use-volver"
+import { conservarCantidades } from "@/lib/conservar-cambios"
 import { Sidebar } from "@/components/sidebar"
 import { SelectorArticulos } from "@/components/articulos/selector-articulos"
 import { Button } from "@/components/ui/button"
@@ -97,6 +98,16 @@ export default function EditarReservaPage() {
     }
   }
 
+  // Solo la lista de artículos: volver a cargarlo todo borraría lo que se haya
+  // escrito en el formulario y aún no esté guardado.
+  const refrescarArticulos = async () => {
+    const resultado = await getReservaById(id)
+    if (!resultado.success || !resultado.data) return false
+    const recientes = resultado.data.items || []
+    setArticulosReserva((actuales) => conservarCantidades(recientes, actuales))
+    return true
+  }
+
   const cargarArticulosDisponibles = async () => {
     setCargandoArticulos(true)
     setErrorArticulos("")
@@ -148,11 +159,15 @@ export default function EditarReservaPage() {
         // Cerrar modal primero
         setMostrarSelectorArticulos(false)
         
-        // Recargar la reserva para obtener los datos actualizados
-        await cargarReserva()
+        // Traer el artículo nuevo sin perder los cambios sin guardar
+        const actualizado = await refrescarArticulos()
         
         // Mostrar confirmación
-        alert("✅ Artículo agregado correctamente")
+        alert(
+          actualizado
+            ? "✅ Artículo agregado correctamente"
+            : "✅ Artículo agregado, pero no se ha podido actualizar la lista. Guarda los cambios y vuelve a entrar para verlo.",
+        )
       } else {
         alert(`❌ Error al agregar: ${resultado.error || 'Error desconocido'}`)
       }
@@ -164,7 +179,7 @@ export default function EditarReservaPage() {
 
   const actualizarCantidad = (itemId: string, nuevaCantidad: number) => {
     if (nuevaCantidad < 1) return
-    setArticulosReserva(articulosReserva.map(item => 
+    setArticulosReserva((actuales) => actuales.map(item => 
       item.id === itemId ? { ...item, cantidad: nuevaCantidad } : item
     ))
   }
@@ -178,7 +193,7 @@ export default function EditarReservaPage() {
       // Eliminar inmediatamente en la base de datos
       eliminarItemReserva(itemId, id).then((resultado) => {
         if (resultado.success) {
-          setArticulosReserva(articulosReserva.filter(item => item.id !== itemId))
+          setArticulosReserva((actuales) => actuales.filter(item => item.id !== itemId))
         } else {
           alert(`❌ Error al eliminar: ${resultado.error}`)
         }
@@ -541,7 +556,6 @@ export default function EditarReservaPage() {
                 reservaId={id}
                 fechaInicio={reserva.fecha_inicio}
                 fechaFin={reserva.fecha_fin}
-                onUpdate={cargarReserva}
               />
             )}
 
