@@ -1,5 +1,6 @@
 "use client"
 import { avisar } from "@/lib/avisos"
+import { logger } from "@/lib/logger"
 
 import { useState, useEffect } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -119,7 +120,7 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
   const [guardando, setGuardando] = useState(false)
 
   const siguientePaso = () => {
-    console.log("[NuevaReservaForm] Intentando siguiente paso. todosDisponibles:", todosDisponibles, "artículos:", articulosSeleccionados.length)
+    logger.log("[NuevaReservaForm] Intentando siguiente paso. todosDisponibles:", todosDisponibles, "artículos:", articulosSeleccionados.length)
     if (pasoActual < pasos.length) {
       setPasoActual(pasoActual + 1)
     }
@@ -147,8 +148,8 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
       }
     }
     
-    console.log('[Reservas] Precios del artículo:', precios)
-    console.log('[Reservas] Tipo facturación seleccionado:', tipoFacturacionSeleccionado)
+    logger.log('[Reservas] Precios del artículo:', precios)
+    logger.log('[Reservas] Tipo facturación seleccionado:', tipoFacturacionSeleccionado)
     
     // Usar el tipo de facturación seleccionado en el modal, o el primero activo
     let tipoFacturacion = tipoFacturacionSeleccionado || 'dia'
@@ -336,7 +337,7 @@ export function NuevaReservaForm({ tipo = "reserva" }: { tipo?: "reserva" | "ped
       }
 
       if (resultado.success) {
-        console.log(`[v0] ${tipo} creado exitosamente:`, resultado.data)
+        logger.log(`[v0] ${tipo} creado exitosamente:`, resultado.data)
         
         if (tipo === 'reserva') {
           avisar("✅ Reserva creada exitosamente. El cliente tiene 7 días para confirmarla.")
@@ -533,16 +534,16 @@ function PasoPrincipal({
   }, [busqueda, articulos])
 
   const cargarArticulos = async () => {
-    console.log("[v0] Cargando artículos...")
+    logger.log("[v0] Cargando artículos...")
     setCargando(true)
     const resultado = await getArticulosParaSelector()
-    console.log("[v0] Resultado de getArticulosParaSelector:", resultado.success)
+    logger.log("[v0] Resultado de getArticulosParaSelector:", resultado.success)
     if (resultado.success && resultado.data) {
-      console.log("[v0] Artículos cargados:", resultado.data.length)
+      logger.log("[v0] Artículos cargados:", resultado.data.length)
       setArticulos(resultado.data)
       setArticulosFiltrados(resultado.data)
     } else {
-      console.log("[v0] Error cargando artículos:", (resultado as any).error)
+      logger.log("[v0] Error cargando artículos:", (resultado as any).error)
     }
     setCargando(false)
   }

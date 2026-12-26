@@ -1,5 +1,6 @@
 "use client"
 import { avisar } from "@/lib/avisos"
+import { logger } from "@/lib/logger"
 
 import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { useRef, useState, useEffect } from "react"
@@ -241,7 +242,7 @@ export default function FirmarAlbaranPage() {
       
       setPhoto(file)
       setPhotoPreview(dataUrl)
-      console.log('[capturePhoto] Foto capturada correctamente')
+      logger.log('[capturePhoto] Foto capturada correctamente')
     } catch (error) {
       console.error('[capturePhoto] Error capturando foto:', error)
       avisar('Error al capturar la foto. Por favor, usa "Galería" para seleccionar una imagen.')
@@ -349,19 +350,19 @@ export default function FirmarAlbaranPage() {
       // 1. Intentar desde _sigPad._canvas
       if (componentInstance._sigPad && componentInstance._sigPad._canvas) {
         canvasElement = componentInstance._sigPad._canvas
-        console.log('[FirmarAlbaran] Canvas desde _sigPad._canvas')
+        logger.log('[FirmarAlbaran] Canvas desde _sigPad._canvas')
       }
       // 2. Intentar desde _canvas directo
       if (!canvasElement && componentInstance._canvas) {
         canvasElement = componentInstance._canvas
-        console.log('[FirmarAlbaran] Canvas desde _canvas')
+        logger.log('[FirmarAlbaran] Canvas desde _canvas')
       }
       // 3. Buscar en DOM
       if (!canvasElement) {
         const canvasInDom = document.querySelector('.sigCanvas') as HTMLCanvasElement
         if (canvasInDom) {
           canvasElement = canvasInDom
-          console.log('[FirmarAlbaran] Canvas desde DOM')
+          logger.log('[FirmarAlbaran] Canvas desde DOM')
         }
       }
       if (!canvasElement) {
@@ -426,7 +427,7 @@ export default function FirmarAlbaranPage() {
       }
 
       setEmailEnviado(true)
-      console.log("[Email] Enviado correctamente a:", emailsCliente.join(", "))
+      logger.log("[Email] Enviado correctamente a:", emailsCliente.join(", "))
     } catch (error: any) {
       console.error("[Email] Error:", error)
       setEmailError(error.message || "Error al enviar el email")

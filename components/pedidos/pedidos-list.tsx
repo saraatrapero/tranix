@@ -1,4 +1,5 @@
 "use client"
+import { logger } from "@/lib/logger"
 
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -347,7 +348,7 @@ export function PedidosList() {
             const pendiente = pedido.pendiente || (total - pagado)
             
             // Debug: ver qué fechas tiene el pedido
-            console.log('[Pedido]', numeroPedido, {
+            logger.log('[Pedido]', numeroPedido, {
               fecha_inicio: pedido.fecha_inicio,
               fecha_fin: pedido.fecha_fin,
               fechaRecogida: pedido.fechaRecogida,

@@ -1,5 +1,6 @@
 "use client"
 import { avisar } from "@/lib/avisos"
+import { logger } from "@/lib/logger"
 
 import type React from "react"
 import { useState, useEffect, useMemo } from "react"
@@ -50,7 +51,7 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
 
     const loadData = async () => {
       const startTime = performance.now()
-      console.log('[NuevoAlbaran] Iniciando carga de datos...')
+      logger.log('[NuevoAlbaran] Iniciando carga de datos...')
 
       try {
         // Cargar datos iniciales en paralelo pero con un solo cliente por tipo
@@ -60,36 +61,36 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
         ])
 
         const afterParallelTime = performance.now()
-        console.log(`[NuevoAlbaran] Consultas paralelas completadas en ${(afterParallelTime - startTime).toFixed(2)}ms`)
+        logger.log(`[NuevoAlbaran] Consultas paralelas completadas en ${(afterParallelTime - startTime).toFixed(2)}ms`)
 
-        console.log('[NuevoAlbaran] Resultados obtenidos:', {
+        logger.log('[NuevoAlbaran] Resultados obtenidos:', {
           clientes: resultClientes.success ? resultClientes.data?.length : 'error',
           conductores: resultConductores.success ? resultConductores.data?.length : 'error'
         })
 
         if (resultClientes.success && resultClientes.data) {
           setClientes(resultClientes.data)
-          console.log("Clientes con pedidos confirmados:", resultClientes.data.length)
+          logger.log("Clientes con pedidos confirmados:", resultClientes.data.length)
         } else {
           console.error('[NuevoAlbaran] Error cargando clientes:', resultClientes.error)
         }
 
         if (resultConductores.success && resultConductores.data) {
           setConductores(resultConductores.data)
-          console.log("Conductores cargados:", resultConductores.data.length)
+          logger.log("Conductores cargados:", resultConductores.data.length)
         } else {
           console.error('[NuevoAlbaran] Error cargando conductores:', resultConductores.error)
         }
 
         const endTime = performance.now()
-        console.log(`[NuevoAlbaran] Carga inicial completada en ${(endTime - startTime).toFixed(2)}ms`)
+        logger.log(`[NuevoAlbaran] Carga inicial completada en ${(endTime - startTime).toFixed(2)}ms`)
       } catch (error) {
         console.error("[NuevoAlbaran] Error en carga inicial:", error)
       } finally {
         // Asegurar que loading se desactive incluso si hay errores
         setLoading(false)
         setDataLoaded(true)
-        console.log('[NuevoAlbaran] Loading desactivado')
+        logger.log('[NuevoAlbaran] Loading desactivado')
       }
     }
 
@@ -118,7 +119,7 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
             }
           )
           setPedidosPendientes(pedidosDelCliente)
-          console.log("Pedidos pendientes del cliente (sin albaranes):", pedidosDelCliente.length)
+          logger.log("Pedidos pendientes del cliente (sin albaranes):", pedidosDelCliente.length)
         }
       } catch (error) {
         console.error("Error cargando pedidos:", error)
@@ -137,7 +138,7 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
       }
 
       const startTime = performance.now()
-      console.log('[nuevo-albaran] Cargando artículos y extras para pedidos:', formData.pedidosIds)
+      logger.log('[nuevo-albaran] Cargando artículos y extras para pedidos:', formData.pedidosIds)
 
       try {
         // Cargar artículos y extras en paralelo para todos los pedidos
@@ -149,7 +150,7 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
         ])
 
         const afterQueriesTime = performance.now()
-        console.log(`[nuevo-albaran] Consultas completadas en ${(afterQueriesTime - startTime).toFixed(2)}ms`)
+        logger.log(`[nuevo-albaran] Consultas completadas en ${(afterQueriesTime - startTime).toFixed(2)}ms`)
 
         // Procesar resultados de artículos
         const todosArticulos = []
@@ -171,13 +172,13 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
           }
         }
 
-        console.log('[nuevo-albaran] Total artículos cargados:', todosArticulos.length)
-        console.log('[nuevo-albaran] Total extras cargados:', todosExtras.length)
+        logger.log('[nuevo-albaran] Total artículos cargados:', todosArticulos.length)
+        logger.log('[nuevo-albaran] Total extras cargados:', todosExtras.length)
         setArticulosResumen(todosArticulos)
         setExtrasResumen(todosExtras)
 
         const endTime = performance.now()
-        console.log(`[nuevo-albaran] Procesamiento completado en ${(endTime - startTime).toFixed(2)}ms`)
+        logger.log(`[nuevo-albaran] Procesamiento completado en ${(endTime - startTime).toFixed(2)}ms`)
       } catch (error) {
         console.error('[nuevo-albaran] Error general cargando artículos y extras:', error)
         setArticulosResumen([])
@@ -200,7 +201,7 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
       // Si se selecciona un nuevo pedido y no hay dirección, auto-rellenar
       if (nuevosIds.length > 0) {
         const primerPedido = pedidosPendientes.find((p) => p.id === nuevosIds[0])
-        console.log('[nuevo-albaran] Pedido encontrado:', primerPedido)
+        logger.log('[nuevo-albaran] Pedido encontrado:', primerPedido)
         
         // Solo auto-rellenar si la dirección está vacía
         if (primerPedido && !prev.direccionEntrega) {
@@ -232,7 +233,7 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
             }
           }
           
-          console.log('[nuevo-albaran] Dirección auto-rellenada:', direccion)
+          logger.log('[nuevo-albaran] Dirección auto-rellenada:', direccion)
         }
       }
       
@@ -258,7 +259,7 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
     }
 
     try {
-      console.log("Creando albaranes para pedidos:", formData.pedidosIds)
+      logger.log("Creando albaranes para pedidos:", formData.pedidosIds)
 
       // Crear albaranes para cada pedido seleccionado
       const resultados = []
@@ -299,7 +300,7 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
       if (!resultEntrega.success) {
         console.error(`Error creando albarán de entrega para pedido ${pedidoId}:`, resultEntrega.error)
       } else {
-        console.log(`Albarán de entrega creado:`, resultEntrega.data)
+        logger.log(`Albarán de entrega creado:`, resultEntrega.data)
       }
       
       resultados.push(resultEntrega)
@@ -320,7 +321,7 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
       if (!resultRecogida.success) {
         console.error(`Error creando albarán de recogida para pedido ${pedidoId}:`, resultRecogida.error)
       } else {
-        console.log(`Albarán de recogida creado:`, resultRecogida.data)
+        logger.log(`Albarán de recogida creado:`, resultRecogida.data)
       }
       
       resultados.push(resultRecogida)
@@ -348,7 +349,7 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
           if (!resultLimpieza.success) {
             console.error(`Error creando albarán de limpieza L${contadorLimpieza} para pedido ${pedidoId}:`, resultLimpieza.error)
           } else {
-            console.log(`Albarán de limpieza L${contadorLimpieza} creado:`, resultLimpieza.data)
+            logger.log(`Albarán de limpieza L${contadorLimpieza} creado:`, resultLimpieza.data)
           }
           
           resultados.push(resultLimpieza)
@@ -358,7 +359,7 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
 
       // Calcular total de limpiezas creadas
       const totalLimpiezas = limpiezas.reduce((sum: number, l: any) => sum + (l.cantidad || 1), 0)
-      console.log(`Pedido ${pedidoId} completado: 1 entrega + 1 recogida + ${totalLimpiezas} limpiezas`)
+      logger.log(`Pedido ${pedidoId} completado: 1 entrega + 1 recogida + ${totalLimpiezas} limpiezas`)
     }
 
     const exitosos = resultados.filter(r => r.success).length
@@ -389,7 +390,7 @@ export function NuevoAlbaranForm({ albaranId, isEditing }: { albaranId?: string;
     )
   }
 
-  console.log('[NuevoAlbaran] Renderizando formulario completo, clientes:', clientes.length, 'conductores:', conductores.length)
+  logger.log('[NuevoAlbaran] Renderizando formulario completo, clientes:', clientes.length, 'conductores:', conductores.length)
 
   // Asegurar que formData esté disponible antes de renderizar
   if (!formData) {

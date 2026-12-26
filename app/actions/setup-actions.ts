@@ -1,4 +1,5 @@
 "use server"
+import { registrarErrorServidor } from "@/lib/errores-servidor"
 
 import { asegurarAdmin } from "@/lib/auth-helpers"
 import { createClient } from "@supabase/supabase-js"
@@ -37,7 +38,7 @@ export async function createAdminUser(email: string, password: string, fullName:
     })
 
     if (signUpError) {
-      console.error("[v0] Sign up error:", signUpError)
+      registrarErrorServidor("[v0] Sign up error:", signUpError)
       
       // Manejar error de email duplicado específicamente
       if (signUpError.message?.includes("email_exists") || signUpError.message?.includes("already been registered")) {
@@ -77,7 +78,7 @@ export async function createAdminUser(email: string, password: string, fullName:
     )
 
     if (profileError) {
-      console.error("[v0] Profile error:", profileError)
+      registrarErrorServidor("[v0] Profile error:", profileError)
       // Don't fail if profile creation fails, user is already created
     }
 
@@ -86,7 +87,7 @@ export async function createAdminUser(email: string, password: string, fullName:
       message: "Usuario administrador creado exitosamente",
     }
   } catch (error: any) {
-    console.error("[v0] Setup error:", error)
+    registrarErrorServidor("[v0] Setup error:", error)
     return {
       success: false,
       error: error.message || "Error desconocido al crear el usuario",

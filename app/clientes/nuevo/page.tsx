@@ -1,5 +1,6 @@
 "use client"
 import { avisar } from "@/lib/avisos"
+import { logger } from "@/lib/logger"
 
 import type React from "react"
 
@@ -46,7 +47,7 @@ export default function NuevoClientePage() {
     e.preventDefault()
     setLoading(true)
 
-    console.log("[v0] Submitting cliente form with data:", formData)
+    logger.log("[v0] Submitting cliente form with data:", formData)
 
     const result = await createCliente({
       nombre: formData.nombre,
@@ -66,7 +67,7 @@ export default function NuevoClientePage() {
     setLoading(false)
 
     if (result.success) {
-      console.log("[v0] Cliente created, redirecting to /clientes")
+      logger.log("[v0] Cliente created, redirecting to /clientes")
       router.refresh()
       volver()
     } else {

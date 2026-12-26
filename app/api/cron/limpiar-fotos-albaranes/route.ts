@@ -1,3 +1,5 @@
+import { logger } from "@/lib/logger"
+import { registrarErrorServidor } from "@/lib/errores-servidor"
 import { isValidCronRequest } from "@/lib/cron-auth"
 import { NextRequest, NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
@@ -23,7 +25,7 @@ export async function GET(request: NextRequest) {
     const { data, error } = await supabase.rpc("limpiar_fotos_albaranes_antiguas")
 
     if (error) {
-      console.error("[Cron Limpieza Fotos] Error:", error)
+      registrarErrorServidor("[Cron Limpieza Fotos] Error:", error)
       return NextResponse.json(
         { error: "Error al limpiar fotos", details: error.message },
         { status: 500 }
@@ -32,7 +34,7 @@ export async function GET(request: NextRequest) {
 
     const fotosEliminadas = data || 0
 
-    console.log(`[Cron Limpieza Fotos] ${fotosEliminadas} fotos eliminadas`)
+    logger.log(`[Cron Limpieza Fotos] ${fotosEliminadas} fotos eliminadas`)
 
     return NextResponse.json({
       success: true,
@@ -41,7 +43,7 @@ export async function GET(request: NextRequest) {
       message: `Se eliminaron ${fotosEliminadas} fotos antiguas de albaranes`,
     })
   } catch (error: any) {
-    console.error("[Cron Limpieza Fotos] Error general:", error)
+    registrarErrorServidor("[Cron Limpieza Fotos] Error general:", error)
     return NextResponse.json(
       { error: error.message || "Error desconocido" },
       { status: 500 }

@@ -1,5 +1,6 @@
 "use client"
 import { avisar } from "@/lib/avisos"
+import { logger } from "@/lib/logger"
 
 import { useState, useRef, useEffect } from "react"
 import SignatureCanvas from "react-signature-canvas"
@@ -138,13 +139,13 @@ export function SignatureModal({
       // 1. Intentar obtener desde _sigPad (instancia interna de signature_pad)
       if (componentInstance._sigPad && componentInstance._sigPad._canvas) {
         canvasElement = componentInstance._sigPad._canvas
-        console.log('[SignatureModal] Canvas obtenido desde _sigPad._canvas')
+        logger.log('[SignatureModal] Canvas obtenido desde _sigPad._canvas')
       }
       
       // 2. Intentar obtener desde _canvas directo
       if (!canvasElement && componentInstance._canvas) {
         canvasElement = componentInstance._canvas
-        console.log('[SignatureModal] Canvas obtenido desde _canvas')
+        logger.log('[SignatureModal] Canvas obtenido desde _canvas')
       }
       
       // 3. Buscar el elemento <canvas> en el DOM usando la clase
@@ -152,7 +153,7 @@ export function SignatureModal({
         const canvasInDom = document.querySelector('.sigCanvas') as HTMLCanvasElement
         if (canvasInDom) {
           canvasElement = canvasInDom
-          console.log('[SignatureModal] Canvas obtenido desde DOM querySelector')
+          logger.log('[SignatureModal] Canvas obtenido desde DOM querySelector')
         }
       }
 

@@ -1,4 +1,5 @@
 "use client"
+import { logger } from "@/lib/logger"
 
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -60,7 +61,7 @@ export function FacturasList() {
     const resultado = await getFacturas()
     if (resultado.success && resultado.data) {
       setFacturas(resultado.data)
-      console.log("[FacturasList] Facturas cargadas:", resultado.data.length)
+      logger.log("[FacturasList] Facturas cargadas:", resultado.data.length)
     } else {
       console.error("[FacturasList] Error cargando facturas:", resultado.error)
     }
@@ -68,7 +69,7 @@ export function FacturasList() {
   }
 
   const handleDescargarPDF = (id: string) => {
-    console.log("Descargando PDF de factura:", id)
+    logger.log("Descargando PDF de factura:", id)
     window.open(`/api/facturas/${id}/pdf`, "_blank")
   }
 

@@ -1,4 +1,5 @@
 "use server"
+import { registrarErrorServidor } from "@/lib/errores-servidor"
 
 import { exigirModulo } from "@/lib/auth-helpers"
 import { createAdminClient } from "@/lib/supabase/server"
@@ -232,7 +233,7 @@ export async function getConfiguracionFiscal() {
 
     return { success: true, data }
   } catch (error: any) {
-    console.error("[Contabilidad] Error obteniendo configuración fiscal:", error)
+    registrarErrorServidor("[Contabilidad] Error obteniendo configuración fiscal:", error)
     return { success: false, error: error.message }
   }
 }
@@ -276,7 +277,7 @@ export async function guardarConfiguracionFiscal(config: Partial<ConfiguracionFi
     revalidatePath("/contabilidad")
     return { success: true, data: result.data }
   } catch (error: any) {
-    console.error("[Contabilidad] Error guardando configuración fiscal:", error)
+    registrarErrorServidor("[Contabilidad] Error guardando configuración fiscal:", error)
     return { success: false, error: error.message }
   }
 }
@@ -376,7 +377,7 @@ export async function registrarFacturaVerifactu(facturaId: string) {
           .single()
 
         if (createError) {
-          console.error("[Verifactu] Error creando config fiscal:", createError)
+          registrarErrorServidor("[Verifactu] Error creando config fiscal:", createError)
           // Si no se puede insertar pero tenemos datos de empresa, usar config temporal
           config = {
             id: "temp",
@@ -540,7 +541,7 @@ export async function registrarFacturaVerifactu(facturaId: string) {
       message: "Factura registrada en Verifactu correctamente"
     }
   } catch (error: any) {
-    console.error("[Verifactu] Error registrando factura:", error)
+    registrarErrorServidor("[Verifactu] Error registrando factura:", error)
     return { success: false, error: error.message }
   }
 }
@@ -614,7 +615,7 @@ export async function getDetalleRegistroVerifactu(registroId: string) {
       }
     }
   } catch (error: any) {
-    console.error("[Verifactu] Error obteniendo detalle:", error)
+    registrarErrorServidor("[Verifactu] Error obteniendo detalle:", error)
     return { success: false, error: error.message }
   }
 }
@@ -668,7 +669,7 @@ export async function getRegistrosVerifactu(filtros?: {
 
     return { success: true, data: data || [] }
   } catch (error: any) {
-    console.error("[Verifactu] Error obteniendo registros:", error)
+    registrarErrorServidor("[Verifactu] Error obteniendo registros:", error)
     return { success: false, error: error.message, data: [] }
   }
 }
@@ -734,7 +735,7 @@ export async function enviarFacturaAEAT(registroId: string) {
     }
 
   } catch (error: any) {
-    console.error("[Verifactu] Error enviando a AEAT:", error)
+    registrarErrorServidor("[Verifactu] Error enviando a AEAT:", error)
     return { success: false, error: error.message }
   }
 }
@@ -774,7 +775,7 @@ export async function getLibroIVAEmitidas(ejercicio: number, periodo?: string) {
 
     return { success: true, data: data || [] }
   } catch (error: any) {
-    console.error("[Contabilidad] Error obteniendo libro IVA emitidas:", error)
+    registrarErrorServidor("[Contabilidad] Error obteniendo libro IVA emitidas:", error)
     return { success: false, error: error.message, data: [] }
   }
 }
@@ -810,7 +811,7 @@ export async function getLibroIVARecibidas(ejercicio: number, periodo?: string) 
 
     return { success: true, data: data || [] }
   } catch (error: any) {
-    console.error("[Contabilidad] Error obteniendo libro IVA recibidas:", error)
+    registrarErrorServidor("[Contabilidad] Error obteniendo libro IVA recibidas:", error)
     return { success: false, error: error.message, data: [] }
   }
 }
@@ -856,7 +857,7 @@ export async function registrarFacturaRecibida(datos: {
     revalidatePath("/contabilidad")
     return { success: true, data }
   } catch (error: any) {
-    console.error("[Contabilidad] Error registrando factura recibida:", error)
+    registrarErrorServidor("[Contabilidad] Error registrando factura recibida:", error)
     return { success: false, error: error.message }
   }
 }
@@ -937,7 +938,7 @@ export async function getResumenIVA(ejercicio: number, periodo?: string): Promis
       }
     }
   } catch (error: any) {
-    console.error("[Contabilidad] Error calculando resumen IVA:", error)
+    registrarErrorServidor("[Contabilidad] Error calculando resumen IVA:", error)
     return { success: false, error: error.message }
   }
 }
@@ -975,7 +976,7 @@ export async function getCuentasContables(filtros?: { tipo?: string, nivel?: num
 
     return { success: true, data: data || [] }
   } catch (error: any) {
-    console.error("[Contabilidad] Error obteniendo cuentas:", error)
+    registrarErrorServidor("[Contabilidad] Error obteniendo cuentas:", error)
     return { success: false, error: error.message, data: [] }
   }
 }
@@ -1034,7 +1035,7 @@ export async function getAsientosContables(filtros?: {
 
     return { success: true, data: data || [] }
   } catch (error: any) {
-    console.error("[Contabilidad] Error obteniendo asientos:", error)
+    registrarErrorServidor("[Contabilidad] Error obteniendo asientos:", error)
     return { success: false, error: error.message, data: [] }
   }
 }
@@ -1128,7 +1129,7 @@ export async function crearAsientoContable(asiento: {
     revalidatePath("/contabilidad")
     return { success: true, data: nuevoAsiento }
   } catch (error: any) {
-    console.error("[Contabilidad] Error creando asiento:", error)
+    registrarErrorServidor("[Contabilidad] Error creando asiento:", error)
     return { success: false, error: error.message }
   }
 }
@@ -1189,7 +1190,7 @@ export async function getEstadisticasContabilidad(ejercicio: number) {
       }
     }
   } catch (error: any) {
-    console.error("[Contabilidad] Error obteniendo estadísticas:", error)
+    registrarErrorServidor("[Contabilidad] Error obteniendo estadísticas:", error)
     return { success: false, error: error.message }
   }
 }

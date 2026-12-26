@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger"
 /**
  * MÓDULO DE SEGURIDAD - Tranix
  * Protección contra ataques comunes y utilidades de seguridad
@@ -341,7 +342,7 @@ export function logSecurityEvent(event: Omit<SecurityEvent, 'timestamp'>): void 
   }
   
   // Log en consola para monitoreo
-  console.log(`[SECURITY] ${event.type}:`, {
+  logger.log(`[SECURITY] ${event.type}:`, {
     ip: event.ip,
     userId: event.userId,
     username: event.username,

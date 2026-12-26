@@ -1,4 +1,5 @@
 "use client"
+import { logger } from "@/lib/logger"
 
 import { useState, useEffect, use } from "react"
 import { Sidebar } from "@/components/sidebar"
@@ -22,9 +23,9 @@ export default function ProveedorDetailPage({ params }: { params: Promise<{ id: 
   useEffect(() => {
     const cargarProveedor = async () => {
       setLoading(true)
-      console.log("[ProveedorDetail] Cargando proveedor:", id)
+      logger.log("[ProveedorDetail] Cargando proveedor:", id)
       const result = await getProveedorById(id)
-      console.log("[ProveedorDetail] Resultado:", result)
+      logger.log("[ProveedorDetail] Resultado:", result)
       if (result.success && result.data) {
         setProveedor(result.data)
       } else {

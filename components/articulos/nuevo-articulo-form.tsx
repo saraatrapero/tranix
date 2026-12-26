@@ -1,4 +1,5 @@
 "use client"
+import { logger } from "@/lib/logger"
 
 import type React from "react"
 import { useState, useRef, useEffect } from "react"
@@ -179,7 +180,7 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
   // Cargar datos de compra al editar
   useEffect(() => {
     if (isEditing && articulo) {
-      console.log('[Editar] Cargando datos de compra del artículo:', {
+      logger.log('[Editar] Cargando datos de compra del artículo:', {
         coste_compra: articulo.coste_compra,
         fecha_compra: articulo.fecha_compra,
         conceptos_compra: articulo.conceptos_compra,
@@ -216,7 +217,7 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
         
         // Verificar que sea un array válido
         if (Array.isArray(conceptos) && conceptos.length > 0) {
-          console.log('[Editar] Cargando conceptos de compra:', conceptos)
+          logger.log('[Editar] Cargando conceptos de compra:', conceptos)
           setConceptosCompra(conceptos)
         }
       }
@@ -426,12 +427,12 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
     const imagenesYaSubidas = imagenes.filter((img) => img.uploaded && img.uploadedUrl)
     const imagenesNoSubidas = imagenes.filter((img) => !img.uploaded && img.file)
     
-    console.log('[subirImagenes] Ya subidas:', imagenesYaSubidas.length, 'Nuevas:', imagenesNoSubidas.length)
+    logger.log('[subirImagenes] Ya subidas:', imagenesYaSubidas.length, 'Nuevas:', imagenesNoSubidas.length)
     
     // Si no hay imágenes nuevas, devolver solo las existentes
     if (imagenesNoSubidas.length === 0) {
       const urlsExistentes = imagenesYaSubidas.map(img => img.uploadedUrl as string)
-      console.log('[subirImagenes] Sin imágenes nuevas, devolviendo existentes:', urlsExistentes)
+      logger.log('[subirImagenes] Sin imágenes nuevas, devolviendo existentes:', urlsExistentes)
       return urlsExistentes
     }
 
@@ -446,13 +447,13 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
 
       // Luego subir las nuevas
       for (const imagen of imagenesNoSubidas) {
-        console.log('[subirImagenes] Subiendo nueva imagen:', imagen.name)
+        logger.log('[subirImagenes] Subiendo nueva imagen:', imagen.name)
         const formData = new FormData()
         formData.append("file", imagen.file)
 
         const result = await uploadImage(formData)
         if (result.success && result.url) {
-          console.log('[subirImagenes] Imagen subida exitosamente:', result.url)
+          logger.log('[subirImagenes] Imagen subida exitosamente:', result.url)
           urlsSubidas.push(result.url)
           setImagenes((prev) =>
             prev.map((img) => (img.url === imagen.url ? { ...img, uploaded: true, uploadedUrl: result.url } : img)),
@@ -463,7 +464,7 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
         }
       }
       
-      console.log('[subirImagenes] Total URLs a guardar:', urlsSubidas)
+      logger.log('[subirImagenes] Total URLs a guardar:', urlsSubidas)
     } finally {
       setUploadingImages(false)
     }
@@ -472,7 +473,7 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
   }
 
   const handleCrearArticulo = async () => {
-    console.log("[v0] Validando formulario...")
+    logger.log("[v0] Validando formulario...")
 
     if (!validateForm()) {
       toast.error("Por favor, completa todos los campos requeridos correctamente")
@@ -527,7 +528,7 @@ export function NuevoArticuloForm({ articulo, isEditing = false }: NuevoArticulo
         : await createArticulo(articuloData)
 
       if (result.success) {
-        console.log(`[v0] Artículo ${isEditing ? 'actualizado' : 'creado'} exitosamente:`, result.data)
+        logger.log(`[v0] Artículo ${isEditing ? 'actualizado' : 'creado'} exitosamente:`, result.data)
 
         if (entidades.length > 0 && !isEditing) {
           toast.success(`${nombre} creado con ${entidades.length} unidades individuales`)

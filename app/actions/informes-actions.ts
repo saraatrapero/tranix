@@ -1,4 +1,5 @@
 "use server"
+import { registrarErrorServidor } from "@/lib/errores-servidor"
 
 import { createAdminClient } from "@/lib/supabase/server"
 import { shouldUseSupabase } from "@/lib/supabase/server"
@@ -165,7 +166,7 @@ export async function getEstadisticasGenerales(): Promise<{ success: boolean; da
       }
     }
   } catch (error: any) {
-    console.error("Error obteniendo estadísticas:", error)
+    registrarErrorServidor("Error obteniendo estadísticas:", error)
     return { success: false, error: error.message }
   }
 }
@@ -237,7 +238,7 @@ export async function getIngresosPorMes(año?: number): Promise<{ success: boole
 
     return { success: true, data: resultado }
   } catch (error: any) {
-    console.error("Error obteniendo ingresos por mes:", error)
+    registrarErrorServidor("Error obteniendo ingresos por mes:", error)
     return { success: false, error: error.message }
   }
 }
@@ -311,7 +312,7 @@ export async function getArticulosMasAlquilados(limite: number = 10): Promise<{ 
 
     return { success: true, data: resultado }
   } catch (error: any) {
-    console.error("Error obteniendo artículos más alquilados:", error)
+    registrarErrorServidor("Error obteniendo artículos más alquilados:", error)
     return { success: false, error: error.message }
   }
 }
@@ -388,7 +389,7 @@ export async function getClientesTop(limite: number = 10): Promise<{ success: bo
 
     return { success: true, data: resultado }
   } catch (error: any) {
-    console.error("Error obteniendo clientes top:", error)
+    registrarErrorServidor("Error obteniendo clientes top:", error)
     return { success: false, error: error.message }
   }
 }
@@ -466,7 +467,7 @@ export async function getInformeInventario(): Promise<{ success: boolean; data?:
       }
     }
   } catch (error: any) {
-    console.error("Error obteniendo informe de inventario:", error)
+    registrarErrorServidor("Error obteniendo informe de inventario:", error)
     return { success: false, error: error.message }
   }
 }
@@ -609,7 +610,7 @@ export async function getResumenPeriodo(
       }
     }
   } catch (error: any) {
-    console.error("Error obteniendo resumen del período:", error)
+    registrarErrorServidor("Error obteniendo resumen del período:", error)
     return { success: false, error: error.message }
   }
 }

@@ -1,4 +1,5 @@
 "use server"
+import { registrarErrorServidor } from "@/lib/errores-servidor"
 
 import { exigirModulo, getUsuarioActual } from "@/lib/auth-helpers"
 import { createAdminClient } from "@/lib/supabase/server"
@@ -152,7 +153,7 @@ export async function getActividadPorCliente(): Promise<{ success: boolean; erro
     for (const g of data) for (const k of ["reservas", "pedidos", "albaranes", "facturas"] as const) g[k].sort((x, y) => y.fecha.localeCompare(x.fecha))
     return { success: true, data }
   } catch (e) {
-    console.error("[actividad-clientes] error", e)
+    registrarErrorServidor("[actividad-clientes] error", e)
     return { success: false, error: "No se pudo cargar la actividad de los clientes", data: [] }
   }
 }
