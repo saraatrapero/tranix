@@ -1,4 +1,5 @@
 import { agruparPorFamilia } from "./familias"
+import { tarifaArticulo } from "@/lib/importes"
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage } from "pdf-lib"
 
 export interface ArticuloCatalogo {
@@ -64,13 +65,11 @@ function ajustar(texto: string, font: PDFFont, size: number, ancho: number, maxL
   return lineas
 }
 
-const ETIQUETAS: Record<string, string> = { dia: "dia", hora: "hora", metro: "metro", evento: "evento", mes: "mes", semana: "semana" }
+const ETIQUETAS: Record<string, string> = { dia: "dia", hora: "hora", metro: "metro", evento: "evento", mes: "mes", semana: "semana", noche: "noche", finSemana: "fin de semana", diaCalendario: "dia" }
 
 export function textoPrecio(a: ArticuloCatalogo): string {
-  const dia = Number(a.precio_dia)
-  if (dia > 0) return `${dia.toFixed(2)} EUR / dia`
-  const activo = Object.entries(a.precios || {}).find(([, v]) => v?.activo && Number(v.valor) > 0)
-  if (activo) return `${Number(activo[1].valor).toFixed(2)} EUR / ${ETIQUETAS[activo[0]] ?? limpiarTexto(activo[0])}`
+  const t = tarifaArticulo(a)
+  if (t.precio_unitario > 0) return `${t.precio_unitario.toFixed(2)} EUR / ${ETIQUETAS[t.tipo_facturacion] ?? limpiarTexto(t.tipo_facturacion)}`
   return "Consultar precio"
 }
 

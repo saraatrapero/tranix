@@ -39,7 +39,8 @@ export function periodo(
     case "noche":
       return { veces: dias, texto: plural(dias, "noche", "noches") }
     case "hora":
-      return { veces: dias * 24, texto: `${dias * 24} horas` }
+      // Las horas se ponen a mano en la cantidad: no se cobran las 24 de cada día
+      return { veces: 1, texto: "horas" }
     case "finSemana": {
       const n = inicio && fin ? finesDeSemana(inicio, fin) : 1
       return { veces: n, texto: `${n} f. sem.` }
@@ -74,4 +75,45 @@ export function importeExtra(
   if (extra.subtotal !== null && extra.subtotal !== undefined) return redondear(Number(extra.subtotal) || 0)
   const base = (Number(extra.cantidad) || 1) * (Number(extra.precio_unitario ?? extra.precio_base) || 0)
   return redondear(extra.tipo_calculo === "por_dia" ? base * dias : base)
+}
+
+/* ---------- Precio que lleva puesto cada artículo ---------- */
+
+export const UNIDADES: Record<string, string> = {
+  metro: "por metro",
+  hora: "por hora",
+  dia: "por día",
+  diaCalendario: "por día calendario",
+  noche: "por noche",
+  evento: "por evento",
+  mes: "por mes",
+  finSemana: "por fin de semana",
+}
+
+export interface Tarifa {
+  tipo_facturacion: string
+  precio_unitario: number
+  unidad_facturacion: string
+}
+
+/**
+ * Tarifa con la que se cobra un artículo si no se elige otra: la de día si la tiene activa y, si no, la primera activa.
+ * Ojo: `precio_dia` guarda el primer precio activo aunque sea por mes o por evento, así que solo no basta.
+ */
+export function tarifaArticulo(a: { precios?: unknown; precio_dia?: unknown; precio_por_dia?: unknown }): Tarifa {
+  let precios: any = a.precios
+  if (typeof precios === "string") {
+    try {
+      precios = JSON.parse(precios)
+    } catch {
+      precios = null
+    }
+  }
+  const activas = Object.entries((precios || {}) as Record<string, any>).filter(([, v]) => v?.activo && Number(v.valor) > 0)
+  const elegida = activas.find(([t]) => t === "dia") ?? activas[0]
+  const tipo = elegida?.[0] ?? "dia"
+  const suelto = Number(a.precio_por_dia) || Number(a.precio_dia) || 0
+  // Con una única tarifa por día vale el precio suelto, que también se cambia desde el listado de artículos
+  const precio = !elegida || (tipo === "dia" && activas.length === 1 && suelto) ? suelto : Number(elegida[1].valor)
+  return { tipo_facturacion: tipo, precio_unitario: precio, unidad_facturacion: UNIDADES[tipo] || "por día" }
 }

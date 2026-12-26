@@ -19,6 +19,7 @@ import { ArrowLeft, Loader2, Plus, Minus, Trash2, AlertTriangle } from "lucide-r
 import { getPedidoById, updatePedido, eliminarItemPedido, agregarItemPedido } from "@/app/actions/pedidos-actions"
 import { verificarDisponibilidad } from "@/app/actions/stock-actions"
 import { getArticulosParaSelector } from "@/app/actions/articulos-actions"
+import { tarifaArticulo } from "@/lib/importes"
 import { getExtrasPedido } from "@/app/actions/extras-actions"
 import {
   Dialog,
@@ -157,7 +158,7 @@ export default function EditarPedidoPage() {
         articulo_codigo: articulo.codigo || 'N/A',
         articulo_nombre: articulo.nombre,
         cantidad,
-        precio_unitario: articulo.precio_por_dia || articulo.precio_dia || 0
+        ...tarifaArticulo(articulo),
       })
 
       if (resultado.success) {

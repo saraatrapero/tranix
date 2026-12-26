@@ -12,6 +12,7 @@
  */
 
 import { getUsuarioActual } from "@/lib/auth-helpers"
+import { tarifaArticulo } from "@/lib/importes"
 import { generarJSON, IAError } from "@/lib/ai"
 import { getArticulos } from "./articulos-actions"
 import { getClientes, createCliente } from "./clientes-actions"
@@ -95,7 +96,7 @@ async function consultar(c: any): Promise<string> {
     if (!r?.success) return `Sin acceso: ${r?.error || "error"}`
     const t = q.toLowerCase()
     const hits = (r.data as any[]).filter((a) => `${a.nombre} ${a.codigo ?? ""}`.toLowerCase().includes(t)).slice(0, 8)
-    return hits.length ? hits.map((a) => `${a.nombre} (cód. ${a.codigo ?? "-"}) · ${Number(a.precio_dia ?? 0)} €/día · stock ${a.stock_total ?? "?"}`).join("\n") : "Sin coincidencias"
+    return hits.length ? hits.map((a) => `${a.nombre} (cód. ${a.codigo ?? "-"}) · ${tarifaArticulo(a).precio_unitario} € ${tarifaArticulo(a).unidad_facturacion} · stock ${a.stock_total ?? "?"}`).join("\n") : "Sin coincidencias"
   }
   if (tipo === "buscar_cliente") {
     const r: any = await getClientes({ search: q })
@@ -384,7 +385,7 @@ export async function ejecutarOperacion(
             articulo_codigo: String(a.codigo ?? ""),
             articulo_nombre: String(a.nombre),
             cantidad: Math.max(1, Math.min(10000, Math.floor(Number(l?.cantidad) || 1))),
-            precio_unitario: Number(a.precio_dia ?? 0),
+            ...tarifaArticulo(a),
           }
         })
         .filter(Boolean) as any[]

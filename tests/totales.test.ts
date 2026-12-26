@@ -77,3 +77,8 @@ it("el recálculo respeta el IVA de la ficha del cliente", async () => {
   await recalcularTotalesReservaPublic("x")
   expect(T.reservas[0]).toMatchObject({ subtotal: 650, iva: 65, total: 715 })
 })
+
+it("un artículo por mes añadido al editar se cobra por meses", async () => {
+  await agregarItemPedido("x", { articulo_id: "2", articulo_codigo: "C", articulo_nombre: "Caseta", cantidad: 2, precio_unitario: 150, tipo_facturacion: "mes", unidad_facturacion: "por mes" })
+  expect(T.items_pedido[2]).toMatchObject({ subtotal: 300, tipo_facturacion: "mes" })
+})

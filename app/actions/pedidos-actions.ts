@@ -852,6 +852,8 @@ export async function agregarItemPedido(pedidoId: string, item: {
   articulo_nombre: string
   cantidad: number
   precio_unitario: number
+  tipo_facturacion?: string
+  unidad_facturacion?: string
 }) {
   const __auth = await exigirModulo("pedidos", "editar")
   if (!__auth.ok) return { success: false, error: __auth.error }
@@ -874,7 +876,9 @@ export async function agregarItemPedido(pedidoId: string, item: {
         articulo_nombre: item.articulo_nombre,
         cantidad: item.cantidad,
         precio_unitario: item.precio_unitario,
-        subtotal: item.cantidad * item.precio_unitario
+        subtotal: item.cantidad * item.precio_unitario, // se corrige al recalcular los totales
+        tipo_facturacion: item.tipo_facturacion || 'dia',
+        unidad_facturacion: item.unidad_facturacion || 'por día',
       })
       .select()
       .single()
