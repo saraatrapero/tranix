@@ -1,4 +1,5 @@
 "use client"
+import { logger } from "@/lib/logger"
 import React, { useState, useEffect, useMemo } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -110,13 +111,13 @@ export function AlbaranesList() {
           ? { conductorId: user.id } 
           : undefined
 
-        console.log("[v0] Usuario actual:", { id: user?.id, perfil: user?.perfil, filtros })
+        logger.log("[v0] Usuario actual:", { id: user?.id, perfil: user?.perfil, filtros })
 
         const data = await getAlbaranesConJerarquia(filtros)
         setAlbaranes(data)
         
-        console.log("[v0] Albaranes con jerarquía cargados:", data.length, user?.perfil === 'conductor' ? '(solo del conductor)' : '(todos)')
-        console.log("[v0] Subalbaranes encontrados:", data.reduce((acc: number, a: any) => acc + (a.subalbaranes?.length || 0), 0))
+        logger.log("[v0] Albaranes con jerarquía cargados:", data.length, user?.perfil === 'conductor' ? '(solo del conductor)' : '(todos)')
+        logger.log("[v0] Subalbaranes encontrados:", data.reduce((acc: number, a: any) => acc + (a.subalbaranes?.length || 0), 0))
       } catch (error) {
         console.error("[v0] Error cargando datos:", error)
         setAlbaranes([])
@@ -763,7 +764,7 @@ function AlbaranDetalleCard({ detalle }: { detalle: any }) {
           href={`/api/albaranes/${albaran.id}/pdf`}
           target="_blank"
           rel="noopener noreferrer"
-          onClick={() => console.log("[v0] Abriendo PDF del albarán:", albaran.id)}
+          onClick={() => logger.log("[v0] Abriendo PDF del albarán:", albaran.id)}
           className="inline-flex items-center gap-2 text-sm text-primary hover:underline cursor-pointer"
         >
           <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">

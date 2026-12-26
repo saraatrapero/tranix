@@ -1,3 +1,4 @@
+import { registrarErrorServidor } from "@/lib/errores-servidor"
 import { NextRequest } from "next/server"
 import { createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
 import { getUsuarioActual } from "@/lib/auth-helpers"
@@ -47,7 +48,7 @@ export async function GET(request: NextRequest) {
 
   const { data: articulos, error } = await q
   if (error) {
-    console.error("[Catalogo PDF] Error:", error)
+    registrarErrorServidor("[Catalogo PDF] Error:", error)
     return new Response("Error consultando artículos", { status: 500 })
   }
 

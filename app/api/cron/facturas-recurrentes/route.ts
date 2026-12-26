@@ -1,3 +1,5 @@
+import { logger } from "@/lib/logger"
+import { registrarErrorServidor } from "@/lib/errores-servidor"
 import { isValidCronRequest } from "@/lib/cron-auth"
 import { NextResponse } from "next/server"
 import { ejecutarProcesoFacturasRecurrentes } from "@/lib/facturacion-recurrente-proceso"
@@ -21,13 +23,13 @@ export async function GET(request: Request) {
       }
     }
 
-    console.log('[Cron] Iniciando procesamiento de facturas recurrentes...')
+    logger.log('[Cron] Iniciando procesamiento de facturas recurrentes...')
 
     // Procesar facturas pendientes
     const resultado = await ejecutarProcesoFacturasRecurrentes()
 
     if (resultado.success) {
-      console.log('[Cron] Procesamiento completado:', resultado.data)
+      logger.log('[Cron] Procesamiento completado:', resultado.data)
 
       return NextResponse.json({
         success: true,
@@ -37,7 +39,7 @@ export async function GET(request: Request) {
         timestamp: new Date().toISOString()
       })
     } else {
-      console.error('[Cron] Error al procesar facturas:', resultado.error)
+      registrarErrorServidor('[Cron] Error al procesar facturas:', resultado.error)
 
       return NextResponse.json(
         {
@@ -49,7 +51,7 @@ export async function GET(request: Request) {
       )
     }
   } catch (error: any) {
-    console.error('[Cron] Error inesperado:', error)
+    registrarErrorServidor('[Cron] Error inesperado:', error)
 
     return NextResponse.json(
       {

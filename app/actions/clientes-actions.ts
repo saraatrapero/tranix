@@ -1,5 +1,8 @@
 "use server"
 
+import { normalizarTipoIva } from "@/lib/iva"
+const faltaColumnaIva = (e: any) => e?.code === "42703" || e?.code === "PGRST204" || /tipo_iva|motivo_exencion/i.test(String(e?.message || ""))
+
 import { shouldUseSupabase, createAdminClient } from "@/lib/supabase/server"
 import { exigirModulo } from "@/lib/auth-helpers"
 import { mockStore } from "@/lib/mock-data-store"
@@ -72,6 +75,8 @@ export async function createCliente(formData: {
   pais?: string
   empresa?: string
   nif?: string
+  tipo_iva?: number
+  motivo_exencion?: string
 }) {
   const __auth = await exigirModulo("clientes", "crear")
   if (!__auth.ok) return { success: false, error: __auth.error }
@@ -110,8 +115,14 @@ export async function createCliente(formData: {
       pais: formData.pais || "España",
       observaciones: (formData as any).notas || null,
     }
+    const tipoIva = normalizarTipoIva(formData.tipo_iva)
+    const datosIva = { tipo_iva: tipoIva, motivo_exencion: tipoIva === 0 ? formData.motivo_exencion || null : null }
 
-    const { data, error } = await supabase.from("clientes").insert([insertData]).select().single()
+    let { data, error } = await supabase.from("clientes").insert([{ ...insertData, ...datosIva }]).select().single()
+    if (error && faltaColumnaIva(error)) {
+      // Sin el script 74 todavía: se guarda sin IVA propio (21 %)
+      ;({ data, error } = await supabase.from("clientes").insert([insertData]).select().single())
+    }
 
     if (error) {
       logger.error("[v0] Error from Supabase:", error)
@@ -148,7 +159,7 @@ export async function updateCliente(id: string, formData: any) {
     
     // Campos que SÍ existen en la tabla clientes
     const camposPermitidos = [
-      'nombre', 'apellidos', 'email', 'telefono', 'empresa', 'nif',
+      'nombre', 'apellidos', 'email', 'telefono', 'empresa', 'nif', 'tipo_iva', 'motivo_exencion',
       'calle', 'numero', 'codigo_postal', 'ciudad', 'provincia', 'pais'
     ]
     
@@ -166,7 +177,16 @@ export async function updateCliente(id: string, formData: any) {
     
     logger.log("[v0] updateCliente - Datos a guardar:", datosParaDB)
     
-    const { data, error } = await supabase.from("clientes").update(datosParaDB).eq("id", id).select().single()
+    if ("tipo_iva" in datosParaDB) {
+      datosParaDB.tipo_iva = normalizarTipoIva(datosParaDB.tipo_iva)
+      if (datosParaDB.tipo_iva !== 0) datosParaDB.motivo_exencion = null
+    }
+    let { data, error } = await supabase.from("clientes").update(datosParaDB).eq("id", id).select().single()
+    if (error && faltaColumnaIva(error)) {
+      // Sin el script 74 todavía: se guarda el resto de datos
+      const { tipo_iva, motivo_exencion, ...resto } = datosParaDB
+      ;({ data, error } = await supabase.from("clientes").update(resto).eq("id", id).select().single())
+    }
 
     if (error) throw error
 
@@ -414,4 +434,12 @@ export async function getClientesConPedidosConfirmados() {
     logger.error("[v0] Error obteniendo clientes con pedidos:", error)
     return { success: false, data: [], error: "Error al obtener clientes" }
   }
+}
+
+/** IVA del cliente (para mostrar los totales antes de facturar). */
+export async function getIvaCliente(clienteId: string): Promise<{ tipo: number; motivo: string | null }> {
+  const auth = await exigirModulo(["clientes", "facturacion"], "ver")
+  if (!auth.ok) return { tipo: 21, motivo: null }
+  const { ivaDeCliente } = await import("@/lib/iva-server")
+  return ivaDeCliente(clienteId)
 }

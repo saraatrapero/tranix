@@ -1,4 +1,6 @@
 "use server"
+import { logger } from "@/lib/logger"
+import { registrarErrorServidor } from "@/lib/errores-servidor"
 
 import { asegurarAdmin } from "@/lib/auth-helpers"
 import { createAdminClient } from "@/lib/supabase/server"
@@ -60,10 +62,10 @@ export async function getBackups(): Promise<{ success: boolean; data: BackupInfo
     if (error) {
       // Si la tabla no existe, retornar error específico
       if (error.code === "42P01" || error.message?.includes("does not exist")) {
-        console.log("[Backup] La tabla system_backups no existe. Ejecuta el script SQL.")
+        logger.log("[Backup] La tabla system_backups no existe. Ejecuta el script SQL.")
         return { success: false, data: [], error: "La tabla de backups no existe. Ejecuta el script scripts/45-backup-security-tables.sql en Supabase." }
       }
-      console.error("[Backup] Error obteniendo backups:", error)
+      registrarErrorServidor("[Backup] Error obteniendo backups:", error)
       return { success: false, data: [], error: error.message }
     }
 
@@ -75,7 +77,7 @@ export async function getBackups(): Promise<{ success: boolean; data: BackupInfo
 
     return { success: true, data: backupsWithSize }
   } catch (error) {
-    console.error("[Backup] Error:", error)
+    registrarErrorServidor("[Backup] Error:", error)
     return { success: false, data: [], error: "Error al obtener backups" }
   }
 }
@@ -102,7 +104,7 @@ export async function createManualBackup(notes?: string): Promise<{ success: boo
   await asegurarAdmin()
 
   try {
-    console.log("[Backup] Creando backup manual...")
+    logger.log("[Backup] Creando backup manual...")
     
     const result = await createBackup()
     
@@ -131,7 +133,7 @@ export async function createManualBackup(notes?: string): Promise<{ success: boo
       backupId: result.backupId 
     }
   } catch (error) {
-    console.error("[Backup] Error creando backup:", error)
+    registrarErrorServidor("[Backup] Error creando backup:", error)
     return { success: false, error: "Error al crear backup" }
   }
 }
@@ -147,11 +149,11 @@ export async function restoreBackupAction(backupId: string): Promise<{ success: 
   await asegurarAdmin()
 
   try {
-    console.log("[Backup] Restaurando backup:", backupId)
+    logger.log("[Backup] Restaurando backup:", backupId)
     
     // Primero crear un backup de seguridad antes de restaurar
     const safetyBackup = await createBackup()
-    console.log("[Backup] Backup de seguridad creado:", safetyBackup.backupId)
+    logger.log("[Backup] Backup de seguridad creado:", safetyBackup.backupId)
 
     // Marcar el backup de seguridad
     const supabase = createAdminClient()
@@ -172,7 +174,7 @@ export async function restoreBackupAction(backupId: string): Promise<{ success: 
     
     return result
   } catch (error) {
-    console.error("[Backup] Error restaurando:", error)
+    registrarErrorServidor("[Backup] Error restaurando:", error)
     return { success: false, error: "Error al restaurar backup" }
   }
 }
@@ -200,7 +202,7 @@ export async function deleteBackup(backupId: string): Promise<{ success: boolean
       .eq("id", backupId)
 
     if (error) {
-      console.error("[Backup] Error eliminando:", error)
+      registrarErrorServidor("[Backup] Error eliminando:", error)
       return { success: false, error: error.message }
     }
 
@@ -208,7 +210,7 @@ export async function deleteBackup(backupId: string): Promise<{ success: boolean
     
     return { success: true }
   } catch (error) {
-    console.error("[Backup] Error:", error)
+    registrarErrorServidor("[Backup] Error:", error)
     return { success: false, error: "Error al eliminar backup" }
   }
 }
@@ -238,7 +240,7 @@ export async function exportBackup(backupId: string): Promise<{ success: boolean
       filename
     }
   } catch (error) {
-    console.error("[Backup] Error exportando:", error)
+    registrarErrorServidor("[Backup] Error exportando:", error)
     return { success: false, error: "Error al exportar backup" }
   }
 }
@@ -284,7 +286,7 @@ export async function getBackupConfig(): Promise<{ success: boolean; data?: Back
 
     return { success: true, data }
   } catch (error) {
-    console.error("[Backup] Error obteniendo config:", error)
+    registrarErrorServidor("[Backup] Error obteniendo config:", error)
     return { success: false, error: "Error al obtener configuración" }
   }
 }
@@ -317,7 +319,7 @@ export async function saveBackupConfig(config: BackupConfig): Promise<{ success:
       .upsert(configData, { onConflict: "id" })
 
     if (error) {
-      console.error("[Backup] Error guardando config:", error)
+      registrarErrorServidor("[Backup] Error guardando config:", error)
       return { success: false, error: error.message }
     }
 
@@ -325,7 +327,7 @@ export async function saveBackupConfig(config: BackupConfig): Promise<{ success:
     
     return { success: true }
   } catch (error) {
-    console.error("[Backup] Error:", error)
+    registrarErrorServidor("[Backup] Error:", error)
     return { success: false, error: "Error al guardar configuración" }
   }
 }
@@ -418,7 +420,7 @@ export async function cleanupBackups(keepCount?: number): Promise<{ success: boo
     
     return { success: true, deleted: toDelete.length }
   } catch (error) {
-    console.error("[Backup] Error limpiando:", error)
+    registrarErrorServidor("[Backup] Error limpiando:", error)
     return { success: false, error: "Error al limpiar backups" }
   }
 }
@@ -490,7 +492,7 @@ export async function getBackupStats(): Promise<{
       }
     }
   } catch (error) {
-    console.error("[Backup] Error obteniendo stats:", error)
+    registrarErrorServidor("[Backup] Error obteniendo stats:", error)
     return { success: false, error: "Error al obtener estadísticas" }
   }
 }
@@ -510,7 +512,7 @@ export async function restoreFromExternalFile(jsonContent: string, notes?: strin
   await asegurarAdmin()
 
   try {
-    console.log("[Backup] Restaurando desde archivo externo...")
+    logger.log("[Backup] Restaurando desde archivo externo...")
     
     const supabase = createAdminClient()
     
@@ -539,7 +541,7 @@ export async function restoreFromExternalFile(jsonContent: string, notes?: strin
     }
 
     // Crear backup de seguridad antes de restaurar
-    console.log("[Backup] Creando backup de seguridad antes de restaurar...")
+    logger.log("[Backup] Creando backup de seguridad antes de restaurar...")
     const safetyBackup = await createBackup()
     
     if (safetyBackup.backupId) {
@@ -584,7 +586,7 @@ export async function restoreFromExternalFile(jsonContent: string, notes?: strin
           errors.push(`Error insertando en ${tableName}: ${insertError.message}`)
         } else {
           totalRows += tableData.length
-          console.log(`[Backup] Restaurada tabla ${tableName}: ${tableData.length} registros`)
+          logger.log(`[Backup] Restaurada tabla ${tableName}: ${tableData.length} registros`)
         }
       } catch (tableError: any) {
         errors.push(`Error en tabla ${tableName}: ${tableError.message}`)
@@ -608,7 +610,7 @@ export async function restoreFromExternalFile(jsonContent: string, notes?: strin
     revalidatePath("/admin/seguridad")
 
     if (errors.length > 0) {
-      console.error("[Backup] Errores durante restauración:", errors)
+      registrarErrorServidor("[Backup] Errores durante restauración:", errors)
       return { 
         success: true, 
         backupId,
@@ -623,7 +625,7 @@ export async function restoreFromExternalFile(jsonContent: string, notes?: strin
       restored: { tablesCount: tableNames.length, totalRows }
     }
   } catch (error) {
-    console.error("[Backup] Error restaurando desde archivo:", error)
+    registrarErrorServidor("[Backup] Error restaurando desde archivo:", error)
     return { success: false, error: "Error al restaurar desde archivo externo" }
   }
 }
@@ -737,7 +739,7 @@ export async function verifyBackupIntegrity(backupId: string): Promise<{
       }
     }
   } catch (error) {
-    console.error("[Backup] Error verificando:", error)
+    registrarErrorServidor("[Backup] Error verificando:", error)
     return { success: false, error: "Error al verificar backup" }
   }
 }

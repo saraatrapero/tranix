@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger"
 import { createServerClient as createSupabaseServerClient } from "@supabase/ssr"
 import { cookies } from "next/headers"
 import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js"
@@ -68,7 +69,7 @@ export function createServerClient(): AnySupabaseClient | null {
   const supabaseAnonKey = (getEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY") || getEnv("SUPABASE_ANON_KEY") || "").trim()
 
   if (!supabaseUrl || !supabaseAnonKey) {
-    console.warn("[v0] Supabase environment variables not configured")
+    logger.warn("[v0] Supabase environment variables not configured")
     return null
   }
 
@@ -109,7 +110,7 @@ export function createAuthClient(): AnySupabaseClient | null {
   const supabaseAnonKey = (getEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY") || getEnv("SUPABASE_ANON_KEY") || "").trim()
 
   if (!supabaseUrl || !supabaseAnonKey) {
-    console.warn("[Auth] Supabase environment variables not configured")
+    logger.warn("[Auth] Supabase environment variables not configured")
     return null
   }
 
@@ -191,7 +192,7 @@ export function createAdminClient(): AnySupabaseClient | null {
   if (!supabaseUrl || !supabaseServiceRoleKey) {
     // Dev-friendly: don't throw here. Callers already check for a null client
     // and return `{ success: false, error: 'Supabase no configurado' }`.
-    console.warn("[createAdminClient] Missing credentials:", {
+    logger.warn("[createAdminClient] Missing credentials:", {
       hasUrl: !!supabaseUrl,
       hasServiceKey: !!supabaseServiceRoleKey,
     })

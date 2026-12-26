@@ -29,14 +29,19 @@ jobs:
       - name: Install dependencies (pnpm)
         run: pnpm install --frozen-lockfile
 
+      # Pruebas de la lógica crítica (deuda, firma, sesión, limpiezas, rutas…): si fallan, el cambio no está listo
+      - name: Tests
+        run: pnpm test
+
+      # Si la compilación falla, la comprobación sale en rojo (antes se daba por buena igualmente)
       - name: Run build and capture output
         run: |
           set -o pipefail
           pnpm run build 2>&1 | tee build.log
         shell: bash
-        continue-on-error: true
 
       - name: Upload build log
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: build-log

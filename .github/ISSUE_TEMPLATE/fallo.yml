@@ -1,0 +1,27 @@
+name: Avisar de un fallo
+description: El agente programador lo revisa cada mañana y propone la solución
+labels: [fallo]
+body:
+  - type: markdown
+    attributes:
+      value: "**No pongas nombres, correos, teléfonos ni capturas con datos de clientes.** Este repositorio puede ser público."
+  - type: input
+    id: pantalla
+    attributes:
+      label: Pantalla
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Qué has hecho
+      placeholder: He abierto una reserva, he cambiado la fecha y he pulsado Agregar Artículo.
+    validations:
+      required: true
+  - type: textarea
+    id: resultado
+    attributes:
+      label: Qué ha pasado y qué esperabas
+      placeholder: Se ha borrado la fecha. Tenía que quedarse la que puse.
+    validations:
+      required: true

@@ -1,4 +1,5 @@
 "use client"
+import { logger } from "@/lib/logger"
 
 import type React from "react"
 
@@ -40,7 +41,7 @@ export default function NuevoProveedorPage() {
     e.preventDefault()
     setLoading(true)
 
-    console.log("[v0] Enviando datos del proveedor:", { 
+    logger.log("[v0] Enviando datos del proveedor:", { 
       ...formData, 
       calle: direccionData.calle,
       numero: direccionData.numero,
@@ -58,12 +59,12 @@ export default function NuevoProveedorPage() {
       provincia: direccionData.provincia,
     })
 
-    console.log("[v0] Resultado de createProveedor:", result)
+    logger.log("[v0] Resultado de createProveedor:", result)
 
     setLoading(false)
 
     if (result.success) {
-      console.log("[v0] Proveedor creado exitosamente, redirigiendo...")
+      logger.log("[v0] Proveedor creado exitosamente, redirigiendo...")
       volver()
     } else {
       console.error("[v0] Error al crear proveedor:", result.error)

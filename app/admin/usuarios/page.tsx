@@ -1,4 +1,5 @@
 "use client"
+import { logger } from "@/lib/logger"
 
 import { useState, useEffect } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -63,7 +64,7 @@ export default function AdminUsuariosPage() {
     setLoading(true)
     const result = await getUsuariosSistema()
     if (result.success && result.data) {
-      console.log("[AdminUsuarios] Usuarios cargados:", result.data.length)
+      logger.log("[AdminUsuarios] Usuarios cargados:", result.data.length)
       setUsuarios(result.data)
     } else {
       toast({

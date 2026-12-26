@@ -1,4 +1,5 @@
 "use server"
+import { registrarErrorServidor } from "@/lib/errores-servidor"
 
 import { createAdminClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
@@ -136,7 +137,7 @@ export async function getUsuariosSistema() {
 
     return { success: true, data: usuariosFormateados }
   } catch (error: any) {
-    console.error("[getUsuariosSistema] Error:", error)
+    registrarErrorServidor("[getUsuariosSistema] Error:", error)
     return { success: false, error: error.message }
   }
 }
@@ -215,7 +216,7 @@ export async function crearUsuarioSistema(datos: {
     revalidatePath("/admin/usuarios")
     return { success: true, data: usuario }
   } catch (error: any) {
-    console.error("[crearUsuarioSistema] Error:", error)
+    registrarErrorServidor("[crearUsuarioSistema] Error:", error)
     return { success: false, error: error.message }
   }
 }
@@ -262,7 +263,7 @@ export async function getUsuarioSistemaById(id: string) {
 
     return { success: true, data: usuarioFormateado }
   } catch (error: any) {
-    console.error("[getUsuarioSistemaById] Error:", error)
+    registrarErrorServidor("[getUsuarioSistemaById] Error:", error)
     return { success: false, error: error.message }
   }
 }
@@ -358,7 +359,7 @@ export async function actualizarUsuarioSistema(
     revalidatePath("/admin/usuarios")
     return { success: true, data: usuario }
   } catch (error: any) {
-    console.error("[actualizarUsuarioSistema] Error:", error)
+    registrarErrorServidor("[actualizarUsuarioSistema] Error:", error)
     return { success: false, error: error.message }
   }
 }
@@ -396,7 +397,7 @@ export async function eliminarUsuarioSistema(usuarioId: string) {
     revalidatePath("/admin/usuarios")
     return { success: true }
   } catch (error: any) {
-    console.error("[eliminarUsuarioSistema] Error:", error)
+    registrarErrorServidor("[eliminarUsuarioSistema] Error:", error)
     return { success: false, error: error.message }
   }
 }
@@ -421,7 +422,7 @@ export async function getRoles() {
 
     return { success: true, data: (roles || []).filter((r: any) => !esRolAdHoc(r.nombre)) }
   } catch (error: any) {
-    console.error("[getRoles] Error:", error)
+    registrarErrorServidor("[getRoles] Error:", error)
     return { success: false, error: error.message }
   }
 }
@@ -452,7 +453,7 @@ export async function getPermisosRol(rolId: string) {
 
     return { success: true, data: permisos }
   } catch (error: any) {
-    console.error("[getPermisosRol] Error:", error)
+    registrarErrorServidor("[getPermisosRol] Error:", error)
     return { success: false, error: error.message }
   }
 }

@@ -1,4 +1,5 @@
 "use client"
+import { logger } from "@/lib/logger"
 
 import type React from "react"
 
@@ -36,7 +37,7 @@ export function DashboardHeader() {
     e.preventDefault()
     if (searchQuery.trim()) {
       // Implementar lógica de búsqueda global
-      console.log("[v0] Buscando:", searchQuery)
+      logger.log("[v0] Buscando:", searchQuery)
       // Aquí se podría redirigir a una página de resultados o filtrar contenido
     }
   }

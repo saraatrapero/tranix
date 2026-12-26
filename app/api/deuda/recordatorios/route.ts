@@ -1,3 +1,4 @@
+import { registrarErrorServidor } from "@/lib/errores-servidor"
 import { NextResponse } from "next/server"
 import { getUsuarioActual } from "@/lib/auth-helpers"
 import { cargarResumenDeuda } from "@/lib/deuda-server"
@@ -51,7 +52,7 @@ export async function POST(request: Request) {
   try {
     resumen = await cargarResumenDeuda()
   } catch (e) {
-    console.error("[Recordatorios] Error cargando deuda:", e)
+    registrarErrorServidor("[Recordatorios] Error cargando deuda:", e)
     return NextResponse.json({ error: "Error consultando facturas" }, { status: 500 })
   }
 
@@ -117,7 +118,7 @@ export async function POST(request: Request) {
       })
       resultados.push({ ...base, estado: r.ok ? "enviado" : `error_${r.status}` })
     } catch (e) {
-      console.error("[Recordatorios] Error enviando:", e)
+      registrarErrorServidor("[Recordatorios] Error enviando:", e)
       resultados.push({ ...base, estado: "error_red" })
     }
   }

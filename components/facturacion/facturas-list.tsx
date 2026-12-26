@@ -1,4 +1,5 @@
 "use client"
+import { logger } from "@/lib/logger"
 
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -10,6 +11,7 @@ import { useState, useEffect } from "react"
 import { toast } from "sonner"
 import { getFacturas } from "@/app/actions/facturacion-actions"
 import { AgrupadoPorCliente, claveCliente } from "@/components/ui/agrupado-por-cliente"
+import { etiquetaIva, tipoDesdeImportes } from "@/lib/iva"
 
 const statusColors = {
   pendiente: "bg-orange-100 text-orange-800",
@@ -59,7 +61,7 @@ export function FacturasList() {
     const resultado = await getFacturas()
     if (resultado.success && resultado.data) {
       setFacturas(resultado.data)
-      console.log("[FacturasList] Facturas cargadas:", resultado.data.length)
+      logger.log("[FacturasList] Facturas cargadas:", resultado.data.length)
     } else {
       console.error("[FacturasList] Error cargando facturas:", resultado.error)
     }
@@ -67,7 +69,7 @@ export function FacturasList() {
   }
 
   const handleDescargarPDF = (id: string) => {
-    console.log("Descargando PDF de factura:", id)
+    logger.log("Descargando PDF de factura:", id)
     window.open(`/api/facturas/${id}/pdf`, "_blank")
   }
 
@@ -210,7 +212,7 @@ export function FacturasList() {
                     <p className="text-sm font-medium">€{factura.subtotal.toFixed(2)}</p>
                   </div>
                   <div>
-                    <p className="text-xs text-muted-foreground">IVA (21%)</p>
+                    <p className="text-xs text-muted-foreground">{etiquetaIva(Number((factura as any).tipo_iva ?? tipoDesdeImportes(Number(factura.subtotal), Number(factura.iva))))}</p>
                     <p className="text-sm font-medium">€{factura.iva.toFixed(2)}</p>
                   </div>
                   <div>

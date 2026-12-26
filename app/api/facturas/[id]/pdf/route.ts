@@ -1,4 +1,7 @@
+import { logger } from "@/lib/logger"
+import { registrarErrorServidor } from "@/lib/errores-servidor"
 import { NextRequest, NextResponse } from "next/server"
+import { etiquetaIva, tipoDesdeImportes } from "@/lib/iva"
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib"
 import { createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
 import { getConfiguracionEmpresa } from "@/app/actions/configuracion-empresa-actions"
@@ -19,6 +22,8 @@ interface FacturaData {
   subtotal: number
   iva: number
   total: number
+  tipo_iva?: number
+  motivo_exencion?: string | null
   cliente?: {
     nombre?: string
     empresa?: string
@@ -65,7 +70,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       },
     })
   } catch (error) {
-    console.error("Error generando PDF de factura:", error)
+    registrarErrorServidor("Error generando PDF de factura:", error)
     return NextResponse.json({ error: "Error al generar el PDF" }, { status: 500 })
   }
 }
@@ -111,11 +116,11 @@ async function obtenerFactura(id: string): Promise<FacturaData | null> {
       .single()
 
     if (facturaError || !factura) {
-      console.error('[PDF Factura] Error obteniendo factura:', facturaError)
+      registrarErrorServidor('[PDF Factura] Error obteniendo factura:', facturaError)
       return null
     }
 
-    console.log('[PDF Factura] Factura obtenida:', factura.numero_factura)
+    logger.log('[PDF Factura] Factura obtenida:', factura.numero_factura)
 
     // Obtener cliente por separado
     let clienteData = null
@@ -128,9 +133,9 @@ async function obtenerFactura(id: string): Promise<FacturaData | null> {
 
       if (!clienteError && cliente) {
         clienteData = cliente
-        console.log('[PDF Factura] Cliente obtenido:', cliente.nombre)
+        logger.log('[PDF Factura] Cliente obtenido:', cliente.nombre)
       } else {
-        console.error('[PDF Factura] Error obteniendo cliente:', clienteError)
+        registrarErrorServidor('[PDF Factura] Error obteniendo cliente:', clienteError)
       }
     }
 
@@ -140,7 +145,7 @@ async function obtenerFactura(id: string): Promise<FacturaData | null> {
       .select("descripcion, cantidad, precio_unitario, subtotal")
       .eq("factura_id", id)
 
-    console.log('[PDF Factura] Líneas obtenidas:', lineas?.length || 0)
+    logger.log('[PDF Factura] Líneas obtenidas:', lineas?.length || 0)
 
     return {
       id: factura.id,
@@ -151,6 +156,8 @@ async function obtenerFactura(id: string): Promise<FacturaData | null> {
       subtotal: factura.subtotal || 0,
       iva: factura.iva || 0,
       total: factura.total || 0,
+      tipo_iva: factura.tipo_iva ?? tipoDesdeImportes(Number(factura.subtotal || 0), Number(factura.iva || 0)),
+      motivo_exencion: factura.motivo_exencion || null,
       cliente: clienteData
         ? {
             nombre: clienteData.nombre,
@@ -166,7 +173,7 @@ async function obtenerFactura(id: string): Promise<FacturaData | null> {
       lineas: lineas || [],
     }
   } catch (error) {
-    console.error("Error obteniendo factura:", error)
+    registrarErrorServidor("Error obteniendo factura:", error)
     return null
   }
 }
@@ -244,7 +251,7 @@ async function generarFacturaPDF(factura: FacturaData, config: any): Promise<Uin
         logoWidth = logoDims.width + 30
       }
     } catch (error) {
-      console.error("Error cargando logo:", error)
+      registrarErrorServidor("Error cargando logo:", error)
     }
   }
 
@@ -601,7 +608,7 @@ async function generarFacturaPDF(factura: FacturaData, config: any): Promise<Uin
 
   y -= 18
 
-  page.drawText("IVA (21%):", {
+  page.drawText(`${etiquetaIva(Number((factura as any).tipo_iva ?? 21))}:`, {
     x: totalesX,
     y,
     size: 10,
@@ -644,6 +651,12 @@ async function generarFacturaPDF(factura: FacturaData, config: any): Promise<Uin
   })
 
   y -= 40
+
+  // Factura sin IVA: motivo legal (lo indica la ficha del cliente al emitirla)
+  if (Number((factura as any).tipo_iva) === 0 && (factura as any).motivo_exencion) {
+    page.drawText(String((factura as any).motivo_exencion).slice(0, 120), { x: margin, y, size: 8.5, font: fontRegular, color: darkGray })
+    y -= 18
+  }
 
   // ==========================================
   // PIE DE PÁGINA
