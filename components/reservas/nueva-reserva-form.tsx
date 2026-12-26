@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator"
 import { Badge } from "@/components/ui/badge"
 import { MapPin, User, Package, CreditCard, ArrowRight, ArrowLeft, Check, Search, X, Plus, Minus } from "lucide-react"
-import { getArticulos } from "@/app/actions/articulos-actions"
+import { getArticulosParaSelector } from "@/app/actions/articulos-actions"
 import { getClientes, createCliente } from "@/app/actions/clientes-actions"
 import { createReserva } from "@/app/actions/reservas-actions"
 import { createPedido } from "@/app/actions/pedidos-actions"
@@ -534,8 +534,8 @@ function PasoPrincipal({
   const cargarArticulos = async () => {
     logger.log("[v0] Cargando artículos...")
     setCargando(true)
-    const resultado = await getArticulos()
-    logger.log("[v0] Resultado de getArticulos:", resultado)
+    const resultado = await getArticulosParaSelector()
+    logger.log("[v0] Resultado de getArticulosParaSelector:", resultado.success)
     if (resultado.success && resultado.data) {
       logger.log("[v0] Artículos cargados:", resultado.data.length)
       setArticulos(resultado.data)
