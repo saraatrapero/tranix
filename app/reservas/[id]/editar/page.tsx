@@ -4,7 +4,9 @@ import { avisar } from "@/lib/avisos"
 import { useEffect, useState } from "react"
 import { useRouter, useParams } from "next/navigation"
 import { useVolver } from "@/lib/use-volver"
+import { conservarCantidades } from "@/lib/conservar-cambios"
 import { Sidebar } from "@/components/sidebar"
+import { SelectorArticulos } from "@/components/articulos/selector-articulos"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -16,7 +18,7 @@ import { Separator } from "@/components/ui/separator"
 import { ArrowLeft, Loader2, Plus, Minus, Trash2 } from "lucide-react"
 import { getReservaById, updateReserva, eliminarItemReserva, agregarItemReserva } from "@/app/actions/reservas-actions"
 import { verificarDisponibilidad } from "@/app/actions/stock-actions"
-import { getArticulos } from "@/app/actions/articulos-actions"
+import { getArticulosParaSelector } from "@/app/actions/articulos-actions"
 import { ExtrasReservaManager } from "@/components/reservas/extras-reserva-manager"
 import {
   Dialog,
@@ -41,6 +43,7 @@ export default function EditarReservaPage() {
   const [mostrarSelectorArticulos, setMostrarSelectorArticulos] = useState(false)
   const [articulosDisponibles, setArticulosDisponibles] = useState<any[]>([])
   const [cargandoArticulos, setCargandoArticulos] = useState(false)
+  const [errorArticulos, setErrorArticulos] = useState("")
   const [formData, setFormData] = useState({
     estado: "",
     notas: "",
@@ -97,15 +100,28 @@ export default function EditarReservaPage() {
     }
   }
 
+  // Solo la lista de artículos: volver a cargarlo todo borraría lo que se haya
+  // escrito en el formulario y aún no esté guardado.
+  const refrescarArticulos = async () => {
+    const resultado = await getReservaById(id)
+    if (!resultado.success || !resultado.data) return false
+    const recientes = resultado.data.items || []
+    setArticulosReserva((actuales) => conservarCantidades(recientes, actuales))
+    return true
+  }
+
   const cargarArticulosDisponibles = async () => {
     setCargandoArticulos(true)
-    const resultado = await getArticulos({})
+    setErrorArticulos("")
+    const resultado = await getArticulosParaSelector()
     if (resultado.success) {
       // Filtrar artículos que ya están en la reserva
       const idsExistentes = new Set(articulosReserva.map(item => item.articulo_id))
       setArticulosDisponibles(
         resultado.data.filter((art: any) => !idsExistentes.has(art.id))
       )
+    } else {
+      setErrorArticulos(resultado.error || "No se han podido cargar los artículos")
     }
     setCargandoArticulos(false)
   }
@@ -145,11 +161,15 @@ export default function EditarReservaPage() {
         // Cerrar modal primero
         setMostrarSelectorArticulos(false)
         
-        // Recargar la reserva para obtener los datos actualizados
-        await cargarReserva()
+        // Traer el artículo nuevo sin perder los cambios sin guardar
+        const actualizado = await refrescarArticulos()
         
         // Mostrar confirmación
-        avisar("✅ Artículo agregado correctamente")
+        avisar(
+          actualizado
+            ? "✅ Artículo agregado correctamente"
+            : "✅ Artículo agregado, pero no se ha podido actualizar la lista. Guarda los cambios y vuelve a entrar para verlo.",
+        )
       } else {
         avisar(`❌ Error al agregar: ${resultado.error || 'Error desconocido'}`)
       }
@@ -161,7 +181,7 @@ export default function EditarReservaPage() {
 
   const actualizarCantidad = (itemId: string, nuevaCantidad: number) => {
     if (nuevaCantidad < 1) return
-    setArticulosReserva(articulosReserva.map(item => 
+    setArticulosReserva((actuales) => actuales.map(item => 
       item.id === itemId ? { ...item, cantidad: nuevaCantidad } : item
     ))
   }
@@ -175,7 +195,7 @@ export default function EditarReservaPage() {
       // Eliminar inmediatamente en la base de datos
       eliminarItemReserva(itemId, id).then((resultado) => {
         if (resultado.success) {
-          setArticulosReserva(articulosReserva.filter(item => item.id !== itemId))
+          setArticulosReserva((actuales) => actuales.filter(item => item.id !== itemId))
         } else {
           avisar(`❌ Error al eliminar: ${resultado.error}`)
         }
@@ -538,7 +558,6 @@ export default function EditarReservaPage() {
                 reservaId={id}
                 fechaInicio={reserva.fecha_inicio}
                 fechaFin={reserva.fecha_fin}
-                onUpdate={cargarReserva}
               />
             )}
 
@@ -552,43 +571,12 @@ export default function EditarReservaPage() {
                   </DialogDescription>
                 </DialogHeader>
 
-                {cargandoArticulos ? (
-                  <div className="flex justify-center py-8">
-                    <Loader2 className="w-8 h-8 animate-spin text-primary" />
-                  </div>
-                ) : articulosDisponibles.length === 0 ? (
-                  <p className="text-center text-muted-foreground py-8">
-                    No hay más artículos disponibles para agregar
-                  </p>
-                ) : (
-                  <div className="space-y-3">
-                    {articulosDisponibles.map((articulo) => (
-                      <Card key={articulo.id} className="p-4">
-                        <div className="flex items-center justify-between gap-4">
-                          <div className="flex-1">
-                            <p className="font-medium">{articulo.nombre}</p>
-                            <p className="text-sm text-muted-foreground">
-                              Código: {articulo.codigo || 'N/A'}
-                            </p>
-                            <p className="text-sm text-muted-foreground">
-                              €{articulo.precio_por_dia || articulo.precio_dia || 0}/día
-                            </p>
-                            <p className="text-xs text-muted-foreground mt-1">
-                              {articulo.categoria_string || articulo.categoria || 'Sin categoría'}
-                            </p>
-                          </div>
-                          <Button
-                            onClick={() => agregarArticuloAReserva(articulo, 1)}
-                            size="sm"
-                          >
-                            <Plus className="w-4 h-4 mr-2" />
-                            Agregar
-                          </Button>
-                        </div>
-                      </Card>
-                    ))}
-                  </div>
-                )}
+                <SelectorArticulos
+                  articulos={articulosDisponibles}
+                  cargando={cargandoArticulos}
+                  error={errorArticulos}
+                  onAgregar={(articulo) => agregarArticuloAReserva(articulo, 1)}
+                />
               </DialogContent>
             </Dialog>
           </div>
