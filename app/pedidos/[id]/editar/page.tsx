@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { useRouter, useParams } from "next/navigation"
 import { useVolver } from "@/lib/use-volver"
+import { conservarCantidades } from "@/lib/conservar-cambios"
 import { Sidebar } from "@/components/sidebar"
 import { SelectorArticulos } from "@/components/articulos/selector-articulos"
 import { Button } from "@/components/ui/button"
@@ -105,6 +106,16 @@ export default function EditarPedidoPage() {
     }
   }
 
+  // Solo la lista de artículos: volver a cargarlo todo borraría lo que se haya
+  // escrito en el formulario y aún no esté guardado.
+  const refrescarArticulos = async () => {
+    const resultado = await getPedidoById(id)
+    if (!resultado.success || !resultado.data) return false
+    const recientes = resultado.data.items || resultado.data.articulos || []
+    setArticulosPedido((actuales) => conservarCantidades(recientes, actuales))
+    return true
+  }
+
   const cargarArticulosDisponibles = async () => {
     setCargandoArticulos(true)
     setErrorArticulos("")
@@ -150,8 +161,12 @@ export default function EditarPedidoPage() {
 
       if (resultado.success) {
         setMostrarSelectorArticulos(false)
-        await cargarPedido()
-        alert("✅ Artículo agregado correctamente")
+        const actualizado = await refrescarArticulos()
+        alert(
+          actualizado
+            ? "✅ Artículo agregado correctamente"
+            : "✅ Artículo agregado, pero no se ha podido actualizar la lista. Guarda los cambios y vuelve a entrar para verlo.",
+        )
       } else {
         alert(`❌ Error al agregar: ${resultado.error || 'Error desconocido'}`)
       }
@@ -163,7 +178,7 @@ export default function EditarPedidoPage() {
 
   const actualizarCantidad = (itemId: string, nuevaCantidad: number) => {
     if (nuevaCantidad < 1) return
-    setArticulosPedido(articulosPedido.map(item => 
+    setArticulosPedido((actuales) => actuales.map(item => 
       item.id === itemId ? { ...item, cantidad: nuevaCantidad } : item
     ))
   }
@@ -176,7 +191,7 @@ export default function EditarPedidoPage() {
     if (confirm("¿Estás seguro de eliminar este artículo?")) {
       eliminarItemPedido(itemId, id).then((resultado) => {
         if (resultado.success) {
-          setArticulosPedido(articulosPedido.filter(item => item.id !== itemId))
+          setArticulosPedido((actuales) => actuales.filter(item => item.id !== itemId))
         } else {
           alert(`❌ Error al eliminar: ${resultado.error}`)
         }
