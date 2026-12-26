@@ -6,11 +6,14 @@ name: Tareas programadas
 #   CRON_SECRET  -> el mismo valor que la variable CRON_SECRET de la app
 # Las horas son UTC (en Madrid: +1 invierno, +2 verano).
 
+# La app está en Vercel y estas tareas ya las lanza Vercel Cron (vercel.json).
+# La programación automática se ha desactivado porque fallaba a diario (faltan APP_URL y CRON_SECRET);
+# se puede seguir lanzando a mano desde la pestaña Actions.
 on:
-  schedule:
-    - cron: "0 2 * * 0"   # copia de seguridad, domingos
-    - cron: "0 4 * * 0"   # verificacion de la copia, domingos
-    - cron: "0 5 * * *"   # facturas recurrentes, diario
+  # schedule:
+  #   - cron: "0 2 * * 0"   # copia de seguridad, domingos
+  #   - cron: "0 4 * * 0"   # verificacion de la copia, domingos
+  #   - cron: "0 5 * * *"   # facturas recurrentes, diario
   workflow_dispatch:
     inputs:
       ruta:

@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react"
 import { useRouter, useParams } from "next/navigation"
 import { useVolver } from "@/lib/use-volver"
+import { conservarCantidades } from "@/lib/conservar-cambios"
 import { Sidebar } from "@/components/sidebar"
+import { SelectorArticulos } from "@/components/articulos/selector-articulos"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -15,7 +17,7 @@ import { Separator } from "@/components/ui/separator"
 import { ArrowLeft, Loader2, Plus, Minus, Trash2, AlertTriangle } from "lucide-react"
 import { getPedidoById, updatePedido, eliminarItemPedido, agregarItemPedido } from "@/app/actions/pedidos-actions"
 import { verificarDisponibilidad } from "@/app/actions/stock-actions"
-import { getArticulos } from "@/app/actions/articulos-actions"
+import { getArticulosParaSelector } from "@/app/actions/articulos-actions"
 import { getExtrasPedido } from "@/app/actions/extras-actions"
 import {
   Dialog,
@@ -40,6 +42,7 @@ export default function EditarPedidoPage() {
   const [mostrarSelectorArticulos, setMostrarSelectorArticulos] = useState(false)
   const [articulosDisponibles, setArticulosDisponibles] = useState<any[]>([])
   const [cargandoArticulos, setCargandoArticulos] = useState(false)
+  const [errorArticulos, setErrorArticulos] = useState("")
   const [formData, setFormData] = useState({
     estado: "",
     notas: "",
@@ -103,14 +106,27 @@ export default function EditarPedidoPage() {
     }
   }
 
+  // Solo la lista de artículos: volver a cargarlo todo borraría lo que se haya
+  // escrito en el formulario y aún no esté guardado.
+  const refrescarArticulos = async () => {
+    const resultado = await getPedidoById(id)
+    if (!resultado.success || !resultado.data) return false
+    const recientes = resultado.data.items || resultado.data.articulos || []
+    setArticulosPedido((actuales) => conservarCantidades(recientes, actuales))
+    return true
+  }
+
   const cargarArticulosDisponibles = async () => {
     setCargandoArticulos(true)
-    const resultado = await getArticulos({})
+    setErrorArticulos("")
+    const resultado = await getArticulosParaSelector()
     if (resultado.success) {
       const idsExistentes = new Set(articulosPedido.map(item => item.articulo_id))
       setArticulosDisponibles(
         resultado.data.filter((art: any) => !idsExistentes.has(art.id))
       )
+    } else {
+      setErrorArticulos(resultado.error || "No se han podido cargar los artículos")
     }
     setCargandoArticulos(false)
   }
@@ -127,7 +143,7 @@ export default function EditarPedidoPage() {
         cantidad_solicitada: cantidad,
         fecha_inicio: formData.fecha_inicio,
         fecha_fin: formData.fecha_fin,
-        excluir_reserva_id: id,
+        excluir_pedido_id: id,
       })
 
       if (!verificacion.hayDisponibilidad) {
@@ -145,8 +161,12 @@ export default function EditarPedidoPage() {
 
       if (resultado.success) {
         setMostrarSelectorArticulos(false)
-        await cargarPedido()
-        alert("✅ Artículo agregado correctamente")
+        const actualizado = await refrescarArticulos()
+        alert(
+          actualizado
+            ? "✅ Artículo agregado correctamente"
+            : "✅ Artículo agregado, pero no se ha podido actualizar la lista. Guarda los cambios y vuelve a entrar para verlo.",
+        )
       } else {
         alert(`❌ Error al agregar: ${resultado.error || 'Error desconocido'}`)
       }
@@ -158,7 +178,7 @@ export default function EditarPedidoPage() {
 
   const actualizarCantidad = (itemId: string, nuevaCantidad: number) => {
     if (nuevaCantidad < 1) return
-    setArticulosPedido(articulosPedido.map(item => 
+    setArticulosPedido((actuales) => actuales.map(item => 
       item.id === itemId ? { ...item, cantidad: nuevaCantidad } : item
     ))
   }
@@ -171,7 +191,7 @@ export default function EditarPedidoPage() {
     if (confirm("¿Estás seguro de eliminar este artículo?")) {
       eliminarItemPedido(itemId, id).then((resultado) => {
         if (resultado.success) {
-          setArticulosPedido(articulosPedido.filter(item => item.id !== itemId))
+          setArticulosPedido((actuales) => actuales.filter(item => item.id !== itemId))
         } else {
           alert(`❌ Error al eliminar: ${resultado.error}`)
         }
@@ -191,7 +211,7 @@ export default function EditarPedidoPage() {
           cantidad_solicitada: item.cantidad,
           fecha_inicio: formData.fecha_inicio,
           fecha_fin: formData.fecha_fin,
-          excluir_reserva_id: id,
+          excluir_pedido_id: id,
         })
 
         if (!verificacion.hayDisponibilidad) {
@@ -535,43 +555,12 @@ export default function EditarPedidoPage() {
                 </DialogDescription>
               </DialogHeader>
 
-              {cargandoArticulos ? (
-                <div className="flex justify-center py-8">
-                  <Loader2 className="w-8 h-8 animate-spin text-primary" />
-                </div>
-              ) : articulosDisponibles.length === 0 ? (
-                <p className="text-center text-muted-foreground py-8">
-                  No hay más artículos disponibles para agregar
-                </p>
-              ) : (
-                <div className="space-y-3">
-                  {articulosDisponibles.map((articulo) => (
-                    <Card key={articulo.id} className="p-4">
-                      <div className="flex items-center justify-between gap-4">
-                        <div className="flex-1">
-                          <p className="font-medium">{articulo.nombre}</p>
-                          <p className="text-sm text-muted-foreground">
-                            Código: {articulo.codigo || 'N/A'}
-                          </p>
-                          <p className="text-sm text-muted-foreground">
-                            €{articulo.precio_por_dia || articulo.precio_dia || 0}/día
-                          </p>
-                          <p className="text-xs text-muted-foreground mt-1">
-                            {articulo.categoria_string || articulo.categoria || 'Sin categoría'}
-                          </p>
-                        </div>
-                        <Button
-                          onClick={() => agregarArticuloAPedido(articulo, 1)}
-                          size="sm"
-                        >
-                          <Plus className="w-4 h-4 mr-2" />
-                          Agregar
-                        </Button>
-                      </div>
-                    </Card>
-                  ))}
-                </div>
-              )}
+              <SelectorArticulos
+                articulos={articulosDisponibles}
+                cargando={cargandoArticulos}
+                error={errorArticulos}
+                onAgregar={(articulo) => agregarArticuloAPedido(articulo, 1)}
+              />
             </DialogContent>
           </Dialog>
           </div>
