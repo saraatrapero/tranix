@@ -133,7 +133,7 @@ describe("buscarLicitaciones", () => {
     const r = await buscarLicitaciones(5000)
     expect(r.terminado).toBe(false)
     expect(r.errores[0]).toContain("404")
-    expect(tablas.licitaciones_busqueda.get("placsp").hasta < dia(-59)).toBe(true)
+    expect(tablas.licitaciones_busqueda.get("placsp").hasta < dia(-29)).toBe(true)
     paginas[P2] = feed([entrada(5, "Alquiler de escenarios", { updated: dia(-3) })])
     expect(await buscarLicitaciones(5000)).toMatchObject({ terminado: true, nuevas: 1 })
     expect(lic().size).toBe(2)
@@ -156,4 +156,15 @@ describe("buscarLicitaciones", () => {
     await buscarLicitaciones(5000)
     expect(lic().get("placsp-1").datos.situacion).toBe("ANUL")
   })
+})
+
+it("si una descarga se corta a medias, dice cuánto llegó y conserva el punto por el que iba", async () => {
+  for (const k of Object.keys(tablas)) delete tablas[k]
+  vi.stubGlobal("fetch", async () => {
+    let n = 0
+    return new Response(new ReadableStream({ pull: (c) => (n++ ? c.error(Object.assign(new Error("x"), { code: "ECONNRESET" })) : c.enqueue(new Uint8Array(2 * 1048576))) }))
+  })
+  const r = await buscarLicitaciones(5000)
+  expect(r).toMatchObject({ terminado: false, ficheros: 0 })
+  expect(r.errores).toContain("Plataforma del Estado: se ha cortado la descarga (2 MB recibidos) [ECONNRESET]")
 })

@@ -113,3 +113,12 @@ main {
 
 /* Los portales de Radix necesitan su transform para posicionarse correctamente */
 /* No usar transform: none aquí ya que rompe el posicionamiento */
+
+/* iPad y iPhone amplían la página al tocar un campo con letra menor de 16 px y la dejan cortada */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}

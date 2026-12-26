@@ -2,7 +2,6 @@ import { PaginaModulo } from "@/components/pagina-modulo"
 import { LicitacionesPanel } from "@/components/licitaciones/licitaciones-panel"
 
 export const dynamic = "force-dynamic"
-export const maxDuration = 60
 
 export default function LicitacionesPage() {
   return (

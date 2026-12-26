@@ -1,13 +1,22 @@
 {
   "functions": {
-    "app/**/*.ts": {
-      "maxDuration": 30
-    },
     "app/api/backup/route.ts": {
       "maxDuration": 60
     },
     "app/api/cron/licitaciones/route.ts": {
-      "maxDuration": 60
+      "maxDuration": 300,
+      "regions": [
+        "cdg1"
+      ]
+    },
+    "app/api/licitaciones/buscar/route.ts": {
+      "maxDuration": 300,
+      "regions": [
+        "cdg1"
+      ]
+    },
+    "app/**/*.ts": {
+      "maxDuration": 30
     }
   },
   "regions": [
