@@ -145,7 +145,7 @@ export function ExtrasPedidoManager({
       return
     }
 
-    const precio = parseFloat(precioUnitario)
+    const precio = parseFloat(String(precioUnitario).replace(",", "."))
     const cant = parseInt(cantidad)
 
     if (isNaN(precio) || isNaN(cant) || precio < 0 || cant < 1) {

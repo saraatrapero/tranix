@@ -22,6 +22,7 @@ import { verificarDisponibilidad } from "@/app/actions/stock-actions"
 import { getArticulosParaSelector } from "@/app/actions/articulos-actions"
 import { tarifaArticulo } from "@/lib/importes"
 import { getExtrasPedido } from "@/app/actions/extras-actions"
+import { ExtrasPedidoManager } from "@/components/pedidos/extras-pedido-manager"
 import {
   Dialog,
   DialogContent,
@@ -460,46 +461,13 @@ export default function EditarPedidoPage() {
               </CardContent>
             </Card>
 
-            {/* Extras del Pedido */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Extras y Servicios Adicionales</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex items-center justify-between mb-4">
-                  <Badge variant="secondary">
-                    {extrasPedido.length} extra(s)
-                  </Badge>
-                </div>
-
-                {extrasPedido.length > 0 ? (
-                  <div className="space-y-3">
-                    {extrasPedido.map((extra: any) => (
-                      <Card key={extra.id} className="p-4">
-                        <div className="flex items-center justify-between gap-4">
-                          <div className="flex-1">
-                            <p className="font-medium">{extra.nombre}</p>
-                            {extra.descripcion && (
-                              <p className="text-sm text-muted-foreground">{extra.descripcion}</p>
-                            )}
-                            <p className="text-sm text-muted-foreground">
-                              Cantidad: {extra.cantidad} × €{extra.precio_unitario || 0} = €{extra.subtotal || 0}
-                            </p>
-                          </div>
-                          <div className="text-right">
-                            <p className="font-medium">€{extra.subtotal || 0}</p>
-                          </div>
-                        </div>
-                      </Card>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-sm text-muted-foreground text-center py-4">
-                    No hay extras en este pedido
-                  </p>
-                )}
-              </CardContent>
-            </Card>
+            {/* Extras del Pedido: añadir, editar y quitar servicios extra igual que los artículos */}
+            <ExtrasPedidoManager
+              pedidoId={id}
+              fechaInicio={formData.fecha_inicio || pedido?.fecha_inicio || ""}
+              fechaFin={formData.fecha_fin || pedido?.fecha_fin || ""}
+              onUpdate={() => cargarPedido()}
+            />
 
             <Card>
               <CardHeader>
