@@ -111,6 +111,9 @@ export function BloqueUnidades({ articuloId, stockTotal, precioDia, categoria, o
 
       {abierto && (
         <div className="mt-3 space-y-3">
+          <a className="text-xs underline" href={`/articulos/etiquetas?articulo=${articuloId}`}>
+            Imprimir etiquetas QR de estas unidades
+          </a>
           {/* Edición del bloque completo */}
           <div className="flex flex-wrap items-end gap-2 rounded-lg bg-muted/40 p-2">
             <label className="text-xs">

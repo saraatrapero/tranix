@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { AlertTriangle, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Loader2, MapPin, Phone, Route, Sparkles, UserCheck } from "lucide-react"
 import { getServicios, planificarRuta, getCobrosConductor, asignarConductor, asignarFechaServicio, getAvisosConductor, marcarAvisoLeido, type AvisoConductor, type Servicio, type PlanRuta, type CobroCliente } from "@/app/actions/servicios-actions"
 import { getUsuariosPorRol } from "@/app/actions/admin-usuarios-actions"
+import { AccionesServicio } from "@/components/servicios/acciones-servicio"
 
 type Vista = "dia" | "semana" | "mes" | "anio" | "rango"
 type Filtro = "todos" | "realizado" | "pendiente" | "futuro" | "sin_fecha"
@@ -217,6 +218,7 @@ export function ServiciosPanel() {
                         )}
                       </div>
                     )}
+                    {s.categoria !== "realizado" && <AccionesServicio s={s} />}
                     {s.categoria !== "realizado" && (
                       <Button asChild size="sm" variant="outline" className="mt-1">
                         <a href={`/facturacion/albaran/firmar/${s.id}`}>{s.tipo === "recogida" ? "Confirmar recogida y firma" : s.tipo === "limpieza" ? "Confirmar limpieza y firma" : "Confirmar entrega y firma"}</a>
