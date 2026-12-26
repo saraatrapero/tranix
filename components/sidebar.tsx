@@ -1,5 +1,6 @@
 "use client"
 
+import { enlaceAvisoFallo } from "@/lib/aviso-fallo"
 import type React from "react"
 import { Suspense } from "react"
 import Link from "next/link"
@@ -16,6 +17,7 @@ import {
   FileText,
   Truck,
   LogOut,
+  Bug,
   User,
   Calculator,
   Shield,
@@ -33,6 +35,7 @@ import {
   ClipboardList,
   UserCog,
   ChevronDown,
+  Gavel,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useState, useEffect } from "react"
@@ -67,6 +70,7 @@ const grupos: NavGrupo[] = [
     items: [
       { name: "Clientes", href: "/clientes", icon: Users, moduleName: "clientes" },
       { name: "Prospección", href: "/prospeccion", icon: Megaphone, moduleName: "clientes" },
+      { name: "Licitaciones", href: "/licitaciones", icon: Gavel, moduleName: "clientes" },
       { name: "Reservas", href: "/reservas", icon: CalendarCheck, moduleName: "reservas" },
       { name: "Seguimiento", href: "/seguimiento", icon: PhoneCall, moduleName: "reservas" },
     ],
@@ -332,6 +336,14 @@ function SidebarContent() {
                 </div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
+              {user.roles?.includes("admin") && (
+                <DropdownMenuItem asChild>
+                  <a href={enlaceAvisoFallo({ pantalla: pathname || "/" })} target="_blank" rel="noopener noreferrer">
+                    <Bug className="mr-2 h-4 w-4" />
+                    Avisar de un fallo
+                  </a>
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem onClick={handleSignOut} disabled={isLoggingOut}>
                 <LogOut className="mr-2 h-4 w-4" />
                 {isLoggingOut ? "Cerrando sesión..." : "Cerrar sesión"}
