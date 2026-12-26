@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { FileText, Loader2, RefreshCw, Send } from "lucide-react"
+import { FiltroMultiple } from "@/components/licitaciones/filtro-multiple"
 import { BotonPdf, leerPdf } from "@/components/licitaciones/pdf"
 import { Presentarse } from "@/components/licitaciones/presentarse"
 import agenteData from "@/data/licitaciones/licitaciones.json"
@@ -42,7 +43,8 @@ const CERRADAS: Record<string, string> = { EV: "En evaluación", ADJ: "Adjudicad
 const EN_CURSO = ["interesa", "preparando", "presentada", "ganada"]
 
 const OTROS = "Otros"
-const SELECT = "h-10 max-w-full rounded-md border bg-background px-3 text-sm"
+const ACTIVAS = "activas"
+const SIN_FILTRO: Record<FiltroLista, string[]> = { epigrafe: [], comunidad: [], provincia: [] }
 
 type Fila = Licitacion & { estado: Estado; notas: string }
 type FiltroLista = "epigrafe" | "comunidad" | "provincia"
@@ -98,9 +100,9 @@ export function LicitacionesPanel() {
   const [error, setError] = useState("")
   const [aviso, setAviso] = useState("")
   const [q, setQ] = useState("")
-  const [estado, setEstado] = useState<"activas" | "todas" | Estado>("activas")
-  const [modalidad, setModalidad] = useState("")
-  const [filtro, setFiltro] = useState<Record<FiltroLista, string>>({ epigrafe: "", comunidad: "", provincia: "" })
+  const [estado, setEstado] = useState<string[]>([ACTIVAS])
+  const [modalidad, setModalidad] = useState<string[]>([])
+  const [filtro, setFiltro] = useState(SIN_FILTRO)
   const [abierta, setAbierta] = useState("")
   const [busqueda, setBusqueda] = useState<EstadoBusqueda>({ hasta: "", error: "" })
   const [buscando, setBuscando] = useState("")
@@ -178,10 +180,13 @@ export function LicitacionesPanel() {
 
   const base = todas.filter((l) => {
     const n = dias(l.fin_plazo)
-    if (modalidad && l.modalidad && (modalidad === "sin-compra" ? l.modalidad === "compra" : l.modalidad !== modalidad)) return false
-    if (estado === "activas" && l.situacion && CERRADAS[l.situacion] && !EN_CURSO.includes(l.estado)) return false
-    if (estado === "activas" ? ["descartada", "perdida"].includes(l.estado) || (n !== null && n < 0 && !["presentada", "ganada"].includes(l.estado)) : estado !== "todas" && l.estado !== estado)
-      return false
+    // Si no consta la modalidad se muestra siempre: puede ser cualquiera
+    if (modalidad.length && l.modalidad && !modalidad.includes(l.modalidad)) return false
+    const activa =
+      !(l.situacion && CERRADAS[l.situacion] && !EN_CURSO.includes(l.estado)) &&
+      !["descartada", "perdida"].includes(l.estado) &&
+      !(n !== null && n < 0 && !["presentada", "ganada"].includes(l.estado))
+    if (estado.length && !(estado.includes(ACTIVAS) && activa) && !estado.includes(l.estado)) return false
     const t = q.trim().toLowerCase()
     return !t || [l.objeto, l.organismo, l.provincia, l.expediente].join(" ").toLowerCase().includes(t)
   })
@@ -189,18 +194,21 @@ export function LicitacionesPanel() {
   /** `sin` deja fuera un filtro, para contar cuántas habría con cada una de sus opciones. */
   const cumple = (l: Fila, sin?: FiltroLista) => {
     const d = datosFiltro.get(l.id)!
-    const [e, c, p] = (["epigrafe", "comunidad", "provincia"] as const).map((k) => (k === sin ? "" : filtro[k]))
-    return (!e || d.epigrafe.includes(e)) && ((!c && !p) || d.lugares.some((x) => (!c || x.comunidad === c) && (!p || x.provincia === p)))
+    const [e, c, p] = (["epigrafe", "comunidad", "provincia"] as const).map((k) => (k === sin ? [] : filtro[k]))
+    return (
+      (!e.length || e.some((x) => d.epigrafe.includes(x))) &&
+      ((!c.length && !p.length) || d.lugares.some((x) => (!c.length || c.includes(x.comunidad)) && (!p.length || p.includes(x.provincia))))
+    )
   }
   const lista = base.filter((l) => cumple(l))
   const opciones = (k: FiltroLista): [string, number][] => {
     const n = new Map<string, number>(k === "epigrafe" ? EPIGRAFES.map((e) => [e, 0]) : [])
     for (const l of base.filter((x) => cumple(x, k))) {
       const d = datosFiltro.get(l.id)!
-      const v = k === "epigrafe" ? d.epigrafe : d.lugares.filter((x) => k === "comunidad" || !filtro.comunidad || x.comunidad === filtro.comunidad).map((x) => x[k])
+      const v = k === "epigrafe" ? d.epigrafe : d.lugares.filter((x) => k === "comunidad" || !filtro.comunidad.length || filtro.comunidad.includes(x.comunidad)).map((x) => x[k])
       for (const x of new Set(v)) if (x) n.set(x, (n.get(x) || 0) + 1)
     }
-    if (filtro[k] && !n.has(filtro[k])) n.set(filtro[k], 0)
+    for (const x of filtro[k]) if (!n.has(x)) n.set(x, 0)
     return k === "epigrafe" ? [...n] : [...n].sort((a, b) => a[0].localeCompare(b[0], "es"))
   }
 
@@ -224,7 +232,10 @@ export function LicitacionesPanel() {
       if (!g.success) return setError(g.error || "No se pudo guardar")
       await cargar()
       setAbierta(final.id)
-      setEstado("todas")
+      setEstado([])
+      setModalidad([])
+      setFiltro(SIN_FILTRO)
+      setQ("")
       setAviso("Pliego leído. Comprueba el plazo, los importes y las penalizaciones en el documento oficial antes de decidir.")
     } finally {
       setLeyendo("")
@@ -287,44 +298,52 @@ export function LicitacionesPanel() {
         <>
           <div className="flex flex-wrap items-center gap-3">
             <Input className="max-w-sm" placeholder="Buscar por objeto, organismo o provincia" value={q} onChange={(e) => setQ(e.target.value)} />
-            <select aria-label="Filtrar por estado" className="h-10 rounded-md border bg-background px-3 text-sm" value={estado} onChange={(e) => setEstado(e.target.value as any)}>
-              <option value="activas">En plazo o presentadas</option>
-              <option value="todas">Todas</option>
-              {Object.entries(ESTADOS).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </select>
-            <select aria-label="Filtrar por tipo" className="h-10 rounded-md border bg-background px-3 text-sm" value={modalidad} onChange={(e) => setModalidad(e.target.value)}>
-              <option value="">Alquiler, servicio y compra</option>
-              <option value="sin-compra">Sin compras</option>
-              <option value="alquiler">Solo alquiler</option>
-            </select>
+            <FiltroMultiple
+              nombre="Estado"
+              todos="Todos los estados"
+              opciones={[{ valor: ACTIVAS, nombre: "En plazo o presentadas" }, ...Object.entries(ESTADOS).map(([valor, nombre]) => ({ valor, nombre }))]}
+              elegidas={estado}
+              onCambio={setEstado}
+            />
+            <FiltroMultiple
+              nombre="Tipo"
+              todos="Alquiler, servicio y compra"
+              opciones={Object.entries(MODALIDADES).map(([valor, nombre]) => ({ valor, nombre }))}
+              elegidas={modalidad}
+              onCambio={setModalidad}
+            />
             {(
               [
-                ["epigrafe", "Filtrar por epígrafe", "Todos los epígrafes"],
-                ["comunidad", "Filtrar por comunidad autónoma", "Todas las comunidades"],
-                ["provincia", "Filtrar por provincia", "Todas las provincias"],
+                ["epigrafe", "Epígrafe", "Todos los epígrafes"],
+                ["comunidad", "Comunidad autónoma", "Todas las comunidades"],
+                ["provincia", "Provincia", "Todas las provincias"],
               ] as const
-            ).map(([k, etiqueta, todos]) => (
-              <select
+            ).map(([k, nombre, todos]) => (
+              <FiltroMultiple
                 key={k}
-                aria-label={etiqueta}
-                className={SELECT}
-                value={filtro[k]}
-                onChange={(e) => setFiltro({ ...filtro, [k]: e.target.value, ...(k === "comunidad" && { provincia: "" }) })}
-              >
-                <option value="">{todos}</option>
-                {opciones(k).map(([v, n]) => (
-                  <option key={v} value={v}>
-                    {v} ({n})
-                  </option>
-                ))}
-              </select>
+                nombre={nombre}
+                todos={todos}
+                opciones={opciones(k).map(([v, cuantas]) => ({ valor: v, nombre: v, cuantas }))}
+                elegidas={filtro[k]}
+                onCambio={(v) =>
+                  setFiltro({
+                    ...filtro,
+                    [k]: v,
+                    // Al cambiar de comunidad se quitan las provincias que ya no le corresponden
+                    ...(k === "comunidad" && v.length > 0 && { provincia: filtro.provincia.filter((p) => lugares(p).some((x) => v.includes(x.comunidad))) }),
+                  })
+                }
+              />
             ))}
-            {Object.values(filtro).some(Boolean) && (
-              <Button type="button" variant="outline" onClick={() => setFiltro({ epigrafe: "", comunidad: "", provincia: "" })}>
+            {(modalidad.length > 0 || Object.values(filtro).some((v) => v.length)) && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setModalidad([])
+                  setFiltro(SIN_FILTRO)
+                }}
+              >
                 Quitar filtros
               </Button>
             )}
