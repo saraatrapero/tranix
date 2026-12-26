@@ -1,5 +1,11 @@
 "use server"
 
+import { ivaDeCliente } from "@/lib/iva-server"
+import { cuotaIva } from "@/lib/iva"
+import { tieneAccesoCodigo } from "@/lib/firma-codigo"
+import { registrarEventoFirma } from "@/lib/firma-evidencias"
+import { huellaContenidoPresupuesto, registrarFirmaPresupuesto, validarFirmaPresupuesto } from "@/lib/firma-presupuesto"
+
 import { createServerClient, createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
 import { exigirModulo } from "@/lib/auth-helpers"
 import { revalidatePath } from "next/cache"
@@ -123,6 +129,9 @@ export async function getReservas(filters?: {
 
     if (error) throw error
 
+    // La firma del presupuesto (imagen, nombre, DNI) solo la ven los administradores
+    if (!__auth.usuario.roles?.includes("admin")) for (const r of (data as any[]) || []) delete r.firma_cliente
+
     return { success: true, data: data || [] }
   } catch (error: any) {
     console.error("[Reservas] Error obteniendo reservas:", error)
@@ -177,6 +186,8 @@ export async function getReservaById(id: string) {
       success: true, 
       data: {
         ...data,
+        // La firma del presupuesto solo la ven los administradores
+        firma_cliente: __auth.usuario.roles?.includes("admin") ? (data as any)?.firma_cliente : undefined,
         extras: extras || []
       }
     }
@@ -467,7 +478,8 @@ export async function createReserva(formData: {
       },
       0
     )
-    const iva = subtotal * 0.21 // 21% IVA
+    // IVA del cliente (21 % por defecto)
+    const iva = cuotaIva(subtotal, (await ivaDeCliente(formData.cliente_id)).tipo)
     const total = subtotal + iva
 
     // Calcular fecha de expiración
@@ -655,8 +667,9 @@ async function convertirReservaAPedidoInterno(reservaId: string) {
       return sum + (item.cantidad * item.precio_unitario * multiplicador)
     }, 0)
 
-    // Calcular IVA (21%)
-    const subtotal = totalConDias / 1.21
+    // IVA según el cliente (el total de la reserva lo incluye)
+    const { tipo: tipoIva } = await ivaDeCliente(reserva.cliente_id)
+    const subtotal = totalConDias / (1 + tipoIva / 100)
     const iva = totalConDias - subtotal
 
     console.log('[Reservas] Convirtiendo reserva a pedido:', {
@@ -692,6 +705,8 @@ async function convertirReservaAPedidoInterno(reservaId: string) {
         notas: reserva.notas,
         reserva_origen_id: reserva.id,
         tipo_origen: 'desde_reserva',
+        // Si la reserva se convirtió al firmar su presupuesto, el pedido conserva la firma
+        ...(reserva.firma_cliente ? { firma_cliente: reserva.firma_cliente, fecha_firma: reserva.fecha_firma } : {}),
       })
       .select()
       .single()
@@ -821,6 +836,21 @@ export async function cancelarReserva(reservaId: string, motivo?: string) {
 /**
  * Firmar presupuesto de reserva y convertirla en pedido
  */
+const UUID_FIRMA_RESERVA = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** Página pública de firma: solo dice si el presupuesto ya está firmado (sin ningún otro dato). */
+export async function estadoFirmaPresupuestoReserva(reservaId: string): Promise<{ firmado: boolean; existe: boolean; necesitaCodigo: boolean }> {
+  if (!UUID_FIRMA_RESERVA.test(String(reservaId))) return { firmado: false, existe: false, necesitaCodigo: false }
+  const adminClient = createAdminClient()
+  if (!adminClient) return { firmado: false, existe: false, necesitaCodigo: false }
+  const { data } = await adminClient.from("reservas").select("id, fecha_firma, firma_cliente").eq("id", reservaId).maybeSingle()
+  if (!data) return { firmado: false, existe: false, necesitaCodigo: false }
+  const firmado = Boolean((data as any).firma_cliente || (data as any).fecha_firma)
+  if (!firmado) await registrarEventoFirma(reservaId, "enlace_abierto", "cliente (enlace/QR)", null, "presupuesto_reserva")
+  // Para ver y firmar hace falta el código enviado al móvil del cliente
+  return { firmado, existe: true, necesitaCodigo: !firmado && !(await tieneAccesoCodigo("presupuesto_reserva", reservaId)) }
+}
+
 export async function firmarPresupuestoReserva(reservaId: string, firmaJSON: string) {
   if (!shouldUseSupabase()) {
     return { success: false, error: "Supabase no configurado" }
@@ -832,16 +862,27 @@ export async function firmarPresupuestoReserva(reservaId: string, firmaJSON: str
   }
 
   try {
-    // Actualizar la reserva con la firma
-    const { error: updateError } = await adminClient
+    if (!UUID_FIRMA_RESERVA.test(String(reservaId))) return { success: false, error: "Enlace no válido" }
+    // Código del móvil verificado, consentimiento y datos completos
+    const valida = await validarFirmaPresupuesto("presupuesto_reserva", reservaId, firmaJSON)
+    if (!valida.ok) return { success: false, error: valida.error, necesitaCodigo: valida.necesitaCodigo }
+    const contenidoSha256 = await huellaContenidoPresupuesto("presupuesto_reserva", reservaId)
+    // Un presupuesto solo se puede firmar una vez: si ya tiene firma, no se sustituye
+    const { data: firmadas, error: updateError } = await adminClient
       .from("reservas")
       .update({
         firma_cliente: firmaJSON,
         fecha_firma: new Date().toISOString(),
       })
       .eq("id", reservaId)
+      .is("firma_cliente", null)
+      .select("id")
 
     if (updateError) throw updateError
+    if (!firmadas || firmadas.length === 0) {
+      return { success: false, yaFirmado: true, error: "Este presupuesto ya está firmado y el enlace ya no está disponible." }
+    }
+    await registrarFirmaPresupuesto("presupuesto_reserva", reservaId, valida.datos, contenidoSha256)
 
     // Convertir la reserva en pedido
     const resultado = await convertirReservaAPedidoInterno(reservaId)

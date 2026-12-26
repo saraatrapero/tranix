@@ -1,5 +1,11 @@
 "use server"
 
+import { ivaDeCliente } from "@/lib/iva-server"
+import { cuotaIva } from "@/lib/iva"
+
+/** La columna no existe todavía (falta ejecutar un script de Supabase). */
+const faltaColumna = (e: any) => e?.code === "42703" || e?.code === "PGRST204" || /column .* does not exist|Could not find the .* column/i.test(String(e?.message || ""))
+
 import { exigirModulo } from "@/lib/auth-helpers"
 import { tokenFirmaAlbaran } from "@/lib/session"
 import { createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
@@ -132,13 +138,18 @@ export async function crearFacturaParaCliente(clienteId: string) {
 
     // 6) Calcular totales
     const subtotal = lineas.reduce((s, l) => s + Number(l.subtotal || 0), 0)
-    const iva = subtotal * 0.21
+    const ivaCli = await ivaDeCliente(clienteId)
+    const iva = cuotaIva(subtotal, ivaCli.tipo)
     const total = subtotal + iva
 
-    const { error: updateFacturaError } = await supabase
+    let { error: updateFacturaError } = await supabase
       .from("facturas")
-      .update({ subtotal, iva, total })
+      .update({ subtotal, iva, total, tipo_iva: ivaCli.tipo, motivo_exencion: ivaCli.motivo })
       .eq("id", factura.id)
+    if (updateFacturaError && faltaColumna(updateFacturaError)) {
+      // Sin el script 74: se guarda como antes
+      ;({ error: updateFacturaError } = await supabase.from("facturas").update({ subtotal, iva, total }).eq("id", factura.id))
+    }
 
     if (updateFacturaError) throw updateFacturaError
 
@@ -347,13 +358,12 @@ export async function crearFacturaDesdeAlbaranes(datos: {
       return sum + (lineaSubtotal - (lineaSubtotal * linea.descuento) / 100)
     }, 0)
     
-    const iva = subtotal * 0.21
+    const ivaCli = await ivaDeCliente(datos.clienteId)
+    const iva = cuotaIva(subtotal, ivaCli.tipo)
     const total = subtotal + iva
 
     // 1. Crear la factura
-    const { data: factura, error: facturaError } = await supabase
-      .from('facturas')
-      .insert({
+    const filaFactura: any = {
         numero_factura: datos.numeroFactura,
         cliente_id: datos.clienteId,
         fecha_emision: datos.fechaEmision,
@@ -364,9 +374,16 @@ export async function crearFacturaDesdeAlbaranes(datos: {
         iva,
         total,
         estado: 'pendiente',
-      })
+    }
+    let { data: factura, error: facturaError } = await supabase
+      .from('facturas')
+      .insert({ ...filaFactura, tipo_iva: ivaCli.tipo, motivo_exencion: ivaCli.motivo })
       .select()
       .single()
+    if (facturaError && faltaColumna(facturaError)) {
+      // Sin el script 74: se guarda como antes
+      ;({ data: factura, error: facturaError } = await supabase.from('facturas').insert(filaFactura).select().single())
+    }
 
     if (facturaError) {
       console.error('[crearFacturaDesdeAlbaranes] Error creando factura:', facturaError)

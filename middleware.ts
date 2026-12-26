@@ -143,6 +143,8 @@ export async function middleware(request: NextRequest) {
     "/facturacion/albaran/firmar",
     "/reservas/presupuesto/firmar",
     "/pedidos/presupuesto/firmar",
+    // PDF para leer antes de firmar: exige el código del móvil (lo comprueba la propia ruta)
+    "/api/firma-documento/",
   ]
   // Solo lo que necesita la página pública de firma de albaranes (POST foto / send-email)
   const isAlbaranFirmaApi =
@@ -153,7 +155,7 @@ export async function middleware(request: NextRequest) {
     request.method === "GET" &&
     !!tokenInterno &&
     request.headers.get("x-internal-token") === tokenInterno &&
-    (/^\/api\/(albaranes|facturas)\/[^/]+\/pdf$/.test(pathname) || /^\/api\/reservas\/[^/]+\/presupuesto$/.test(pathname))
+    (/^\/api\/(albaranes|facturas)\/[^/]+\/pdf$/.test(pathname) || /^\/api\/(pedidos|reservas)\/[^/]+\/presupuesto$/.test(pathname))
   const isPublicPath = isAlbaranFirmaApi || isPdfInterno || publicPaths.some((path) => pathname.startsWith(path))
 
   // Si es ruta pública, permitir acceso con headers de seguridad

@@ -24,6 +24,7 @@ import { getReservaById } from "@/app/actions/reservas-actions"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { ExtrasReservaManager } from "@/components/reservas/extras-reserva-manager"
 import { formatCurrency } from "@/lib/utils"
+import { EnviarCodigoFirma } from "@/components/firma/enviar-codigo-firma"
 
 interface ReservaDetallesProps {
   reservaId: string
@@ -424,6 +425,33 @@ export function ReservaDetalles({ reservaId }: ReservaDetallesProps) {
         fechaFin={reserva.fecha_fin}
         onUpdate={cargarReserva}
       />
+
+      {/* Firma del presupuesto: enlace + código de un solo uso por WhatsApp */}
+      {reserva.firma_cliente || reserva.fecha_firma ? (
+        <Card className="border-green-300">
+          <CardHeader>
+            <CardTitle>Presupuesto firmado</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-2 text-sm">
+            <span>Firmado el {new Date(reserva.fecha_firma).toLocaleString("es-ES")}.</span>
+            <a className="underline" href={`/api/reservas/${reservaId}/informe-firma-presupuesto`} target="_blank" rel="noopener noreferrer">
+              Informe de firma (solo administradores)
+            </a>
+          </CardContent>
+        </Card>
+      ) : (
+        <Card>
+          <CardHeader>
+            <CardTitle>Firma del presupuesto</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            <p className="text-sm text-muted-foreground">
+              El cliente recibe por WhatsApp el enlace y un código de 6 cifras. Sin el código nadie puede ver ni firmar el presupuesto.
+            </p>
+            <EnviarCodigoFirma documento="presupuesto_reserva" refId={reservaId} />
+          </CardContent>
+        </Card>
+      )}
     </div>
   )
 }
