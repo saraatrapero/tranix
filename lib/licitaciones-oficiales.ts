@@ -1,5 +1,5 @@
 /** Lectura de los datos abiertos de la Plataforma de Contratación y filtro de lo que interesa. Sin red ni base de datos. */
-import type { Licitacion } from "@/lib/licitaciones"
+import { EPIGRAFES, type Epigrafe, type Licitacion } from "@/lib/licitaciones"
 
 const BASE = "https://contrataciondelsectorpublico.gob.es/sindicacion/"
 export const FUENTES = [
@@ -137,16 +137,18 @@ const llano = (s: string) =>
 // Castellano, catalán/valenciano, gallego y euskera; sobre texto sin tildes ni signos.
 const ALQUILER = /\b(alquiler|alquileres|arrendamientos?|renting|lloguer|arrendament|aluguer|alugamento|alokairu\w*|errentamendu\w*)\b/
 const PORTATIL = "(portatil(es|s)?|quimic[oa]s?|quimics?|prefabricad[oa]s?|prefabricats?|modular(es|s)?|transportables?|autonom[oa]s?)"
-const MATERIAL: RegExp[] = [
-  new RegExp(`\\b(aseos?|wcs?|w c|sanitarios?|sanitaris?|banos?|banys?|inodoros?|urinarios?|cabinas?|cabines|lavabos?|duchas?|dutxes)\\b.{0,40}\\b${PORTATIL}\\b`),
-  /\b(aseos?|wcs?|banos?|inodoros?|urinarios?|duchas?) moviles\b|\bcabinas? (sanitarias?|wc|de (aseo|bano|wc|ducha))|\bkomun\w* (kimiko|eramangarri)\w*/,
-  /\b(camerinos?|camerins|camerinos)\b/,
-  /\b(casetas?|casetes|casetak)\b/,
-  /\b(modul(o|os|s)?|construccion(es)?|construccions|edificios?|edificis?|aulas?|aules|oficinas?|vestuarios?|vestidors|vestiarios?|barracones|barracons|instalaciones)\b.{0,40}\b(prefabricad\w*|prefabricat\w*|modular(es|s)?)\b/,
-  /\bprefabricad\w*\b.{0,25}\b(aseos?|vestuarios?|oficinas?|aulas?)\b|\bmodulos? (de )?(aseos?|vestuarios?|oficinas?|obra)\b/,
-  /\b(vallas?|vallados?|valados?|hesiak?|hesi)\b|\btanques? (mobils?|metal\w+|d obra|de seguretat|antiaval\w+)\b/,
-  /\b(carpas?|carpes|karpa|karpak|jaimas?)\b/,
-  /\b(escenarios?|escenaris?|eszenatoki\w*|oholtza\w*|tarimas?|tarimes|entarimad\w*|gradas?|grades|graderios?|graderies|harmaila\w*|bancadas)\b/,
+const [SANITARIOS, CAMERINOS, CASETAS, VALLAS, CONTENEDORES, CARPAS, ESCENARIOS, EVENTOS] = EPIGRAFES
+const MATERIAL: [Epigrafe, RegExp][] = [
+  [SANITARIOS, new RegExp(`\\b(aseos?|wcs?|w c|sanitarios?|sanitaris?|banos?|banys?|inodoros?|urinarios?|cabinas?|cabines|lavabos?|duchas?|dutxes)\\b.{0,40}\\b${PORTATIL}\\b`)],
+  [SANITARIOS, /\b(aseos?|wcs?|banos?|inodoros?|urinarios?|duchas?) moviles\b|\bcabinas? (sanitarias?|wc|de (aseo|bano|wc|ducha))|\bkomun\w* (kimiko|eramangarri)\w*/],
+  [SANITARIOS, /\bmodulos? sanitarios? (wcs?|w c|portatil\w*|quimic\w*|autonom\w*)\b/],
+  [CAMERINOS, /\b(camerinos?|camerins|camerinos)\b/],
+  [CASETAS, /\b(casetas?|casetes|casetak)\b/],
+  [CASETAS, /\b(modul(o|os|s)?|construccion(es)?|construccions|edificios?|edificis?|aulas?|aules|oficinas?|vestuarios?|vestidors|vestiarios?|barracones|barracons|instalaciones)\b.{0,40}\b(prefabricad\w*|prefabricat\w*|modular(es|s)?)\b/],
+  [CASETAS, /\bprefabricad\w*\b.{0,25}\b(aseos?|vestuarios?|oficinas?|aulas?)\b|\bmodulos? (de )?(aseos?|vestuarios?|oficinas?|obra)\b/],
+  [VALLAS, /\b(vallas?|vallados?|valados?|hesiak?|hesi)\b|\btanques? (mobils?|metal\w+|d obra|de seguretat|antiaval\w+)\b/],
+  [CARPAS, /\b(carpas?|carpes|karpa|karpak|jaimas?)\b/],
+  [ESCENARIOS, /\b(escenarios?|escenaris?|eszenatoki\w*|oholtza\w*|tarimas?|tarimes|entarimad\w*|gradas?|grades|graderios?|graderies|harmaila\w*|bancadas)\b/],
 ]
 const CONTENEDOR = /\b(contenedor|contenedores|contenidors?|colectores maritimos|edukiontzi\w*)\b/
 const RESIDUOS =
@@ -157,8 +159,26 @@ const SOLO_ESPECTACULO = /\b(sonido|iluminacion|alumbrado|audiovisual\w*|pirotec
 const NUNCA =
   /\b(publicitari\w*|nichos?|columbarios?|redaccion (de|del) (los )?proyectos?|direccion (de|facultativa|de las) ?(obras?)?|coordinacion de seguridad|parquet|escenarios? (climatic\w*|energetic\w*|de (futuro|simulacion|emision\w*|cambio))|simulacion clinica)\b/
 /** Edificios prefabricados, vallas y carpas: bastan aunque el título no lo diga. */
-const CPV = /^(44211|349282|34928310|39522530)/
+const CPV: [Epigrafe, RegExp][] = [
+  [CASETAS, /^44211/],
+  [VALLAS, /^(349282|34928310)/],
+  [CARPAS, /^39522530/],
+]
 const TIPOS_FUERA = ["21", "22", "31", "32", "50"] // concesiones y patrimoniales
+
+/** Tipos de material del anuncio, por su título, sus lotes y sus códigos CPV. Vacío si no se reconoce ninguno. */
+export function epigrafes(a: Pick<Anuncio, "objeto" | "lotes" | "cpv">): Epigrafe[] {
+  const frases = [a.objeto, ...a.lotes].map(llano)
+  const r = new Set<Epigrafe>()
+  for (const f of frases) {
+    if (NUNCA.test(f)) continue
+    for (const [e, re] of MATERIAL) if (re.test(f)) r.add(e)
+    if (CONTENEDOR.test(f) && !RESIDUOS.test(f) && !RESIDUOS.test(frases[0])) r.add(CONTENEDORES)
+    if (EVENTO.test(f) && (/infraestructur/.test(f) || !SOLO_ESPECTACULO.test(f))) r.add(EVENTOS)
+  }
+  for (const [e, re] of CPV) if (a.cpv.some((c) => re.test(c))) r.add(e)
+  return EPIGRAFES.filter((e) => r.has(e))
+}
 
 export type Modalidad = "alquiler" | "servicio" | "compra"
 
@@ -169,15 +189,7 @@ export function modalidad(a: Pick<Anuncio, "objeto" | "lotes" | "tipo" | "cpv">)
   const alquiler = frases.some((f) => ALQUILER.test(f))
   if (a.tipo === "3" && !alquiler) return null
   if (NUNCA.test(frases[0])) return null
-  const interesa =
-    frases.some(
-      (f) =>
-        !NUNCA.test(f) &&
-        (MATERIAL.some((r) => r.test(f)) ||
-          (CONTENEDOR.test(f) && !RESIDUOS.test(f) && !RESIDUOS.test(frases[0])) ||
-          (EVENTO.test(f) && (/infraestructur/.test(f) || !SOLO_ESPECTACULO.test(f)))),
-    ) || a.cpv.some((c) => CPV.test(c))
-  if (!interesa) return null
+  if (!epigrafes(a).length) return null
   return alquiler ? "alquiler" : a.tipo === "1" ? "compra" : "servicio"
 }
 
@@ -200,6 +212,8 @@ export function aLicitacion(a: Anuncio, m: Modalidad, previa: Licitacion | null,
     fuente: a.fuente || previa?.fuente || "",
     situacion: a.situacion,
     modalidad: m,
+    epigrafes: epigrafes(a),
+    sin_confirmar: undefined,
     actualizado: a.actualizado,
   }
 }

@@ -11,10 +11,15 @@ Cada elemento (el formato exacto está en `lib/licitaciones.ts`):
 | `id` | organismo y expediente en minúsculas y con guiones. No cambiarlo nunca |
 | `objeto`, `organismo`, `provincia`, `expediente`, `duracion` | texto; vacío si no consta |
 | `importe` | número, presupuesto base sin IVA, o `null` |
-| `fin_plazo`, `hora_fin` | `AAAA-MM-DD` y `HH:MM`; vacío si no está confirmado |
-| `fuente` | URL oficial `https://` |
+| `fin_plazo`, `hora_fin` | `AAAA-MM-DD` y `HH:MM`; vacío si no consta; si no es de fuente oficial, con `sin_confirmar` |
+| `fuente` | URL `https://`, oficial siempre que se pueda |
+| `modalidad` | `alquiler`, `servicio` o `compra`; no ponerlo si no se sabe |
+| `epigrafes` | lista con uno o varios de `EPIGRAFES` (`lib/licitaciones.ts`), escritos igual |
+| `sin_confirmar` | `true` si los datos vienen de una web que no es la oficial; si no, no ponerlo |
 | `alta` | `AAAA-MM-DD` en que se añadió |
 | `resumen` | listas de frases: `necesidades`, `mejoras`, `penalizaciones`, `criterios`, `solvencia`, `garantias`, `documentacion` |
+
+`provincia` admite varias separadas por comas. Lo marcado `sin_confirmar` se oculta solo cuando llega el mismo anuncio por la búsqueda automática, salvo que ya tenga estado o notas.
 
 Un apartado vacío significa «no consta o no se ha leído el pliego», nunca «no hay». Sin datos inventados.
 

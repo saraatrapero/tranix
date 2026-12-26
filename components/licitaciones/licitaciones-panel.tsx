@@ -3,7 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { FileText, Loader2, RefreshCw, Upload } from "lucide-react"
+import { FileText, Loader2, RefreshCw, Send } from "lucide-react"
+import { BotonPdf, leerPdf } from "@/components/licitaciones/pdf"
+import { Presentarse } from "@/components/licitaciones/presentarse"
 import agenteData from "@/data/licitaciones/licitaciones.json"
 import {
   getEmpresaLicitaciones,
@@ -17,9 +19,10 @@ import {
 } from "@/app/actions/licitaciones-actions"
 import {
   APARTADOS,
-  aWord,
   CAMPOS_EMPRESA,
   crearId,
+  descargarWord,
+  EPIGRAFES,
   ESTADOS,
   fusionar,
   normalizarLicitacion,
@@ -30,32 +33,29 @@ import {
   type Estado,
   type Licitacion,
 } from "@/lib/licitaciones"
+import { lugares, mismoAnuncio } from "@/lib/licitaciones-filtros"
+import { epigrafes } from "@/lib/licitaciones-oficiales"
 
 const DEL_AGENTE = (agenteData as unknown[]).map(normalizarLicitacion)
-const MAX_MB = 4
 const MODALIDADES: Record<string, string> = { alquiler: "Alquiler", servicio: "Servicio", compra: "Compra" }
 const CERRADAS: Record<string, string> = { EV: "En evaluación", ADJ: "Adjudicada", RES: "Resuelta", ANUL: "Anulada" }
 const EN_CURSO = ["interesa", "preparando", "presentada", "ganada"]
 
+const OTROS = "Otros"
+const SELECT = "h-10 max-w-full rounded-md border bg-background px-3 text-sm"
+
 type Fila = Licitacion & { estado: Estado; notas: string }
+type FiltroLista = "epigrafe" | "comunidad" | "provincia"
+
+const epigrafesDe = (l: Licitacion): string[] => {
+  const e = l.epigrafes ?? epigrafes({ objeto: l.objeto, lotes: [], cpv: [] })
+  return e.length ? e : [OTROS]
+}
 
 const hoyISO = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" })
 const dias = (s: string) => (s ? Math.round((Date.parse(s) - Date.parse(hoyISO())) / 864e5) : null)
 const fd = (s: string) => s.split("-").reverse().join("/")
 const euros = (n: number) => n.toLocaleString("es-ES", { style: "currency", currency: "EUR" })
-
-async function leerPdf(file: File, modo: "pliego" | "anexo"): Promise<any> {
-  if (file.size > MAX_MB * 1024 * 1024) return { success: false, error: `El PDF supera los ${MAX_MB} MB. Prueba a dividirlo o a reducirlo.` }
-  const fd = new FormData()
-  fd.append("file", file)
-  fd.append("modo", modo)
-  try {
-    const r = await fetch("/api/licitaciones/leer", { method: "POST", body: fd })
-    return await r.json()
-  } catch {
-    return { success: false, error: "No se pudo leer el PDF. Inténtalo de nuevo." }
-  }
-}
 
 type Tramo = { terminado: boolean; nuevas: number; ficheros: number; revisadoHasta: string; errores: string[]; fatal?: boolean }
 
@@ -91,36 +91,6 @@ async function buscarTramo(progreso: (t: Tramo) => void): Promise<Tramo> {
   return { ...ultimo, terminado: false, errores: ultimo.errores.length ? ultimo.errores : ["Se ha cortado la conexión. Pulsa «Buscar ahora» y seguirá donde lo dejó."] }
 }
 
-function BotonPdf({ texto, ocupado, onFile, principal }: { texto: string; ocupado: boolean; onFile: (f: File) => void; principal?: boolean }) {
-  const ref = useRef<HTMLInputElement>(null)
-  return (
-    <>
-      <input
-        ref={ref}
-        type="file"
-        accept="application/pdf"
-        className="hidden"
-        aria-label={texto}
-        onChange={(e) => {
-          const f = e.target.files?.[0]
-          e.target.value = ""
-          if (f) onFile(f)
-        }}
-      />
-      <Button
-        type="button"
-        variant={principal ? "default" : "outline"}
-        className={principal ? "bg-orange-500 text-white hover:bg-orange-600" : ""}
-        disabled={ocupado}
-        onClick={() => ref.current?.click()}
-      >
-        {ocupado ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
-        {ocupado ? "Leyendo…" : texto}
-      </Button>
-    </>
-  )
-}
-
 export function LicitacionesPanel() {
   const [tab, setTab] = useState<"lista" | "empresa">("lista")
   const [filas, setFilas] = useState<FilaLicitacion[]>([])
@@ -130,6 +100,7 @@ export function LicitacionesPanel() {
   const [q, setQ] = useState("")
   const [estado, setEstado] = useState<"activas" | "todas" | Estado>("activas")
   const [modalidad, setModalidad] = useState("")
+  const [filtro, setFiltro] = useState<Record<FiltroLista, string>>({ epigrafe: "", comunidad: "", provincia: "" })
   const [abierta, setAbierta] = useState("")
   const [busqueda, setBusqueda] = useState<EstadoBusqueda>({ hasta: "", error: "" })
   const [buscando, setBuscando] = useState("")
@@ -138,6 +109,7 @@ export function LicitacionesPanel() {
   const [empresa, setEmpresa] = useState<DatosEmpresa>({})
   const [errorEmpresa, setErrorEmpresa] = useState("")
   const [documentos, setDocumentos] = useState<Fila | null>(null)
+  const [presentar, setPresentar] = useState<Fila | null>(null)
 
   const cargar = async () => {
     const r = await getLicitaciones()
@@ -197,10 +169,14 @@ export function LicitacionesPanel() {
       const base = f.datos || m.get(f.id)
       if (base) m.set(f.id, { ...base, estado: f.estado as Estado, notas: f.notas || "" })
     }
+    // Lo que el agente encontró en otra web sobra cuando llega el anuncio oficial, salvo que ya se esté siguiendo
+    const oficiales = [...m.values()].filter((l) => l.situacion)
+    for (const l of [...m.values()])
+      if (l.sin_confirmar && l.estado === "nueva" && !l.notas && oficiales.some((o) => mismoAnuncio(l, o))) m.delete(l.id)
     return [...m.values()].sort((a, b) => (a.fin_plazo || "9").localeCompare(b.fin_plazo || "9"))
   }, [filas])
 
-  const lista = todas.filter((l) => {
+  const base = todas.filter((l) => {
     const n = dias(l.fin_plazo)
     if (modalidad && l.modalidad && (modalidad === "sin-compra" ? l.modalidad === "compra" : l.modalidad !== modalidad)) return false
     if (estado === "activas" && l.situacion && CERRADAS[l.situacion] && !EN_CURSO.includes(l.estado)) return false
@@ -209,6 +185,24 @@ export function LicitacionesPanel() {
     const t = q.trim().toLowerCase()
     return !t || [l.objeto, l.organismo, l.provincia, l.expediente].join(" ").toLowerCase().includes(t)
   })
+  const datosFiltro = new Map(base.map((l) => [l.id, { epigrafe: epigrafesDe(l), lugares: lugares(l.provincia) }]))
+  /** `sin` deja fuera un filtro, para contar cuántas habría con cada una de sus opciones. */
+  const cumple = (l: Fila, sin?: FiltroLista) => {
+    const d = datosFiltro.get(l.id)!
+    const [e, c, p] = (["epigrafe", "comunidad", "provincia"] as const).map((k) => (k === sin ? "" : filtro[k]))
+    return (!e || d.epigrafe.includes(e)) && ((!c && !p) || d.lugares.some((x) => (!c || x.comunidad === c) && (!p || x.provincia === p)))
+  }
+  const lista = base.filter((l) => cumple(l))
+  const opciones = (k: FiltroLista): [string, number][] => {
+    const n = new Map<string, number>(k === "epigrafe" ? EPIGRAFES.map((e) => [e, 0]) : [])
+    for (const l of base.filter((x) => cumple(x, k))) {
+      const d = datosFiltro.get(l.id)!
+      const v = k === "epigrafe" ? d.epigrafe : d.lugares.filter((x) => k === "comunidad" || !filtro.comunidad || x.comunidad === filtro.comunidad).map((x) => x[k])
+      for (const x of new Set(v)) if (x) n.set(x, (n.get(x) || 0) + 1)
+    }
+    if (filtro[k] && !n.has(filtro[k])) n.set(filtro[k], 0)
+    return k === "epigrafe" ? [...n] : [...n].sort((a, b) => a[0].localeCompare(b[0], "es"))
+  }
 
   /** Lee un pliego. Con `sobre`, completa esa licitación; sin él, crea una nueva. */
   const leerPliego = async (file: File, sobre?: Fila) => {
@@ -307,7 +301,35 @@ export function LicitacionesPanel() {
               <option value="sin-compra">Sin compras</option>
               <option value="alquiler">Solo alquiler</option>
             </select>
+            {(
+              [
+                ["epigrafe", "Filtrar por epígrafe", "Todos los epígrafes"],
+                ["comunidad", "Filtrar por comunidad autónoma", "Todas las comunidades"],
+                ["provincia", "Filtrar por provincia", "Todas las provincias"],
+              ] as const
+            ).map(([k, etiqueta, todos]) => (
+              <select
+                key={k}
+                aria-label={etiqueta}
+                className={SELECT}
+                value={filtro[k]}
+                onChange={(e) => setFiltro({ ...filtro, [k]: e.target.value, ...(k === "comunidad" && { provincia: "" }) })}
+              >
+                <option value="">{todos}</option>
+                {opciones(k).map(([v, n]) => (
+                  <option key={v} value={v}>
+                    {v} ({n})
+                  </option>
+                ))}
+              </select>
+            ))}
+            {Object.values(filtro).some(Boolean) && (
+              <Button type="button" variant="outline" onClick={() => setFiltro({ epigrafe: "", comunidad: "", provincia: "" })}>
+                Quitar filtros
+              </Button>
+            )}
           </div>
+          {!cargando && lista.length > 0 && <p className="text-sm text-muted-foreground">{lista.length === 1 ? "1 licitación" : `${lista.length} licitaciones`}</p>}
           {cargando ? (
             <div className="flex items-center gap-2 text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" /> Cargando…
@@ -328,11 +350,24 @@ export function LicitacionesPanel() {
                   onPliego={(f) => leerPliego(f, l)}
                   onSeguir={(c) => seguir(l, c)}
                   onDocumentos={() => setDocumentos(l)}
+                  onPresentar={() => setPresentar(l)}
                 />
               ))}
             </div>
           )}
         </>
+      )}
+      {presentar && (
+        <Presentarse
+          l={presentar}
+          empresa={empresa}
+          puedeGuardarEmpresa={!errorEmpresa}
+          onEmpresa={setEmpresa}
+          onCerrar={() => {
+            setPresentar(null)
+            cargar()
+          }}
+        />
       )}
       {documentos && <Documentos l={documentos} empresa={empresa} errorEmpresa={errorEmpresa} onCerrar={() => setDocumentos(null)} />}
     </div>
@@ -347,6 +382,7 @@ function Tarjeta({
   onPliego,
   onSeguir,
   onDocumentos,
+  onPresentar,
 }: {
   l: Fila
   abierta: boolean
@@ -355,14 +391,17 @@ function Tarjeta({
   onPliego: (f: File) => void
   onSeguir: (c: Partial<Pick<Fila, "estado" | "notas">>) => void
   onDocumentos: () => void
+  onPresentar: () => void
 }) {
   const [notas, setNotas] = useState(l.notas)
   useEffect(() => setNotas(l.notas), [l.notas])
   const n = dias(l.fin_plazo)
+  const admite = (n === null || n >= 0) && !(l.situacion && CERRADAS[l.situacion])
   const urge = n !== null && n >= 0 && n <= 7
   return (
     <div className="rounded-lg border bg-card">
-      <button type="button" aria-expanded={abierta} onClick={onAbrir} className="flex w-full flex-wrap items-start justify-between gap-3 p-4 text-left">
+      <div className="flex flex-wrap items-center">
+      <button type="button" aria-expanded={abierta} onClick={onAbrir} className="flex min-w-0 flex-1 basis-72 flex-wrap items-start justify-between gap-3 p-4 text-left">
         <div className="min-w-0 flex-1 basis-64">
           <h3 className="font-semibold">
             {l.objeto || "Sin objeto"} <span className="ml-1 rounded-full bg-muted px-2 py-0.5 align-middle text-xs font-medium">{ESTADOS[l.estado]}</span>
@@ -374,7 +413,7 @@ function Tarjeta({
         </div>
         <div className="text-sm sm:text-right">
           <div className={`font-bold ${urge ? "text-orange-600" : ""}`}>
-            {l.fin_plazo ? `Hasta el ${fd(l.fin_plazo)}${l.hora_fin ? `, ${l.hora_fin}` : ""}` : "Plazo sin confirmar"}
+            {l.fin_plazo ? `Hasta el ${fd(l.fin_plazo)}${l.hora_fin ? `, ${l.hora_fin}` : ""}${l.sin_confirmar ? " (sin confirmar)" : ""}` : "Plazo sin confirmar"}
           </div>
           <div className="text-muted-foreground">
             {n === null ? "" : n < 0 ? "Plazo terminado" : n === 0 ? "Termina hoy" : n === 1 ? "Queda 1 día" : `Quedan ${n} días`}
@@ -382,22 +421,30 @@ function Tarjeta({
           </div>
         </div>
       </button>
+      {admite && (
+        <Button type="button" className="mx-4 mb-4 bg-orange-500 text-white hover:bg-orange-600 sm:mb-0 sm:ml-0" onClick={onPresentar}>
+          <Send className="mr-2 h-4 w-4" />
+          Presentarse
+        </Button>
+      )}
+      </div>
       {abierta && (
         <div className="space-y-4 border-t p-4">
           <div className="flex flex-wrap gap-2">
-            <Button type="button" className="bg-orange-500 text-white hover:bg-orange-600" onClick={onDocumentos}>
+            <Button type="button" variant="outline" onClick={onDocumentos}>
               <FileText className="mr-2 h-4 w-4" />
-              Preparar documentos
+              Editar un documento suelto
             </Button>
             <BotonPdf texto="Leer otro pliego (PDF)" ocupado={leyendo} onFile={onPliego} />
             {l.fuente && (
               <Button asChild variant="outline">
                 <a href={l.fuente} target="_blank" rel="noopener noreferrer">
-                  Ver anuncio oficial
+                  {l.sin_confirmar ? "Ver ficha (web no oficial)" : "Ver anuncio oficial"}
                 </a>
               </Button>
             )}
           </div>
+          {l.sin_confirmar && <p className="text-sm text-orange-800">Datos de una web que no es la oficial. Comprueba el plazo y los pliegos en la plataforma del organismo antes de presentar oferta.</p>}
           {l.duracion && (
             <p className="text-sm">
               <strong>Duración:</strong> {l.duracion}
@@ -512,14 +559,7 @@ function Documentos({ l, empresa, errorEmpresa, onCerrar }: { l: Fila; empresa: 
     if (!r.success) return setError(r.error || "No se pudo leer el anexo")
     poner(r.titulo, r.texto)
   }
-  const descargar = () => {
-    const url = URL.createObjectURL(new Blob(["\ufeff", aWord(texto)], { type: "application/msword" }))
-    const a = document.createElement("a")
-    a.href = url
-    a.download = `${titulo} ${l.expediente}`.replace(/[^\p{L}\p{N} ._-]+/gu, "-").trim() + ".doc"
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
-  }
+  const descargar = () => descargarWord(`${titulo} ${l.expediente}`, texto)
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-3">
