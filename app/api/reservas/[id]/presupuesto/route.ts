@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server"
+import { cuotaIva, etiquetaIva, normalizarTipoIva } from "@/lib/iva"
 import { urlPublica } from "@/lib/url-publica"
 import { getUsuarioActual } from "@/lib/auth-helpers"
 import { dibujarPresupuestoFirmado } from "@/lib/presupuesto-firma-pdf"
@@ -540,7 +541,9 @@ async function generarPDFPresupuestoReserva(data: {
   }
   
   const totalBase = subtotalArticulos + subtotalExtras
-  const iva = totalBase * 0.21
+  // IVA del cliente (21 % por defecto; 10 % o 0 % si así está en su ficha)
+  const tipoIva = normalizarTipoIva(cliente?.tipo_iva)
+  const iva = cuotaIva(totalBase, tipoIva)
   const totalFinal = totalBase + iva
 
   const totalesLabelX = width - 220
@@ -550,7 +553,7 @@ async function generarPDFPresupuestoReserva(data: {
   page.drawText(formatCurrency(totalBase), { x: totalesValueX, y: yPos, size: 10, font })
   yPos -= 18
 
-  page.drawText("IVA (21%):", { x: totalesLabelX, y: yPos, size: 10, font })
+  page.drawText(`${etiquetaIva(tipoIva)}:`, { x: totalesLabelX, y: yPos, size: 10, font })
   page.drawText(formatCurrency(iva), { x: totalesValueX, y: yPos, size: 10, font })
   yPos -= 5
 
@@ -564,6 +567,10 @@ async function generarPDFPresupuestoReserva(data: {
 
   page.drawText("TOTAL:", { x: totalesLabelX, y: yPos, size: 12, font: fontBold, color: rgb(0.6, 0.3, 0.1) })
   page.drawText(formatCurrency(totalFinal), { x: totalesValueX, y: yPos, size: 12, font: fontBold, color: rgb(0.6, 0.3, 0.1) })
+  if (tipoIva === 0 && cliente?.motivo_exencion) {
+    yPos -= 14
+    page.drawText(String(cliente.motivo_exencion).slice(0, 110), { x: 50, y: yPos, size: 7.5, font, color: rgb(0.35, 0.35, 0.35) })
+  }
 
   // ============ PIE DE PÁGINA ============
   

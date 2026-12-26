@@ -15,6 +15,7 @@ import { useRouter } from "next/navigation"
 import { useVolver } from "@/lib/use-volver"
 import { getClienteById, updateCliente } from "@/app/actions/clientes-actions"
 import { DireccionSearch } from "@/components/ui/direccion-search"
+import { CampoIva } from "@/components/clientes/campo-iva"
 
 export default function EditarClientePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
@@ -29,6 +30,8 @@ export default function EditarClientePage({ params }: { params: Promise<{ id: st
     telefono: "",
     empresa: "",
     nif: "",
+    tipo_iva: 21,
+    motivo_exencion: "",
     tipo_cliente: "particular",
     notas: "",
   })
@@ -57,6 +60,8 @@ export default function EditarClientePage({ params }: { params: Promise<{ id: st
           telefono: cliente.telefono || "",
           empresa: cliente.empresa || "",
           nif: cliente.nif || "",
+          tipo_iva: Number(cliente.tipo_iva ?? 21),
+          motivo_exencion: cliente.motivo_exencion || "",
           tipo_cliente: cliente.tipo_cliente || "particular",
           notas: cliente.notas || "",
         })
@@ -89,6 +94,8 @@ export default function EditarClientePage({ params }: { params: Promise<{ id: st
       telefono: formData.telefono,
       empresa: formData.empresa || undefined,
       nif: formData.nif || undefined,
+      tipo_iva: formData.tipo_iva,
+      motivo_exencion: formData.motivo_exencion || null,
       tipo_cliente: formData.tipo_cliente,
       calle: direccionData.calle || undefined,
       numero: direccionData.numero || undefined,
@@ -216,6 +223,12 @@ export default function EditarClientePage({ params }: { params: Promise<{ id: st
                     />
                   </div>
                 </div>
+
+                <CampoIva
+                  tipo={formData.tipo_iva}
+                  motivo={formData.motivo_exencion}
+                  onChange={(v) => setFormData((f) => ({ ...f, ...v }))}
+                />
 
                 <div className="space-y-2">
                   <Label htmlFor="tipo_cliente">Tipo de Cliente</Label>

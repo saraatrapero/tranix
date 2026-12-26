@@ -1,5 +1,7 @@
 "use server"
 
+import { ivaDeCliente } from "@/lib/iva-server"
+import { cuotaIva } from "@/lib/iva"
 import { tieneAccesoCodigo } from "@/lib/firma-codigo"
 import { registrarEventoFirma } from "@/lib/firma-evidencias"
 import { huellaContenidoPresupuesto, registrarFirmaPresupuesto, validarFirmaPresupuesto } from "@/lib/firma-presupuesto"
@@ -476,7 +478,8 @@ export async function createReserva(formData: {
       },
       0
     )
-    const iva = subtotal * 0.21 // 21% IVA
+    // IVA del cliente (21 % por defecto)
+    const iva = cuotaIva(subtotal, (await ivaDeCliente(formData.cliente_id)).tipo)
     const total = subtotal + iva
 
     // Calcular fecha de expiración
@@ -664,8 +667,9 @@ async function convertirReservaAPedidoInterno(reservaId: string) {
       return sum + (item.cantidad * item.precio_unitario * multiplicador)
     }, 0)
 
-    // Calcular IVA (21%)
-    const subtotal = totalConDias / 1.21
+    // IVA según el cliente (el total de la reserva lo incluye)
+    const { tipo: tipoIva } = await ivaDeCliente(reserva.cliente_id)
+    const subtotal = totalConDias / (1 + tipoIva / 100)
     const iva = totalConDias - subtotal
 
     console.log('[Reservas] Convirtiendo reserva a pedido:', {
