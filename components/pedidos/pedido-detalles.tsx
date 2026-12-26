@@ -17,6 +17,7 @@ import {
   AlertCircle
 } from "lucide-react"
 import { getPedidos } from "@/app/actions/pedidos-actions"
+import { importeLinea, periodo } from "@/lib/importes"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { ExtrasPedidoManager } from "@/components/pedidos/extras-pedido-manager"
 import { FacturacionRecurrenteManager } from "@/components/pedidos/facturacion-recurrente-manager"
@@ -288,9 +289,7 @@ export function PedidoDetalles({ pedidoId }: PedidoDetallesProps) {
                 )}
                 
                 {pedido.articulos.map((articulo: any, index: number) => {
-                  const subtotalArticulo = dias > 0 
-                    ? articulo.cantidad * articulo.precio_unitario * dias
-                    : articulo.cantidad * articulo.precio_unitario
+                  const subtotalArticulo = importeLinea(articulo, pedido.fecha_inicio, pedido.fecha_fin)
                   
                   return (
                     <div key={index}>
@@ -298,11 +297,7 @@ export function PedidoDetalles({ pedidoId }: PedidoDetallesProps) {
                         <div className="flex-1">
                           <p className="font-medium">{articulo.nombre || articulo.articulo_nombre}</p>
                           <p className="text-sm text-muted-foreground">
-                            {dias > 0 ? (
-                              <>Cantidad: {articulo.cantidad} × {formatCurrency(articulo.precio_unitario)}/día × {dias} {dias === 1 ? 'día' : 'días'}</>
-                            ) : (
-                              <>Cantidad: {articulo.cantidad} × {formatCurrency(articulo.precio_unitario)}</>
-                            )}
+                            Cantidad: {articulo.cantidad} × {formatCurrency(articulo.precio_unitario)} × {periodo(articulo.tipo_facturacion, pedido.fecha_inicio, pedido.fecha_fin).texto}
                           </p>
                         </div>
                         <p className="font-semibold">{formatCurrency(subtotalArticulo)}</p>

@@ -1,6 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
+import { tarifaArticulo } from "@/lib/importes"
 import { Loader2, Plus, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -18,6 +19,7 @@ export interface ArticuloSelector {
   categoria?: string
   precio_dia?: number
   precio_por_dia?: number
+  precios?: unknown
 }
 
 interface Props<T extends ArticuloSelector> {
@@ -112,7 +114,7 @@ export function SelectorArticulos<T extends ArticuloSelector>({ articulos, carga
                     <p className="font-medium">{articulo.nombre}</p>
                     <p className="text-sm text-muted-foreground">Código: {articulo.codigo || "N/A"}</p>
                     <p className="text-sm text-muted-foreground">
-                      {euros.format(Number(articulo.precio_por_dia || articulo.precio_dia || 0))}/día
+                      {euros.format(tarifaArticulo(articulo).precio_unitario)} {tarifaArticulo(articulo).unidad_facturacion}
                     </p>
                   </div>
                   <Button type="button" size="sm" disabled={agregando !== null} onClick={() => agregar(articulo)}>

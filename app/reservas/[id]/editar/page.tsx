@@ -19,6 +19,7 @@ import { ArrowLeft, Loader2, Plus, Minus, Trash2 } from "lucide-react"
 import { getReservaById, updateReserva, eliminarItemReserva, agregarItemReserva } from "@/app/actions/reservas-actions"
 import { verificarDisponibilidad } from "@/app/actions/stock-actions"
 import { getArticulosParaSelector } from "@/app/actions/articulos-actions"
+import { tarifaArticulo } from "@/lib/importes"
 import { ExtrasReservaManager } from "@/components/reservas/extras-reserva-manager"
 import {
   Dialog,
@@ -153,7 +154,7 @@ export default function EditarReservaPage() {
         articulo_codigo: articulo.codigo || 'N/A',
         articulo_nombre: articulo.nombre,
         cantidad,
-        precio_unitario: articulo.precio_por_dia || articulo.precio_dia || 0
+        ...tarifaArticulo(articulo),
       })
 
       if (resultado.success) {

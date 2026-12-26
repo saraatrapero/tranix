@@ -6,6 +6,7 @@ import { getArticulos } from "./articulos-actions"
 import { getDisponibilidadArticulos } from "./disponibilidad-actions"
 import { createAdminClient } from "@/lib/supabase/server"
 import { combinacionesHabituales } from "@/lib/aprendizaje"
+import { diasAlquiler, importeLinea, tarifaArticulo } from "@/lib/importes"
 
 export interface LineaPropuesta {
   articulo_id: string
@@ -13,6 +14,8 @@ export interface LineaPropuesta {
   articulo_nombre: string
   cantidad: number
   precio_unitario: number
+  tipo_facturacion: string
+  unidad_facturacion: string
   disponibles: number | null
   motivo?: string
 }
@@ -43,12 +46,6 @@ const emailValido = (e?: string) => {
   return limpio && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(limpio) ? limpio : undefined
 }
 
-function diasEntre(a?: string, b?: string): number {
-  if (!a || !b || !reFecha.test(a) || !reFecha.test(b)) return 1
-  const d = Math.round((Date.parse(b) - Date.parse(a)) / 86400000) + 1
-  return d > 0 && d < 366 ? d : 1
-}
-
 /**
  * Agente de presupuestos: convierte una petición en texto libre en una propuesta
  * de líneas del catálogo. NO escribe nada en la base de datos: la propuesta se
@@ -77,7 +74,7 @@ export async function proponerPresupuesto(
 
   const hoy = new Date().toISOString().slice(0, 10)
   const catalogoTxt = articulos
-    .map((a) => `${a.id}|${a.nombre}|${a.categoria || ""}|${Number(a.precio_dia ?? 0)}€/día|stock ${Number(a.stock_total ?? 0)}`)
+    .map((a) => `${a.id}|${a.nombre}|${a.categoria || ""}|${tarifaArticulo(a).precio_unitario}€ ${tarifaArticulo(a).unidad_facturacion}|stock ${Number(a.stock_total ?? 0)}`)
     .join("\n")
 
   let habituales = ""
@@ -146,15 +143,15 @@ export async function proponerPresupuesto(
       articulo_codigo: String(art.codigo ?? ""),
       articulo_nombre: String(art.nombre),
       cantidad,
-      precio_unitario: Number(art.precio_dia ?? 0),
+      ...tarifaArticulo(art),
       disponibles,
       motivo: typeof l?.motivo === "string" ? l.motivo.slice(0, 200) : undefined,
     })
   }
   if (lineas.length === 0) avisos.push("La IA no encontró artículos del catálogo que encajen")
 
-  const dias = diasEntre(fi, ff)
-  const total = lineas.reduce((s, l) => s + l.cantidad * l.precio_unitario, 0) * dias
+  const dias = diasAlquiler(fi, ff)
+  const total = lineas.reduce((s, l) => s + importeLinea(l, fi, ff), 0)
   const str = (v: any, n: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, n) : undefined)
 
   return {

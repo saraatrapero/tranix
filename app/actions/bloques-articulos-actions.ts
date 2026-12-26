@@ -1,6 +1,7 @@
 "use server"
 
 import { createAdminClient, shouldUseSupabase } from "@/lib/supabase/server"
+import { tarifaArticulo } from "@/lib/importes"
 import { exigirModulo } from "@/lib/auth-helpers"
 import { revalidatePath } from "next/cache"
 
@@ -66,6 +67,16 @@ export async function actualizarBloque(articuloId: string, cambios: { precio_dia
   if (Object.keys(update).length === 0) return { success: true }
   const admin = createAdminClient()
   if (!admin) return { success: false, error: "Supabase no configurado" }
+
+  if (update.precio_dia !== undefined) {
+    // El precio del bloque es el de la tarifa principal: se cambia también en la lista de tarifas
+    const { data } = await admin.from("articulos").select("precio_dia, precios").eq("id", articuloId).maybeSingle()
+    const precios = data?.precios
+    if (precios && typeof precios === "object") {
+      const { tipo_facturacion: t } = tarifaArticulo(data)
+      update.precios = { ...precios, [t]: { activo: true, ...precios[t], valor: update.precio_dia } }
+    }
+  }
 
   const { error } = await admin.from("articulos").update(update).eq("id", articuloId)
   if (error) return { success: false, error: error.message }
